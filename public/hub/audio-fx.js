@@ -63,6 +63,12 @@ export function createArcadeAudio() {
         return;
       }
 
+      if (kind === "squawk") {
+        tone(ctx, { freq: 520, endFreq: 960, start: now, duration: 0.12, type: "sawtooth", peak: 0.055 });
+        tone(ctx, { freq: 920, endFreq: 310, start: now + 0.11, duration: 0.22, type: "sawtooth", peak: 0.05 });
+        return;
+      }
+
       // Default tactile arcade button click
       tone(ctx, { freq: 580, endFreq: 740, start: now, duration: 0.055, type: "square", peak: 0.038 });
     } catch {

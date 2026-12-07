@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { pickDailyQuestFolder } from "../lib/catalog.js";
+import { getStudentGender, pickDailyQuestFolder, SHOP_ITEMS } from "../lib/catalog.js";
 import {
   awardGamePoints,
   DAILY_CHECKIN_POINTS,
@@ -170,39 +170,72 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(MAX_DAILY_POINTS_PER_GAME).toBe(120);
   });
 
-  it("handles reward shop purchases, insufficient points, equipping, and 3A vs 4A battle", async () => {
-    const aliceCookie = await loginAs("slsj23002", "20160512");
+  it("handles 104-item reward shop purchases, 3-slot showroom equip/unequip, read-only classmate profiles, and gender rules", async () => {
+    const aliceCookie = await loginAs("slsj23002", "20160512"); // 4A #2 -> girl
+    const bobCookie = await loginAs("slsj23003", "20160601"); // 3A #5 -> girl
 
-    // Try buying expensive item (400 pts) with only 120 pts
+    // Verify exact 104-item catalog & boy/girl gender mapping
+    expect(SHOP_ITEMS).toHaveLength(104);
+    expect(getStudentGender("3A", 2)).toBe("boy");
+    expect(getStudentGender("3A", 5)).toBe("girl");
+    expect(getStudentGender("3A", 23)).toBe("boy");
+    expect(getStudentGender("4A", 2)).toBe("girl");
+    expect(getStudentGender("4A", 3)).toBe("boy");
+    expect(getStudentGender("4A", 25)).toBe("boy");
+
+    // Try buying expensive item (250,000 coins) with only 120 coins
     const tooExpensive = await exports.default.fetch(
       new Request(`${ORIGIN}/api/shop/buy`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: aliceCookie },
-        body: JSON.stringify({ itemId: "champion" })
+        body: JSON.stringify({ itemId: "emperor_crown" })
       })
     );
     expect(tooExpensive.status).toBe(400);
 
-    // Buy Gielinor Knight (50 pts)
-    const buyRes = await exports.default.fetch(
+    // Buy 3 items across the 3 showroom slots: vehicle (cardboard_fort=32), pet (magikarp=20), gadget (siumai=10)
+    const buyCar = await exports.default.fetch(
       new Request(`${ORIGIN}/api/shop/buy`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: aliceCookie },
-        body: JSON.stringify({ itemId: "knight" })
+        body: JSON.stringify({ itemId: "cardboard_fort" })
       })
     );
-    expect(buyRes.status).toBe(200);
-    const buyData = await buyRes.json();
-    expect(buyData.points).toBe(70);
-    expect(buyData.ownedIds).toContain("knight");
-    expect(buyData.equipped.equipped_avatar).toBe("knight");
+    expect(buyCar.status).toBe(200);
+    expect((await buyCar.json()).equipped.equipped_vehicle).toBe("cardboard_fort");
+
+    const buyPet = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "magikarp" })
+      })
+    );
+    expect(buyPet.status).toBe(200);
+    expect((await buyPet.json()).equipped.equipped_pet).toBe("magikarp");
+
+    const buyGadget = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "siumai" })
+      })
+    );
+    expect(buyGadget.status).toBe(200);
+    const gadgetData = await buyGadget.json();
+    expect(gadgetData.points).toBe(58); // 120 - 32 - 20 - 10
+    expect(gadgetData.equipped).toMatchObject({
+      equipped_vehicle: "cardboard_fort",
+      equipped_pet: "magikarp",
+      equipped_gadget: "siumai"
+    });
 
     // Re-buying same item returns 409 without charging
     const dupBuy = await exports.default.fetch(
       new Request(`${ORIGIN}/api/shop/buy`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: aliceCookie },
-        body: JSON.stringify({ itemId: "knight" })
+        body: JSON.stringify({ itemId: "siumai" })
       })
     );
     expect(dupBuy.status).toBe(409);
@@ -212,28 +245,70 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       new Request(`${ORIGIN}/api/shop/equip`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: aliceCookie },
-        body: JSON.stringify({ itemId: "frame_gold" })
+        body: JSON.stringify({ itemId: "pikachu" })
       })
     );
     expect(unownedEquip.status).toBe(403);
 
-    // Switch back to starter avatar
-    const equipRes = await exports.default.fetch(
+    // Unequip pet slot
+    const unequipPet = await exports.default.fetch(
       new Request(`${ORIGIN}/api/shop/equip`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: aliceCookie },
-        body: JSON.stringify({ itemId: "rookie" })
+        body: JSON.stringify({ slot: "pet", itemId: null })
       })
     );
-    expect(equipRes.status).toBe(200);
-    expect((await equipRes.json()).equipped.equipped_avatar).toBe("rookie");
+    expect(unequipPet.status).toBe(200);
+    expect((await unequipPet.json()).equipped.equipped_pet).toBeNull();
+
+    // Re-equip owned pet
+    const reEquipPet = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/equip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "magikarp" })
+      })
+    );
+    expect(reEquipPet.status).toBe(200);
+    expect((await reEquipPet.json()).equipped.equipped_pet).toBe("magikarp");
+
+    // Classmate (Bob) visits Alice's profile in read-only mode (privacy check: no login_id/full_name/password/points)
+    const visitRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/profile?class=4A&num=2`, { headers: { Cookie: bobCookie } })
+    );
+    expect(visitRes.status).toBe(200);
+    const visitData = await visitRes.json();
+    expect(visitData.profile).toMatchObject({
+      display_name: "Alice",
+      class: "4A",
+      class_number: 2,
+      gender: "girl",
+      equipped_vehicle: "cardboard_fort",
+      equipped_pet: "magikarp",
+      equipped_gadget: "siumai",
+      isSelf: false,
+      readOnly: true
+    });
+    expect(visitData.profile.login_id).toBeUndefined();
+    expect(visitData.profile.full_name).toBeUndefined();
+    expect(visitData.profile.password).toBeUndefined();
+    expect(visitData.profile.points).toBeUndefined();
+
+    // Directory excludes admins and never exposes login_id
+    const dirRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/profiles`, { headers: { Cookie: bobCookie } })
+    );
+    expect(dirRes.status).toBe(200);
+    const dir = await dirRes.json();
+    expect(dir.students).toHaveLength(2);
+    expect(dir.students[0].login_id).toBeUndefined();
 
     // 3A vs 4A Battle totals exclude admin (teacher1=500)
     const boardRes = await exports.default.fetch(
       new Request(`${ORIGIN}/api/leaderboard`, { headers: { Cookie: aliceCookie } })
     );
     const board = await boardRes.json();
-    expect(board.classBattle).toEqual({ total3A: 80, count3A: 1, total4A: 70, count4A: 1 });
+    expect(board.classBattle).toEqual({ total3A: 80, count3A: 1, total4A: 58, count4A: 1 });
     expect(board.class3ATop).toHaveLength(1);
     expect(board.class4ATop).toHaveLength(1);
   });
@@ -409,9 +484,36 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(hub3.games.find((g) => g.folder === "sci4au6").tag).toBe("科學");
     expect(hub3.games.find((g) => g.folder === "4au5-body").desc).toContain("Everybody / Nobody");
 
-    // Class 3A Daily Quest must be a 3A game
+    // Class 3A Daily Quest must be the latest unlocked P.3 game (p3exam2qwords)
+    expect(hub3.dailyQuestFolder).toBe("p3exam2qwords");
     const dq3Game = hub3.games.find((g) => g.folder === hub3.dailyQuestFolder);
-    expect(dq3Game.tag).toBe("3A");
+    expect(dq3Game.classLevel).toBe("3A");
+
+    // Class 4A Daily Quest must be the latest unlocked 4A game (4aexam2proofreading)
+    const hub4Res = await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: cookie4A } }));
+    const hub4 = await hub4Res.json();
+    expect(hub4.dailyQuestFolder).toBe("4aexam2proofreading");
+    expect(hub4.games.find((g) => g.folder === hub4.dailyQuestFolder).classLevel).toBe("4A");
+
+    // If admin locks the latest 4A game, Daily Quest automatically shifts to the next latest unlocked 4A game (4aexam2tenses)
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/game-setting`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ game: "4aexam2proofreading", locked: true })
+      })
+    );
+    const hub4AfterLock = await (await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: cookie4A } }))).json();
+    expect(hub4AfterLock.dailyQuestFolder).toBe("4aexam2tenses");
+
+    // Unlock 4aexam2proofreading again for the rest of the test
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/game-setting`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ game: "4aexam2proofreading", locked: false })
+      })
+    );
 
     // Class 3A can open 3A games, but is blocked from 4A English & 人文科學
     const ok3A = await exports.default.fetch(

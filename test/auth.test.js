@@ -68,14 +68,25 @@ describe("worker auth and route protection", () => {
     const rootRes = await exports.default.fetch(new Request(`${ORIGIN}/`));
     expect(rootRes.status).toBe(200);
     const html = await rootRes.text();
-    expect(html).toContain("Shek Lei St. John's English Arcade");
+    expect(html).toContain("Shek Lei St. John's Catholic Primary School");
     expect(html).toContain('/hub/neon.css');
     expect(html).toContain('/hub/app.js');
     expect(html).not.toContain('sessionStorage.getItem("currentUser")');
     expect(html).not.toContain('g.tag.startsWith("4A")');
     expect(html).not.toContain("funeng-hub-bar");
 
-    for (const hubAsset of ["/hub/neon.css", "/hub/app.js", "/hub/bg-canvas.js", "/hub/audio-fx.js"]) {
+    for (const hubAsset of [
+      "/hub/neon.css",
+      "/hub/showroom.css",
+      "/hub/app.js",
+      "/hub/bg-canvas.js",
+      "/hub/audio-fx.js",
+      "/hub/sprites.js",
+      "/hub/sprites-student.js",
+      "/hub/sprites-vehicles.js",
+      "/hub/sprites-pets.js",
+      "/hub/sprites-gadgets.js"
+    ]) {
       const hubRes = await exports.default.fetch(new Request(`${ORIGIN}${hubAsset}`));
       expect(hubRes.status).toBe(200);
       expect(hubRes.headers.get("Cache-Control")).toBe("no-cache");

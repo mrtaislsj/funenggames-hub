@@ -1,16 +1,23 @@
 import { initNeonBackground } from "./bg-canvas.js";
 import { createArcadeAudio } from "./audio-fx.js";
+import { renderItemSprite, renderMiniAvatar, renderStudentModel } from "./sprites.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
 const SCIHUM_CATEGORIES = ["全部", "人文", "科學"];
-const SHOP_FILTERS = [
-  { id: "all", label: "All Gear" },
-  { id: "avatar", label: "Avatars" },
-  { id: "frame", label: "Neon Frames" },
-  { id: "title", label: "Titles" },
-  { id: "badge", label: "Dex Badges" }
+
+const SHOP_SLOT_FILTERS = [
+  { id: "all", label: "All Slots" },
+  { id: "vehicle", label: "🚗 Garage & Rides" },
+  { id: "pet", label: "🐾 Pets & Pokémon" },
+  { id: "gadget", label: "🏆 Display Case & Gear" }
 ];
+
+const SLOT_LABELS = {
+  vehicle: "🚗 GARAGE / BASE",
+  pet: "🐾 COMPANION",
+  gadget: "🏆 DISPLAY CASE"
+};
 
 const TRACK_NEON_CLASSES = {
   "Exam Revision": "neon-exam",
@@ -21,6 +28,8 @@ const TRACK_NEON_CLASSES = {
   Tools: "neon-tools"
 };
 
+const SILLY_SOUND_ITEMS = new Set(["rubber_chicken", "whoopee_cushion", "mountain_goat"]);
+
 const bg = initNeonBackground("neonBgCanvas");
 const audio = createArcadeAudio();
 
@@ -29,6 +38,7 @@ const state = {
   games: [],
   comingSoon: [],
   shopItems: [],
+  shopTiers: [],
   ownedIds: [],
   dailyQuestFolder: null,
   activeSubject: null,
@@ -36,7 +46,11 @@ const state = {
   activeTrack: "All Tracks",
   activeSciHumFilter: "全部",
   activeView: "home",
-  activeShopFilter: "all",
+  activeShopTier: "all",
+  activeShopSlot: "all",
+  classmatesFilter: "All",
+  classmates: null,
+  viewingProfile: null,
   adminClassFilter: "All",
   leaderboard: null,
   adminOverview: null
@@ -46,15 +60,11 @@ let bannerTimer = null;
 
 function syncControlButtons() {
   const sfxBtn = document.getElementById("soundToggleBtn");
-  if (sfxBtn) {
-    sfxBtn.textContent = audio.isMuted() ? "🔇 Muted" : "🔊 SFX";
-  }
+  if (sfxBtn) sfxBtn.textContent = audio.isMuted() ? "🔇 Muted" : "🔊 SFX";
   const fxOn = bg.isEnabled();
   document.body.classList.toggle("fx-off", !fxOn);
   const fxBtn = document.getElementById("fxToggleBtn");
-  if (fxBtn) {
-    fxBtn.textContent = fxOn ? "✨ FX On" : "✨ FX Off";
-  }
+  if (fxBtn) fxBtn.textContent = fxOn ? "✨ FX On" : "✨ FX Off";
 }
 
 function showBanner(msg, autoHide = true) {
@@ -85,7 +95,7 @@ function getSafeNextPath() {
 }
 
 function findShopItem(id) {
-  return state.shopItems.find((item) => item.id === id);
+  return state.shopItems.find((item) => item.id === id) || null;
 }
 
 function isAdminUser() {
@@ -102,6 +112,8 @@ function renderWelcomeHud() {
   if (!u) return;
   document.getElementById("userName").textContent = u.display_name || u.login_id || "Player";
   document.getElementById("userClass").textContent = u.class || "Staff";
+  document.getElementById("userClassNum").textContent =
+    u.class_number != null && String(u.class_number).trim() !== "" ? ` #${u.class_number}` : "";
   document.getElementById("userPoints").textContent = (u.points ?? 0).toLocaleString();
   document.getElementById("userStreak").textContent = u.streak_days ?? 0;
 
@@ -109,13 +121,14 @@ function renderWelcomeHud() {
   document.getElementById("adminBadge").classList.toggle("hidden", !isAdmin);
   document.getElementById("teacherNavBtn").classList.toggle("hidden", !isAdmin);
 
-  const avatarItem = findShopItem(u.equipped_avatar);
-  const frameItem = findShopItem(u.equipped_frame);
-  const titleItem = findShopItem(u.equipped_title);
   const avatarBox = document.getElementById("avatarBox");
-  avatarBox.textContent = avatarItem?.icon || "🕹️";
-  avatarBox.className = `avatar-box ${frameItem?.cssClass || "frame-none"}`;
-  document.getElementById("userTitlePill").textContent = `⚡ ${titleItem?.badgeText || "Arcade Explorer"}`;
+  avatarBox.innerHTML = renderMiniAvatar(u.gender || "girl", Boolean(u.hasEmperorCrown));
+  avatarBox.className = `avatar-box ${u.hasEmperorCrown ? "frame-gold" : "frame-neon"}`;
+
+  const equippedCount = [u.equipped_vehicle, u.equipped_pet, u.equipped_gadget].filter(Boolean).length;
+  document.getElementById("userTitlePill").textContent = u.hasEmperorCrown
+    ? "👑 Fun Eng Games Emperor"
+    : `✨ ${state.ownedIds.length} Collected · ${equippedCount}/3 On Display`;
 }
 
 function renderSubjectChooser() {
@@ -161,9 +174,7 @@ function renderSubjectChooser() {
 function selectSubject(subject) {
   state.activeSubject = subject;
   if (subject === "English") {
-    if (isClass3Student()) {
-      state.activeClass = "3A";
-    }
+    if (isClass3Student()) state.activeClass = "3A";
     state.activeTrack = "All Tracks";
   } else if (subject === "人文科學") {
     state.activeSciHumFilter = "全部";
@@ -233,7 +244,7 @@ function renderSpotlights() {
     sub.style.fontSize = "13px";
     sub.style.color = "#fef08a";
     sub.style.marginTop = "3px";
-    sub.textContent = `${dailyGame.desc} — First clear today awards double points!`;
+    sub.textContent = `${dailyGame.desc} — First clear today awards double coins!`;
     info.append(kicker, title, sub);
 
     const btn = document.createElement("button");
@@ -331,7 +342,6 @@ function renderGames() {
   const q = document.getElementById("searchBox").value.trim().toLowerCase();
   const isAdmin = isAdminUser();
 
-  // Preserve exact curriculum catalog ordering — filter only, never re-sort
   const filtered = state.games.filter((g) => {
     if (g.subject !== state.activeSubject) return false;
     if (state.activeSubject === "English") {
@@ -405,7 +415,6 @@ function renderGames() {
     }
 
     const top = document.createElement("div");
-
     const stageRow = document.createElement("div");
     stageRow.className = "card-stage-row display-font";
     const stageNum = document.createElement("span");
@@ -425,7 +434,6 @@ function renderGames() {
 
     const badges = document.createElement("div");
     badges.className = "card-badges";
-
     const clsTag = document.createElement("span");
     clsTag.className = "tag";
     clsTag.textContent = g.tag;
@@ -475,7 +483,6 @@ function renderGames() {
     } else {
       status.textContent = g.plays > 0 ? `Played ${g.plays}×` : "Insert Coin";
     }
-
     const rightWrap = document.createElement("span");
     if (g.bestScore > 0) {
       rightWrap.className = "best-badge";
@@ -491,77 +498,131 @@ function renderGames() {
   });
 }
 
+/* =========================================================
+   MEGA SHOP (104 ITEMS ACROSS 6 TIERS & 3 SHOWROOM SLOTS)
+   ========================================================= */
 function renderShop() {
-  const filterBar = document.getElementById("shopFilterBar");
-  filterBar.innerHTML = "";
-  SHOP_FILTERS.forEach((f) => {
+  const tierBar = document.getElementById("shopTierBar");
+  tierBar.innerHTML = "";
+  const tierOpts = [
+    { id: "all", label: `All (${state.shopItems.length})` },
+    ...state.shopTiers.map((t) => ({ id: String(t.tier), label: `Tier ${t.tier} (${t.range})` }))
+  ];
+  tierOpts.forEach((opt) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `tab${f.id === state.activeShopFilter ? " active" : ""}`;
+    btn.className = `tab${String(state.activeShopTier) === opt.id ? " active" : ""}`;
+    btn.textContent = opt.label;
+    btn.addEventListener("click", () => {
+      audio.play("click");
+      state.activeShopTier = opt.id;
+      renderShop();
+    });
+    tierBar.appendChild(btn);
+  });
+
+  const slotBar = document.getElementById("shopSlotBar");
+  slotBar.innerHTML = "";
+  SHOP_SLOT_FILTERS.forEach((f) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `tab track-tab${state.activeShopSlot === f.id ? " active" : ""}`;
     btn.textContent = f.label;
     btn.addEventListener("click", () => {
       audio.play("click");
-      state.activeShopFilter = f.id;
+      state.activeShopSlot = f.id;
       renderShop();
     });
-    filterBar.appendChild(btn);
+    slotBar.appendChild(btn);
+  });
+
+  const q = document.getElementById("shopSearchBox").value.trim().toLowerCase();
+  const items = state.shopItems.filter((item) => {
+    if (state.activeShopTier !== "all" && String(item.tier) !== String(state.activeShopTier)) return false;
+    if (state.activeShopSlot !== "all" && item.slot !== state.activeShopSlot) return false;
+    if (q && !item.name.toLowerCase().includes(q) && !item.desc.toLowerCase().includes(q) && !String(item.num).includes(q)) {
+      return false;
+    }
+    return true;
   });
 
   const grid = document.getElementById("shopGrid");
   grid.innerHTML = "";
-  const items = state.shopItems.filter(
-    (item) => state.activeShopFilter === "all" || item.type === state.activeShopFilter
-  );
   const userPts = state.user?.points ?? 0;
+
+  if (items.length === 0) {
+    const empty = document.createElement("div");
+    empty.style.color = "var(--text-muted)";
+    empty.textContent = "No shop items match that search.";
+    grid.appendChild(empty);
+    return;
+  }
+
+  const tierColors = Object.fromEntries(state.shopTiers.map((t) => [t.tier, t.color]));
 
   items.forEach((item) => {
     const owned = state.ownedIds.includes(item.id);
     const equipped =
-      (item.type === "avatar" && state.user?.equipped_avatar === item.id) ||
-      (item.type === "frame" && state.user?.equipped_frame === item.id) ||
-      (item.type === "title" && state.user?.equipped_title === item.id);
+      (item.slot === "vehicle" && state.user?.equipped_vehicle === item.id) ||
+      (item.slot === "pet" && state.user?.equipped_pet === item.id) ||
+      (item.slot === "gadget" && state.user?.equipped_gadget === item.id);
 
     const card = document.createElement("div");
-    card.className = `shop-card${owned ? " owned" : ""}`;
-    card.addEventListener("pointerenter", () => audio.play("hover"));
+    card.className = `shop-card tier-${item.tier}${owned ? " owned" : ""}`;
 
     const top = document.createElement("div");
-    const icon = document.createElement("div");
-    icon.className = "shop-icon";
-    icon.textContent = item.icon;
-    const typeTag = document.createElement("span");
-    typeTag.className = "tag";
-    typeTag.style.marginTop = "10px";
-    typeTag.textContent = item.type.toUpperCase();
+
+    const preview = document.createElement("div");
+    preview.className = "sprite-preview-box";
+    preview.innerHTML = renderItemSprite(item.id);
+    preview.addEventListener("click", () => {
+      audio.play(SILLY_SOUND_ITEMS.has(item.id) ? "squawk" : "hover");
+    });
+
+    const badgeRow = document.createElement("div");
+    badgeRow.className = "card-badges";
+    badgeRow.style.marginTop = "10px";
+
+    const tierTag = document.createElement("span");
+    tierTag.className = "tier-pill";
+    tierTag.style.color = tierColors[item.tier] || "#38bdf8";
+    tierTag.textContent = `#${item.num} · TIER ${item.tier}`;
+
+    const slotTag = document.createElement("span");
+    slotTag.className = "tag track";
+    slotTag.textContent = SLOT_LABELS[item.slot] || item.slot.toUpperCase();
+
+    badgeRow.append(tierTag, slotTag);
+
     const name = document.createElement("h3");
-    name.style.margin = "9px 0 5px";
+    name.style.margin = "8px 0 5px";
+    name.style.fontSize = "15.5px";
     name.textContent = item.name;
+
     const desc = document.createElement("p");
     desc.style.margin = "0";
     desc.style.color = "var(--text-soft)";
-    desc.style.fontSize = "13px";
+    desc.style.fontSize = "12.5px";
+    desc.style.lineHeight = "1.4";
     desc.textContent = item.desc;
-    top.append(icon, typeTag, name, desc);
+
+    top.append(preview, badgeRow, name, desc);
 
     const actionBtn = document.createElement("button");
     actionBtn.type = "button";
     if (!owned) {
       actionBtn.className = "btn-gold";
-      actionBtn.textContent = `Unlock · 🪙 ${item.price}`;
+      actionBtn.textContent = `Buy · 🪙 ${item.price.toLocaleString()}`;
       actionBtn.disabled = userPts < item.price;
       actionBtn.addEventListener("click", () => buyItem(item.id));
-    } else if (item.type === "badge") {
-      actionBtn.className = "btn-ghost";
-      actionBtn.disabled = true;
-      actionBtn.textContent = "✓ On Trophy Shelf";
     } else if (equipped) {
       actionBtn.className = "btn-green";
-      actionBtn.disabled = true;
-      actionBtn.textContent = "✓ Equipped";
+      actionBtn.textContent = "✓ On Profile (Remove)";
+      actionBtn.addEventListener("click", () => equipItem({ slot: item.slot, itemId: null }));
     } else {
       actionBtn.className = "btn-ghost";
-      actionBtn.textContent = "Equip Gear";
-      actionBtn.addEventListener("click", () => equipItem(item.id));
+      actionBtn.textContent = "Display on Profile";
+      actionBtn.addEventListener("click", () => equipItem({ itemId: item.id }));
     }
 
     card.append(top, actionBtn);
@@ -589,87 +650,453 @@ async function buyItem(itemId) {
   Object.assign(state.user, data.equipped);
   renderWelcomeHud();
   renderShop();
-  showBanner(`🎉 Unlocked "${data.purchased.name}"!`);
+  showBanner(`🎉 Purchased & displayed "${data.purchased.name}" on your Profile Showroom!`);
 }
 
-async function equipItem(itemId) {
+async function equipItem({ itemId = null, slot = null }) {
   audio.play("click");
   const res = await fetch("/api/shop/equip", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ itemId })
+    body: JSON.stringify({ itemId, slot })
   });
   const data = await res.json();
   if (!res.ok || !data.ok) {
     audio.play("error");
-    showBanner(data.error || "Could not equip item.");
+    showBanner(data.error || "Could not update profile display.");
     return;
   }
   Object.assign(state.user, data.equipped);
   renderWelcomeHud();
-  renderShop();
+  if (state.activeView === "shop") renderShop();
+  if (state.activeView === "profile") {
+    state.viewingProfile = buildOwnProfileView();
+    renderProfileShowroom();
+  }
 }
 
-function renderProfileShelf() {
-  const box = document.getElementById("profileSummaryBox");
-  const accessibleGames = isClass3Student()
-    ? state.games.filter((g) => g.classLevel === "3A")
-    : state.games;
-  const clearedCount = accessibleGames.filter((g) => g.completed).length;
-  const badges = state.shopItems.filter((item) => item.type === "badge");
-  const unlockedBadgesCount = badges.filter((b) => state.ownedIds.includes(b.id)).length;
-  box.innerHTML = "";
-
-  const h3 = document.createElement("h3");
-  h3.className = "display-font";
-  h3.textContent = "PLAYER CAREER STATS";
-  const stats = document.createElement("div");
-  stats.style.display = "flex";
-  stats.style.gap = "20px";
-  stats.style.flexWrap = "wrap";
-  stats.style.fontWeight = "800";
-
-  const makeStat = (label, valText, color) => {
-    const span = document.createElement("span");
-    span.textContent = `${label}: `;
-    const strong = document.createElement("strong");
-    strong.style.color = color;
-    strong.textContent = valText;
-    span.appendChild(strong);
-    return span;
+/* =========================================================
+   STUDENT PROFILE SHOWROOM & GARAGE (OWN & READ-ONLY VISITS)
+   ========================================================= */
+function buildOwnProfileView() {
+  const u = state.user;
+  return {
+    display_name: u.display_name || u.login_id || "Player",
+    class: u.class || "Staff",
+    class_number: u.class_number,
+    gender: u.gender || "girl",
+    equipped_vehicle: u.equipped_vehicle || null,
+    equipped_pet: u.equipped_pet || null,
+    equipped_gadget: u.equipped_gadget || null,
+    ownedIds: state.ownedIds || [],
+    hasEmperorCrown: Boolean(u.hasEmperorCrown),
+    isSelf: true,
+    readOnly: false
   };
+}
 
-  stats.append(
-    makeStat("🎮 Stages Cleared", `${clearedCount} / ${accessibleGames.length}`, "var(--neon-green)"),
-    makeStat("🏅 Dex Badges", `${unlockedBadgesCount} / ${badges.length}`, "var(--neon-gold)"),
-    makeStat("🔥 Login Streak", `${state.user?.streak_days ?? 0} days`, "#fdba74")
-  );
-  box.append(h3, stats);
+async function openStudentProfile(targetClass, targetNumber) {
+  audio.play("portal");
+  const params = new URLSearchParams({ class: String(targetClass || ""), num: String(targetNumber ?? "") });
+  const res = await fetch(`/api/profile?${params.toString()}`, { credentials: "same-origin", cache: "no-store" });
+  const data = await res.json();
+  if (!res.ok || !data.ok || !data.profile) {
+    audio.play("error");
+    showBanner(data?.error || "Could not load student profile.");
+    return;
+  }
+  state.viewingProfile = data.profile;
+  switchView("profile", { keepViewingProfile: true });
+}
 
-  const grid = document.getElementById("trophyShelfGrid");
-  grid.innerHTML = "";
-  badges.forEach((b) => {
-    const unlocked = state.ownedIds.includes(b.id);
+function renderProfileShowroom() {
+  const root = document.getElementById("profileShowroomRoot");
+  root.innerHTML = "";
+  const p = state.viewingProfile || buildOwnProfileView();
+
+  const vehicleItem = findShopItem(p.equipped_vehicle);
+  const petItem = findShopItem(p.equipped_pet);
+  const gadgetItem = findShopItem(p.equipped_gadget);
+
+  // Privacy-safe header: strictly display_name, class, class_number only!
+  const topBar = document.createElement("div");
+  topBar.className = "profile-top-bar";
+
+  const idCard = document.createElement("div");
+  idCard.className = "profile-identity-card";
+
+  const idPill = document.createElement("div");
+  idPill.className = "profile-id-pill";
+  const numText = p.class_number != null && String(p.class_number).trim() !== "" ? ` · No. ${p.class_number}` : "";
+  idPill.textContent = `${p.hasEmperorCrown ? "👑 " : ""}${p.display_name} — ${p.class || "Staff"}${numText}`;
+  idCard.appendChild(idPill);
+
+  if (p.readOnly) {
+    const roBadge = document.createElement("span");
+    roBadge.className = "readonly-pill display-font";
+    roBadge.textContent = "👁️ READ-ONLY VISIT";
+    idCard.appendChild(roBadge);
+  }
+
+  const actions = document.createElement("div");
+  actions.style.display = "flex";
+  actions.style.gap = "8px";
+  actions.style.flexWrap = "wrap";
+
+  if (p.readOnly) {
+    const backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.className = "btn-ghost";
+    backBtn.textContent = "← Back to My Profile";
+    backBtn.addEventListener("click", () => {
+      audio.play("click");
+      state.viewingProfile = buildOwnProfileView();
+      renderProfileShowroom();
+    });
+    actions.appendChild(backBtn);
+  } else {
+    const shopBtn = document.createElement("button");
+    shopBtn.type = "button";
+    shopBtn.className = "btn-gold";
+    shopBtn.textContent = "🛒 Visit Mega Shop";
+    shopBtn.addEventListener("click", () => {
+      audio.play("click");
+      switchView("shop");
+    });
+    actions.appendChild(shopBtn);
+  }
+
+  const browseBtn = document.createElement("button");
+  browseBtn.type = "button";
+  browseBtn.className = "btn-ghost";
+  browseBtn.textContent = "👥 Visit Classmates";
+  browseBtn.addEventListener("click", () => {
+    audio.play("click");
+    switchView("classmates");
+  });
+  actions.appendChild(browseBtn);
+
+  topBar.append(idCard, actions);
+  root.appendChild(topBar);
+
+  // Grand Showroom & Garage Stage
+  const stage = document.createElement("div");
+  stage.className = `showroom-stage${p.hasEmperorCrown ? " emperor-mode" : ""}`;
+
+  const grid = document.createElement("div");
+  grid.className = "showroom-grid";
+
+  // Zone 1: Garage Bay (Vehicle / UFO / Base)
+  const garageZone = document.createElement("div");
+  garageZone.className = "showroom-zone garage-bay";
+  const gLabel = document.createElement("span");
+  gLabel.className = "zone-label display-font";
+  gLabel.textContent = "🚗 NEON GARAGE BAY";
+  garageZone.appendChild(gLabel);
+
+  if (vehicleItem) {
+    const spr = document.createElement("div");
+    spr.className = "zone-sprite-box";
+    spr.innerHTML = renderItemSprite(vehicleItem.id);
+    spr.addEventListener("click", () => audio.play("portal"));
+    const nm = document.createElement("div");
+    nm.className = "zone-item-name";
+    nm.textContent = vehicleItem.name;
+    const ds = document.createElement("div");
+    ds.className = "zone-item-desc";
+    ds.textContent = vehicleItem.desc;
+    garageZone.append(spr, nm, ds);
+  } else {
+    const empty = document.createElement("div");
+    empty.className = "zone-empty";
+    empty.textContent = "Garage Bay Empty — Buy a Car, Minibus, UFO or Base in the Shop!";
+    garageZone.appendChild(empty);
+  }
+
+  // Zone 2: Center Student Character Model
+  const modelZone = document.createElement("div");
+  modelZone.className = "showroom-zone model-stage";
+  const mLabel = document.createElement("span");
+  mLabel.className = "zone-label display-font";
+  mLabel.style.borderColor = "var(--neon-pink)";
+  mLabel.style.color = "#fbcfe8";
+  mLabel.textContent = `${p.class || "Staff"}${p.class_number != null && String(p.class_number).trim() !== "" ? ` · #${p.class_number}` : ""}`;
+
+  const modelWrap = document.createElement("div");
+  modelWrap.style.width = "100%";
+  modelWrap.innerHTML = renderStudentModel(p.gender, p.hasEmperorCrown);
+
+  const mName = document.createElement("div");
+  mName.className = "zone-item-name display-font";
+  mName.style.fontSize = "18px";
+  mName.textContent = p.display_name;
+
+  modelZone.append(mLabel, modelWrap, mName);
+
+  // Zone 3: Holographic Glass Display Case (Gadget / Plushie / Trophy)
+  const caseZone = document.createElement("div");
+  caseZone.className = "showroom-zone display-case";
+  const cLabel = document.createElement("span");
+  cLabel.className = "zone-label display-font";
+  cLabel.style.borderColor = "var(--neon-purple)";
+  cLabel.style.color = "#e9d5ff";
+  cLabel.textContent = "🏆 HOLOGRAPHIC DISPLAY CASE";
+  caseZone.appendChild(cLabel);
+
+  if (gadgetItem) {
+    const glass = document.createElement("div");
+    glass.className = "glass-case-frame";
+    glass.innerHTML = renderItemSprite(gadgetItem.id);
+    glass.addEventListener("click", () => {
+      audio.play(SILLY_SOUND_ITEMS.has(gadgetItem.id) ? "squawk" : "coin");
+    });
+    const nm = document.createElement("div");
+    nm.className = "zone-item-name";
+    nm.textContent = gadgetItem.name;
+    const ds = document.createElement("div");
+    ds.className = "zone-item-desc";
+    ds.textContent = gadgetItem.desc;
+    caseZone.append(glass, nm, ds);
+  } else {
+    const empty = document.createElement("div");
+    empty.className = "zone-empty";
+    empty.textContent = "Display Case Empty — Buy a Plushie, Apple Device, or Trophy!";
+    caseZone.appendChild(empty);
+  }
+
+  grid.append(garageZone, modelZone, caseZone);
+  stage.appendChild(grid);
+
+  // Companion Pet Dock Strip inside the Showroom
+  const petDock = document.createElement("div");
+  petDock.className = "pet-dock-strip";
+  const petLeft = document.createElement("div");
+  petLeft.className = "pet-dock-left";
+
+  if (petItem) {
+    const pSpr = document.createElement("div");
+    pSpr.className = "pet-dock-sprite";
+    pSpr.innerHTML = renderItemSprite(petItem.id);
+    pSpr.addEventListener("click", () => {
+      audio.play(SILLY_SOUND_ITEMS.has(petItem.id) ? "squawk" : "coin");
+    });
+    const pInfo = document.createElement("div");
+    const pKicker = document.createElement("div");
+    pKicker.className = "zone-label display-font";
+    pKicker.style.display = "inline-block";
+    pKicker.style.borderColor = "var(--neon-emerald)";
+    pKicker.style.color = "#a7f3d0";
+    pKicker.textContent = "🐾 ACTIVE COMPANION / PET";
+    const pTitle = document.createElement("div");
+    pTitle.className = "zone-item-name";
+    pTitle.textContent = petItem.name;
+    const pDesc = document.createElement("div");
+    pDesc.className = "zone-item-desc";
+    pDesc.textContent = petItem.desc;
+    pInfo.append(pKicker, pTitle, pDesc);
+    petLeft.append(pSpr, pInfo);
+  } else {
+    const pEmpty = document.createElement("div");
+    pEmpty.className = "zone-item-desc";
+    pEmpty.style.fontSize = "13.5px";
+    pEmpty.textContent = "🐾 Companion Pad Empty — Adopt a Fish, Pokémon, Shark, or Alien in the Shop!";
+    petLeft.appendChild(pEmpty);
+  }
+  petDock.appendChild(petLeft);
+
+  if (!p.readOnly && petItem) {
+    const unequipPetBtn = document.createElement("button");
+    unequipPetBtn.type = "button";
+    unequipPetBtn.className = "btn-ghost mini-btn";
+    unequipPetBtn.textContent = "Store Pet";
+    unequipPetBtn.addEventListener("click", () => equipItem({ slot: "pet", itemId: null }));
+    petDock.appendChild(unequipPetBtn);
+  }
+  stage.appendChild(petDock);
+  root.appendChild(stage);
+
+  // Owned Collection Shelf (interactive selector for own profile, read-only showcase for classmates)
+  const ownedItems = (p.ownedIds || []).map((id) => findShopItem(id)).filter(Boolean);
+  const shelfHeading = document.createElement("h2");
+  shelfHeading.className = "section-title pixel-font";
+  shelfHeading.textContent = p.readOnly
+    ? `📦 ${p.display_name.toUpperCase()}'S COLLECTION (${ownedItems.length} / ${state.shopItems.length})`
+    : `📦 MY SHOWROOM STORAGE — PICK ITEMS TO DISPLAY (${ownedItems.length} / ${state.shopItems.length})`;
+  root.appendChild(shelfHeading);
+
+  if (ownedItems.length === 0) {
+    const emptyBox = document.createElement("div");
+    emptyBox.className = "panel-box";
+    emptyBox.style.color = "var(--text-soft)";
+    emptyBox.textContent = p.readOnly
+      ? "This classmate hasn't bought any collectibles yet."
+      : "Finish a game to earn 15–30 coins, then visit the Mega Shop to buy your first item!";
+    root.appendChild(emptyBox);
+    return;
+  }
+
+  const ownedGrid = document.createElement("div");
+  ownedGrid.className = "owned-grid";
+
+  ownedItems.forEach((item) => {
+    const isEquipped =
+      (item.slot === "vehicle" && p.equipped_vehicle === item.id) ||
+      (item.slot === "pet" && p.equipped_pet === item.id) ||
+      (item.slot === "gadget" && p.equipped_gadget === item.id);
+
     const card = document.createElement("div");
-    card.className = `shelf-item${unlocked ? " unlocked" : " locked-badge"}`;
-    const icon = document.createElement("div");
-    icon.style.fontSize = "42px";
-    icon.textContent = unlocked ? b.icon : "❔";
-    const name = document.createElement("div");
-    name.style.fontWeight = "900";
-    name.style.marginTop = "10px";
-    name.textContent = unlocked ? b.name : "Locked Dex Card";
-    const desc = document.createElement("div");
-    desc.style.fontSize = "12.5px";
-    desc.style.color = "var(--text-muted)";
-    desc.style.marginTop = "4px";
-    desc.textContent = unlocked ? b.desc : `Unlock in Shop (🪙 ${b.price} pts)`;
-    card.append(icon, name, desc);
+    card.className = `owned-item-card${isEquipped ? " equipped" : ""}`;
+
+    const preview = document.createElement("div");
+    preview.className = "sprite-preview-box";
+    preview.innerHTML = renderItemSprite(item.id);
+    preview.addEventListener("click", () => audio.play(SILLY_SOUND_ITEMS.has(item.id) ? "squawk" : "hover"));
+
+    const tag = document.createElement("span");
+    tag.className = "tag track";
+    tag.textContent = SLOT_LABELS[item.slot] || item.slot;
+
+    const nm = document.createElement("div");
+    nm.style.fontWeight = "900";
+    nm.style.fontSize = "14px";
+    nm.textContent = item.name;
+
+    card.append(preview, tag, nm);
+
+    if (!p.readOnly) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = isEquipped ? "btn-green mini-btn" : "btn-ghost mini-btn";
+      btn.textContent = isEquipped ? "✓ On Display (Remove)" : "Put on Display";
+      btn.addEventListener("click", () => {
+        if (isEquipped) {
+          equipItem({ slot: item.slot, itemId: null });
+        } else {
+          equipItem({ itemId: item.id });
+        }
+      });
+      card.appendChild(btn);
+    } else if (isEquipped) {
+      const shown = document.createElement("span");
+      shown.className = "cleared-badge";
+      shown.style.fontSize = "12px";
+      shown.style.fontWeight = "900";
+      shown.textContent = "✓ Currently On Display";
+      card.appendChild(shown);
+    }
+
+    ownedGrid.appendChild(card);
+  });
+
+  root.appendChild(ownedGrid);
+}
+
+/* =========================================================
+   CLASSMATES DIRECTORY (CLICK TO VISIT READ-ONLY PROFILES)
+   ========================================================= */
+async function loadClassmates() {
+  const res = await fetch("/api/profiles", { credentials: "same-origin", cache: "no-store" });
+  const data = await res.json();
+  if (!res.ok || !data.ok) return;
+  state.classmates = data.students || [];
+  renderClassmates();
+}
+
+function renderClassmates() {
+  const grid = document.getElementById("classmatesGrid");
+  grid.innerHTML = "";
+  const list = state.classmates || [];
+  const q = document.getElementById("classmatesSearchBox").value.trim().toLowerCase();
+
+  const filtered = list.filter((s) => {
+    if (state.classmatesFilter !== "All" && (s.class || "").toUpperCase() !== state.classmatesFilter) {
+      return false;
+    }
+    if (q) {
+      const hay = `${s.display_name || ""} ${s.class || ""} ${s.class_number ?? ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    const empty = document.createElement("div");
+    empty.style.color = "var(--text-muted)";
+    empty.textContent = "No classmates found.";
+    grid.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach((s) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `classmate-card${s.hasEmperorCrown ? " emperor" : ""}`;
+    card.addEventListener("pointerenter", () => audio.play("hover"));
+    card.addEventListener("click", () => openStudentProfile(s.class, s.class_number));
+
+    const head = document.createElement("div");
+    head.className = "classmate-head";
+
+    const av = document.createElement("div");
+    av.className = "classmate-mini-avatar";
+    av.innerHTML = renderMiniAvatar(s.gender, s.hasEmperorCrown);
+
+    const meta = document.createElement("div");
+    const nameEl = document.createElement("div");
+    nameEl.style.fontWeight = "900";
+    nameEl.style.fontSize = "16px";
+    nameEl.textContent = `${s.hasEmperorCrown ? "👑 " : ""}${s.display_name}${s.isSelf ? " (You)" : ""}`;
+
+    const clsEl = document.createElement("div");
+    clsEl.style.fontSize = "13px";
+    clsEl.style.color = "var(--neon-cyan)";
+    clsEl.style.fontWeight = "800";
+    clsEl.textContent = `${s.class || "—"} · No. ${s.class_number ?? "—"}`;
+
+    meta.append(nameEl, clsEl);
+    head.append(av, meta);
+
+    const equipTags = document.createElement("div");
+    equipTags.className = "classmate-equip-tags";
+    const v = findShopItem(s.equipped_vehicle);
+    const pt = findShopItem(s.equipped_pet);
+    const g = findShopItem(s.equipped_gadget);
+
+    if (v) {
+      const t = document.createElement("span");
+      t.className = "tag";
+      t.textContent = `🚗 ${v.name}`;
+      equipTags.appendChild(t);
+    }
+    if (pt) {
+      const t = document.createElement("span");
+      t.className = "tag track";
+      t.textContent = `🐾 ${pt.name}`;
+      equipTags.appendChild(t);
+    }
+    if (g) {
+      const t = document.createElement("span");
+      t.className = "tag pinned";
+      t.textContent = `🏆 ${g.name}`;
+      equipTags.appendChild(t);
+    }
+    if (!v && !pt && !g) {
+      const t = document.createElement("span");
+      t.style.fontSize = "12px";
+      t.style.color = "var(--text-muted)";
+      t.textContent = `${s.ownedCount || 0} items collected · Visit Showroom ▸`;
+      equipTags.appendChild(t);
+    }
+
+    card.append(head, equipTags);
     grid.appendChild(card);
   });
 }
 
+/* =========================================================
+   LEADERBOARD (WITH EMPEROR CROWN FIREWORKS & PROFILE CLICKS)
+   ========================================================= */
 async function loadLeaderboard() {
   const res = await fetch("/api/leaderboard", { credentials: "same-origin", cache: "no-store" });
   const data = await res.json();
@@ -707,10 +1134,10 @@ function renderLeaderboard() {
   labels.className = "battle-labels";
   const l3 = document.createElement("span");
   l3.style.color = "var(--neon-cyan)";
-  l3.textContent = `${total3A > total4A ? "👑 " : ""}Class 3A (${count3A} players): ${total3A.toLocaleString()} pts (${pct3}%)`;
+  l3.textContent = `${total3A > total4A ? "👑 " : ""}Class 3A (${count3A} players): ${total3A.toLocaleString()} coins (${pct3}%)`;
   const l4 = document.createElement("span");
   l4.style.color = "var(--neon-pink)";
-  l4.textContent = `${total4A > total3A ? "👑 " : ""}Class 4A (${count4A} players): ${total4A.toLocaleString()} pts (${pct4}%)`;
+  l4.textContent = `${total4A > total3A ? "👑 " : ""}Class 4A (${count4A} players): ${total4A.toLocaleString()} coins (${pct4}%)`;
   labels.append(l3, l4);
 
   const track = document.createElement("div");
@@ -744,14 +1171,17 @@ function renderLeaderboard() {
     } else {
       rows.forEach((entry, idx) => {
         const row = document.createElement("div");
-        row.className = `rank-row${entry.isSelf ? " self" : ""}`;
+        row.className = `rank-row clickable${entry.isSelf ? " self" : ""}${entry.hasEmperorCrown ? " emperor-row" : ""}`;
+        row.title = "Click to visit student showroom";
+        row.addEventListener("click", () => openStudentProfile(entry.class, entry.class_number));
+
         const left = document.createElement("span");
-        const av = findShopItem(entry.equipped_avatar)?.icon || "🕹️";
         const rankBadge = PODIUM[idx] || `#${idx + 1}`;
-        left.textContent = `${rankBadge} ${av} ${entry.display_name} (${entry.class})`;
+        const crownFx = entry.hasEmperorCrown ? " 👑🎆" : "";
+        left.textContent = `${rankBadge} ${entry.display_name} (${entry.class} #${entry.class_number ?? "—"})${crownFx}`;
         const right = document.createElement("strong");
         right.style.color = "var(--neon-gold)";
-        right.textContent = `${(entry.points ?? 0).toLocaleString()} pts`;
+        right.textContent = `🪙 ${(entry.points ?? 0).toLocaleString()}`;
         row.append(left, right);
         list.appendChild(row);
       });
@@ -766,7 +1196,7 @@ function renderLeaderboard() {
   if (!data.recentScores || data.recentScores.length === 0) {
     const empty = document.createElement("div");
     empty.style.color = "var(--text-muted)";
-    empty.textContent = "Play any game stage to start earning neon coins!";
+    empty.textContent = "Play any game stage to start earning coins!";
     recent.appendChild(empty);
   } else {
     const gameMap = Object.fromEntries(state.games.map((g) => [g.folder, g.title]));
@@ -777,13 +1207,16 @@ function renderLeaderboard() {
       left.textContent = `${gameMap[entry.game] || entry.game}${entry.score > 0 ? ` (Score: ${entry.score.toLocaleString()})` : ""}`;
       const right = document.createElement("strong");
       right.style.color = entry.points_awarded >= 0 ? "var(--neon-green)" : "var(--neon-red)";
-      right.textContent = `${entry.points_awarded >= 0 ? "+" : ""}${entry.points_awarded} pts`;
+      right.textContent = `${entry.points_awarded >= 0 ? "+" : ""}${entry.points_awarded} coins`;
       row.append(left, right);
       recent.appendChild(row);
     });
   }
 }
 
+/* =========================================================
+   TEACHER ADMIN CONSOLE
+   ========================================================= */
 async function loadAdminOverview() {
   const res = await fetch("/api/admin/overview", { credentials: "same-origin", cache: "no-store" });
   const data = await res.json();
@@ -796,7 +1229,6 @@ function renderTeacherPanel() {
   const data = state.adminOverview;
   if (!data) return;
 
-  // Numeric sort by class then class_number (1, 2, 3, ..., 10, 11, 20)
   const sortedStudents = data.students.slice().sort((a, b) => {
     const clsCmp = String(a.class || "").localeCompare(String(b.class || ""));
     if (clsCmp !== 0) return clsCmp;
@@ -819,7 +1251,7 @@ function renderTeacherPanel() {
     const opt = document.createElement("option");
     opt.value = s.login_id;
     const numPart = s.class_number != null ? ` #${s.class_number}` : "";
-    opt.textContent = `${s.class || "—"}${numPart} ${s.display_name || s.login_id} (${s.points ?? 0} pts)`;
+    opt.textContent = `${s.class || "—"}${numPart} ${s.display_name || s.login_id} (${s.points ?? 0} coins)`;
     select.appendChild(opt);
   });
   if (prevVal) select.value = prevVal;
@@ -887,7 +1319,7 @@ function renderTeacherPanel() {
       s.class || "—",
       s.class_number ?? "—",
       s.display_name || s.login_id,
-      `${s.points ?? 0} pts`,
+      `${s.points ?? 0} coins`,
       `${s.streak_days ?? 0}d`,
       `${cleared} / ${data.games.length}`,
       topPlayed || "—"
@@ -936,7 +1368,7 @@ async function runAdminPoints(payload) {
   await loadAdminOverview();
 }
 
-function switchView(view) {
+function switchView(view, opts = {}) {
   if (view === "home" && state.activeView === "home" && state.activeSubject) {
     state.activeSubject = null;
     renderSubjectChooser();
@@ -945,11 +1377,17 @@ function switchView(view) {
   document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
-  ["home", "shop", "leaderboard", "profile", "teacher"].forEach((v) => {
+  ["home", "shop", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
   });
   if (view === "shop") renderShop();
-  if (view === "profile") renderProfileShelf();
+  if (view === "profile") {
+    if (!opts.keepViewingProfile) {
+      state.viewingProfile = buildOwnProfileView();
+    }
+    renderProfileShowroom();
+  }
+  if (view === "classmates") loadClassmates();
   if (view === "leaderboard") loadLeaderboard();
   if (view === "teacher") loadAdminOverview();
 }
@@ -988,6 +1426,7 @@ async function loadHubData() {
   state.games = data.games || [];
   state.comingSoon = data.comingSoon || [];
   state.shopItems = data.shopItems || [];
+  state.shopTiers = data.shopTiers || [];
   state.ownedIds = data.ownedIds || [];
   state.dailyQuestFolder = data.dailyQuestFolder;
 
@@ -1016,7 +1455,7 @@ async function loadHubData() {
 
   if (data.streakAwardedToday > 0) {
     audio.play("coin");
-    showBanner(`🔥 Daily Login Bonus! +${data.streakAwardedToday} pts added (${state.user.streak_days}-day streak)!`);
+    showBanner(`🔥 Daily Login Bonus! +${data.streakAwardedToday} coins added (${state.user.streak_days}-day streak)!`);
   }
 
   const params = new URLSearchParams(window.location.search);
@@ -1047,8 +1486,10 @@ async function restoreSession() {
   showLogin();
 }
 
-// Wire interactive controls
+// Event Wiring
 document.getElementById("searchBox").addEventListener("input", renderGames);
+document.getElementById("shopSearchBox").addEventListener("input", renderShop);
+document.getElementById("classmatesSearchBox").addEventListener("input", renderClassmates);
 
 document.getElementById("subjectChooser").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-subject]");
@@ -1077,6 +1518,17 @@ document.getElementById("mainNav").addEventListener("click", (e) => {
   if (!btn) return;
   audio.play("click");
   switchView(btn.dataset.view);
+});
+
+document.getElementById("classmatesFilterBar").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-cm-class]");
+  if (!btn) return;
+  audio.play("click");
+  state.classmatesFilter = btn.dataset.cmClass;
+  document.querySelectorAll("#classmatesFilterBar .tab").forEach((el) => {
+    el.classList.toggle("active", el.dataset.cmClass === state.classmatesFilter);
+  });
+  renderClassmates();
 });
 
 document.getElementById("adminClassFilterBar").addEventListener("click", (e) => {

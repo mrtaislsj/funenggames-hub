@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Shek Lei St. John's English Arcade</title>
+  <title>Shek Lei St. John's Catholic Primary School — English Arcade</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/hub/neon.css" />
+  <link rel="stylesheet" href="/hub/showroom.css" />
 </head>
 <body>
   <canvas id="neonBgCanvas" aria-hidden="true"></canvas>
@@ -17,14 +18,14 @@
     <div class="arcade-cabinet">
       <header class="school-marquee">
         <div class="marquee-top-row">
-          <span class="school-kicker">✦ Shek Lei St. John's Primary School ✦</span>
+          <span class="school-kicker">✦ Shek Lei St. John's Catholic Primary School ✦</span>
           <span class="arcade-live-pill"><span class="led-dot"></span> NEON ARCADE ONLINE</span>
         </div>
         <h1 class="marquee-title display-font">
           <span class="neon-word-cyan">ENGLISH</span>
           <span class="neon-word-pink">ARC<span class="flicker-letter">A</span>DE</span>
         </h1>
-        <p class="marquee-sub">Play English, 人文 &amp; 科學 stages · Earn neon coins · Unlock cyber gear</p>
+        <p class="marquee-sub">Play English, 人文 &amp; 科學 stages · Earn coins · Build your Showroom &amp; Garage</p>
       </header>
 
       <div id="loadingView" class="loading-msg pixel-font">INITIALIZING NEON ARCADE...</div>
@@ -44,18 +45,18 @@
         <!-- PLAYER COMMAND HUD -->
         <div class="welcome-hud">
           <div class="player-card">
-            <div id="avatarBox" class="avatar-box frame-none">🕹️</div>
+            <div id="avatarBox" class="avatar-box frame-none"></div>
             <div>
               <div class="player-name-row">
                 <span id="userName"></span>
-                <span class="player-class-tag">(<span id="userClass"></span>)</span>
+                <span class="player-class-tag">(<span id="userClass"></span><span id="userClassNum"></span>)</span>
                 <span id="adminBadge" class="admin-badge hidden">TEACHER ADMIN</span>
               </div>
-              <div id="userTitlePill" class="title-pill">⚡ Arcade Explorer</div>
+              <div id="userTitlePill" class="title-pill">⚡ Neon Showroom Ready</div>
             </div>
           </div>
           <div class="hud-stats">
-            <span class="stat-pill coins">🪙 <strong id="userPoints">0</strong> pts</span>
+            <span class="stat-pill coins">🪙 <strong id="userPoints">0</strong> coins</span>
             <span class="stat-pill streak">🔥 <strong id="userStreak">0</strong> day streak</span>
             <button type="button" id="fxToggleBtn" class="btn-ghost" title="Toggle neon background animation">✨ FX On</button>
             <button type="button" id="soundToggleBtn" class="btn-ghost" title="Toggle retro arcade SFX">🔊 SFX</button>
@@ -66,9 +67,10 @@
         <nav class="top-nav" aria-label="Arcade Navigation">
           <div class="nav-group" id="mainNav">
             <button type="button" class="nav-btn active" data-view="home">🏠 Arcade Floor</button>
-            <button type="button" class="nav-btn" data-view="shop">🛒 Neon Shop</button>
+            <button type="button" class="nav-btn" data-view="shop">🛒 Mega Shop (104)</button>
+            <button type="button" class="nav-btn" data-view="profile">👤 My Profile</button>
+            <button type="button" class="nav-btn" data-view="classmates">👥 Classmates</button>
             <button type="button" class="nav-btn" data-view="leaderboard">🏆 Leaderboard</button>
-            <button type="button" class="nav-btn" data-view="profile">🎖️ Trophy Shelf</button>
             <button type="button" class="nav-btn hidden" id="teacherNavBtn" data-view="teacher">🛠️ Teacher Console</button>
           </div>
           <button type="button" id="logoutBtn" class="btn-ghost">Log Out</button>
@@ -126,12 +128,36 @@
           <div class="grid" id="comingSoonGrid"></div>
         </section>
 
-        <!-- VIEW: SHOP -->
+        <!-- VIEW: MEGA SHOP (104 ITEMS) -->
         <section id="view-shop" class="hidden">
-          <div class="controls-row" style="margin-bottom: 16px;">
-            <div class="tabs" id="shopFilterBar"></div>
+          <div class="controls-stack">
+            <div class="controls-row">
+              <div class="tabs" id="shopTierBar"></div>
+              <input type="search" id="shopSearchBox" class="search-input" placeholder="Search 104 items (e.g. Pikachu, Minibus, iPad)..." />
+            </div>
+            <div class="tabs" id="shopSlotBar"></div>
           </div>
           <div class="grid" id="shopGrid"></div>
+        </section>
+
+        <!-- VIEW: STUDENT PROFILE SHOWROOM & GARAGE (OWN OR READ-ONLY CLASSMATE) -->
+        <section id="view-profile" class="hidden">
+          <div id="profileShowroomRoot"></div>
+        </section>
+
+        <!-- VIEW: CLASSMATES DIRECTORY -->
+        <section id="view-classmates" class="hidden">
+          <div class="controls-stack">
+            <div class="controls-row">
+              <div class="tabs" id="classmatesFilterBar">
+                <button type="button" class="tab active" data-cm-class="All">All Students</button>
+                <button type="button" class="tab" data-cm-class="3A">Class 3A</button>
+                <button type="button" class="tab" data-cm-class="4A">Class 4A</button>
+              </div>
+              <input type="search" id="classmatesSearchBox" class="search-input" placeholder="Search classmate name or number..." />
+            </div>
+          </div>
+          <div class="classmate-grid" id="classmatesGrid"></div>
         </section>
 
         <!-- VIEW: LEADERBOARD -->
@@ -142,13 +168,6 @@
             <h3 class="display-font">MY RECENT NEON SCORE LOG</h3>
             <div class="rank-list" id="recentScoresList"></div>
           </div>
-        </section>
-
-        <!-- VIEW: TROPHY SHELF / PROFILE -->
-        <section id="view-profile" class="hidden">
-          <div class="panel-box" style="margin-bottom: 18px;" id="profileSummaryBox"></div>
-          <h2 class="section-title pixel-font">🏅 COLLECTIBLE HOLOGRAPHIC DEX BADGES</h2>
-          <div class="shelf-grid" id="trophyShelfGrid"></div>
         </section>
 
         <!-- VIEW: TEACHER ADMIN -->

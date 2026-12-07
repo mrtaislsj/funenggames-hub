@@ -120,7 +120,7 @@
     </style>
     <div class="toast" id="toast"></div>
     <div class="wrap" id="bar">
-      <a class="hub-link" href="/" title="Back to Shek Lei St. John's English Arcade">← Hub</a>
+      <a class="hub-link" href="/" title="Back to Shek Lei St. John's Catholic Primary School — English Arcade">← Hub</a>
       <span class="meta">
         <span id="avatarIcon">🕹️</span>
         <span class="user-name" id="userLabel">Student</span>
@@ -225,13 +225,34 @@
     }
   }
 
-  function recordCompletion(source, score = 0, points = 25, cooldownMs = 5000) {
+  function computePerformanceCoins(score, explicitPoints) {
+    if (typeof explicitPoints === "number" && Number.isFinite(explicitPoints)) {
+      return Math.max(15, Math.min(30, Math.round(explicitPoints)));
+    }
+    const text = document.body ? document.body.innerText : "";
+    const pctMatch = text.match(/(\d{1,3})\s*%/);
+    if (pctMatch) {
+      const pct = Number(pctMatch[1]);
+      if (pct >= 90) return 30;
+      if (pct >= 75) return 25;
+      if (pct >= 50) return 20;
+      return 15;
+    }
+    const s = Number(score) || 0;
+    if (s >= 1000) return 30;
+    if (s >= 500) return 25;
+    if (s > 0) return 20;
+    return 20;
+  }
+
+  function recordCompletion(source, score = 0, points, cooldownMs = 5000) {
     const now = Date.now();
     if (now - lastCompletionAt < cooldownMs) return;
     lastCompletionAt = now;
     completionCount += 1;
     const runId = `${gameFolder}-done-${pageNonce}-${completionCount}`;
-    awardPoints({ points, score, runId, reason: source || "Completed", kind: "complete" });
+    const reward = computePerformanceCoins(score, points);
+    awardPoints({ points: reward, score, runId, reason: source || "Completed", kind: "complete" });
   }
 
   window.FunEngHub = {

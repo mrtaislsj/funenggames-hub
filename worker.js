@@ -1,4 +1,4 @@
-import { canUserAccessGame, COMING_SOON_GAMES, GAMES_BY_FOLDER, SHOP_ITEMS } from "./lib/catalog.js";
+import { canUserAccessGame, COMING_SOON_GAMES, GAMES_BY_FOLDER, SHOP_ITEMS, SHOP_TIERS } from "./lib/catalog.js";
 import {
   adminAdjustPoints,
   awardGamePoints,
@@ -7,6 +7,8 @@ import {
   equipShopItem,
   getHubBootstrap,
   getLeaderboardData,
+  getStudentDirectory,
+  getStudentShowroomProfile,
   getUserProfile,
   getAdminOverview,
   isGameLockedForUser,
@@ -214,7 +216,8 @@ async function handleHub(request, env, url) {
     ok: true,
     ...bootstrap,
     comingSoon: COMING_SOON_GAMES,
-    shopItems: SHOP_ITEMS
+    shopItems: SHOP_ITEMS,
+    shopTiers: SHOP_TIERS
   });
 }
 
@@ -311,11 +314,38 @@ async function handleShopEquip(request, env, url) {
     return errorResponse;
   }
   const body = await parseJsonBody(request);
-  const itemId = typeof body?.itemId === "string" ? body.itemId.trim() : "";
-  if (!itemId) {
-    return jsonResponse({ ok: false, error: "Missing itemId." }, 400);
+  const itemId = typeof body?.itemId === "string" ? body.itemId.trim() : null;
+  const slot = typeof body?.slot === "string" ? body.slot.trim() : null;
+  if (!itemId && !slot) {
+    return jsonResponse({ ok: false, error: "Missing itemId or slot." }, 400);
   }
-  const result = await equipShopItem(env.DB, user, itemId);
+  const result = await equipShopItem(env.DB, user, { itemId, slot });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleProfilesDirectory(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const data = await getStudentDirectory(env.DB, user);
+  return jsonResponse(data, 200);
+}
+
+async function handleProfileShowroom(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const targetClass = url.searchParams.get("class") || "";
+  const targetNum = url.searchParams.get("num") || "";
+  const result = await getStudentShowroomProfile(env.DB, user, targetClass, targetNum);
   return jsonResponse(result.body, result.status);
 }
 
@@ -483,6 +513,8 @@ const API_ROUTES = {
   "/api/hub": handleHub,
   "/api/points": handlePoints,
   "/api/leaderboard": handleLeaderboard,
+  "/api/profiles": handleProfilesDirectory,
+  "/api/profile": handleProfileShowroom,
   "/api/shop/buy": handleShopBuy,
   "/api/shop/equip": handleShopEquip,
   "/api/admin/overview": handleAdminOverview,

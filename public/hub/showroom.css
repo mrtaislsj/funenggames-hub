@@ -396,11 +396,9 @@
 .sprite-img-pixel {
   position: relative;
   z-index: 2;
-  min-width: 96px;
-  min-height: 84px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 10px rgba(0, 240, 255, 0.2));
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 10px rgba(0, 240, 255, 0.2));
   animation: sprBob 2.8s ease-in-out infinite;
   transition: transform 0.2s ease;
 }
@@ -457,7 +455,142 @@
   pointer-events: none;
 }
 
-/* Tiered Shop Cards */
+/* Tiered Shop Sections & Progressive Showcase Sizing */
+.shop-sections-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.shop-tier-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.shop-tier-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(6, 10, 26, 0.84);
+  border-left: 4px solid var(--neon-cyan);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.shop-tier-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.tier-range-chip {
+  font-size: 12px;
+  font-weight: 900;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(4, 6, 17, 0.9);
+  border: 1px solid currentColor;
+}
+
+.shop-tier-grid {
+  display: grid;
+  gap: 16px;
+}
+
+/* Tiers 1-4: 4 per row on desktop */
+.shop-grid-standard {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Tier 5: Ultra-Luxury & Sci-Fi — BIGGER cards, 3 per row */
+.shop-grid-tier-5 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* Tier 6: Galactic Billionaire & Meme Legends — MASSIVE flagship cards, 2 per row */
+.shop-grid-tier-6 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.shop-item-name {
+  margin: 8px 0 5px;
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.shop-item-desc {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 1.42;
+}
+
+/* Tier 5 enlarged proportions */
+.shop-card.tier-5 {
+  padding: 20px;
+  border-width: 2px;
+  border-color: rgba(255, 42, 133, 0.65);
+  box-shadow: 0 7px 0 #03050e, 0 0 26px rgba(255, 42, 133, 0.22);
+}
+
+.shop-card.tier-5 .sprite-preview-box {
+  height: 215px;
+}
+
+.shop-card.tier-5 .shop-item-name {
+  font-size: 18px;
+}
+
+.shop-card.tier-5 .shop-item-desc {
+  font-size: 13.5px;
+}
+
+.shop-card.tier-5 .sprite-img-pixel,
+.shop-card.tier-5 .sprite-img-anim {
+  max-width: 90%;
+  max-height: 90%;
+}
+
+/* Tier 6 colossal legendary proportions */
+.shop-card.tier-6 {
+  padding: 24px;
+  border-width: 2.5px;
+  border-color: rgba(251, 191, 36, 0.85);
+  background: linear-gradient(160deg, rgba(36, 26, 68, 0.96), rgba(14, 16, 40, 0.98));
+  box-shadow: 0 8px 0 #03050e, 0 0 36px rgba(251, 191, 36, 0.32), inset 0 0 24px rgba(251, 191, 36, 0.08);
+}
+
+.shop-card.tier-6 .sprite-preview-box {
+  height: 270px;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.shop-card.tier-6 .shop-item-name {
+  font-size: 21px;
+  color: #fef08a;
+  text-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+}
+
+.shop-card.tier-6 .shop-item-desc {
+  font-size: 14.5px;
+}
+
+.shop-card.tier-6 .sprite-img-pixel,
+.shop-card.tier-6 .sprite-img-anim {
+  max-width: 92%;
+  max-height: 92%;
+}
+
 .shop-card {
   overflow: hidden;
 }
@@ -466,8 +599,31 @@
 .shop-card.tier-2 { border-color: rgba(52, 211, 153, 0.4); }
 .shop-card.tier-3 { border-color: rgba(192, 132, 252, 0.45); }
 .shop-card.tier-4 { border-color: rgba(249, 115, 22, 0.5); }
-.shop-card.tier-5 { border-color: rgba(255, 42, 133, 0.55); box-shadow: 0 6px 0 #03050e, 0 0 20px rgba(255, 42, 133, 0.16); }
-.shop-card.tier-6 { border-color: rgba(251, 191, 36, 0.72); box-shadow: 0 6px 0 #03050e, 0 0 26px rgba(251, 191, 36, 0.24); }
+
+@media (max-width: 1020px) {
+  .shop-grid-standard {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .shop-grid-standard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shop-grid-tier-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shop-grid-tier-6 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .shop-grid-standard,
+  .shop-grid-tier-5 {
+    grid-template-columns: 1fr;
+  }
+}
 
 .tier-pill {
   display: inline-flex;

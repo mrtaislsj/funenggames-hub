@@ -559,74 +559,110 @@ function renderShop() {
   }
 
   const tierColors = Object.fromEntries(state.shopTiers.map((t) => [t.tier, t.color]));
+  const tierMetaMap = Object.fromEntries(state.shopTiers.map((t) => [t.tier, t]));
 
-  items.forEach((item) => {
-    const owned = state.ownedIds.includes(item.id);
-    const equipped =
-      (item.slot === "vehicle" && state.user?.equipped_vehicle === item.id) ||
-      (item.slot === "pet" && state.user?.equipped_pet === item.id) ||
-      (item.slot === "gadget" && state.user?.equipped_gadget === item.id);
+  // Group filtered items by tier so Tier 1-4 render 4/row, Tier 5 renders bigger at 3/row, and Tier 6 renders flagship showcase cards at 2/row
+  const tiersPresent = [...new Set(items.map((i) => i.tier))].sort((a, b) => a - b);
 
-    const card = document.createElement("div");
-    card.className = `shop-card tier-${item.tier}${owned ? " owned" : ""}`;
+  tiersPresent.forEach((tierNum) => {
+    const tierItems = items.filter((i) => i.tier === tierNum);
+    const meta = tierMetaMap[tierNum] || { name: `Tier ${tierNum}`, range: "", color: "#38bdf8" };
 
-    const top = document.createElement("div");
+    const section = document.createElement("div");
+    section.className = `shop-tier-section tier-section-${tierNum}`;
 
-    const preview = document.createElement("div");
-    preview.className = "sprite-preview-box";
-    preview.innerHTML = renderItemSprite(item.id, { name: item.name, tier: item.tier });
-    preview.addEventListener("click", () => {
-      audio.play(SILLY_SOUND_ITEMS.has(item.id) ? "squawk" : "hover");
+    const header = document.createElement("div");
+    header.className = "shop-tier-header";
+    header.style.borderColor = meta.color;
+
+    const hTitle = document.createElement("h3");
+    hTitle.className = "display-font";
+    hTitle.style.color = meta.color;
+    hTitle.textContent = meta.name;
+
+    const hRange = document.createElement("span");
+    hRange.className = "tier-range-chip";
+    hRange.style.color = meta.color;
+    hRange.textContent = `${meta.range} · ${tierItems.length} item${tierItems.length === 1 ? "" : "s"}`;
+
+    header.append(hTitle, hRange);
+    section.appendChild(header);
+
+    const tierGrid = document.createElement("div");
+    tierGrid.className =
+      tierNum === 6
+        ? "shop-tier-grid shop-grid-tier-6"
+        : tierNum === 5
+          ? "shop-tier-grid shop-grid-tier-5"
+          : "shop-tier-grid shop-grid-standard";
+
+    tierItems.forEach((item) => {
+      const owned = state.ownedIds.includes(item.id);
+      const equipped =
+        (item.slot === "vehicle" && state.user?.equipped_vehicle === item.id) ||
+        (item.slot === "pet" && state.user?.equipped_pet === item.id) ||
+        (item.slot === "gadget" && state.user?.equipped_gadget === item.id);
+
+      const card = document.createElement("div");
+      card.className = `shop-card tier-${item.tier}${owned ? " owned" : ""}`;
+
+      const top = document.createElement("div");
+
+      const preview = document.createElement("div");
+      preview.className = "sprite-preview-box";
+      preview.innerHTML = renderItemSprite(item.id, { name: item.name, tier: item.tier });
+      preview.addEventListener("click", () => {
+        audio.play(SILLY_SOUND_ITEMS.has(item.id) ? "squawk" : "hover");
+      });
+
+      const badgeRow = document.createElement("div");
+      badgeRow.className = "card-badges";
+      badgeRow.style.marginTop = "10px";
+
+      const tierTag = document.createElement("span");
+      tierTag.className = "tier-pill";
+      tierTag.style.color = tierColors[item.tier] || "#38bdf8";
+      tierTag.textContent = `#${item.num} · TIER ${item.tier}`;
+
+      const slotTag = document.createElement("span");
+      slotTag.className = "tag track";
+      slotTag.textContent = SLOT_LABELS[item.slot] || item.slot.toUpperCase();
+
+      badgeRow.append(tierTag, slotTag);
+
+      const name = document.createElement("h3");
+      name.className = "shop-item-name";
+      name.textContent = item.name;
+
+      const desc = document.createElement("p");
+      desc.className = "shop-item-desc";
+      desc.textContent = item.desc;
+
+      top.append(preview, badgeRow, name, desc);
+
+      const actionBtn = document.createElement("button");
+      actionBtn.type = "button";
+      if (!owned) {
+        actionBtn.className = "btn-gold";
+        actionBtn.textContent = `Buy · 🪙 ${item.price.toLocaleString()}`;
+        actionBtn.disabled = userPts < item.price;
+        actionBtn.addEventListener("click", () => buyItem(item.id));
+      } else if (equipped) {
+        actionBtn.className = "btn-green";
+        actionBtn.textContent = "✓ On Profile (Remove)";
+        actionBtn.addEventListener("click", () => equipItem({ slot: item.slot, itemId: null }));
+      } else {
+        actionBtn.className = "btn-ghost";
+        actionBtn.textContent = "Display on Profile";
+        actionBtn.addEventListener("click", () => equipItem({ itemId: item.id }));
+      }
+
+      card.append(top, actionBtn);
+      tierGrid.appendChild(card);
     });
 
-    const badgeRow = document.createElement("div");
-    badgeRow.className = "card-badges";
-    badgeRow.style.marginTop = "10px";
-
-    const tierTag = document.createElement("span");
-    tierTag.className = "tier-pill";
-    tierTag.style.color = tierColors[item.tier] || "#38bdf8";
-    tierTag.textContent = `#${item.num} · TIER ${item.tier}`;
-
-    const slotTag = document.createElement("span");
-    slotTag.className = "tag track";
-    slotTag.textContent = SLOT_LABELS[item.slot] || item.slot.toUpperCase();
-
-    badgeRow.append(tierTag, slotTag);
-
-    const name = document.createElement("h3");
-    name.style.margin = "8px 0 5px";
-    name.style.fontSize = "15.5px";
-    name.textContent = item.name;
-
-    const desc = document.createElement("p");
-    desc.style.margin = "0";
-    desc.style.color = "var(--text-soft)";
-    desc.style.fontSize = "12.5px";
-    desc.style.lineHeight = "1.4";
-    desc.textContent = item.desc;
-
-    top.append(preview, badgeRow, name, desc);
-
-    const actionBtn = document.createElement("button");
-    actionBtn.type = "button";
-    if (!owned) {
-      actionBtn.className = "btn-gold";
-      actionBtn.textContent = `Buy · 🪙 ${item.price.toLocaleString()}`;
-      actionBtn.disabled = userPts < item.price;
-      actionBtn.addEventListener("click", () => buyItem(item.id));
-    } else if (equipped) {
-      actionBtn.className = "btn-green";
-      actionBtn.textContent = "✓ On Profile (Remove)";
-      actionBtn.addEventListener("click", () => equipItem({ slot: item.slot, itemId: null }));
-    } else {
-      actionBtn.className = "btn-ghost";
-      actionBtn.textContent = "Display on Profile";
-      actionBtn.addEventListener("click", () => equipItem({ itemId: item.id }));
-    }
-
-    card.append(top, actionBtn);
-    grid.appendChild(card);
+    section.appendChild(tierGrid);
+    grid.appendChild(section);
   });
 }
 

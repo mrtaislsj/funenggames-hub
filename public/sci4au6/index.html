@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AQUA-LINE SUNSET '88 — 東京湾アクアライン｜植物的繁殖與遺傳</title>
+  <meta name="description" content="1988 City Pop / OutRun 風格的東京湾アクアライン互動駕駛問答遊戲：駕駛經典80年代超跑，從木更津經海ほたる與海底トンネル直奔東京タワー，輕鬆掌握單元三「生命的延續 — 植物的繁殖與遺傳」！">
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <main id="game-cabinet" aria-label="AQUA-LINE SUNSET '88 駕駛艙">
+
+      <!-- Top Telemetry & Audio HUD -->
+      <header id="top-hud">
+        <div class="hud-left">
+          <div class="brand-mark">
+            <span>AQUA-LINE</span>
+            <span class="brand-year">'88</span>
+          </div>
+          <div class="hud-chip zone-chip" title="目前路段">
+            <span id="hud-zone-badge">木更津 → 海ほたる</span>
+          </div>
+          <div class="hud-chip" title="題目進度">
+            <span class="lbl">GATE</span>
+            <strong id="hud-q-counter">1/20</strong>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="hud-chip score-chip" title="分數">
+            <span class="lbl">PTS</span>
+            <strong id="hud-score">0</strong>
+          </div>
+          <div class="hud-chip streak-chip" title="連擊數">
+            <span class="lbl">COMBO</span>
+            <strong id="hud-streak">×0</strong>
+          </div>
+          <div class="audio-box" title="Synthwave 音樂音量（預設 30%）">
+            <button id="btn-mute" class="icon-btn" type="button" aria-label="靜音切換">🔊</button>
+            <input id="volume-slider" type="range" min="0" max="100" value="30" aria-label="背景音樂音量" />
+          </div>
+          <button id="btn-open-garage" class="hud-garage-btn" type="button">🚗 車庫</button>
+        </div>
+      </header>
+
+      <!-- Real Tokyo Bay Aqua-Line Landmark Progress Strip -->
+      <div id="route-strip" aria-label="東京湾アクアライン路線進度">
+        <div class="route-track-wrap">
+          <div class="route-labels">
+            <span>木更津</span>
+            <span class="landmark-mid">海ほたる PA</span>
+            <span>海底トンネル</span>
+            <span>首都高</span>
+            <span class="landmark-end">東京タワー</span>
+          </div>
+          <div class="route-bar">
+            <div id="route-progress-fill"></div>
+            <div id="route-car-marker" aria-hidden="true"></div>
+          </div>
+        </div>
+        <span id="route-km-label">0.0 / 15.1 km</span>
+      </div>
+
+      <!-- High-Contrast Question LED Banner -->
+      <section id="question-panel" aria-label="科學問題">
+        <div class="q-meta-col">
+          <span id="q-num-label">GATE 1 / 20</span>
+          <span id="q-diff-badge">LV.1 初級</span>
+        </div>
+        <p id="q-text">正在啟動東京湾アクアライン夕陽賽道……</p>
+      </section>
+
+      <!-- Pseudo-3D OutRun Highway Stage -->
+      <section id="highway-stage" aria-label="東京湾アクアライン四線道公路">
+        <canvas id="highway-canvas"></canvas>
+      </section>
+
+      <!-- 4-Lane Zero-Frustration Cockpit Answer Deck -->
+      <section id="cockpit-deck" aria-label="四線道選項控制板">
+        <div id="options-container">
+          <button class="lane-option-btn" data-lane="0" type="button">
+            <span class="opt-header"><span class="opt-key">A</span><span class="opt-lane-tag">LANE A</span></span>
+            <span class="opt-text"></span>
+          </button>
+          <button class="lane-option-btn" data-lane="1" type="button">
+            <span class="opt-header"><span class="opt-key">B</span><span class="opt-lane-tag">LANE B</span></span>
+            <span class="opt-text"></span>
+          </button>
+          <button class="lane-option-btn" data-lane="2" type="button">
+            <span class="opt-header"><span class="opt-key">C</span><span class="opt-lane-tag">LANE C</span></span>
+            <span class="opt-text"></span>
+          </button>
+          <button class="lane-option-btn" data-lane="3" type="button">
+            <span class="opt-header"><span class="opt-key">D</span><span class="opt-lane-tag">LANE D</span></span>
+            <span class="opt-text"></span>
+          </button>
+        </div>
+
+        <footer class="cockpit-footer">
+          <div class="controls-hint">
+            <kbd>←</kbd><kbd>→</kbd> 或滑動公路轉線 · 直接點擊車道／選項即衝刺 · <kbd>SPACE</kbd> 加速過關
+          </div>
+          <button id="btn-boost" type="button">
+            <span>⚡ 衝刺過關 BOOST</span>
+            <span id="selected-lane-label">LANE B</span>
+          </button>
+        </footer>
+      </section>
+
+      <!-- ====================================================================
+           1988 SUPERCAR GARAGE SHOWROOM OVERLAY
+           ==================================================================== -->
+      <section id="garage-overlay" aria-label="1988 超跑車庫">
+        <div class="garage-header">
+          <div class="garage-title-group">
+            <h1>AQUA-LINE SUNSET '88</h1>
+            <p>單元三：生命的延續 — 植物的繁殖與遺傳（20題由淺入深挑戰）</p>
+          </div>
+          <div class="garage-route-tag">
+            木更津 → 海ほたる → 海底トンネル → 東京タワー<br />
+            <span>東京湾アクアライン · 80s SUPERCAR GARAGE</span>
+          </div>
+        </div>
+
+        <div class="garage-main">
+          <div class="showroom-stage">
+            <canvas id="garage-canvas"></canvas>
+            <div class="showroom-plate-pill" id="garage-car-plate">港区 33 て 87-01</div>
+            <button id="btn-garage-prev" class="showroom-nav" type="button" aria-label="上一輛車">◀</button>
+            <button id="btn-garage-next" class="showroom-nav" type="button" aria-label="下一輛車">▶</button>
+            <button id="btn-garage-rev" type="button">🔊 試聽引擎 REV</button>
+          </div>
+
+          <aside class="garage-spec-card">
+            <div class="spec-top">
+              <span id="garage-car-badge">OUTRUN ICON</span>
+              <h2 id="garage-car-name">1987 Testarossa</h2>
+              <div id="garage-car-jp">フェラーリ・テスタロッサ</div>
+              <div id="garage-car-sub">Rosso Red / Wide Side-Strake Rear</div>
+            </div>
+
+            <p id="garage-car-quip">招牌側鰓與超寬車尾，最純正的 OutRun 夕陽傳奇！</p>
+
+            <div class="spec-bars">
+              <div class="stat-row">
+                <span>SPEED</span>
+                <div class="stat-track"><div id="stat-speed" class="stat-fill speed" style="width:95%"></div></div>
+              </div>
+              <div class="stat-row">
+                <span>STYLE</span>
+                <div class="stat-track"><div id="stat-style" class="stat-fill style" style="width:99%"></div></div>
+              </div>
+              <div class="stat-row">
+                <span>SYNTH</span>
+                <div class="stat-track"><div id="stat-synth" class="stat-fill synth" style="width:100%"></div></div>
+              </div>
+            </div>
+
+            <button id="btn-start-drive" type="button">出發！アクアライン START ▶</button>
+          </aside>
+        </div>
+
+        <div id="garage-rail" aria-label="選擇80年代經典超跑"></div>
+      </section>
+
+      <!-- ====================================================================
+           NEON ROADSIDE SIGNBOARD (WRONG-ANSWER EXPLANATION MODAL)
+           ==================================================================== -->
+      <div id="roadside-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sign-obstacle-title">
+        <div class="roadside-signboard">
+          <div class="signboard-top">
+            <span id="sign-obstacle-emoji" aria-hidden="true">🐕</span>
+            <div>
+              <h2 id="sign-obstacle-title">柴犬大渋滞 · 巨型瞌睡柴犬擋路！</h2>
+              <p id="sign-obstacle-sub">「Much traffic! Very sorry!」</p>
+            </div>
+          </div>
+          <div class="signboard-body">
+            <div class="led-board-header">
+              <span>道路情報板 · 科學解析</span>
+              <span>AQUA-LINE INFO</span>
+            </div>
+            <div id="sign-explanation-text" class="led-explanation-box"></div>
+            <button id="btn-retry-gate" type="button">繼續駕駛 · 重新揀選正確車道 ▶</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ====================================================================
+           TOKYO TOWER / SHINJUKU FINALE TROPHY MODAL
+           ==================================================================== -->
+      <div id="finale-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="finale-title">
+        <div class="finale-card">
+          <div class="finale-kicker">東京タワー / 新宿ネオン · FINISH!</div>
+          <div id="finale-rank-badge" data-rank="S">S</div>
+          <h2 id="finale-title">傳說級アクアライン植物學大師！</h2>
+          <p id="finale-subtitle">成功貫穿 木更津 → 海ほたる → 海底トンネル → 東京タワー！</p>
+
+          <div class="finale-stats-grid">
+            <div class="finale-stat">
+              <span>總得分 SCORE</span>
+              <strong id="finale-score">0</strong>
+            </div>
+            <div class="finale-stat">
+              <span>首次答對率 ACCURACY</span>
+              <strong id="finale-accuracy">20 / 20 (100%)</strong>
+            </div>
+            <div class="finale-stat">
+              <span>最高連擊 BEST COMBO</span>
+              <strong id="finale-streak">×20</strong>
+            </div>
+            <div class="finale-stat">
+              <span>駕駛超跑 SUPERCAR</span>
+              <strong id="finale-car-used">1987 Testarossa</strong>
+            </div>
+          </div>
+
+          <div class="finale-actions">
+            <button id="btn-play-again" class="btn-finale-primary" type="button">再挑戰一次（重新隨機出題）</button>
+            <button id="btn-finale-garage" class="btn-finale-secondary" type="button">🚗 更換超跑</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Modular Production Scripts (works seamlessly over HTTP and offline file://) -->
+  <script src="js/questions.js"></script>
+  <script src="js/cars-data.js"></script>
+  <script src="js/audio-engine.js"></script>
+  <script src="js/obstacles.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

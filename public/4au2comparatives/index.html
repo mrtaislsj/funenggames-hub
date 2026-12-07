@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Super Mario Bros 3: Grammar Quest</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      image-rendering: pixelated;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      min-height: 100vh;
+      background-color: #050510;
+      background-image: radial-gradient(#1e3a8a 15%, transparent 16%), radial-gradient(#0f172a 15%, transparent 16%);
+      background-size: 20px 20px;
+      background-position: 0 0, 10px 10px;
+      font-family: 'Press Start 2P', monospace, sans-serif;
+      color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* iPad-Optimized Wide SMB3 Cabinet */
+    .smb3-cabinet {
+      width: 100%;
+      max-width: 880px;
+      background: #fcb42c;
+      border: 8px solid #000000;
+      border-radius: 18px;
+      box-shadow: 0 0 0 6px #d87800, 0 16px 36px rgba(0,0,0,0.85);
+      padding: 14px;
+      position: relative;
+    }
+
+    .smb3-screen {
+      background: #5c94fc;
+      border: 6px solid #000000;
+      border-radius: 10px;
+      padding: 20px;
+      min-height: 620px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .panel {
+      display: none;
+      width: 100%;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.4rem;
+      color: #ffff00;
+      text-shadow: 4px 4px #000000;
+      margin: 4px 0 16px 0;
+      line-height: 1.4;
+    }
+
+    h2 {
+      text-align: center;
+      font-size: 1.05rem;
+      color: #ffffff;
+      text-shadow: 3px 3px #000000;
+      margin: 6px 0 16px 0;
+      line-height: 1.4;
+    }
+
+    /* Character Selection Screen */
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin: 24px 0;
+    }
+
+    .char-card {
+      background: #2038ec;
+      border: 5px solid #ffffff;
+      border-radius: 10px;
+      padding: 16px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #000000;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .char-card:hover, .char-card:active {
+      background: #fcb42c;
+      transform: translateY(-4px);
+    }
+
+    .char-card svg {
+      width: 72px;
+      height: 72px;
+      margin-bottom: 12px;
+    }
+
+    .char-card span {
+      font-size: 0.85rem;
+      color: #ffffff;
+      text-shadow: 2px 2px #000000;
+    }
+
+    /* In-Game Visual Illustration Box */
+    .graphic-frame {
+      width: 100%;
+      height: 180px;
+      background: #1c1813;
+      border: 4px solid #000000;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: inset 0 0 14px rgba(0,0,0,0.8);
+    }
+
+    .graphic-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .prompt-box {
+      background: #000000;
+      border: 4px solid #ffffff;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      text-align: center;
+      line-height: 1.6;
+      font-size: 0.95rem;
+      color: #ffffff;
+      text-shadow: 2px 2px #000000;
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* iPad Touch-Friendly Options */
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .mc-btn {
+      font-family: inherit;
+      background: #ffffff;
+      color: #000000;
+      border: 4px solid #000000;
+      border-radius: 8px;
+      padding: 18px 16px;
+      font-size: 0.85rem;
+      text-align: left;
+      cursor: pointer;
+      line-height: 1.4;
+      box-shadow: 0 4px 0 #808080;
+    }
+
+    .mc-btn:active:not([disabled]) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #808080;
+      background: #fce4a0;
+    }
+
+    .mc-btn.correct {
+      background: #00a800 !important;
+      color: #ffffff !important;
+      border-color: #004400 !important;
+      box-shadow: 0 4px 0 #004400 !important;
+      text-shadow: 2px 2px #000000;
+    }
+
+    .mc-btn.wrong {
+      background: #e81414 !important;
+      color: #ffffff !important;
+      border-color: #6a0000 !important;
+      box-shadow: 0 4px 0 #6a0000 !important;
+      text-shadow: 2px 2px #000000;
+    }
+
+    /* Level 2 Fill-in-the-Blank Input */
+    .blank-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin: 12px 0;
+    }
+
+    .blank-input {
+      font-family: inherit;
+      background: #000000;
+      color: #ffff00;
+      border: 5px solid #ffffff;
+      padding: 16px;
+      font-size: 1.05rem;
+      text-align: center;
+      outline: none;
+      border-radius: 8px;
+      width: 100%;
+    }
+
+    .blank-input:focus {
+      border-color: #fcb42c;
+    }
+
+    .btn-action {
+      font-family: inherit;
+      background: #e75a10;
+      color: #ffffff;
+      border: 4px solid #000000;
+      border-radius: 8px;
+      padding: 16px;
+      font-size: 0.95rem;
+      width: 100%;
+      cursor: pointer;
+      box-shadow: inset -4px -4px 0 #8f2d00, inset 4px 4px 0 #ffa46a, 0 4px 0 #000000;
+      text-shadow: 2px 2px #000000;
+      margin-top: 14px;
+    }
+
+    .btn-action:active {
+      transform: translateY(2px);
+      box-shadow: inset 4px 4px 0 #8f2d00;
+    }
+
+    .explanation-dialog {
+      display: none;
+      background: #000000;
+      border: 4px dashed #fcb42c;
+      border-radius: 6px;
+      padding: 14px;
+      margin-top: 14px;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      color: #fcb42c;
+      text-align: left;
+    }
+
+    /* SMB3 Classic HUD */
+    .smb3-hud {
+      background: #000000;
+      border: 5px solid #ffffff;
+      border-radius: 6px;
+      padding: 12px 18px;
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: #ffffff;
+      text-shadow: 2px 2px #000000;
+    }
+
+    .hud-val {
+      color: #fcb42c;
+    }
+
+    .hud-char {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-icon {
+      width: 32px;
+      height: 32px;
+    }
+
+    /* Floating 1-UP Mushroom */
+    #one-up-popup {
+      position: absolute;
+      top: 45%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    #one-up-popup.pop-animate {
+      display: flex;
+      animation: oneUpFloat 1.25s forwards ease-out;
+    }
+
+    @keyframes oneUpFloat {
+      0% { transform: translate(-50%, 20px) scale(0.4); opacity: 0; }
+      40% { transform: translate(-50%, -40px) scale(1.3); opacity: 1; }
+      80% { transform: translate(-50%, -70px) scale(1.1); opacity: 1; }
+      100% { transform: translate(-50%, -100px) scale(0.9); opacity: 0; }
+    }
+
+    .one-up-text {
+      color: #00f800;
+      font-size: 1.2rem;
+      text-shadow: 3px 3px #000000;
+      margin-top: 6px;
+    }
+
+    /* Ending Cutscenes */
+    .cutscene-box {
+      width: 100%;
+      height: 260px;
+      background: #000000;
+      border: 5px solid #ffffff;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+    }
+
+    .peach-anim svg {
+      animation: peachHop 0.8s infinite alternate ease-in-out;
+    }
+    @keyframes peachHop {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-24px); }
+    }
+
+    .heart-fx {
+      position: absolute;
+      font-size: 1.8rem;
+      animation: heartRise 1.6s infinite linear;
+    }
+    @keyframes heartRise {
+      0% { bottom: 20px; opacity: 1; transform: translateX(0); }
+      100% { bottom: 200px; opacity: 0; transform: translateX(30px); }
+    }
+
+    .castle-quake {
+      animation: shake 0.15s infinite;
+    }
+    @keyframes shake {
+      0% { transform: translate(2px, 1px) rotate(0deg); }
+      50% { transform: translate(-2px, -1px) rotate(-1deg); }
+      100% { transform: translate(1px, -2px) rotate(1deg); }
+    }
+
+    .blazing-fireball {
+      position: absolute;
+      width: 42px;
+      height: 42px;
+      animation: shootFire 1.3s infinite ease-in;
+    }
+    @keyframes shootFire {
+      0% { left: 140px; bottom: 95px; opacity: 0; transform: scale(0.4); }
+      20% { opacity: 1; }
+      100% { left: 400px; bottom: 50px; opacity: 0.9; transform: scale(1.4); }
+    }
+
+    @media (max-width: 680px) {
+      .char-grid { grid-template-columns: repeat(2, 1fr); }
+      .options-grid { grid-template-columns: 1fr; }
+      .prompt-box { font-size: 0.8rem; }
+      .smb3-hud { font-size: 0.7rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="smb3-cabinet">
+    <div class="smb3-screen">
+      
+      <!-- 1-UP POPUP -->
+      <div id="one-up-popup">
+        <svg width="70" height="70" viewBox="0 0 32 32">
+          <path d="M10 4 h12 v4 h6 v10 h-24 v-10 h6 z" fill="#00a800" stroke="#000" stroke-width="1.5"/>
+          <rect x="12" y="6" width="8" height="6" fill="#ffffff" />
+          <rect x="4" y="10" width="4" height="6" fill="#ffffff" />
+          <rect x="24" y="10" width="4" height="6" fill="#ffffff" />
+          <rect x="8" y="18" width="16" height="10" fill="#fce4a0" stroke="#000" stroke-width="1.5"/>
+          <rect x="11" y="20" width="2" height="5" fill="#000000" />
+          <rect x="19" y="20" width="2" height="5" fill="#000000" />
+        </svg>
+        <span class="one-up-text" id="one-up-pts">+100 1-UP!</span>
+      </div>
+
+      <!-- SCREEN 1: CHARACTER SELECT -->
+      <div id="screen-char-select" class="panel active">
+        <h1>SUPER MARIO BROS. 3</h1>
+        <h2>CHOOSE YOUR PLAYER:</h2>
+        <div class="char-grid">
+          
+          <div class="char-card" onclick="chooseHero('MARIO')">
+            <svg viewBox="0 0 32 32">
+              <rect x="8" y="4" width="16" height="6" fill="#e81414"/>
+              <rect x="6" y="8" width="8" height="4" fill="#e81414"/>
+              <rect x="8" y="10" width="16" height="10" fill="#fce4a0"/>
+              <rect x="18" y="12" width="4" height="4" fill="#000"/>
+              <rect x="14" y="16" width="12" height="4" fill="#503000"/>
+              <rect x="8" y="20" width="16" height="10" fill="#2038ec"/>
+              <rect x="4" y="22" width="6" height="8" fill="#e81414"/>
+              <rect x="22" y="22" width="6" height="8" fill="#e81414"/>
+            </svg>
+            <span>MARIO</span>
+          </div>
+
+          <div class="char-card" onclick="chooseHero('LUIGI')">
+            <svg viewBox="0 0 32 32">
+              <rect x="8" y="4" width="16" height="6" fill="#00a800"/>
+              <rect x="6" y="8" width="8" height="4" fill="#00a800"/>
+              <rect x="8" y="10" width="16" height="10" fill="#fce4a0"/>
+              <rect x="18" y="12" width="4" height="4" fill="#000"/>
+              <rect x="14" y="16" width="12" height="4" fill="#503000"/>
+              <rect x="8" y="20" width="16" height="10" fill="#2038ec"/>
+              <rect x="4" y="22" width="6" height="8" fill="#00a800"/>
+              <rect x="22" y="22" width="6" height="8" fill="#00a800"/>
+            </svg>
+            <span>LUIGI</span>
+          </div>
+
+          <div class="char-card" onclick="chooseHero('TOAD')">
+            <svg viewBox="0 0 32 32">
+              <rect x="6" y="4" width="20" height="14" rx="4" fill="#ffffff" stroke="#000" stroke-width="1.5"/>
+              <circle cx="10" cy="10" r="3" fill="#e81414"/>
+              <circle cx="22" cy="10" r="3" fill="#e81414"/>
+              <circle cx="16" cy="7" r="3" fill="#e81414"/>
+              <rect x="10" y="18" width="12" height="7" fill="#fce4a0"/>
+              <rect x="12" y="20" width="2" height="3" fill="#000"/>
+              <rect x="18" y="20" width="2" height="3" fill="#000"/>
+              <rect x="9" y="25" width="14" height="5" fill="#2038ec"/>
+            </svg>
+            <span>TOAD</span>
+          </div>
+
+          <div class="char-card" onclick="chooseHero('YOSHI')">
+            <svg viewBox="0 0 32 32">
+              <ellipse cx="14" cy="14" rx="10" ry="9" fill="#00a800"/>
+              <ellipse cx="21" cy="17" rx="7" ry="6" fill="#00a800"/>
+              <ellipse cx="17" cy="21" rx="6" ry="5" fill="#ffffff"/>
+              <ellipse cx="14" cy="9" rx="4" ry="6" fill="#ffffff" stroke="#000" stroke-width="1"/>
+              <circle cx="15" cy="8" r="2" fill="#000000"/>
+              <polygon points="5,9 2,13 6,14" fill="#e75a10"/>
+              <polygon points="5,15 2,19 7,19" fill="#e75a10"/>
+            </svg>
+            <span>YOSHI</span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- SCREEN 2: GAMEPLAY -->
+      <div id="screen-gameplay" class="panel">
+        <h2 id="world-header">WORLD 1-1</h2>
+        
+        <div class="graphic-frame" id="graphic-display"></div>
+
+        <div class="prompt-box" id="question-text">Loading question...</div>
+
+        <!-- Level 1: Multiple Choice Options -->
+        <div id="mc-container" class="options-grid"></div>
+
+        <!-- Level 2: Fill in the blanks -->
+        <div id="blank-container" class="blank-wrap" style="display:none;">
+          <input type="text" id="blank-input-field" class="blank-input" placeholder="Type your answer here..." autocomplete="off" autocorrect="off" autocapitalize="off" />
+          <button class="btn-action" onclick="submitSpelling()">SUBMIT SPELLING ↵</button>
+        </div>
+
+        <!-- Explanation & Continue -->
+        <div id="explanation-box" class="explanation-dialog"></div>
+        <button id="next-btn" class="btn-action" style="display:none;" onclick="proceedNext()">CONTINUE ➜</button>
+      </div>
+
+      <!-- SCREEN 3: WIN CUTSCENE -->
+      <div id="screen-win" class="panel">
+        <h1>★ YOU RESCUED PEACH! ★</h1>
+        <div class="cutscene-box">
+          <div class="heart-fx" style="left: 32%;">💖</div>
+          <div class="heart-fx" style="left: 62%; animation-delay: 0.8s;">💖</div>
+          
+          <div class="peach-anim" style="margin-right: 30px;">
+            <svg width="100" height="130" viewBox="0 0 32 40">
+              <polygon points="12,2 14,7 16,3 18,7 20,2 20,8 12,8" fill="#ffff00" stroke="#000" stroke-width="0.8"/>
+              <circle cx="16" cy="12" r="8" fill="#ffd800" stroke="#000" stroke-width="1"/>
+              <ellipse cx="16" cy="14" rx="5" ry="4.5" fill="#fce4a0"/>
+              <rect x="14" y="13" width="1.5" height="2" fill="#2038ec"/>
+              <rect x="17.5" y="13" width="1.5" height="2" fill="#2038ec"/>
+              <polygon points="12,18 20,18 26,38 6,38" fill="#ff77a8" stroke="#000" stroke-width="1.2"/>
+              <polygon points="13,24 19,24 22,38 10,38" fill="#ff3388"/>
+            </svg>
+          </div>
+
+          <div id="hero-win-sprite" style="transform: scale(1.9); transform-origin: bottom center; margin-left: 20px;"></div>
+        </div>
+
+        <div class="prompt-box" style="border-color:#00f800;">
+          <div>
+            <p style="color:#00f800; margin-bottom:8px;">CONGRATULATIONS <span class="player-name-slot">HERO</span>!</p>
+            <p id="win-score-msg">You scored over 70%! The Mushroom Kingdom is saved!</p>
+          </div>
+        </div>
+        <button class="btn-action" onclick="resetGame()">PLAY AGAIN 🔄</button>
+      </div>
+
+      <!-- SCREEN 4: LOSS CUTSCENE -->
+      <div id="screen-loss" class="panel">
+        <h1 style="color:#e81414;">★ BOWSER BURNS THE CASTLE! ★</h1>
+        <div class="cutscene-box">
+          <div class="castle-quake" style="position:absolute; right: 30px; bottom: 0;">
+            <svg width="180" height="180" viewBox="0 0 60 60">
+              <rect x="10" y="25" width="40" height="35" fill="#606060" stroke="#000" stroke-width="2"/>
+              <rect x="6" y="15" width="12" height="45" fill="#505050" stroke="#000" stroke-width="1.5"/>
+              <rect x="42" y="15" width="12" height="45" fill="#505050" stroke="#000" stroke-width="1.5"/>
+              <rect x="24" y="42" width="12" height="18" rx="6" fill="#000"/>
+              <path d="M4 25 Q 10 5, 14 25 Q 22 2, 28 25 Q 36 0, 44 28 Q 54 8, 56 35 Z" fill="#e81414" opacity="0.85"/>
+              <path d="M10 32 Q 18 10, 22 32 Q 32 8, 38 32 Q 46 14, 50 35 Z" fill="#ff9900" opacity="0.9"/>
+            </svg>
+          </div>
+
+          <div style="position:absolute; left: 20px; bottom: 12px;">
+            <svg width="120" height="120" viewBox="0 0 32 32">
+              <circle cx="12" cy="18" r="10" fill="#008800" stroke="#000" stroke-width="1.5"/>
+              <polygon points="7,12 11,8 13,13" fill="#ffffff"/>
+              <circle cx="21" cy="13" r="7" fill="#00a800" stroke="#000" stroke-width="1.2"/>
+              <polygon points="16,6 18,10 14,10" fill="#fcb42c"/>
+              <polygon points="21,6 23,10 19,10" fill="#fcb42c"/>
+              <polygon points="24,13 31,16 25,20" fill="#fcb42c" stroke="#000" stroke-width="1"/>
+              <circle cx="22" cy="11" r="1.5" fill="#e81414"/>
+            </svg>
+          </div>
+
+          <div class="blazing-fireball">
+            <svg viewBox="0 0 20 20">
+              <circle cx="10" cy="10" r="9" fill="#e81414"/>
+              <circle cx="10" cy="10" r="5" fill="#ffff00"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="prompt-box" style="border-color:#e81414;">
+          <div>
+            <p style="color:#e81414; margin-bottom:8px;">TOO BAD, <span class="player-name-slot">HERO</span>!</p>
+            <p id="loss-score-msg">You scored below 70%! Bowser incinerated the castle!</p>
+          </div>
+        </div>
+        <button class="btn-action" onclick="resetGame()">TRY AGAIN 🔄</button>
+      </div>
+
+      <!-- RETRO HUD FOOTER -->
+      <div class="smb3-hud">
+        <div class="hud-char">
+          <div id="hud-avatar-icon" class="hud-icon"></div>
+          <span id="hud-player-name">MARIO</span>
+        </div>
+        <div>
+          STAGE <span id="hud-stage-num" class="hud-val">1-1</span>
+        </div>
+        <div>
+          SCORE <span id="hud-score-val" class="hud-val">0000</span> / 2200
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const quizLevels = [
+      // --- LEVEL 1: MULTIPLE CHOICE (100 PTS EACH) ---
+      {
+        level: 1,
+        code: "1-1",
+        stageName: "WORLD 1-1: GRASS LAND",
+        prompt: "1-1. A mouse is _____ an elephant.",
+        type: "mc",
+        options: ["small", "small than", "smaller than", "the smallest"],
+        correctIndex: 2,
+        points: 100,
+        explanation: "Correct answer: (c) smaller than. We use the comparative form 'adjective + er than' when comparing two animals.",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#1e293b"/>
+          <!-- Ground -->
+          <rect y="130" width="400" height="40" fill="#047857"/>
+          <!-- Tiny Mouse -->
+          <ellipse cx="70" cy="122" rx="16" ry="10" fill="#94a3b8"/>
+          <circle cx="60" cy="122" r="5" fill="#cbd5e1"/>
+          <circle cx="76" cy="113" r="5" fill="#f472b6"/>
+          <path d="M86 123 Q 98 118 96 128" stroke="#f472b6" stroke-width="2" fill="none"/>
+          <text x="70" y="98" font-family="'Press Start 2P', monospace" font-size="9" fill="#38bdf8" text-anchor="middle">MOUSE</text>
+          <!-- Giant Elephant -->
+          <rect x="210" y="45" width="130" height="75" rx="20" fill="#64748b"/>
+          <circle cx="195" cy="72" r="32" fill="#64748b"/>
+          <rect x="220" y="115" width="20" height="20" fill="#475569"/>
+          <rect x="305" y="115" width="20" height="20" fill="#475569"/>
+          <path d="M175 75 Q 160 90 168 120" stroke="#64748b" stroke-width="12" stroke-linecap="round" fill="none"/>
+          <ellipse cx="205" cy="72" rx="10" ry="18" fill="#475569"/>
+          <text x="270" y="32" font-family="'Press Start 2P', monospace" font-size="9" fill="#facc15" text-anchor="middle">ELEPHANT</text>
+        </svg>`
+      },
+      {
+        level: 1,
+        code: "1-2",
+        stageName: "WORLD 1-2: DESERT HILL",
+        prompt: "1-2. Garson is _____ Patrick.",
+        type: "mc",
+        options: ["shorter than", "taller then", "shorter", "taller than"],
+        correctIndex: 3,
+        points: 100,
+        explanation: "Correct answer: (d) taller than. Notice the spelling: 'than' (with an 'a'), NOT 'then'!",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#1c1917"/>
+          <rect y="135" width="400" height="35" fill="#b45309"/>
+          <!-- Garson (Taller) -->
+          <circle cx="130" cy="40" r="16" fill="#fed7aa"/>
+          <rect x="116" y="56" width="28" height="50" fill="#2563eb" rx="4"/>
+          <rect x="119" y="106" width="9" height="30" fill="#1e293b"/>
+          <rect x="132" y="106" width="9" height="30" fill="#1e293b"/>
+          <text x="130" y="18" font-family="'Press Start 2P', monospace" font-size="9" fill="#60a5fa" text-anchor="middle">GARSON</text>
+          <!-- Height Marker Line -->
+          <line x1="130" y1="24" x2="270" y2="24" stroke="#facc15" stroke-width="2" stroke-dasharray="6,4"/>
+          <!-- Patrick (Shorter) -->
+          <circle cx="270" cy="70" r="16" fill="#fed7aa"/>
+          <rect x="256" y="86" width="28" height="34" fill="#dc2626" rx="4"/>
+          <rect x="259" y="120" width="9" height="16" fill="#1e293b"/>
+          <rect x="272" y="120" width="9" height="16" fill="#1e293b"/>
+          <text x="270" y="50" font-family="'Press Start 2P', monospace" font-size="9" fill="#f87171" text-anchor="middle">PATRICK</text>
+        </svg>`
+      },
+      {
+        level: 1,
+        code: "1-3",
+        stageName: "WORLD 1-3: SEA SIDE",
+        prompt: "1-3. Braydon's hair is longer than ____.",
+        type: "mc",
+        options: ["Otis", "Otis's", "Otis hair", "hair"],
+        correctIndex: 1,
+        points: 100,
+        explanation: "Correct answer: (b) Otis's. We are comparing Braydon's hair to Otis's hair, so we need the possessive form 'Otis's'.",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#0f172a"/>
+          <!-- Braydon with Long Hair -->
+          <rect x="75" y="48" width="50" height="75" rx="10" fill="#b45309"/>
+          <circle cx="100" cy="55" r="18" fill="#fed7aa"/>
+          <rect x="85" y="73" width="30" height="40" fill="#059669" rx="4"/>
+          <text x="100" y="24" font-family="'Press Start 2P', monospace" font-size="8" fill="#34d399" text-anchor="middle">BRAYDON</text>
+          <text x="100" y="146" font-family="'Press Start 2P', monospace" font-size="7" fill="#fbbf24" text-anchor="middle">[LONG HAIR]</text>
+          <!-- VS -->
+          <text x="200" y="85" font-family="'Press Start 2P', monospace" font-size="14" fill="#ef4444" text-anchor="middle">VS</text>
+          <!-- Otis with Short Hair -->
+          <circle cx="300" cy="55" r="18" fill="#fed7aa"/>
+          <path d="M282 50 Q 300 32 318 50 Z" fill="#451a03"/>
+          <rect x="285" y="73" width="30" height="40" fill="#4f46e5" rx="4"/>
+          <text x="300" y="24" font-family="'Press Start 2P', monospace" font-size="8" fill="#818cf8" text-anchor="middle">OTIS</text>
+          <text x="300" y="146" font-family="'Press Start 2P', monospace" font-size="7" fill="#94a3b8" text-anchor="middle">[SHORT HAIR]</text>
+        </svg>`
+      },
+      {
+        level: 1,
+        code: "1-4",
+        stageName: "WORLD 1-4: AIRSHIP DOCK",
+        prompt: "1-4. Aimee's hair is ____ in 4A.",
+        type: "mc",
+        options: ["longer", "longer than", "longest", "the longest"],
+        correctIndex: 3,
+        points: 100,
+        explanation: "Correct answer: (d) the longest. Comparing one person to everyone else in the entire class ('in 4A') requires 'the + superlative (-est)'.",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#1e1b4b"/>
+          <!-- Podium -->
+          <rect x="150" y="105" width="100" height="45" fill="#eab308" stroke="#ca8a04" stroke-width="3"/>
+          <text x="200" y="135" font-family="'Press Start 2P', monospace" font-size="12" fill="#000000" text-anchor="middle">#1 4A</text>
+          <!-- Aimee with Super Long Flowing Ponytail -->
+          <circle cx="200" cy="42" r="16" fill="#fed7aa"/>
+          <rect x="188" y="58" width="24" height="47" fill="#ec4899" rx="4"/>
+          <!-- Mega Hair flowing down -->
+          <path d="M214 36 Q 260 50 255 125 Q 245 140 238 120" fill="none" stroke="#f59e0b" stroke-width="12" stroke-linecap="round"/>
+          <text x="200" y="20" font-family="'Press Start 2P', monospace" font-size="8" fill="#f472b6" text-anchor="middle">AIMEE: THE LONGEST</text>
+        </svg>`
+      },
+
+      // --- LEVEL 2: FILL IN THE BLANKS (300 PTS EACH) ---
+      {
+        level: 2,
+        code: "2-1",
+        stageName: "WORLD 2-1: KOOPA DUNES",
+        prompt: "2-1. EB is __________ (thick) GE.",
+        type: "blank",
+        expected: "thicker than",
+        points: 300,
+        explanation: "Correct answer: 'thicker than'. EB (English Book) is compared to GE (Grammar Express), so add '-er than'.",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#18181b"/>
+          <!-- EB: Thick Book -->
+          <rect x="70" y="30" width="85" height="105" rx="6" fill="#dc2626" stroke="#ffffff" stroke-width="3"/>
+          <rect x="155" y="34" width="30" height="97" rx="3" fill="#fef08a"/>
+          <text x="112" y="85" font-family="'Press Start 2P', monospace" font-size="14" fill="#ffffff" text-anchor="middle">EB</text>
+          <text x="112" y="152" font-family="'Press Start 2P', monospace" font-size="8" fill="#ef4444" text-anchor="middle">[THICK]</text>
+          <!-- GE: Thin Book -->
+          <rect x="250" y="30" width="75" height="105" rx="6" fill="#2563eb" stroke="#ffffff" stroke-width="3"/>
+          <rect x="325" y="34" width="10" height="97" rx="2" fill="#fef08a"/>
+          <text x="287" y="85" font-family="'Press Start 2P', monospace" font-size="14" fill="#ffffff" text-anchor="middle">GE</text>
+          <text x="287" y="152" font-family="'Press Start 2P', monospace" font-size="8" fill="#60a5fa" text-anchor="middle">[THIN]</text>
+        </svg>`
+      },
+      {
+        level: 2,
+        code: "2-2",
+        stageName: "WORLD 2-2: ICE LAND",
+        prompt: "2-2. Elsa is __________ (light) Kimi.",
+        type: "blank",
+        expected: "lighter than",
+        points: 300,
+        explanation: "Correct answer: 'lighter than'. Elsa is lighter, so she sits higher up on the seesaw! Add '-er than'.",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#0c4a6e"/>
+          <!-- Fulcrum -->
+          <polygon points="200,105 180,145 220,145" fill="#f59e0b"/>
+          <!-- Tilted Plank -->
+          <line x1="70" y1="75" x2="330" y2="135" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+          <!-- Elsa (Up high = Lighter) -->
+          <circle cx="85" cy="45" r="14" fill="#fed7aa"/>
+          <rect x="73" y="59" width="24" height="20" fill="#38bdf8" rx="3"/>
+          <text x="85" y="24" font-family="'Press Start 2P', monospace" font-size="8" fill="#7dd3fc" text-anchor="middle">ELSA ↑</text>
+          <!-- Kimi (Down low = Heavier) -->
+          <circle cx="315" cy="100" r="14" fill="#fed7aa"/>
+          <rect x="303" y="114" width="24" height="20" fill="#a855f7" rx="3"/>
+          <text x="315" y="80" font-family="'Press Start 2P', monospace" font-size="8" fill="#d8b4fe" text-anchor="middle">KIMI ↓</text>
+        </svg>`
+      },
+      {
+        level: 2,
+        code: "2-3",
+        stageName: "WORLD 2-3: PIPE MAZE",
+        prompt: "2-3. Alex is __________ (tall) boy in 4A.",
+        type: "blank",
+        expected: "the tallest",
+        points: 300,
+        explanation: "Correct answer: 'the tallest'. Comparing Alex to all the boys in 4A requires 'the' plus '-est'.",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#14532d"/>
+          <!-- Boy 1 -->
+          <rect x="80" y="80" width="20" height="60" fill="#6b7280"/>
+          <circle cx="90" cy="70" r="10" fill="#d1d5db"/>
+          <!-- Alex (Tallest with Crown) -->
+          <polygon points="195,12 200,20 205,12 210,20 215,12 215,24 195,24" fill="#facc15"/>
+          <circle cx="205" cy="36" r="12" fill="#fed7aa"/>
+          <rect x="193" y="48" width="24" height="92" fill="#22c55e" rx="4"/>
+          <text x="205" y="156" font-family="'Press Start 2P', monospace" font-size="8" fill="#86efac" text-anchor="middle">ALEX</text>
+          <!-- Boy 2 -->
+          <rect x="300" y="90" width="20" height="50" fill="#6b7280"/>
+          <circle cx="310" cy="80" r="10" fill="#d1d5db"/>
+        </svg>`
+      },
+      {
+        level: 2,
+        code: "2-4",
+        stageName: "WORLD 2-4: PYRAMID PASS",
+        prompt: "2-4. Ray is __________ (heavy) Harvey.",
+        type: "blank",
+        expected: "heavier than",
+        points: 300,
+        explanation: "Correct answer: 'heavier than'. Spelling rule: change the 'y' in 'heavy' to an 'i' before adding '-er than'!",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#451a03"/>
+          <polygon points="200,110 180,145 220,145" fill="#eab308"/>
+          <line x1="70" y1="135" x2="330" y2="75" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+          <!-- Ray (Down low = Heavier) -->
+          <circle cx="85" cy="98" r="16" fill="#fed7aa"/>
+          <rect x="67" y="114" width="36" height="24" fill="#f97316" rx="4"/>
+          <text x="85" y="74" font-family="'Press Start 2P', monospace" font-size="8" fill="#fdba74" text-anchor="middle">RAY ↓</text>
+          <!-- Harvey (Up high = Lighter) -->
+          <circle cx="315" cy="45" r="13" fill="#fed7aa"/>
+          <rect x="304" y="58" width="22" height="20" fill="#06b6d4" rx="4"/>
+          <text x="315" y="24" font-family="'Press Start 2P', monospace" font-size="8" fill="#67e8f9" text-anchor="middle">HARVEY ↑</text>
+        </svg>`
+      },
+      {
+        level: 2,
+        code: "2-5",
+        stageName: "WORLD 2-5: DARK DUNGEON",
+        prompt: "2-5. Ken's __________ (thin) boy in the class.",
+        type: "blank",
+        expected: "the thinnest",
+        points: 300,
+        explanation: "Correct answer: 'the thinnest'. Double the consonant 'n' for 'thin' (C-V-C): 'the thinnest'!",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#111827"/>
+          <!-- Other Classmates -->
+          <rect x="90" y="55" width="40" height="85" fill="#4b5563" rx="8"/>
+          <!-- Ken (Ultra Thin) -->
+          <circle cx="200" cy="45" r="12" fill="#fed7aa"/>
+          <rect x="195" y="57" width="10" height="83" fill="#a855f7"/>
+          <text x="200" y="24" font-family="'Press Start 2P', monospace" font-size="8" fill="#c084fc" text-anchor="middle">KEN</text>
+          <text x="200" y="156" font-family="'Press Start 2P', monospace" font-size="7" fill="#facc15" text-anchor="middle">[THINNEST]</text>
+          <rect x="270" y="55" width="40" height="85" fill="#4b5563" rx="8"/>
+        </svg>`
+      },
+      {
+        level: 2,
+        code: "2-6",
+        stageName: "WORLD 2-6: BOWSER'S CASTLE",
+        prompt: "2-6. Mr Tai's __________ (old) in 4A.",
+        type: "blank",
+        expected: "the oldest",
+        points: 300,
+        explanation: "Correct answer: 'the oldest'. Comparing Mr Tai to everyone in 4A requires 'the oldest' ('the' + '-est').",
+        svg: `<svg viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="170" fill="#312e81"/>
+          <!-- Mr Tai with Glasses and Tie -->
+          <circle cx="200" cy="50" r="22" fill="#fed7aa"/>
+          <circle cx="192" cy="48" r="6" fill="none" stroke="#000" stroke-width="2"/>
+          <circle cx="208" cy="48" r="6" fill="none" stroke="#000" stroke-width="2"/>
+          <line x1="198" y1="48" x2="202" y2="48" stroke="#000" stroke-width="2"/>
+          <rect x="182" y="72" width="36" height="68" fill="#1e3a8a" rx="4"/>
+          <polygon points="200,76 195,108 205,108" fill="#ef4444"/>
+          <text x="200" y="20" font-family="'Press Start 2P', monospace" font-size="8" fill="#fbbf24" text-anchor="middle">MR TAI (TEACHER)</text>
+          <!-- Stars of wisdom -->
+          <text x="120" y="70" font-family="'Press Start 2P', monospace" font-size="14" fill="#facc15">★</text>
+          <text x="270" y="70" font-family="'Press Start 2P', monospace" font-size="14" fill="#facc15">★</text>
+        </svg>`
+      }
+    ];
+
+    const TOTAL_POINTS = 2200;
+    const PASSING_GRADE = TOTAL_POINTS * 0.70; // 1540 pts
+
+    let activeHero = "MARIO";
+    let activeQuestionIndex = 0;
+    let currentScore = 0;
+
+    const heroIcons = {
+      MARIO: `<svg viewBox="0 0 32 32"><rect x="8" y="4" width="16" height="6" fill="#e81414"/><rect x="8" y="10" width="16" height="8" fill="#fce4a0"/><rect x="8" y="18" width="16" height="10" fill="#2038ec"/></svg>`,
+      LUIGI: `<svg viewBox="0 0 32 32"><rect x="8" y="4" width="16" height="6" fill="#00a800"/><rect x="8" y="10" width="16" height="8" fill="#fce4a0"/><rect x="8" y="18" width="16" height="10" fill="#2038ec"/></svg>`,
+      TOAD: `<svg viewBox="0 0 32 32"><circle cx="16" cy="10" r="9" fill="#ffffff"/><circle cx="12" cy="8" r="2.5" fill="#e81414"/><circle cx="20" cy="8" r="2.5" fill="#e81414"/><rect x="10" y="17" width="12" height="6" fill="#fce4a0"/><rect x="10" y="23" width="12" height="5" fill="#2038ec"/></svg>`,
+      YOSHI: `<svg viewBox="0 0 32 32"><circle cx="16" cy="14" r="9" fill="#00a800"/><ellipse cx="20" cy="17" rx="6" ry="5" fill="#ffffff"/><circle cx="15" cy="10" r="2" fill="#000"/></svg>`
+    };
+
+    function chooseHero(name) {
+      activeHero = name;
+      document.getElementById("hud-player-name").textContent = name;
+      document.getElementById("hud-avatar-icon").innerHTML = heroIcons[name];
+      document.querySelectorAll(".player-name-slot").forEach(el => el.textContent = name);
+      document.getElementById("hero-win-sprite").innerHTML = heroIcons[name];
+
+      showScreen("screen-gameplay");
+      displayQuestion();
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    function updateHudDisplay() {
+      const q = quizLevels[activeQuestionIndex];
+      document.getElementById("hud-stage-num").textContent = q ? q.code : "FIN";
+      document.getElementById("hud-score-val").textContent = currentScore.toString().padStart(4, "0");
+    }
+
+    function fire1UpPopup(pts) {
+      const popup = document.getElementById("one-up-popup");
+      document.getElementById("one-up-pts").textContent = `+${pts} 1-UP!`;
+      popup.classList.remove("pop-animate");
+      void popup.offsetWidth;
+      popup.classList.add("pop-animate");
+    }
+
+    function displayQuestion() {
+      updateHudDisplay();
+      const q = quizLevels[activeQuestionIndex];
+
+      document.getElementById("world-header").textContent = q.stageName;
+      document.getElementById("graphic-display").innerHTML = q.svg;
+      document.getElementById("question-text").textContent = q.prompt;
+      document.getElementById("explanation-box").style.display = "none";
+      document.getElementById("next-btn").style.display = "none";
+
+      const mcBox = document.getElementById("mc-container");
+      const blankBox = document.getElementById("blank-container");
+      const inputEl = document.getElementById("blank-input-field");
+
+      if (q.type === "mc") {
+        mcBox.style.display = "grid";
+        blankBox.style.display = "none";
+        mcBox.innerHTML = "";
+
+        q.options.forEach((opt, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "mc-btn";
+          btn.textContent = `${['a', 'b', 'c', 'd'][idx]}) ${opt}`;
+          btn.onclick = () => checkMC(idx);
+          mcBox.appendChild(btn);
+        });
+      } else {
+        mcBox.style.display = "none";
+        blankBox.style.display = "flex";
+        inputEl.value = "";
+        inputEl.disabled = false;
+        inputEl.style.borderColor = "#ffffff";
+        inputEl.style.color = "#ffff00";
+        inputEl.focus();
+      }
+    }
+
+    function checkMC(picked) {
+      const q = quizLevels[activeQuestionIndex];
+      const buttons = document.querySelectorAll(".mc-btn");
+      buttons.forEach(b => b.disabled = true);
+
+      if (picked === q.correctIndex) {
+        buttons[picked].classList.add("correct");
+        currentScore += q.points;
+        fire1UpPopup(q.points);
+      } else {
+        buttons[picked].classList.add("wrong");
+        buttons[q.correctIndex].classList.add("correct");
+      }
+
+      revealFeedback(q.explanation);
+    }
+
+    function submitSpelling() {
+      const q = quizLevels[activeQuestionIndex];
+      const inputEl = document.getElementById("blank-input-field");
+      const val = inputEl.value.trim().toLowerCase().replace(/\s+/g, ' ');
+
+      if (!val) return;
+
+      inputEl.disabled = true;
+
+      if (val === q.expected.toLowerCase()) {
+        inputEl.style.borderColor = "#00a800";
+        inputEl.style.color = "#00f800";
+        currentScore += q.points;
+        fire1UpPopup(q.points);
+      } else {
+        inputEl.style.borderColor = "#e81414";
+        inputEl.style.color = "#ff6666";
+      }
+
+      revealFeedback(q.explanation);
+    }
+
+    document.getElementById("blank-input-field").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") {
+        submitSpelling();
+      }
+    });
+
+    function revealFeedback(expText) {
+      updateHudDisplay();
+      const box = document.getElementById("explanation-box");
+      box.textContent = expText;
+      box.style.display = "block";
+      document.getElementById("next-btn").style.display = "block";
+    }
+
+    function proceedNext() {
+      activeQuestionIndex++;
+      if (activeQuestionIndex < quizLevels.length) {
+        displayQuestion();
+      } else {
+        concludeQuest();
+      }
+    }
+
+    function concludeQuest() {
+      updateHudDisplay();
+      const percent = Math.round((currentScore / TOTAL_POINTS) * 100);
+
+      if (currentScore >= PASSING_GRADE) {
+        document.getElementById("win-score-msg").textContent = `You scored ${currentScore} / ${TOTAL_POINTS} (${percent}%)! The Mushroom Kingdom is saved!`;
+        showScreen("screen-win");
+      } else {
+        document.getElementById("loss-score-msg").textContent = `You scored ${currentScore} / ${TOTAL_POINTS} (${percent}%). Needs 70% to survive Bowser's wrath!`;
+        showScreen("screen-loss");
+      }
+    }
+
+    function resetGame() {
+      activeQuestionIndex = 0;
+      currentScore = 0;
+      showScreen("screen-char-select");
+      updateHudDisplay();
+    }
+  </script>
+</body>
+</html>

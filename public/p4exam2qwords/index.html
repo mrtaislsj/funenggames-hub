@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="Detective Noir '49: Rain City — A cinematic 1949 film-noir detective mystery mastering English Question Words across 3 escalating cases." />
+  <title>DETECTIVE NOIR '49: RAIN CITY</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Oswald:wght@500;700&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Special+Elite&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/noir-core.css" />
+  <link rel="stylesheet" href="css/desk-ui.css" />
+  <link rel="stylesheet" href="css/film-fx.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body class="mode-classroom">
+  <div id="noir-stage-wrapper" class="stage-wrapper">
+    <main id="cinema-frame" class="cinema-frame" aria-label="Detective Noir '49 Game Viewport">
+
+      <!-- ================================================================
+           UPPER VIEWPORT: 1949 NOIR MULTI-PASS CANVAS + HUD + SUBTITLES
+           ================================================================ -->
+      <section id="noir-viewport" class="noir-viewport" aria-label="Rain City Cinema Canvas">
+        <canvas id="noir-canvas" width="1280" height="960" aria-label="Interactive Noir Scene"></canvas>
+
+        <!-- Subtle Film Frame & Vignette Overlay -->
+        <div class="film-gate-overlay" aria-hidden="true"></div>
+
+        <!-- Top Precinct HUD Bar -->
+        <header id="hud-bar" class="hud-bar" hidden>
+          <div class="hud-left">
+            <span id="hud-case-badge" class="hud-badge">CASE I</span>
+            <span id="hud-case-title" class="hud-title">THE CRIMSON SAXOPHONE</span>
+            <span id="hud-progress" class="hud-progress">LEAD 1 / 25</span>
+          </div>
+          <div class="hud-right">
+            <div id="hud-rating" class="hud-rating" aria-label="Detective Rating">
+              <span class="star filled">★</span>
+              <span class="star filled">★</span>
+              <span class="star filled">★</span>
+              <span class="star filled">★</span>
+              <span class="star filled">★</span>
+            </div>
+            <div id="hud-strikes" class="hud-strikes" hidden aria-label="Precinct Strikes">
+              <span class="strike-label">STRIKES</span>
+              <span class="strike-pip"></span>
+              <span class="strike-pip"></span>
+              <span class="strike-pip"></span>
+            </div>
+            <button id="btn-caseboard" class="hud-tab-btn" type="button" title="Open Caseboard (C)">
+              <span class="tab-dot"></span>CASEBOARD <span id="caseboard-count" class="tab-count">0</span>
+            </button>
+            <button id="btn-audio" class="hud-tab-btn" type="button" title="Toggle Noir Jazz & Foley (M)">
+              <span id="audio-icon">♪</span> <span id="audio-label">JAZZ ON</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Magnifier Scene Prompt Banner -->
+        <div id="magnifier-hud" class="magnifier-hud" hidden>
+          <div class="magnifier-pill">
+            <span class="mag-beacon"></span>
+            <span id="magnifier-instruction">SWEEP LAMP OVER THE CRIME SCENE TO SPOT THE CLUE</span>
+          </div>
+          <button id="btn-quick-inspect" class="quick-inspect-btn" type="button" hidden>
+            INSPECT CLUE ▸
+          </button>
+        </div>
+
+        <!-- Interrogation / Crime-Scene Typewriter Subtitle Strip (Overlaid bottom of canvas on 4:3, dedicated middle row on phone) -->
+        <div id="testimony-bar" class="testimony-bar" hidden>
+          <div class="testimony-meta">
+            <span id="speaker-name" class="speaker-name">SAL "TWO-NOTES" MORETTI</span>
+            <span id="speaker-role" class="speaker-role">BLUE MOON CLUB OWNER</span>
+            <span id="tell-indicator" class="tell-indicator" hidden>● TELL SPOTTED</span>
+          </div>
+          <p id="dialogue-lead" class="dialogue-lead"></p>
+          <div id="question-box" class="question-box">
+            <span id="question-tag" class="question-tag">TESTIMONY</span>
+            <p id="question-text" class="question-text"></p>
+          </div>
+        </div>
+
+        <!-- Dramatic Rubber Stamp Banner Overlay -->
+        <div id="stamp-overlay" class="stamp-overlay" hidden aria-live="assertive">
+          <div id="stamp-mark" class="stamp-mark">CONTRADICTION!</div>
+        </div>
+
+        <!-- ==============================================================
+             TITLE REEL OVERLAY (1949 FILM OPENING)
+             ============================================================== -->
+        <section id="screen-title" class="overlay-screen title-screen">
+          <div class="title-card">
+            <div class="reel-eyebrow">RAIN CITY PICTURES PRESENTS • REEL NO. 49</div>
+            <h1 class="noir-title">
+              <span class="title-top">DETECTIVE NOIR '49</span>
+              <span class="title-neon">RAIN CITY</span>
+            </h1>
+            <p class="title-tagline">
+              Three midnight cases. Twenty-five crooked testimonies. Crack every <strong>Question Word</strong> contradiction before dawn.
+            </p>
+
+            <div class="title-case-strip">
+              <div class="case-preview-chip">
+                <span class="chip-act">ACT I • EASY</span>
+                <span class="chip-name">The Crimson Saxophone</span>
+                <span class="chip-range">Leads 1–8</span>
+              </div>
+              <div class="case-preview-chip">
+                <span class="chip-act">ACT II • MEDIUM</span>
+                <span class="chip-name">Fog Over Pier 14</span>
+                <span class="chip-range">Leads 9–17</span>
+              </div>
+              <div class="case-preview-chip">
+                <span class="chip-act">ACT III • HARD</span>
+                <span class="chip-name">Clocktower Syndicate</span>
+                <span class="chip-range">Leads 18–25</span>
+              </div>
+            </div>
+
+            <div class="title-controls">
+              <div class="mode-selector" role="radiogroup" aria-label="Difficulty Mode">
+                <button id="btn-mode-classroom" class="mode-btn active" type="button" data-mode="classroom">
+                  <span class="mode-title">★ 5-STAR DETECTIVE</span>
+                  <span class="mode-desc">Standard Case Rating & Study Notes</span>
+                </button>
+                <button id="btn-mode-hardboiled" class="mode-btn" type="button" data-mode="hardboiled">
+                  <span class="mode-title">♠ HARDBOILED IRONMAN</span>
+                  <span class="mode-desc">3 Precinct Strikes — High Stakes</span>
+                </button>
+              </div>
+
+              <div class="title-actions">
+                <button id="btn-start-game" class="btn-noir-primary" type="button">
+                  OPEN CASE FILE ▸
+                </button>
+                <button id="btn-resume-game" class="btn-noir-secondary" type="button" hidden>
+                  RESUME INVESTIGATION
+                </button>
+              </div>
+            </div>
+
+            <div class="title-footer-note">
+              <span>KEYS 1–4 OR CLICK EVIDENCE CARDS</span>
+              <span>•</span>
+              <span>ANSWERS RANDOMIZED EVERY RUN</span>
+              <span>•</span>
+              <span>LIVE PROCEDURAL NOIR JAZZ</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             ACT / CASE INTRO TITLE CARD
+             ============================================================== -->
+        <section id="screen-case-intro" class="overlay-screen case-intro-screen" hidden>
+          <div class="case-intro-dossier">
+            <div id="intro-act-label" class="intro-act-label">CASE FILE NO. 01 • EASY TIER</div>
+            <h2 id="intro-case-title" class="intro-case-title">THE CRIMSON SAXOPHONE</h2>
+            <div id="intro-location" class="intro-location">BLUE MOON JAZZ LOUNGE — 11:42 PM</div>
+            <p id="intro-briefing" class="intro-briefing"></p>
+            <div id="intro-suspects" class="intro-suspects"></div>
+            <button id="btn-enter-case" class="btn-noir-primary" type="button">
+              STEP INTO THE RAIN ▸
+            </button>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             CASE CLEARED TRANSITION STAMP SCREEN
+             ============================================================== -->
+        <section id="screen-case-cleared" class="overlay-screen case-cleared-screen" hidden>
+          <div class="case-cleared-card">
+            <div class="cleared-stamp">CASE CLOSED</div>
+            <div id="cleared-act-label" class="cleared-act-label">CASE I COMPLETE</div>
+            <h2 id="cleared-case-title" class="cleared-case-title">THE CRIMSON SAXOPHONE</h2>
+            <div id="cleared-stars" class="cleared-stars">★★★★★</div>
+            <p id="cleared-summary" class="cleared-summary"></p>
+            <div class="cleared-stats-row">
+              <div class="cleared-stat">
+                <span class="stat-label">FIRST-TRY CRACKS</span>
+                <span id="cleared-clean-count" class="stat-val">8 / 8</span>
+              </div>
+              <div class="cleared-stat">
+                <span class="stat-label">CLUES PINNED</span>
+                <span id="cleared-clues-count" class="stat-val">8</span>
+              </div>
+            </div>
+            <div class="cleared-actions">
+              <button id="btn-inspect-board-between" class="btn-noir-secondary" type="button">
+                VIEW CASEBOARD
+              </button>
+              <button id="btn-next-case" class="btn-noir-primary" type="button">
+                PROCEED TO NEXT CASE ▸
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             HARDBOILED BADGE REVOKED SCREEN
+             ============================================================== -->
+        <section id="screen-badge-revoked" class="overlay-screen badge-revoked-screen" hidden>
+          <div class="revoked-card">
+            <div class="revoked-stamp">BADGE PULLED</div>
+            <h2 class="revoked-title">THREE STRIKES AT THE PRECINCT</h2>
+            <p id="revoked-copy" class="revoked-copy">
+              The Chief slammed the desk so hard the coffee cup jumped. Too many false accusations tonight, detective — but Rain City still needs answers.
+            </p>
+            <div class="revoked-actions">
+              <button id="btn-retry-hardboiled" class="btn-noir-primary" type="button">
+                RE-OPEN NIGHT SHIFT ▸
+              </button>
+              <button id="btn-switch-classroom" class="btn-noir-secondary" type="button">
+                CONTINUE IN 5-STAR MODE
+              </button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           PHONE PORTRAIT TESTIMONY MOUNT (Automatically populated on phone)
+           ================================================================ -->
+      <section id="phone-testimony-slot" class="phone-testimony-slot" aria-label="Current Statement"></section>
+
+      <!-- ================================================================
+           LOWER VIEWPORT: SCARRED OAK DETECTIVE DESK & MANILA EVIDENCE DECK
+           ================================================================ -->
+      <section id="detective-desk" class="detective-desk" aria-label="Detective Evidence Desk">
+        <div class="desk-lamp-glow" aria-hidden="true"></div>
+        <div class="desk-wood-grain" aria-hidden="true"></div>
+
+        <!-- Desk Header Strip -->
+        <div id="desk-status-strip" class="desk-status-strip">
+          <div class="desk-left-meta">
+            <span id="desk-prompt-hint" class="desk-prompt-hint">SELECT THE EVIDENCE CARD THAT COMPLETES THE TESTIMONY</span>
+          </div>
+          <div class="desk-right-meta">
+            <span id="desk-streak-badge" class="desk-streak-badge" hidden>STREAK ×3</span>
+            <span id="desk-score-badge" class="desk-score-badge">CRACKED: 0 / 25</span>
+          </div>
+        </div>
+
+        <!-- 4 Manila Evidence Cards (A / B / C / D) -->
+        <div id="evidence-deck" class="evidence-deck" role="group" aria-label="Evidence Choices">
+          <button class="evidence-card" data-index="0" type="button">
+            <span class="paperclip" aria-hidden="true"></span>
+            <span class="card-corner-letter">A</span>
+            <span class="card-stamp-badge" aria-hidden="true"></span>
+            <span class="card-body-text"></span>
+            <span class="card-key-hint">KEY 1</span>
+          </button>
+          <button class="evidence-card" data-index="1" type="button">
+            <span class="paperclip" aria-hidden="true"></span>
+            <span class="card-corner-letter">B</span>
+            <span class="card-stamp-badge" aria-hidden="true"></span>
+            <span class="card-body-text"></span>
+            <span class="card-key-hint">KEY 2</span>
+          </button>
+          <button class="evidence-card" data-index="2" type="button">
+            <span class="paperclip" aria-hidden="true"></span>
+            <span class="card-corner-letter">C</span>
+            <span class="card-stamp-badge" aria-hidden="true"></span>
+            <span class="card-body-text"></span>
+            <span class="card-key-hint">KEY 3</span>
+          </button>
+          <button class="evidence-card" data-index="3" type="button">
+            <span class="paperclip" aria-hidden="true"></span>
+            <span class="card-corner-letter">D</span>
+            <span class="card-stamp-badge" aria-hidden="true"></span>
+            <span class="card-body-text"></span>
+            <span class="card-key-hint">KEY 4</span>
+          </button>
+        </div>
+
+        <!-- Crime-Scene Magnifier Desk Hint (shown while searching scene before clicking clue) -->
+        <div id="desk-magnifier-panel" class="desk-magnifier-panel" hidden>
+          <div class="desk-dossier-note">
+            <span class="dossier-label">FIELD NOTEBOOK • CRIME SCENE SCAN</span>
+            <p id="magnifier-desk-copy" class="dossier-copy">
+              Move your amber lamp magnifier across the monochrome scene above. Click or tap the highlighted physical evidence to examine it.
+            </p>
+          </div>
+          <button id="btn-desk-locate-clue" class="btn-noir-secondary" type="button">
+            FOCUS LAMP ON CLUE ▸
+          </button>
+        </div>
+
+        <!-- Feedback Margin Note (Blooper on Wrong / Grammar Explanation on Right & Wrong) -->
+        <div id="feedback-drawer" class="feedback-drawer" hidden aria-live="polite">
+          <div class="feedback-content">
+            <div class="feedback-header-row">
+              <span id="feedback-tag" class="feedback-tag">RED INK NOTE</span>
+              <span id="feedback-blooper" class="feedback-blooper"></span>
+            </div>
+            <p id="feedback-explanation" class="feedback-explanation"></p>
+          </div>
+          <div class="feedback-actions">
+            <button id="btn-feedback-action" class="btn-noir-primary" type="button">
+              NEXT LEAD ▸
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           INTERACTIVE CORKBOARD DRAWER (POLAROIDS + RED YARN + STUDY LOG)
+           ================================================================ -->
+      <aside id="caseboard-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="Detective Caseboard">
+        <div class="caseboard-sheet">
+          <div class="caseboard-header">
+            <div class="caseboard-title-group">
+              <span class="caseboard-eyebrow">RAIN CITY PRECINCT • EVIDENCE WALL</span>
+              <h2 class="caseboard-title">CONSPIRACY CASEBOARD</h2>
+            </div>
+            <div class="caseboard-tabs">
+              <button id="tab-corkboard" class="board-tab active" type="button">POLAROID WEB</button>
+              <button id="tab-notebook" class="board-tab" type="button">STUDY NOTEBOOK</button>
+            </div>
+            <button id="btn-close-caseboard" class="btn-close-modal" type="button" aria-label="Close Caseboard">✕</button>
+          </div>
+
+          <div id="panel-corkboard" class="corkboard-canvas-wrap">
+            <svg id="caseboard-yarn-svg" class="caseboard-yarn-svg" aria-hidden="true"></svg>
+            <div id="caseboard-polaroids" class="caseboard-polaroids"></div>
+          </div>
+
+          <div id="panel-notebook" class="notebook-panel" hidden>
+            <div id="notebook-list" class="notebook-list"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ================================================================
+           GRAND FINALE: 1949 RAIN CITY CHRONICLE NEWSPAPER FRONT PAGE
+           ================================================================ -->
+      <aside id="debrief-modal" class="modal-backdrop newspaper-backdrop" hidden role="dialog" aria-modal="true" aria-label="Rain City Chronicle Front Page">
+        <div class="newspaper-page">
+          <div class="newspaper-masthead">
+            <div class="masthead-top-row">
+              <span>VOL. XLIX • NO. 149</span>
+              <span>RAIN CITY, NOVEMBER 1949</span>
+              <span>PRICE: 5 CENTS</span>
+            </div>
+            <h2 class="masthead-title">THE RAIN CITY CHRONICLE</h2>
+            <div class="masthead-rule"></div>
+          </div>
+
+          <div class="newspaper-headline-block">
+            <span id="news-kicker" class="news-kicker">SPECIAL LATE EDITION • SYNDICATE SHATTERED</span>
+            <h3 id="news-headline" class="news-headline">FIVE-STAR DETECTIVE CRACKS CLOCKTOWER SYNDICATE!</h3>
+          </div>
+
+          <div class="newspaper-columns">
+            <div class="news-lead-col">
+              <div class="news-halftone-photo">
+                <canvas id="news-photo-canvas" width="420" height="240" aria-label="Front Page Newspaper Photograph"></canvas>
+                <div class="photo-caption">FIG. 1 — Rain City Detective stands over captured Clocktower Syndicate files at dawn.</div>
+              </div>
+              <p id="news-article-copy" class="news-article-copy"></p>
+            </div>
+
+            <div class="news-stats-col">
+              <div class="news-box">
+                <div class="news-box-title">PRECINCT FINAL DOSSIER</div>
+                <div class="news-stat-line">
+                  <span>RANK AWARDED</span>
+                  <strong id="news-rank">S-RANK • FIVE-STAR</strong>
+                </div>
+                <div class="news-stat-line">
+                  <span>OVERALL RATING</span>
+                  <strong id="news-stars">★★★★★</strong>
+                </div>
+                <div class="news-stat-line">
+                  <span>FIRST-TRY CRACKS</span>
+                  <strong id="news-accuracy">25 / 25 (100%)</strong>
+                </div>
+                <div class="news-stat-line">
+                  <span>BEST STREAK</span>
+                  <strong id="news-streak">25 IN A ROW</strong>
+                </div>
+                <div class="news-stat-line">
+                  <span>MODE PLAYED</span>
+                  <strong id="news-mode">5-STAR DETECTIVE</strong>
+                </div>
+              </div>
+
+              <div class="news-actions">
+                <button id="btn-news-open-board" class="btn-noir-secondary" type="button">
+                  OPEN FULL CASEBOARD & STUDY LOG
+                </button>
+                <button id="btn-news-replay" class="btn-noir-primary" type="button">
+                  NEW NIGHT SHIFT (SHUFFLE ANSWERS) ▸
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="newspaper-study-footer">
+            <div class="study-footer-header">
+              <span>GRAMMAR EVIDENCE ARCHIVE (QUESTION WORDS)</span>
+              <span id="news-missed-summary"></span>
+            </div>
+            <div id="news-study-grid" class="news-study-grid"></div>
+          </div>
+        </div>
+      </aside>
+
+    </main>
+  </div>
+
+  <!-- ================================================================
+       MODULAR SCRIPT PIPELINE (23-FILE ARCHITECTURE)
+       ================================================================ -->
+  <!-- Data Layer -->
+  <script src="data/questions.js"></script>
+  <script src="data/cases.js"></script>
+  <script src="data/characters.js"></script>
+  <script src="data/bloopers.js"></script>
+
+  <!-- Engine Layer -->
+  <script src="js/engine/save-manager.js"></script>
+  <script src="js/engine/question-engine.js"></script>
+  <script src="js/engine/state-machine.js"></script>
+
+  <!-- Multi-Pass Canvas Rendering Layer -->
+  <script src="js/rendering/city-renderer.js"></script>
+  <script src="js/rendering/rain-lighting.js"></script>
+  <script src="js/rendering/portrait-rig.js"></script>
+  <script src="js/rendering/desk-fx.js"></script>
+  <script src="js/rendering/film-postfx.js"></script>
+
+  <!-- Procedural Audio Layer -->
+  <script src="js/audio/midi-bridge.js"></script>
+  <script src="js/audio/noir-jazz-engine.js"></script>
+  <script src="js/audio/foley-engine.js"></script>
+
+  <!-- UI Controllers -->
+  <script src="js/ui/interrogation-ui.js"></script>
+  <script src="js/ui/caseboard-ui.js"></script>
+  <script src="js/ui/debrief-ui.js"></script>
+
+  <!-- Entrypoint -->
+  <script src="js/main.js"></script>
+</body>
+</html>

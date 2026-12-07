@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PokéSnap: 16-Bit Wildlife Expedition</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <main id="game-cabinet">
+      <!-- Top Telemetry & Audio HUD -->
+      <header id="top-hud">
+        <div class="hud-group">
+          <div class="hud-pill dex-pill" title="Pokédex Completion">
+            <span class="pokeball-icon" aria-hidden="true"></span>
+            <span>DEX: <strong id="hud-dex-count">0</strong>/31</span>
+          </div>
+          <div class="hud-pill streak-pill" title="Current Answer Streak">
+            <span>STREAK <strong id="hud-streak">x0</strong></span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="audio-controls" title="Audio Volume">
+            <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound">🔊</button>
+            <input id="volume-slider" type="range" min="0" max="100" value="35" aria-label="Volume" />
+          </div>
+          <button id="btn-open-dex" class="btn-pokedex" type="button">POKÉDEX</button>
+        </div>
+      </header>
+
+      <!-- SLR Viewfinder Viewport -->
+      <section id="viewfinder-stage" aria-label="Camera Viewfinder">
+        <canvas id="game-canvas" width="800" height="480"></canvas>
+
+        <!-- Viewfinder Telemetry Overlay -->
+        <div id="vf-banner" class="vf-banner">
+          <span id="vf-biome-tag" class="biome-tag">VIRIDIAN MEADOW</span>
+          <span id="vf-status-text" class="status-text">SCANNING RUSTLING GRASS...</span>
+        </div>
+
+        <div id="vf-timing-badge" class="vf-timing-badge hidden">
+          FOCUS LOCKED! TAP SNAP IN THE GOLD RING!
+        </div>
+
+        <!-- Xenon Camera Flash Overlay -->
+        <div id="flash-overlay" class="flash-overlay"></div>
+      </section>
+
+      <!-- High-Contrast Question & Shutter Deck -->
+      <section id="control-deck" aria-label="Research Scanner Controls">
+        <div id="question-box" class="question-box">
+          <div class="question-meta">
+            <span id="q-number">SPOT #1</span>
+            <span id="q-difficulty" class="diff-badge">STANDARD LURE</span>
+          </div>
+          <p id="question-text" class="question-text">Loading expedition scanner...</p>
+        </div>
+
+        <div id="options-grid" class="options-grid">
+          <button class="option-btn" data-index="0" type="button"><span class="opt-key">A.</span> <span class="opt-label"></span></button>
+          <button class="option-btn" data-index="1" type="button"><span class="opt-key">B.</span> <span class="opt-label"></span></button>
+          <button class="option-btn" data-index="2" type="button"><span class="opt-key">C.</span> <span class="opt-label"></span></button>
+          <button class="option-btn" data-index="3" type="button"><span class="opt-key">D.</span> <span class="opt-label"></span></button>
+        </div>
+
+        <!-- Field Note Explanation Banner -->
+        <div id="explanation-box" class="explanation-box hidden" role="status">
+          <strong id="explanation-title">Field Note:</strong>
+          <span id="explanation-text"></span>
+        </div>
+
+        <!-- Separated Action Buttons -->
+        <footer id="action-bar" class="action-bar">
+          <button id="btn-snap" class="btn-snap" type="button" disabled>
+            <span class="cam-glyph">📷</span> SNAP PHOTO
+          </button>
+          <button id="btn-next" class="btn-next" type="button" disabled>
+            NEXT SPOT ▶
+          </button>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <!-- Polaroid Photo Reveal Modal -->
+  <div id="photo-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reveal-name">
+    <div id="polaroid-card" class="polaroid-card">
+      <div class="polaroid-top-bar">
+        <span id="reveal-dex-no" class="reveal-dex-no">#008</span>
+        <span id="reveal-rarity" class="rarity-badge">COMMON</span>
+        <span id="reveal-new-tag" class="new-tag hidden">NEW ENTRY!</span>
+      </div>
+
+      <div class="polaroid-frame">
+        <canvas id="polaroid-canvas" width="440" height="310"></canvas>
+        <div id="grade-stamp" class="grade-stamp">S</div>
+      </div>
+
+      <div class="polaroid-info">
+        <div class="polaroid-header">
+          <h2 id="reveal-name">PIKACHU</h2>
+          <span id="reveal-score" class="reveal-score">2,450 PTS</span>
+        </div>
+        <p id="reveal-breakdown" class="reveal-breakdown">Pose: 920 • Timing: 1,130 • Lure Bonus: +400</p>
+        <p id="reveal-notes" class="reveal-notes"></p>
+      </div>
+
+      <div class="polaroid-actions">
+        <button id="btn-reveal-cry" class="btn-secondary" type="button">🔊 PLAY CRY</button>
+        <button id="btn-continue" class="btn-primary" type="button">CONTINUE EXPEDITION ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 31-Entry Illustrated Pokédex Modal -->
+  <div id="pokedex-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dex-modal-title">
+    <div class="pokedex-shell">
+      <div class="pokedex-header">
+        <div>
+          <h2 id="dex-modal-title">EXPEDITION POKÉDEX (<span id="dex-modal-count">0</span>/31)</h2>
+          <p class="dex-subtitle">Tap any photographed entry to hear its cry &amp; inspect records</p>
+        </div>
+        <button id="btn-close-dex" class="btn-close" type="button">✕ CLOSE</button>
+      </div>
+
+      <div class="dex-filters">
+        <button class="filter-btn active" data-filter="all" type="button">ALL (31)</button>
+        <button class="filter-btn" data-filter="caught" type="button">PHOTOGRAPHED</button>
+        <button class="filter-btn" data-filter="rare" type="button">RARE &amp; LEGENDARY</button>
+        <button class="filter-btn" data-filter="mythical" type="button">MYTHICAL &amp; GUEST</button>
+      </div>
+
+      <div class="pokedex-body">
+        <div id="dex-grid" class="dex-grid"></div>
+        <aside id="dex-detail" class="dex-detail">
+          <div class="detail-preview-box">
+            <canvas id="detail-canvas" width="160" height="160"></canvas>
+          </div>
+          <div class="detail-meta">
+            <span id="detail-no" class="detail-no">#???</span>
+            <span id="detail-rarity" class="rarity-badge">UNKNOWN</span>
+          </div>
+          <h3 id="detail-name">SELECT AN ENTRY</h3>
+          <p id="detail-title" class="detail-title">Explore habitats to unlock entries</p>
+          <div class="detail-stats">
+            <div><span>SNAPPED</span><strong id="detail-count">0</strong></div>
+            <div><span>BEST SCORE</span><strong id="detail-best">0</strong></div>
+            <div><span>TOP GRADE</span><strong id="detail-grade">-</strong></div>
+          </div>
+          <p id="detail-notes" class="detail-notes">Answer research prompts to coax wild Pokémon out of cover and snap high-scoring photos.</p>
+          <button id="btn-detail-cry" class="btn-secondary hidden" type="button">🔊 PLAY CRY</button>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="js/pokemon-data.js"></script>
+  <script src="js/sprite-engine.js"></script>
+  <script src="js/audio-engine.js"></script>
+  <script src="js/vfx-engine.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

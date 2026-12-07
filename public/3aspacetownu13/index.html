@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Mario Kart: Preposition Grand Prix</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      image-rendering: pixelated;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      min-height: 100vh;
+      background-color: #0b1021;
+      background-image: 
+        radial-gradient(#1e293b 15%, transparent 16%), 
+        radial-gradient(#0f172a 15%, transparent 16%);
+      background-size: 20px 20px;
+      background-position: 0 0, 10px 10px;
+      font-family: 'Press Start 2P', monospace, sans-serif;
+      color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .mk-cabinet {
+      width: 100%;
+      max-width: 880px;
+      background: #e11d48;
+      border: 8px solid #000000;
+      border-radius: 18px;
+      box-shadow: 0 0 0 5px #fbbf24, 0 16px 36px rgba(0, 0, 0, 0.9);
+      padding: 12px;
+      position: relative;
+    }
+
+    .checkered-bar {
+      height: 14px;
+      width: 100%;
+      background: repeating-conic-gradient(#000000 0% 25%, #ffffff 0% 50%) 50% / 14px 14px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      border: 2px solid #000000;
+    }
+
+    .mk-screen {
+      background: #3b82f6;
+      border: 5px solid #000000;
+      border-radius: 10px;
+      padding: 18px;
+      min-height: 620px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .panel {
+      display: none;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.35rem;
+      color: #facc15;
+      text-shadow: 3px 3px #000;
+      margin: 4px 0 16px 0;
+      line-height: 1.4;
+    }
+
+    h2 {
+      text-align: center;
+      font-size: 0.95rem;
+      color: #ffffff;
+      text-shadow: 2px 2px #000;
+      margin: 6px 0 16px 0;
+    }
+
+    /* Character Selection */
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .char-card {
+      background: #1e3a8a;
+      border: 4px solid #ffffff;
+      border-radius: 10px;
+      padding: 14px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #000000;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .char-card:hover, .char-card:active {
+      background: #fbbf24;
+      transform: translateY(-4px);
+    }
+
+    .char-card svg {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 10px;
+    }
+
+    .char-card span {
+      font-size: 0.8rem;
+      color: #ffffff;
+      text-shadow: 2px 2px #000;
+    }
+
+    /* Dashboard */
+    .dashboard {
+      background: #000000;
+      border: 4px solid #ffffff;
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.8rem;
+      text-shadow: 2px 2px #000000;
+    }
+
+    .racer-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #4ade80;
+    }
+
+    .hud-avatar {
+      width: 26px;
+      height: 26px;
+    }
+
+    .pos-badge {
+      color: #fbbf24;
+      font-size: 1.05rem;
+      font-weight: bold;
+    }
+
+    .lap-badge {
+      color: #38bdf8;
+    }
+
+    .coin-badge {
+      color: #facc15;
+    }
+
+    /* Visual Race Progress Track with Moving Kart */
+    .race-track-wrapper {
+      background: #0f172a;
+      border: 3px solid #000000;
+      border-radius: 10px;
+      padding: 8px 12px 6px 12px;
+      margin-bottom: 12px;
+      box-shadow: inset 0 0 8px rgba(0,0,0,0.8);
+    }
+
+    .race-track-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.65rem;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .race-track-lane {
+      position: relative;
+      height: 38px;
+      background: #334155;
+      border: 2px solid #64748b;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      overflow: visible;
+    }
+
+    .race-track-dashes {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 3px;
+      transform: translateY(-50%);
+      background: repeating-linear-gradient(90deg, #facc15 0, #facc15 14px, transparent 14px, transparent 24px);
+      z-index: 1;
+    }
+
+    .track-flag-finish {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 1.2rem;
+      z-index: 2;
+    }
+
+    .moving-kart-marker {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 34px;
+      z-index: 5;
+      transition: left 0.4s ease-out;
+      filter: drop-shadow(2px 3px 0px rgba(0,0,0,0.6));
+    }
+
+    .moving-kart-marker svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Track Cam */
+    .track-cam {
+      width: 100%;
+      height: 180px;
+      background: #18181b;
+      border: 4px solid #000000;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.8);
+    }
+
+    .track-cam svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .prompt-box {
+      background: #000000;
+      border: 4px solid #ffffff;
+      border-radius: 8px;
+      padding: 14px 12px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      text-align: center;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffff00;
+      text-shadow: 2px 2px #000000;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .option-btn {
+      font-family: inherit;
+      background: #ffffff;
+      color: #000000;
+      border: 4px solid #000000;
+      border-radius: 8px;
+      padding: 16px 12px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #64748b;
+      transition: all 0.1s ease;
+    }
+
+    .option-btn:active:not([disabled]) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #64748b;
+      background: #fef08a;
+    }
+
+    .option-btn.correct {
+      background: #16a34a !important;
+      color: #ffffff !important;
+      border-color: #14532d !important;
+      box-shadow: 0 4px 0 #14532d !important;
+      text-shadow: 2px 2px #000000;
+    }
+
+    .option-btn.wrong {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+      border-color: #7f1d1d !important;
+      box-shadow: 0 4px 0 #7f1d1d !important;
+      text-shadow: 2px 2px #000000;
+    }
+
+    .boost-btn {
+      font-family: inherit;
+      background: #f97316;
+      color: #ffffff;
+      border: 4px solid #000000;
+      border-radius: 8px;
+      padding: 16px;
+      font-size: 0.95rem;
+      width: 100%;
+      cursor: pointer;
+      box-shadow: inset -4px -4px 0 #9a3412, inset 4px 4px 0 #fdba74, 0 4px 0 #000000;
+      text-shadow: 2px 2px #000000;
+      margin-top: 14px;
+      display: none;
+    }
+
+    .boost-btn:active {
+      transform: translateY(2px);
+      box-shadow: inset 4px 4px 0 #9a3412;
+    }
+
+    .crash-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.88);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 18px;
+      z-index: 100;
+      text-align: center;
+      animation: crashShake 0.4s ease-out;
+    }
+
+    @keyframes crashShake {
+      0%, 100% { transform: translate(0, 0); }
+      15%, 45%, 75% { transform: translate(-8px, 6px); }
+      30%, 60%, 90% { transform: translate(8px, -6px); }
+    }
+
+    .crash-banner {
+      color: #ef4444;
+      font-size: 1.25rem;
+      text-shadow: 3px 3px #000;
+      margin-bottom: 12px;
+      animation: flash 0.5s infinite alternate;
+    }
+
+    @keyframes flash {
+      from { color: #ef4444; }
+      to { color: #facc15; }
+    }
+
+    .item-icon-wrap {
+      width: 100px;
+      height: 100px;
+      background: #18181b;
+      border: 4px solid #ffffff;
+      border-radius: 14px;
+      margin: 10px auto;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.7);
+    }
+
+    .item-icon-wrap svg {
+      width: 80px;
+      height: 80px;
+    }
+
+    .consequence-msg {
+      color: #ffffff;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      margin: 10px 0;
+      text-shadow: 2px 2px #000;
+    }
+
+    .correct-reveal {
+      background: #000000;
+      border: 3px dashed #22c55e;
+      border-radius: 8px;
+      padding: 12px;
+      color: #4ade80;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      margin-top: 8px;
+      max-width: 520px;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    @media (max-width: 680px) {
+      .char-grid { grid-template-columns: repeat(2, 1fr); }
+      .options-grid { grid-template-columns: 1fr; }
+      .prompt-box { font-size: 0.8rem; }
+      .dashboard { font-size: 0.7rem; }
+      .track-cam { height: 150px; }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="mk-cabinet">
+    <div class="checkered-bar"></div>
+
+    <div class="mk-screen">
+
+      <!-- SCREEN 1: CHARACTER SELECTION -->
+      <div id="char-select-panel" class="panel active">
+        <h1>MARIO KART GP</h1>
+        <h2>SELECT YOUR DRIVER:</h2>
+        
+        <div class="char-grid">
+          <div class="char-card" onclick="selectRacer('MARIO')">
+            <svg viewBox="0 0 32 32">
+              <rect x="8" y="4" width="16" height="6" fill="#e81414"/>
+              <rect x="6" y="8" width="8" height="4" fill="#e81414"/>
+              <rect x="8" y="10" width="16" height="10" fill="#fce4a0"/>
+              <rect x="18" y="12" width="4" height="4" fill="#000"/>
+              <rect x="14" y="16" width="12" height="4" fill="#503000"/>
+              <rect x="8" y="20" width="16" height="10" fill="#2038ec"/>
+              <rect x="4" y="22" width="6" height="8" fill="#e81414"/>
+              <rect x="22" y="22" width="6" height="8" fill="#e81414"/>
+            </svg>
+            <span>MARIO</span>
+          </div>
+
+          <div class="char-card" onclick="selectRacer('LUIGI')">
+            <svg viewBox="0 0 32 32">
+              <rect x="8" y="4" width="16" height="6" fill="#00a800"/>
+              <rect x="6" y="8" width="8" height="4" fill="#00a800"/>
+              <rect x="8" y="10" width="16" height="10" fill="#fce4a0"/>
+              <rect x="18" y="12" width="4" height="4" fill="#000"/>
+              <rect x="14" y="16" width="12" height="4" fill="#503000"/>
+              <rect x="8" y="20" width="16" height="10" fill="#2038ec"/>
+              <rect x="4" y="22" width="6" height="8" fill="#00a800"/>
+              <rect x="22" y="22" width="6" height="8" fill="#00a800"/>
+            </svg>
+            <span>LUIGI</span>
+          </div>
+
+          <div class="char-card" onclick="selectRacer('TOAD')">
+            <svg viewBox="0 0 32 32">
+              <rect x="6" y="4" width="20" height="14" rx="4" fill="#ffffff" stroke="#000" stroke-width="1.5"/>
+              <circle cx="10" cy="10" r="3" fill="#e81414"/>
+              <circle cx="22" cy="10" r="3" fill="#e81414"/>
+              <circle cx="16" cy="7" r="3" fill="#e81414"/>
+              <rect x="10" y="18" width="12" height="7" fill="#fce4a0"/>
+              <rect x="12" y="20" width="2" height="3" fill="#000"/>
+              <rect x="18" y="20" width="2" height="3" fill="#000"/>
+              <rect x="9" y="25" width="14" height="5" fill="#2038ec"/>
+            </svg>
+            <span>TOAD</span>
+          </div>
+
+          <div class="char-card" onclick="selectRacer('YOSHI')">
+            <svg viewBox="0 0 32 32">
+              <ellipse cx="14" cy="14" rx="10" ry="9" fill="#00a800"/>
+              <ellipse cx="21" cy="17" rx="7" ry="6" fill="#00a800"/>
+              <ellipse cx="17" cy="21" rx="6" ry="5" fill="#ffffff"/>
+              <ellipse cx="14" cy="9" rx="4" ry="6" fill="#ffffff" stroke="#000" stroke-width="1"/>
+              <circle cx="15" cy="8" r="2" fill="#000000"/>
+              <polygon points="5,9 2,13 6,14" fill="#e75a10"/>
+              <polygon points="5,15 2,19 7,19" fill="#e75a10"/>
+            </svg>
+            <span>YOSHI</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCREEN 2: GAMEPLAY -->
+      <div id="gameplay-panel" class="panel">
+        
+        <div class="dashboard">
+          <div class="racer-info">
+            <div id="hud-avatar" class="hud-avatar"></div>
+            <span id="hud-racer-name">MARIO</span>
+          </div>
+          <span class="pos-badge" id="hud-pos">POS: 12th</span>
+          <span class="lap-badge" id="hud-lap">LAP 1 / 10</span>
+          <span class="coin-badge" id="hud-coins">🪙 00 COINS</span>
+        </div>
+
+        <!-- Dedicated Moving Kart Progress Bar Track -->
+        <div class="race-track-wrapper">
+          <div class="race-track-meta">
+            <span>START</span>
+            <span>RACE TRACK PROGRESS</span>
+            <span>FINISH</span>
+          </div>
+          <div class="race-track-lane">
+            <div class="race-track-dashes"></div>
+            <!-- The Moving Kart Element -->
+            <div id="moving-kart" class="moving-kart-marker"></div>
+            <span class="track-flag-finish">🏁</span>
+          </div>
+        </div>
+
+        <div class="track-cam" id="track-graphic"></div>
+
+        <div class="prompt-box" id="prompt-text">Loading track...</div>
+
+        <div class="options-grid" id="options-box"></div>
+
+        <button class="boost-btn" id="next-btn" onclick="nextLap()">TURBO BOOST ➜</button>
+      </div>
+
+      <!-- WRONG ANSWER CONSEQUENCE MODAL -->
+      <div class="crash-overlay" id="crash-overlay">
+        <div class="crash-banner">💥 CRASH & SPIN OUT! 💥</div>
+        <div class="item-icon-wrap" id="item-graphic"></div>
+        <div class="consequence-msg" id="consequence-text">Hit by a Shell!</div>
+        <div class="correct-reveal" id="correct-reveal-text"></div>
+        <button class="boost-btn" style="display:block; max-width: 320px;" onclick="dismissCrash()">RECOVER KART ➜</button>
+      </div>
+
+      <!-- SCREEN 3: PODIUM FINISH -->
+      <div id="finish-panel" class="panel" style="text-align: center; padding: 24px 10px;">
+        <div style="font-size: 3.2rem; margin-bottom: 12px;">🏆</div>
+        <h1>GRAND PRIX FINISH!</h1>
+        <p style="font-size: 1.1rem; color: #ffffff;" id="final-rank-text">FINAL POSITION: 1st PLACE!</p>
+        
+        <div class="prompt-box" style="margin: 20px 0; border-color: #facc15;">
+          <div id="final-stats" style="font-size: 1.1rem; color: #38bdf8;">SCORE: 1000 / 1000 COINS</div>
+        </div>
+
+        <button class="boost-btn" style="display:block; max-width: 380px; margin: 0 auto;" onclick="restartCup()">RACE AGAIN 🔄</button>
+      </div>
+
+    </div>
+
+    <div class="checkered-bar" style="margin-top: 10px; margin-bottom: 0;"></div>
+  </div>
+
+  <script>
+    // 23 Mario Kart Item Consequences
+    const consequences = [
+      {
+        name: "Green Shell",
+        msg: "A Green Shell bounced off the wall and hit your kart! Spin out!",
+        svg: `<svg viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="13" ry="11" fill="#16a34a" stroke="#000" stroke-width="2"/><ellipse cx="16" cy="16" rx="7" ry="5" fill="#22c55e"/><rect x="7" y="20" width="18" height="4" rx="2" fill="#fff" stroke="#000" stroke-width="1.5"/></svg>`
+      },
+      {
+        name: "Red Shell",
+        msg: "A homing Red Shell locked onto your exhaust! Direct hit!",
+        svg: `<svg viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="13" ry="11" fill="#dc2626" stroke="#000" stroke-width="2"/><ellipse cx="16" cy="16" rx="7" ry="5" fill="#ef4444"/><rect x="7" y="20" width="18" height="4" rx="2" fill="#fff" stroke="#000" stroke-width="1.5"/></svg>`
+      },
+      {
+        name: "Spiny Shell",
+        msg: "BLUE SHELL INCOMING! A giant explosion blew your kart into the sky!",
+        svg: `<svg viewBox="0 0 32 32"><ellipse cx="16" cy="17" rx="13" ry="10" fill="#2563eb" stroke="#000" stroke-width="2"/><polygon points="16,3 13,10 19,10" fill="#fff"/><polygon points="7,8 8,14 13,12" fill="#fff"/><polygon points="25,8 19,12 24,14" fill="#fff"/></svg>`
+      },
+      {
+        name: "Bob-omb",
+        msg: "BOOM! You drove right into a ticking Bob-omb on the track!",
+        svg: `<svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="11" fill="#0f172a" stroke="#000" stroke-width="2"/><circle cx="13" cy="15" r="2.5" fill="#fff"/><rect x="14" y="4" width="4" height="4" fill="#f59e0b"/><line x1="16" y1="4" x2="20" y2="1" stroke="#f43f5e" stroke-width="2"/></svg>`
+      },
+      {
+        name: "Fire Flower",
+        msg: "A rival shot rapid fireballs at you! Your engine overheated!",
+        svg: `<svg viewBox="0 0 32 32"><ellipse cx="16" cy="14" rx="11" ry="9" fill="#ef4444"/><ellipse cx="16" cy="14" rx="7" ry="5" fill="#facc15"/><rect x="14" y="23" width="4" height="7" fill="#16a34a"/><ellipse cx="11" cy="27" rx="4" ry="2" fill="#16a34a"/><ellipse cx="21" cy="27" rx="4" ry="2" fill="#16a34a"/></svg>`
+      },
+      {
+        name: "Boomerang Flower",
+        msg: "Whack! A flying Boomerang Flower swept across your tires!",
+        svg: `<svg viewBox="0 0 32 32"><path d="M7 25 L16 7 L25 15 L18 17 L12 25 Z" fill="#2563eb" stroke="#000" stroke-width="2"/><circle cx="16" cy="14" r="3" fill="#facc15"/></svg>`
+      },
+      {
+        name: "Hammer",
+        msg: "Clang! A flying Hammer smashed your engine block!",
+        svg: `<svg viewBox="0 0 32 32"><rect x="7" y="6" width="18" height="10" rx="3" fill="#64748b" stroke="#000" stroke-width="2"/><rect x="14" y="16" width="4" height="13" fill="#92400e" stroke="#000" stroke-width="1.5"/></svg>`
+      },
+      {
+        name: "Coin Shell",
+        msg: "You crashed into a golden Coin Shell! Coins flew everywhere!",
+        svg: `<svg viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="13" ry="11" fill="#facc15" stroke="#ca8a04" stroke-width="2"/><ellipse cx="16" cy="16" rx="7" ry="5" fill="#fef08a"/><rect x="7" y="20" width="18" height="4" rx="2" fill="#fff" stroke="#000" stroke-width="1.5"/></svg>`
+      },
+      {
+        name: "Banana Peel",
+        msg: "Whoa! Slipped on a Banana Peel! Triple spin out!",
+        svg: `<svg viewBox="0 0 32 32"><path d="M10 24 Q 16 8 22 24 Q 16 19 10 24 Z" fill="#facc15" stroke="#ca8a04" stroke-width="2"/><circle cx="16" cy="10" r="2" fill="#78350f"/></svg>`
+      },
+      {
+        name: "Triple Bananas",
+        msg: "A wall of Triple Bananas blocked the turn! Total wipeout!",
+        svg: `<svg viewBox="0 0 32 32"><path d="M5 24 Q 9 10 13 24 Z" fill="#facc15"/><path d="M14 22 Q 18 8 22 22 Z" fill="#facc15"/><path d="M23 24 Q 27 10 31 24 Z" fill="#facc15"/></svg>`
+      },
+      {
+        name: "Triple Shells",
+        msg: "Surrounded by spinning Triple Shells! Collision on track!",
+        svg: `<svg viewBox="0 0 32 32"><circle cx="10" cy="12" r="5" fill="#16a34a"/><circle cx="22" cy="12" r="5" fill="#16a34a"/><circle cx="16" cy="23" r="5" fill="#16a34a"/></svg>`
+      },
+      {
+        name: "Super Horn",
+        msg: "HONK! A rival blasted the Super Horn! The sonic boom flipped your kart!",
+        svg: `<svg viewBox="0 0 32 32"><polygon points="8,11 16,11 25,6 25,26 16,21 8,21" fill="#dc2626" stroke="#000" stroke-width="2"/><rect x="5" y="13" width="3" height="6" fill="#64748b"/></svg>`
+      },
+      {
+        name: "Heart",
+        msg: "A rival deployed Princess Peach's Heart shield, absorbing your attack!",
+        svg: `<svg viewBox="0 0 32 32"><path d="M16 28 C6 20 4 11 10 7 C14 4 16 9 16 9 C16 9 18 4 22 7 C28 11 26 20 16 28 Z" fill="#ec4899" stroke="#000" stroke-width="2"/></svg>`
+      },
+      {
+        name: "Lightning",
+        msg: "ZAP! Lightning struck the entire track! Your kart shrunk to mini size!",
+        svg: `<svg viewBox="0 0 32 32"><polygon points="18,2 8,16 16,16 13,30 25,13 17,13" fill="#facc15" stroke="#ca8a04" stroke-width="2"/></svg>`
+      },
+      {
+        name: "Bullet Bill",
+        msg: "GET OUT OF THE WAY! A giant Bullet Bill zoomed by and knocked you off!",
+        svg: `<svg viewBox="0 0 32 32"><path d="M6 10 H18 C25 10 27 16 27 16 C27 16 25 22 18 22 H6 Z" fill="#0f172a" stroke="#000" stroke-width="2"/><circle cx="20" cy="14" r="2.5" fill="#fff"/></svg>`
+      },
+      {
+        name: "Super Star",
+        msg: "An invincible rival zoomed straight through your kart with a Star!",
+        svg: `<svg viewBox="0 0 32 32"><polygon points="16,3 19,12 28,12 21,18 24,27 16,22 8,27 11,18 4,12 13,12" fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/><circle cx="14" cy="13" r="1.5" fill="#000"/><circle cx="18" cy="13" r="1.5" fill="#000"/></svg>`
+      },
+      {
+        name: "Mushroom",
+        msg: "A rival boosted ahead with a Mushroom, clipping your back bumper!",
+        svg: `<svg viewBox="0 0 32 32"><path d="M6 16 C6 8 26 8 26 16 Z" fill="#dc2626" stroke="#000" stroke-width="2"/><circle cx="16" cy="12" r="3.5" fill="#fff"/><rect x="11" y="16" width="10" height="9" fill="#fed7aa" stroke="#000" stroke-width="1.5"/></svg>`
+      },
+      {
+        name: "Triple Mushrooms",
+        msg: "A competitor chained Triple Mushrooms and sped past you in a dust cloud!",
+        svg: `<svg viewBox="0 0 32 32"><ellipse cx="10" cy="14" rx="5" ry="4" fill="#dc2626"/><ellipse cx="22" cy="14" rx="5" ry="4" fill="#dc2626"/><ellipse cx="16" cy="22" rx="6" ry="5" fill="#dc2626"/></svg>`
+      },
+      {
+        name: "Golden Mushroom",
+        msg: "Infinite boosts! A driver used a Golden Mushroom and rammed your kart!",
+        svg: `<svg viewBox="0 0 32 32"><path d="M6 16 C6 8 26 8 26 16 Z" fill="#facc15" stroke="#ca8a04" stroke-width="2"/><polygon points="14,10 16,6 18,10" fill="#fff"/><rect x="11" y="16" width="10" height="9" fill="#fef08a" stroke="#000" stroke-width="1.5"/></svg>`
+      },
+      {
+        name: "Boo",
+        msg: "A mischievous Boo haunted your kart and stole your turbo item!",
+        svg: `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#ffffff" stroke="#000" stroke-width="2"/><circle cx="13" cy="14" r="2" fill="#000"/><circle cx="19" cy="14" r="2" fill="#000"/><path d="M12 20 Q 16 24 20 20" stroke="#ef4444" stroke-width="2" fill="none"/></svg>`
+      },
+      {
+        name: "Blooper",
+        msg: "SPLAT! A Blooper squirted black ink across your entire windshield!",
+        svg: `<svg viewBox="0 0 32 32"><path d="M10 8 C10 4 22 4 22 8 L24 24 L19 21 L16 24 L13 21 L8 24 Z" fill="#ffffff" stroke="#000" stroke-width="2"/><circle cx="13" cy="13" r="2" fill="#000"/><circle cx="19" cy="13" r="2" fill="#000"/></svg>`
+      },
+      {
+        name: "Crazy 8",
+        msg: "CRASH! A rival unleashed the Crazy 8 orbital ring of destruction!",
+        svg: `<svg viewBox="0 0 32 32"><text x="16" y="24" font-family="'Press Start 2P', monospace" font-size="20" fill="#facc15" text-anchor="middle" font-weight="bold">8</text></svg>`
+      },
+      {
+        name: "Lucky Seven",
+        msg: "Lucky Seven! Seven items spun around and knocked your kart into the dirt!",
+        svg: `<svg viewBox="0 0 32 32"><text x="16" y="24" font-family="'Press Start 2P', monospace" font-size="20" fill="#38bdf8" text-anchor="middle" font-weight="bold">7</text></svg>`
+      }
+    ];
+
+    const racerAvatars = {
+      MARIO: `<svg viewBox="0 0 32 32"><rect x="8" y="4" width="16" height="6" fill="#e81414"/><rect x="8" y="10" width="16" height="8" fill="#fce4a0"/><rect x="8" y="18" width="16" height="10" fill="#2038ec"/></svg>`,
+      LUIGI: `<svg viewBox="0 0 32 32"><rect x="8" y="4" width="16" height="6" fill="#00a800"/><rect x="8" y="10" width="16" height="8" fill="#fce4a0"/><rect x="8" y="18" width="16" height="10" fill="#2038ec"/></svg>`,
+      TOAD: `<svg viewBox="0 0 32 32"><circle cx="16" cy="10" r="9" fill="#ffffff"/><circle cx="12" cy="8" r="2.5" fill="#e81414"/><circle cx="20" cy="8" r="2.5" fill="#e81414"/><rect x="10" y="17" width="12" height="6" fill="#fce4a0"/><rect x="10" y="23" width="12" height="5" fill="#2038ec"/></svg>`,
+      YOSHI: `<svg viewBox="0 0 32 32"><circle cx="16" cy="14" r="9" fill="#00a800"/><ellipse cx="20" cy="17" rx="6" ry="5" fill="#ffffff"/><circle cx="15" cy="10" r="2" fill="#000"/></svg>`
+    };
+
+    // Dedicated Pixel Mini Karts Driving on the Progress Bar
+    const kartSprites = {
+      MARIO: `<svg viewBox="0 0 44 32">
+        <circle cx="8" cy="24" r="6" fill="#000"/><circle cx="8" cy="24" r="2" fill="#94a3b8"/>
+        <circle cx="34" cy="24" r="6" fill="#000"/><circle cx="34" cy="24" r="2" fill="#94a3b8"/>
+        <rect x="6" y="14" width="30" height="10" rx="3" fill="#dc2626"/>
+        <rect x="2" y="18" width="6" height="6" fill="#1e293b"/>
+        <circle cx="20" cy="10" r="6" fill="#fed7aa"/>
+        <rect x="15" y="4" width="10" height="4" fill="#dc2626"/>
+        <rect x="14" y="6" width="12" height="3" fill="#dc2626"/>
+      </svg>`,
+      LUIGI: `<svg viewBox="0 0 44 32">
+        <circle cx="8" cy="24" r="6" fill="#000"/><circle cx="8" cy="24" r="2" fill="#94a3b8"/>
+        <circle cx="34" cy="24" r="6" fill="#000"/><circle cx="34" cy="24" r="2" fill="#94a3b8"/>
+        <rect x="6" y="14" width="30" height="10" rx="3" fill="#16a34a"/>
+        <rect x="2" y="18" width="6" height="6" fill="#1e293b"/>
+        <circle cx="20" cy="10" r="6" fill="#fed7aa"/>
+        <rect x="15" y="4" width="10" height="4" fill="#16a34a"/>
+        <rect x="14" y="6" width="12" height="3" fill="#16a34a"/>
+      </svg>`,
+      TOAD: `<svg viewBox="0 0 44 32">
+        <circle cx="8" cy="24" r="6" fill="#000"/><circle cx="8" cy="24" r="2" fill="#94a3b8"/>
+        <circle cx="34" cy="24" r="6" fill="#000"/><circle cx="34" cy="24" r="2" fill="#94a3b8"/>
+        <rect x="6" y="14" width="30" height="10" rx="3" fill="#2563eb"/>
+        <rect x="2" y="18" width="6" height="6" fill="#1e293b"/>
+        <circle cx="20" cy="12" r="5" fill="#fed7aa"/>
+        <circle cx="20" cy="6" r="6" fill="#ffffff"/>
+        <circle cx="17" cy="5" r="2" fill="#dc2626"/>
+        <circle cx="23" cy="5" r="2" fill="#dc2626"/>
+      </svg>`,
+      YOSHI: `<svg viewBox="0 0 44 32">
+        <circle cx="8" cy="24" r="6" fill="#000"/><circle cx="8" cy="24" r="2" fill="#94a3b8"/>
+        <circle cx="34" cy="24" r="6" fill="#000"/><circle cx="34" cy="24" r="2" fill="#94a3b8"/>
+        <rect x="6" y="14" width="30" height="10" rx="3" fill="#16a34a"/>
+        <rect x="2" y="18" width="6" height="6" fill="#ea580c"/>
+        <circle cx="20" cy="10" r="6" fill="#16a34a"/>
+        <ellipse cx="23" cy="12" rx="4" ry="3" fill="#ffffff"/>
+        <circle cx="20" cy="8" r="1.5" fill="#000"/>
+        <polygon points="15,6 13,8 15,9" fill="#ea580c"/>
+      </svg>`
+    };
+
+    const raceQuestions = [
+      {
+        prompt: "1. The cat is sleeping __________ the table.",
+        options: ["on", "under", "in", "behind"],
+        correctIndex: 0,
+        explanation: "The cat is resting on top of the flat surface of the table.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="150" width="400" height="30" fill="#334155"/>
+          <rect x="90" y="85" width="220" height="16" rx="3" fill="#b45309" stroke="#78350f" stroke-width="3"/>
+          <rect x="110" y="101" width="16" height="50" fill="#78350f"/>
+          <rect x="274" y="101" width="16" height="50" fill="#78350f"/>
+          <ellipse cx="200" cy="72" rx="36" ry="20" fill="#f97316"/>
+          <circle cx="168" cy="66" r="16" fill="#f97316"/>
+          <polygon points="158,54 166,42 172,54" fill="#ea580c"/>
+          <polygon points="170,54 178,42 184,54" fill="#ea580c"/>
+          <path d="M162 68 Q 168 74 174 68" stroke="#000" stroke-width="2" fill="none"/>
+        </svg>`
+      },
+      {
+        prompt: "2. The panda is sitting __________ the tree.",
+        options: ["behind", "in", "under", "next to"],
+        correctIndex: 1,
+        explanation: "The panda is nestled inside the tree branches/leaves.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="145" width="400" height="35" fill="#15803d"/>
+          <rect x="175" y="70" width="50" height="85" fill="#78350f"/>
+          <circle cx="140" cy="55" r="42" fill="#16a34a"/>
+          <circle cx="260" cy="55" r="42" fill="#16a34a"/>
+          <circle cx="200" cy="35" r="48" fill="#22c55e"/>
+          <circle cx="200" cy="62" r="26" fill="#ffffff"/>
+          <circle cx="180" cy="45" r="9" fill="#000000"/>
+          <circle cx="220" cy="45" r="9" fill="#000000"/>
+          <ellipse cx="190" cy="62" rx="6" ry="8" fill="#000000"/>
+          <ellipse cx="210" cy="62" rx="6" ry="8" fill="#000000"/>
+          <circle cx="200" cy="72" r="4" fill="#000000"/>
+        </svg>`
+      },
+      {
+        prompt: "3. The dog is resting __________ the wooden chair.",
+        options: ["on", "under", "in front of", "in"],
+        correctIndex: 1,
+        explanation: "The dog is lying beneath the seat of the chair.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="150" width="400" height="30" fill="#334155"/>
+          <rect x="150" y="30" width="14" height="65" fill="#92400e"/>
+          <rect x="150" y="75" width="105" height="14" rx="2" fill="#b45309"/>
+          <rect x="154" y="89" width="12" height="65" fill="#92400e"/>
+          <rect x="238" y="89" width="12" height="65" fill="#92400e"/>
+          <ellipse cx="200" cy="135" rx="32" ry="16" fill="#d97706"/>
+          <circle cx="176" cy="128" r="14" fill="#d97706"/>
+          <ellipse cx="168" cy="128" rx="5" ry="11" fill="#78350f"/>
+        </svg>`
+      },
+      {
+        prompt: "4. The rabbit is standing __________ the big tree.",
+        options: ["in", "behind", "next to", "under"],
+        correctIndex: 2,
+        explanation: "The rabbit is positioned beside / next to the trunk.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="145" width="400" height="35" fill="#16a34a"/>
+          <rect x="250" y="65" width="45" height="85" fill="#78350f"/>
+          <circle cx="272" cy="40" r="45" fill="#22c55e"/>
+          <ellipse cx="150" cy="125" rx="24" ry="18" fill="#f8fafc"/>
+          <circle cx="132" cy="112" r="14" fill="#f8fafc"/>
+          <ellipse cx="128" cy="92" rx="4" ry="16" fill="#f8fafc"/>
+          <ellipse cx="138" cy="92" rx="4" ry="16" fill="#f8fafc"/>
+          <circle cx="127" cy="110" r="2.5" fill="#ef4444"/>
+        </svg>`
+      },
+      {
+        prompt: "5. The panda is hiding __________ the big rock.",
+        options: ["on", "behind", "in front of", "under"],
+        correctIndex: 1,
+        explanation: "The panda is concealed at the back of the rock.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="145" width="400" height="35" fill="#334155"/>
+          <circle cx="170" cy="70" r="30" fill="#ffffff"/>
+          <circle cx="148" cy="50" r="11" fill="#000000"/>
+          <circle cx="192" cy="50" r="11" fill="#000000"/>
+          <ellipse cx="158" cy="68" rx="6" ry="8" fill="#000000"/>
+          <ellipse cx="182" cy="68" rx="6" ry="8" fill="#000000"/>
+          <ellipse cx="220" cy="118" rx="85" ry="58" fill="#64748b" stroke="#475569" stroke-width="4"/>
+        </svg>`
+      },
+      {
+        prompt: "6. The boy is standing __________ the school.",
+        options: ["under", "in front of", "in", "behind"],
+        correctIndex: 1,
+        explanation: "The boy is positioned ahead / outside facing the front of the school.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="145" width="400" height="35" fill="#475569"/>
+          <rect x="100" y="40" width="200" height="105" fill="#dc2626" stroke="#991b1b" stroke-width="3"/>
+          <polygon points="200,10 85,42 315,42" fill="#7f1d1d"/>
+          <rect x="175" y="90" width="50" height="55" fill="#fef08a"/>
+          <circle cx="200" cy="100" r="14" fill="#fed7aa"/>
+          <rect x="188" y="114" width="24" height="26" fill="#2563eb" rx="3"/>
+          <rect x="190" y="140" width="8" height="22" fill="#1e293b"/>
+          <rect x="202" y="140" width="8" height="22" fill="#1e293b"/>
+        </svg>`
+      },
+      {
+        prompt: "7. The turtle is resting __________ the smooth rock.",
+        options: ["under", "on", "in", "next to"],
+        correctIndex: 1,
+        explanation: "The turtle is on top of the river rock.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="145" width="400" height="35" fill="#0284c7"/>
+          <ellipse cx="200" cy="120" rx="90" ry="40" fill="#78716c" stroke="#57534e" stroke-width="4"/>
+          <ellipse cx="200" cy="88" rx="38" ry="24" fill="#15803d" stroke="#000" stroke-width="3"/>
+          <circle cx="155" cy="85" r="12" fill="#22c55e" stroke="#000" stroke-width="2"/>
+          <ellipse cx="180" cy="108" rx="8" ry="5" fill="#22c55e"/>
+          <ellipse cx="220" cy="108" rx="8" ry="5" fill="#22c55e"/>
+        </svg>`
+      },
+      {
+        prompt: "8. The red apples are __________ the wooden basket.",
+        options: ["next to", "behind", "on", "in"],
+        correctIndex: 3,
+        explanation: "The apples are inside the container/basket.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="145" width="400" height="35" fill="#334155"/>
+          <circle cx="180" cy="90" r="18" fill="#dc2626"/>
+          <circle cx="215" cy="90" r="18" fill="#dc2626"/>
+          <circle cx="198" cy="78" r="18" fill="#ef4444"/>
+          <path d="M140 90 L160 145 L240 145 L260 90 Z" fill="#d97706" stroke="#92400e" stroke-width="4"/>
+        </svg>`
+      },
+      {
+        prompt: "9. The crab is hiding __________ the big rock.",
+        options: ["under", "on", "behind", "in front of"],
+        correctIndex: 0,
+        explanation: "The crab is buried underneath the base of the rock.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="145" width="400" height="35" fill="#f59e0b"/>
+          <ellipse cx="200" cy="138" rx="55" ry="16" fill="#dc2626"/>
+          <circle cx="135" cy="132" r="12" fill="#ef4444"/>
+          <circle cx="265" cy="132" r="12" fill="#ef4444"/>
+          <ellipse cx="200" cy="85" rx="80" ry="55" fill="#78716c" stroke="#57534e" stroke-width="4"/>
+        </svg>`
+      },
+      {
+        prompt: "10. The panda is sitting __________ the big rock.",
+        options: ["behind", "under", "in front of", "on"],
+        correctIndex: 2,
+        explanation: "The panda sits clearly in the foreground in front of the rock.",
+        svg: `<svg viewBox="0 0 400 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="180" fill="#1e293b"/>
+          <rect y="145" width="400" height="35" fill="#16a34a"/>
+          <ellipse cx="200" cy="75" rx="75" ry="50" fill="#64748b" stroke="#475569" stroke-width="4"/>
+          <circle cx="200" cy="132" r="28" fill="#ffffff" stroke="#000" stroke-width="2"/>
+          <circle cx="200" cy="98" r="22" fill="#ffffff" stroke="#000" stroke-width="2"/>
+          <circle cx="182" cy="82" r="8" fill="#000000"/>
+          <circle cx="218" cy="82" r="8" fill="#000000"/>
+          <ellipse cx="192" cy="98" rx="5" ry="7" fill="#000000"/>
+          <ellipse cx="208" cy="98" rx="5" ry="7" fill="#000000"/>
+          <ellipse cx="174" cy="140" rx="10" ry="7" fill="#000000"/>
+          <ellipse cx="226" cy="140" rx="10" ry="7" fill="#000000"/>
+        </svg>`
+      }
+    ];
+
+    const positions = ["12th", "10th", "8th", "6th", "5th", "4th", "3rd", "2nd", "1st", "1st CHAMPION!"];
+
+    let selectedDriver = "MARIO";
+    let currentQ = 0;
+    let score = 0;
+    let rankIndex = 0;
+
+    const hudAvatar = document.getElementById("hud-avatar");
+    const hudRacerName = document.getElementById("hud-racer-name");
+    const hudPos = document.getElementById("hud-pos");
+    const hudLap = document.getElementById("hud-lap");
+    const hudCoins = document.getElementById("hud-coins");
+    const movingKart = document.getElementById("moving-kart");
+    const trackGraphic = document.getElementById("track-graphic");
+    const promptText = document.getElementById("prompt-text");
+    const optionsBox = document.getElementById("options-box");
+    const nextBtn = document.getElementById("next-btn");
+
+    const crashOverlay = document.getElementById("crash-overlay");
+    const itemGraphic = document.getElementById("item-graphic");
+    const consequenceText = document.getElementById("consequence-text");
+    const correctRevealText = document.getElementById("correct-reveal-text");
+
+    function selectRacer(character) {
+      selectedDriver = character;
+      hudRacerName.textContent = character;
+      hudAvatar.innerHTML = racerAvatars[character];
+      movingKart.innerHTML = kartSprites[character];
+
+      document.getElementById("char-select-panel").classList.remove("active");
+      document.getElementById("gameplay-panel").classList.add("active");
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      nextBtn.style.display = "none";
+      const q = raceQuestions[currentQ];
+
+      hudLap.textContent = `LAP ${currentQ + 1} / 10`;
+      hudPos.textContent = `POS: ${positions[rankIndex]}`;
+      hudCoins.textContent = `🪙 ${score.toString().padStart(2, '0')} COINS`;
+
+      // Animate the kart position on the progress track (0% at start up to 88% near finish flag)
+      const trackProgress = (currentQ / (raceQuestions.length - 1)) * 88;
+      movingKart.style.left = `${trackProgress}%`;
+
+      trackGraphic.innerHTML = q.svg;
+      promptText.textContent = q.prompt;
+      optionsBox.innerHTML = "";
+
+      const labels = ["a", "b", "c", "d"];
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.textContent = `${labels[idx]}) ${opt}`;
+        btn.onclick = () => handleChoice(idx);
+        optionsBox.appendChild(btn);
+      });
+    }
+
+    function handleChoice(chosenIdx) {
+      const q = raceQuestions[currentQ];
+      const buttons = optionsBox.querySelectorAll(".option-btn");
+      buttons.forEach(b => b.disabled = true);
+
+      if (chosenIdx === q.correctIndex) {
+        buttons[chosenIdx].classList.add("correct");
+        score += 100;
+        rankIndex = Math.min(rankIndex + 1, positions.length - 1);
+        hudPos.textContent = `POS: ${positions[rankIndex]}`;
+        hudCoins.textContent = `🪙 ${score.toString().padStart(2, '0')} COINS`;
+        fireConfetti();
+        nextBtn.style.display = "block";
+      } else {
+        buttons[chosenIdx].classList.add("wrong");
+        buttons[q.correctIndex].classList.add("correct");
+        triggerConsequence(q);
+      }
+    }
+
+    function triggerConsequence(q) {
+      const item = consequences[Math.floor(Math.random() * consequences.length)];
+      itemGraphic.innerHTML = item.svg;
+      consequenceText.innerHTML = `<span style="color:#fbbf24; font-size:1rem;">ITEM: ${item.name}</span><br><br>${item.msg}`;
+      correctRevealText.innerHTML = `<b>Correct answer:</b> "${q.options[q.correctIndex]}"<br><small>${q.explanation}</small>`;
+      crashOverlay.style.display = "flex";
+    }
+
+    function dismissCrash() {
+      crashOverlay.style.display = "none";
+      nextBtn.style.display = "block";
+    }
+
+    function nextLap() {
+      currentQ++;
+      if (currentQ < raceQuestions.length) {
+        renderQuestion();
+      } else {
+        finishGrandPrix();
+      }
+    }
+
+    function finishGrandPrix() {
+      // Place kart right across the finish line
+      movingKart.style.left = "92%";
+      document.getElementById("gameplay-panel").classList.remove("active");
+      document.getElementById("finish-panel").classList.add("active");
+
+      document.getElementById("final-rank-text").textContent = `DRIVER: ${selectedDriver} | FINAL: ${positions[rankIndex]}`;
+      document.getElementById("final-stats").textContent = `SCORE: ${score} / 1000 COINS (${Math.round((score/1000)*100)}%)`;
+
+      if (score >= 700) {
+        fireConfetti();
+      }
+    }
+
+    function restartCup() {
+      currentQ = 0;
+      score = 0;
+      rankIndex = 0;
+      movingKart.style.left = "0%";
+      document.getElementById("finish-panel").classList.remove("active");
+      document.getElementById("char-select-panel").classList.add("active");
+    }
+
+    const canvas = document.getElementById("confetti-canvas");
+    const ctx = canvas.getContext("2d");
+    let confetti = [];
+    let animId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function fireConfetti() {
+      confetti = [];
+      const colors = ["#facc15", "#e11d48", "#22c55e", "#38bdf8", "#ffffff"];
+      for (let i = 0; i < 90; i++) {
+        confetti.push({
+          x: canvas.width / 2,
+          y: canvas.height / 2,
+          w: Math.random() * 8 + 5,
+          h: Math.random() * 8 + 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vx: (Math.random() - 0.5) * 16,
+          vy: (Math.random() - 0.7) * 16,
+          rot: Math.random() * 360,
+          rotSpeed: (Math.random() - 0.5) * 12,
+          alpha: 1
+        });
+      }
+      if (!animId) runConfetti();
+    }
+
+    function runConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let active = 0;
+
+      confetti.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.35;
+        p.rot += p.rotSpeed;
+        p.alpha -= 0.012;
+
+        if (p.alpha > 0) {
+          active++;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+      });
+
+      if (active > 0) {
+        animId = requestAnimationFrame(runConfetti);
+      } else {
+        cancelAnimationFrame(animId);
+        animId = null;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+  </script>
+</body>
+</html>

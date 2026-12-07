@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="PokéSnap DX: Grand Question Words Expedition — A 16-bit wildlife photography adventure mastering 25 English Question Words prompts across 6 biomes with 60 animated Pokémon & Shiny encounters." />
+  <title>PokéSnap DX: Question Words Wildlife Expedition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Outfit:wght@700;800;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/deck.css" />
+  <link rel="stylesheet" href="css/modals.css" />
+  <link rel="stylesheet" href="css/fx.css" />
+</head>
+<body data-biome="forest">
+  <div id="app-shell">
+    <main id="game-cabinet" aria-label="PokéSnap DX Camera Cabinet">
+
+      <!-- ================================================================
+           TOP TELEMETRY & CONTROLS HUD
+           ================================================================ -->
+      <header id="top-hud">
+        <div class="hud-group">
+          <div class="brand-crest">
+            <span class="lens-emblem" aria-hidden="true"></span>
+            <div class="brand-title">
+              <strong>POKÉSNAP DX</strong>
+              <span>Question Words</span>
+            </div>
+          </div>
+
+          <div class="hud-pill dex-pill" title="Pokédex Completion & Shinies">
+            <span class="pokeball-icon" aria-hidden="true"></span>
+            <span>DEX: <strong id="hud-dex-count">0</strong>/<span id="hud-dex-total">60</span></span>
+            <span class="shiny-counter" title="Shiny Entries">✨<strong id="hud-shiny-count">0</strong></span>
+          </div>
+
+          <div id="streak-pill" class="hud-pill streak-pill" title="Current Answer Streak">
+            <span>STREAK <strong id="hud-streak">x0</strong></span>
+          </div>
+
+          <div class="hud-pill score-pill" title="Expedition Photo Score">
+            <span>PTS <strong id="hud-score">0</strong></span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="audio-controls" title="Audio Volume">
+            <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound">🔊</button>
+            <input id="volume-slider" type="range" min="0" max="100" value="35" aria-label="Volume" />
+          </div>
+          <button id="btn-open-guide" class="hud-btn" type="button" title="Question Words Field Guide">
+            📖 <span class="btn-text">GUIDE</span>
+          </button>
+          <button id="btn-open-album" class="hud-btn" type="button" title="Saved Polaroid Photo Album">
+            🖼️ <span class="btn-text">ALBUM</span> (<span id="hud-album-count">0</span>)
+          </button>
+          <button id="btn-open-dex" class="btn-pokedex" type="button">POKÉDEX</button>
+        </div>
+      </header>
+
+      <!-- ================================================================
+           6-ZONE EASY-TO-HARD EXPEDITION ROUTE PROGRESS RAIL
+           ================================================================ -->
+      <nav id="route-rail" aria-label="Expedition Route Biomes">
+        <div id="route-zones" class="route-zones"></div>
+        <span id="route-mode-pill" class="mode-pill">EXPEDITION 1/25</span>
+      </nav>
+
+      <!-- ================================================================
+           HIGH-RES 60FPS SLR VIEWFINDER VIEWPORT
+           ================================================================ -->
+      <section id="viewfinder-stage" aria-label="SLR Camera Viewfinder">
+        <canvas id="game-canvas" width="960" height="540"></canvas>
+
+        <!-- Viewfinder Telemetry Overlay -->
+        <div id="vf-banner" class="vf-banner">
+          <span id="vf-biome-tag" class="biome-tag">
+            <span class="biome-dot" aria-hidden="true"></span>
+            <span id="vf-biome-label">VIRIDIAN SUNLIT MEADOW</span>
+          </span>
+          <span id="vf-status-text" class="status-text">SOMETHING IS MOVING IN COVER...</span>
+        </div>
+
+        <!-- Focus Lock Timing Callout -->
+        <div id="vf-timing-badge" class="vf-timing-badge hidden">
+          FOCUS LOCKED! TAP SNAP OR SPACE IN THE GOLD RING!
+        </div>
+
+        <!-- Interactive Field Tools (Shown when Pokémon is revealed) -->
+        <div id="vf-tools" class="hidden">
+          <button id="btn-berry" class="vf-tool-btn" type="button" title="Toss a Golden Berry for Pose Bonus & Calmer Focus Ring (Key: B)">
+            🍎 BERRY
+          </button>
+          <button id="btn-zoom" class="vf-tool-btn" type="button" title="Toggle 1.35x Optical Telephoto Lens (Key: Z)">
+            🔭 1.0×
+          </button>
+        </div>
+
+        <!-- Cinematic Zone Arrival Sweep Banner -->
+        <div id="zone-banner" class="zone-banner" aria-hidden="true">
+          <div class="zone-banner-inner">
+            <div id="zb-kicker" class="zone-banner-kicker">ZONE 1 // STANDARD LURE</div>
+            <div id="zb-title" class="zone-banner-title">VIRIDIAN SUNLIT MEADOW</div>
+            <div id="zb-sub" class="zone-banner-sub">Lush sunlit clearings &amp; moss-covered boulders</div>
+          </div>
+        </div>
+
+        <!-- Mechanical Dual-Blade Shutter Curtain & Xenon Camera Flash -->
+        <div id="shutter-curtain" class="shutter-curtain" aria-hidden="true">
+          <div class="shutter-blade top"></div>
+          <div class="shutter-blade bottom"></div>
+        </div>
+        <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
+      </section>
+
+      <!-- ================================================================
+           HIGH-CONTRAST QUESTION WORDS DIALOGUE & SHUTTER DECK
+           ================================================================ -->
+      <section id="control-deck" aria-label="Research Scanner Controls">
+        <div id="question-box" class="question-box">
+          <div class="question-meta">
+            <div class="meta-left">
+              <span id="q-number">SPOT #1 / 25</span>
+              <button id="btn-toggle-clues" class="clue-toggle-btn active" type="button" title="Toggle yellow clue highlights for practice or test mode">
+                💡 CLUES: ON
+              </button>
+            </div>
+            <div class="meta-right">
+              <span id="q-difficulty" class="diff-badge">LEVEL 1 • EASY</span>
+            </div>
+          </div>
+
+          <div id="dialogue-container" class="dialogue-container">
+            <div class="dialogue-row">Loading wildlife expedition scanner...</div>
+          </div>
+        </div>
+
+        <div id="options-grid" class="options-grid">
+          <button class="option-btn" data-index="0" type="button"><span class="opt-key">A</span> <span class="opt-label"></span></button>
+          <button class="option-btn" data-index="1" type="button"><span class="opt-key">B</span> <span class="opt-label"></span></button>
+          <button class="option-btn" data-index="2" type="button"><span class="opt-key">C</span> <span class="opt-label"></span></button>
+          <button class="option-btn" data-index="3" type="button"><span class="opt-key">D</span> <span class="opt-label"></span></button>
+        </div>
+
+        <!-- Field Note Grammar Explanation Banner -->
+        <div id="explanation-box" class="explanation-box hidden" role="status">
+          <span id="explanation-pill" class="explanation-pill">FIELD NOTE</span>
+          <span id="explanation-text"></span>
+        </div>
+
+        <!-- Separated Tactile Shutter, Focus Meter & Advance Bar -->
+        <footer id="action-bar" class="action-bar">
+          <button id="btn-snap" class="btn-snap" type="button" disabled>
+            <span>📷 SNAP PHOTO</span>
+            <span class="kbd-hint">SPACE</span>
+          </button>
+
+          <div class="focus-meter-wrap" aria-hidden="true">
+            <span id="focus-meter-label" class="focus-meter-label">AWAITING SUBJECT</span>
+            <div class="focus-meter-track">
+              <div id="focus-meter-fill" class="focus-meter-fill"></div>
+            </div>
+          </div>
+
+          <button id="btn-next" class="btn-next" type="button" disabled>
+            NEXT SPOT ▶ <span class="kbd-hint">ENTER</span>
+          </button>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 1: HOLOGRAPHIC POLAROID PHOTO REVEAL STUDIO
+       ==================================================================== -->
+  <div id="photo-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reveal-name">
+    <div class="polaroid-stage">
+      <div id="polaroid-card" class="polaroid-card">
+        <div class="polaroid-holo" aria-hidden="true"></div>
+
+        <div class="polaroid-top-bar">
+          <span id="reveal-dex-no" class="reveal-dex-no">#011</span>
+          <div class="polaroid-badges">
+            <span id="reveal-rarity" class="rarity-badge">COMMON</span>
+            <span id="reveal-shiny-tag" class="shiny-tag hidden">★ SHINY!</span>
+            <span id="reveal-new-tag" class="new-tag hidden">NEW ENTRY!</span>
+          </div>
+        </div>
+
+        <div class="polaroid-frame">
+          <canvas id="polaroid-canvas" width="480" height="310"></canvas>
+          <span id="polaroid-exif" class="polaroid-exif">50mm • f/2.8 • 1/500s • MEADOW</span>
+          <div id="grade-stamp" class="grade-stamp">S</div>
+        </div>
+
+        <div class="polaroid-info">
+          <div class="polaroid-header">
+            <h2 id="reveal-name">PIKACHU</h2>
+            <span id="reveal-score" class="reveal-score">2,450 PTS</span>
+          </div>
+
+          <div class="score-axes">
+            <div class="axis-chip"><span>POSE</span><strong id="axis-pose">920</strong></div>
+            <div class="axis-chip"><span>TIMING</span><strong id="axis-timing">1180</strong></div>
+            <div class="axis-chip"><span>BONUS</span><strong id="axis-bonus">+160</strong></div>
+            <div class="axis-chip"><span>MULT</span><strong id="axis-mult">×1.25</strong></div>
+          </div>
+
+          <p id="reveal-notes" class="reveal-notes"></p>
+        </div>
+
+        <div class="polaroid-actions">
+          <button id="btn-reveal-cry" class="btn-secondary" type="button">🔊 CRY</button>
+          <button id="btn-save-photo" class="btn-save" type="button">💾 SAVE PNG</button>
+          <button id="btn-continue" class="btn-primary" type="button">CONTINUE ▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 2: 60-ENTRY ILLUSTRATED EXPEDITION POKÉDEX
+       ==================================================================== -->
+  <div id="pokedex-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dex-modal-title">
+    <div class="pokedex-shell">
+      <div class="modal-header">
+        <div>
+          <h2 id="dex-modal-title">
+            EXPEDITION POKÉDEX (<span id="dex-modal-count">0</span>/<span id="dex-modal-total">60</span>)
+            • ✨ <span id="dex-modal-shiny">0</span> SHINY
+          </h2>
+          <p class="modal-subtitle">Tap any photographed entry to view its animated Gen V sprite &amp; hear its authentic cry</p>
+        </div>
+        <button id="btn-close-dex" class="btn-close" type="button">✕ CLOSE</button>
+      </div>
+
+      <div class="dex-progress-bar">
+        <div id="dex-progress-fill" class="dex-progress-fill"></div>
+      </div>
+
+      <div class="dex-filters">
+        <button class="filter-btn active" data-filter="all" type="button">ALL (60)</button>
+        <button class="filter-btn" data-filter="caught" type="button">PHOTOGRAPHED</button>
+        <button class="filter-btn" data-filter="shiny" type="button">✨ SHINY</button>
+        <button class="filter-btn" data-filter="rare" type="button">RARE</button>
+        <button class="filter-btn" data-filter="legendary" type="button">LEGENDARY+</button>
+        <button class="filter-btn" data-filter="forest" type="button">🌿 MEADOW</button>
+        <button class="filter-btn" data-filter="river" type="button">💧 RIVER</button>
+        <button class="filter-btn" data-filter="volcano" type="button">🌋 CALDERA</button>
+        <button class="filter-btn" data-filter="glacier" type="button">❄️ GLACIER</button>
+        <button class="filter-btn" data-filter="ruins" type="button">🔮 RUINS</button>
+        <button class="filter-btn" data-filter="summit" type="button">🌌 SUMMIT</button>
+      </div>
+
+      <div class="pokedex-body">
+        <div id="dex-grid" class="dex-grid"></div>
+        <aside id="dex-detail" class="dex-detail">
+          <div class="detail-preview-box">
+            <canvas id="detail-canvas" width="160" height="160"></canvas>
+          </div>
+          <div class="detail-meta">
+            <span id="detail-no" class="detail-no">#???</span>
+            <span id="detail-rarity" class="rarity-badge">UNKNOWN</span>
+          </div>
+          <h3 id="detail-name">SELECT AN ENTRY</h3>
+          <div id="detail-types" class="detail-types"></div>
+          <p id="detail-title" class="detail-title">Explore habitats to unlock entries</p>
+          <div class="detail-stats">
+            <div><span>SNAPPED</span><strong id="detail-count">0</strong></div>
+            <div><span>BEST SCORE</span><strong id="detail-best">0</strong></div>
+            <div><span>TOP GRADE</span><strong id="detail-grade">-</strong></div>
+          </div>
+          <p id="detail-notes" class="detail-notes">Answer Question Words prompts to lure wild Pokémon into your viewfinder.</p>
+          <div class="detail-actions">
+            <button id="btn-detail-cry" class="btn-secondary hidden" type="button">🔊 PLAY CRY</button>
+            <button id="btn-detail-shiny" class="btn-save hidden" type="button">✨ VIEW SHINY</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 3: PERSONAL POLAROID PHOTO ALBUM GALLERY
+       ==================================================================== -->
+  <div id="album-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="album-modal-title">
+    <div class="album-shell">
+      <div class="modal-header">
+        <div>
+          <h2 id="album-modal-title">EXPEDITION PHOTO ALBUM (<span id="album-modal-count">0</span>/24)</h2>
+          <p class="modal-subtitle">Your 24 most recent wildlife Polaroids — download any shot as a framed postcard PNG!</p>
+        </div>
+        <button id="btn-close-album" class="btn-close" type="button">✕ CLOSE</button>
+      </div>
+      <div id="album-grid" class="album-grid"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 4: QUESTION WORDS GRAMMAR FIELD GUIDE
+       ==================================================================== -->
+  <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="guide-shell">
+      <div class="modal-header">
+        <div>
+          <h2 id="guide-modal-title" style="color:#fde047;">📖 QUESTION WORDS FIELD GUIDE</h2>
+          <p class="modal-subtitle">Quick expedition reference for all 10 Question Words</p>
+        </div>
+        <button id="btn-close-guide" class="btn-close" type="button">✕ CLOSE</button>
+      </div>
+      <div class="guide-body">
+        <div id="guide-grid" class="guide-grid"></div>
+        <div class="guide-watchout">
+          <strong>⚠️ Pro Explorer Watch-Out — <em>Whose</em> vs. <em>Who’s</em>:</strong><br />
+          • Use <strong>Whose</strong> to ask who owns something (<em>“Whose cap is it? — It’s mine!”</em>)<br />
+          • <strong>Who’s</strong> is short for <em>Who is</em> or <em>Who has</em> (<em>“Who’s that girl? — She’s May.”</em>)
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 5: EXPEDITION COMPLETE GRAND REPORT
+       ==================================================================== -->
+  <div id="report-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="report-rank">
+    <div class="report-shell">
+      <div class="modal-header">
+        <div>
+          <h2 style="color:#fde047;">🏆 EXPEDITION FIELD REPORT</h2>
+          <p id="report-sub" class="modal-subtitle">Completed all 25 spots!</p>
+        </div>
+        <button id="btn-close-report" class="btn-close" type="button">✕ CLOSE</button>
+      </div>
+
+      <div class="report-body">
+        <div class="report-hero">
+          <div>
+            <div style="font-size:0.78rem;font-weight:800;color:#93c5fd;letter-spacing:1px;">EXPEDITION RANK ACHIEVED</div>
+            <div id="report-rank" class="report-rank-title">GRAND MASTER PHOTOGRAPHER</div>
+          </div>
+          <div id="report-medal" class="report-medal">👑</div>
+        </div>
+
+        <div class="report-stats-grid">
+          <div class="report-stat-box"><span>ACCURACY</span><strong id="rep-accuracy">25/25</strong></div>
+          <div class="report-stat-box"><span>RUN SCORE</span><strong id="rep-score">0</strong></div>
+          <div class="report-stat-box"><span>BEST STREAK</span><strong id="rep-streak">x0</strong></div>
+          <div class="report-stat-box"><span>NEW DEX ENTRIES</span><strong id="rep-new">+0</strong></div>
+        </div>
+
+        <div>
+          <h3 style="font-size:0.9rem;color:#93c5fd;margin-bottom:7px;letter-spacing:0.6px;">QUESTION WORDS MASTERY BREAKDOWN</h3>
+          <div id="report-mastery" class="mastery-grid"></div>
+        </div>
+
+        <div>
+          <h3 style="font-size:0.9rem;color:#93c5fd;margin-bottom:7px;letter-spacing:0.6px;">TOP POLAROID HIGHLIGHTS THIS EXPEDITION</h3>
+          <div id="report-highlights" class="report-highlights"></div>
+        </div>
+      </div>
+
+      <div class="report-actions">
+        <button id="btn-report-retry" class="btn-save hidden" type="button">🔁 RETRY MISSED</button>
+        <button id="btn-report-safari" class="btn-primary" type="button">🌿 ENDLESS SAFARI MODE</button>
+        <button id="btn-report-restart" class="btn-secondary" type="button">🧭 NEW 25-SPOT EXPEDITION</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+
+  <!-- Data & Modular Engines -->
+  <script src="data/biomes.js"></script>
+  <script src="data/pokemon-roster.js"></script>
+  <script src="data/sprite-meta.js"></script>
+  <script src="data/questions.js"></script>
+  <script src="js/sprite-engine.js"></script>
+  <script src="js/audio-engine.js"></script>
+  <script src="js/vfx-engine.js"></script>
+  <script src="js/polaroid-studio.js"></script>
+  <script src="js/pokedex-ui.js"></script>
+  <script src="js/report-ui.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

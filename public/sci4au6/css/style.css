@@ -1,0 +1,1256 @@
+/**
+ * AQUA-LINE SUNSET '88 — 1988 Tokyo Bay City Pop / OutRun Visual System
+ * Strict 4:3 Cabinet on iPad / PC, seamless Vertical Portrait on Phones.
+ */
+
+:root {
+  --bg-backdrop: #090b16;
+  --cabinet-bg: #0f1322;
+  --cockpit-surface: #141a2e;
+  --cockpit-elevated: #1c243d;
+  --metal-border: #33415f;
+  --text-main: #f8fafc;
+  --text-soft: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  /* 1988 Tokyo Bay Sunset & Expressway Palette */
+  --sunset-coral: #ff5e5b;
+  --sunset-amber: #ffbe0b;
+  --sunset-rose: #ff2e88;
+  --aqua-cyan: #00e5ff;
+  --aqua-mint: #38f9d7;
+  --expressway-green: #065f46;
+  --expressway-border: #d1fae5;
+  --danger-red: #ff3b5c;
+
+  --font-main: "Noto Sans TC", "PingFang HK", "Hiragino Sans", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  --font-mono: "Courier New", Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at 50% 0%, #2b183d 0%, #101324 55%, var(--bg-backdrop) 100%);
+  color: var(--text-main);
+  font-family: var(--font-main);
+  overflow: hidden;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ============================================================================
+   APP SHELL & 4:3 ARCADE CABINET (IPAD / PC)
+   ============================================================================ */
+#app-shell {
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
+
+#game-cabinet {
+  position: relative;
+  width: min(98vw, calc(98dvh * (4 / 3)));
+  aspect-ratio: 4 / 3;
+  max-width: 1180px;
+  max-height: 98dvh;
+  background: var(--cabinet-bg);
+  border: 2px solid var(--metal-border);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ============================================================================
+   TOP TELEMETRY HUD & TOKYO BAY ROUTE PROGRESS BAR
+   ============================================================================ */
+#top-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, #1d2540 0%, #111629 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hud-left, .hud-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 900;
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  color: var(--sunset-amber);
+  white-space: nowrap;
+}
+
+.brand-year {
+  background: var(--sunset-rose);
+  color: #ffffff;
+  font-size: 0.72rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+}
+
+.hud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(8, 12, 26, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hud-chip .lbl {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.hud-chip strong {
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+}
+
+.hud-chip.zone-chip {
+  background: rgba(6, 95, 70, 0.75);
+  border-color: rgba(167, 243, 208, 0.45);
+  color: #ecfdf5;
+}
+
+.hud-chip.streak-chip strong {
+  color: var(--sunset-amber);
+}
+
+.hud-chip.score-chip strong {
+  color: var(--aqua-cyan);
+}
+
+.audio-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(8, 12, 26, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  padding: 3px 8px;
+}
+
+.icon-btn {
+  background: none;
+  border: none;
+  color: var(--text-main);
+  font-size: 1rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+#volume-slider {
+  width: 64px;
+  accent-color: var(--aqua-cyan);
+  cursor: pointer;
+}
+
+.hud-garage-btn {
+  background: linear-gradient(180deg, #273357 0%, #17203a 100%);
+  border: 1px solid rgba(255, 190, 11, 0.55);
+  color: var(--sunset-amber);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.hud-garage-btn:hover {
+  background: #2f3e69;
+  transform: translateY(-1px);
+}
+
+/* Route Landmark Strip (木更津 -> 海ほたる -> 海底トンネル -> 首都高 -> 東京) */
+#route-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  background: #0b0f1e;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.route-track-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.route-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+
+.route-labels .landmark-mid {
+  color: var(--aqua-mint);
+}
+
+.route-labels .landmark-end {
+  color: var(--sunset-amber);
+}
+
+.route-bar {
+  position: relative;
+  height: 6px;
+  background: #1e2640;
+  border-radius: 999px;
+  overflow: visible;
+}
+
+#route-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--sunset-coral), var(--sunset-amber), var(--aqua-cyan));
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#route-car-marker {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--sunset-rose);
+  box-shadow: 0 0 8px var(--aqua-cyan);
+  transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#route-km-label {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--aqua-mint);
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   QUESTION LED PANEL (HIGH CONTRAST FOR PRIMARY STUDENTS)
+   ============================================================================ */
+#question-panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  background: linear-gradient(90deg, #10182f 0%, #17213d 50%, #10182f 100%);
+  border-bottom: 2px solid rgba(56, 249, 215, 0.25);
+  flex-shrink: 0;
+}
+
+.q-meta-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+#q-num-label {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+}
+
+#q-diff-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1.5px solid var(--aqua-mint);
+  color: var(--aqua-mint);
+  background: rgba(8, 12, 26, 0.75);
+  text-align: center;
+  white-space: nowrap;
+}
+
+#q-text {
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1.38;
+  color: #ffffff;
+  letter-spacing: 0.015em;
+}
+
+/* ============================================================================
+   PSEUDO-3D HIGHWAY CANVAS STAGE
+   ============================================================================ */
+#highway-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 190px;
+  width: 100%;
+  background: #0c0a1d;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+}
+
+#highway-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ============================================================================
+   4-LANE COCKPIT ANSWER DECK
+   ============================================================================ */
+#cockpit-deck {
+  background: linear-gradient(180deg, #141b30 0%, #0d1222 100%);
+  border-top: 2px solid var(--metal-border);
+  padding: 8px 10px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+#options-container {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.lane-option-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 92px;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #1c2542 0%, #121930 100%);
+  border: 2px solid #354569;
+  border-radius: 10px;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lane-option-btn:hover:not(:disabled) {
+  border-color: var(--aqua-cyan);
+  background: linear-gradient(180deg, #223055 0%, #151f3b 100%);
+  transform: translateY(-2px);
+}
+
+.lane-option-btn.lane-targeted {
+  border-color: var(--aqua-mint);
+  background: linear-gradient(180deg, #1b3847 0%, #112333 100%);
+  box-shadow: 0 0 0 1px rgba(56, 249, 215, 0.35), 0 6px 18px rgba(0, 229, 255, 0.18);
+}
+
+.lane-option-btn.correct-flash {
+  border-color: #ffffff;
+  background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+  box-shadow: 0 0 22px rgba(0, 229, 255, 0.65);
+}
+
+.lane-option-btn.wrong-tried {
+  border-color: rgba(255, 59, 92, 0.65);
+  background: linear-gradient(180deg, #331624 0%, #210e19 100%);
+  opacity: 0.72;
+}
+
+.lane-option-btn.wrong-tried::after {
+  content: "✕ 已撞擊";
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #fda4af;
+  background: rgba(159, 18, 57, 0.85);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.opt-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.opt-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--expressway-green);
+  border: 1.5px solid var(--expressway-border);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.lane-option-btn.lane-targeted .opt-key {
+  background: var(--aqua-mint);
+  border-color: #ffffff;
+  color: #062129;
+}
+
+.opt-lane-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+}
+
+.opt-text {
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.32;
+  color: #f8fafc;
+  word-break: break-word;
+}
+
+.opt-text.long-opt {
+  font-size: 0.84rem;
+  line-height: 1.25;
+}
+
+/* Cockpit Bottom Action Bar */
+.cockpit-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.controls-hint {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.controls-hint kbd {
+  background: #1f2942;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+#btn-boost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 18px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #ff5e5b 0%, #ff2e88 55%, #f59e0b 100%);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(255, 46, 136, 0.38);
+  transition: transform 0.12s ease, filter 0.12s ease;
+  white-space: nowrap;
+}
+
+#btn-boost:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.02);
+  filter: brightness(1.08);
+}
+
+#btn-boost:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#selected-lane-label {
+  background: rgba(0, 0, 0, 0.35);
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+/* ============================================================================
+   1988 SUPERCAR GARAGE SHOWROOM OVERLAY
+   ============================================================================ */
+#garage-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: linear-gradient(180deg, #110c24 0%, #0b0e1c 100%);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+  gap: 10px;
+}
+
+.garage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.garage-title-group h1 {
+  font-size: 1.48rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--sunset-amber);
+  text-shadow: 0 2px 14px rgba(255, 94, 91, 0.5);
+  line-height: 1.1;
+}
+
+.garage-title-group p {
+  font-size: 0.82rem;
+  color: var(--text-soft);
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.garage-route-tag {
+  background: var(--expressway-green);
+  border: 2px solid var(--expressway-border);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: right;
+  line-height: 1.25;
+}
+
+.garage-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.38fr 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.showroom-stage {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 190, 11, 0.35);
+  background: #0d0a1f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#garage-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+
+.showroom-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 52px;
+  border-radius: 10px;
+  background: rgba(10, 14, 30, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  font-size: 1.25rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.showroom-nav:hover {
+  background: rgba(255, 46, 136, 0.85);
+}
+
+#btn-garage-prev { left: 10px; }
+#btn-garage-next { right: 10px; }
+
+.showroom-plate-pill {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  background: rgba(242, 246, 238, 0.94);
+  color: #14532d;
+  border: 2px solid #166534;
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+#btn-garage-rev {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background: rgba(10, 14, 30, 0.84);
+  border: 1.5px solid var(--aqua-cyan);
+  color: var(--aqua-cyan);
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+#btn-garage-rev:hover {
+  background: var(--aqua-cyan);
+  color: #051624;
+}
+
+.garage-spec-card {
+  background: linear-gradient(180deg, #182038 0%, #101629 100%);
+  border: 1.5px solid var(--metal-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.spec-top {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#garage-car-badge {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1.5px solid var(--aqua-cyan);
+  color: var(--aqua-cyan);
+  letter-spacing: 0.08em;
+}
+
+#garage-car-name {
+  font-size: 1.32rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+}
+
+#garage-car-jp {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--sunset-amber);
+}
+
+#garage-car-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+#garage-car-quip {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #e2e8f0;
+  background: rgba(9, 13, 28, 0.65);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border-left: 3px solid var(--sunset-coral);
+}
+
+.spec-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.stat-row span {
+  width: 56px;
+  flex-shrink: 0;
+}
+
+.stat-track {
+  flex: 1;
+  height: 7px;
+  background: #0a0f1f;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.stat-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.stat-fill.speed { background: linear-gradient(90deg, #ff5e5b, #ffbe0b); }
+.stat-fill.style { background: linear-gradient(90deg, #ff2e88, #f472b6); }
+.stat-fill.synth { background: linear-gradient(90deg, #00e5ff, #38f9d7); }
+
+#btn-start-drive {
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #ff5e5b 0%, #ff2e88 55%, #ff9f1c 100%);
+  color: #ffffff;
+  font-size: 1.06rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(255, 46, 136, 0.42);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+#btn-start-drive:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+/* 8-Car Selector Rail along bottom of Showroom */
+#garage-rail {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.garage-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  background: #141c33;
+  border: 1.5px solid #2b3859;
+  border-radius: 9px;
+  color: var(--text-soft);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.garage-chip:hover {
+  border-color: var(--aqua-cyan);
+  transform: translateY(-1px);
+}
+
+.garage-chip.active {
+  background: #1d2b4f;
+  border-color: var(--sunset-amber);
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(255, 190, 11, 0.35);
+}
+
+.chip-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  flex-shrink: 0;
+}
+
+.chip-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chip-year {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  font-weight: 800;
+}
+
+.chip-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================================================================
+   NEON ROADSIDE SIGNBOARD (WRONG ANSWER EXPLANATION) & FINALE TROPHY MODAL
+   ============================================================================ */
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(5, 8, 20, 0.8);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.roadside-signboard {
+  width: min(94%, 580px);
+  background: #0d1424;
+  border: 3px solid var(--sunset-amber);
+  border-radius: 16px;
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.85), 0 0 28px rgba(255, 190, 11, 0.2);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.signboard-top {
+  background: linear-gradient(90deg, #991b1b 0%, #be123c 100%);
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+#sign-obstacle-emoji {
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.signboard-top h2 {
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.signboard-top p {
+  font-size: 0.84rem;
+  color: #fde68a;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.signboard-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.led-board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--aqua-mint);
+  letter-spacing: 0.08em;
+}
+
+.led-explanation-box {
+  background: #070b15;
+  border: 2px solid rgba(56, 249, 215, 0.4);
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 1.06rem;
+  line-height: 1.58;
+  font-weight: 700;
+  color: #fef3c7;
+}
+
+#btn-retry-gate {
+  width: 100%;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #00c8ff 0%, #10b981 100%);
+  color: #031524;
+  font-size: 1.02rem;
+  font-weight: 900;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+#btn-retry-gate:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+/* Finale Trophy Card */
+.finale-card {
+  width: min(94%, 560px);
+  background: linear-gradient(180deg, #161836 0%, #0b0e21 100%);
+  border: 3px solid var(--sunset-amber);
+  border-radius: 18px;
+  padding: 20px 22px;
+  text-align: center;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.88), 0 0 36px rgba(255, 46, 136, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.finale-kicker {
+  background: var(--expressway-green);
+  border: 1.5px solid var(--expressway-border);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 900;
+  padding: 4px 12px;
+  border-radius: 6px;
+  letter-spacing: 0.08em;
+}
+
+#finale-rank-badge {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.8rem;
+  font-weight: 900;
+  color: #090d1c;
+  background: linear-gradient(135deg, #fff3b0 0%, #ffbe0b 55%, #ff5e5b 100%);
+  border: 4px solid #ffffff;
+  box-shadow: 0 0 28px rgba(255, 190, 11, 0.7);
+}
+
+.finale-card h2 {
+  font-size: 1.32rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+#finale-subtitle {
+  font-size: 0.88rem;
+  color: var(--aqua-mint);
+  font-weight: 700;
+}
+
+.finale-stats-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.finale-stat {
+  background: rgba(7, 11, 24, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+
+.finale-stat span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.finale-stat strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.04rem;
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.finale-actions {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-finale-primary {
+  flex: 1.3;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #ff5e5b 0%, #ff2e88 60%, #ffbe0b 100%);
+  color: #ffffff;
+  font-size: 0.98rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.btn-finale-secondary {
+  flex: 1;
+  padding: 12px 14px;
+  border: 2px solid var(--aqua-cyan);
+  border-radius: 10px;
+  background: #101930;
+  color: var(--aqua-cyan);
+  font-size: 0.95rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+/* ============================================================================
+   VERTICAL PHONE PORTRAIT LAYOUT (@media max-width: 720px OR orientation: portrait)
+   ============================================================================ */
+@media (max-width: 720px), (orientation: portrait) {
+  #app-shell {
+    padding: 0;
+  }
+
+  #game-cabinet {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: auto;
+    border-radius: 0;
+    border: none;
+  }
+
+  #top-hud {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+
+  .hud-left, .hud-right {
+    gap: 5px;
+  }
+
+  .brand-mark,
+  .hud-chip.zone-chip {
+    display: none;
+  }
+
+  .hud-chip {
+    padding: 3px 6px;
+    font-size: 0.74rem;
+  }
+
+  .hud-chip .lbl {
+    font-size: 0.65rem;
+  }
+
+  .hud-chip strong {
+    font-size: 0.82rem;
+  }
+
+  #volume-slider {
+    display: none;
+  }
+
+  .audio-box {
+    padding: 3px 6px;
+  }
+
+  .hud-garage-btn {
+    padding: 4px 8px;
+    font-size: 0.74rem;
+  }
+
+  #route-strip {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+
+  .route-labels {
+    font-size: 0.62rem;
+  }
+
+  #route-km-label {
+    font-size: 0.68rem;
+  }
+
+  #question-panel {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 7px 10px;
+  }
+
+  .q-meta-col {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #q-text {
+    font-size: 0.98rem;
+    line-height: 1.34;
+  }
+
+  #highway-stage {
+    flex: 1 1 40%;
+    min-height: 185px;
+  }
+
+  #cockpit-deck {
+    padding: 7px 8px 8px;
+    gap: 6px;
+  }
+
+  /* On vertical phones, stack 4 clean thumb-friendly full-width lane bars! */
+  #options-container {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .lane-option-btn {
+    flex-direction: row;
+    align-items: center;
+    min-height: 46px;
+    padding: 7px 10px;
+    gap: 9px;
+  }
+
+  .opt-header {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .opt-lane-tag {
+    display: none;
+  }
+
+  .opt-text {
+    font-size: 0.94rem;
+    line-height: 1.28;
+    padding-right: 48px;
+  }
+
+  .opt-text.long-opt {
+    font-size: 0.84rem;
+  }
+
+  .controls-hint {
+    display: none;
+  }
+
+  .cockpit-footer {
+    justify-content: stretch;
+  }
+
+  #btn-boost {
+    width: 100%;
+    justify-content: center;
+    padding: 8px 14px;
+    font-size: 0.92rem;
+  }
+
+  /* Vertical Phone Garage Layout */
+  #garage-overlay {
+    padding: 10px 10px;
+    gap: 8px;
+    overflow-y: auto;
+  }
+
+  .garage-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .garage-title-group h1 {
+    font-size: 1.22rem;
+  }
+
+  .garage-route-tag {
+    width: 100%;
+    text-align: center;
+    font-size: 0.74rem;
+    padding: 4px 8px;
+  }
+
+  .garage-main {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(175px, 1.1fr) auto;
+    gap: 8px;
+  }
+
+  .garage-spec-card {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  #garage-car-name {
+    font-size: 1.12rem;
+  }
+
+  #garage-car-quip {
+    font-size: 0.82rem;
+    padding: 6px 8px;
+  }
+
+  #garage-rail {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .garage-chip {
+    padding: 5px 7px;
+  }
+
+  .finale-actions {
+    flex-direction: column;
+  }
+}

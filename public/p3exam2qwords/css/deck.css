@@ -1,0 +1,486 @@
+/* ==========================================================================
+   PokéSnap DX — Question Dialogue Deck, Interactive Blank & Shutter Bar
+   ========================================================================== */
+#control-deck {
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #0d172c 0%, #080f1e 100%);
+  border-top: 2.5px solid var(--panel-border);
+  padding: 9px 14px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Dialogue Question Box */
+.question-box {
+  background: linear-gradient(180deg, #162647 0%, #111e38 100%);
+  border: 2px solid #3f609d;
+  border-radius: var(--radius-md);
+  padding: 8px 14px 9px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.question-box.boss-box {
+  border-color: #f472b6;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 18px rgba(244, 114, 182, 0.28);
+}
+
+.question-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #93c5fd;
+  margin-bottom: 5px;
+  letter-spacing: 0.6px;
+}
+
+.meta-left, .meta-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.clue-toggle-btn {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid #4769a8;
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  letter-spacing: 0.4px;
+}
+
+.clue-toggle-btn.active {
+  border-color: #fde047;
+  color: #fef08a;
+  background: rgba(180, 83, 9, 0.25);
+}
+
+.diff-badge {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid #38bdf8;
+  color: #bae6fd;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 0.74rem;
+}
+
+.diff-badge.medium {
+  background: rgba(251, 146, 60, 0.2);
+  border-color: #fb923c;
+  color: #fed7aa;
+}
+
+.diff-badge.hard {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #fbbf24;
+  color: #fde68a;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+}
+
+.diff-badge.master {
+  background: rgba(236, 72, 153, 0.25);
+  border-color: #f472b6;
+  color: #fbcfe8;
+  box-shadow: 0 0 12px rgba(244, 114, 182, 0.45);
+}
+
+.diff-badge.boss {
+  background: linear-gradient(90deg, #db2777, #f59e0b);
+  border-color: #fef08a;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(244, 114, 182, 0.7);
+}
+
+/* Dialogue Rows (A: / B:) */
+.dialogue-container {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dialogue-row {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  font-size: 1.18rem;
+  font-weight: 700;
+  line-height: 1.32;
+  color: #ffffff;
+}
+
+.speaker-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.speaker-tag.sp-a {
+  background: #0284c7;
+  color: #ffffff;
+  border: 1.5px solid #7dd3fc;
+}
+
+.speaker-tag.sp-b {
+  background: #059669;
+  color: #ffffff;
+  border: 1.5px solid #6ee7b7;
+}
+
+.dialogue-line {
+  flex: 1;
+}
+
+.boss-prompt-title {
+  font-size: 1.24rem;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.3px;
+}
+
+/* Interactive Blank Slot */
+.blank-slot {
+  display: inline-block;
+  min-width: 96px;
+  text-align: center;
+  padding: 0 10px;
+  margin: 0 2px;
+  border-bottom: 3px solid #fde047;
+  border-radius: 6px 6px 2px 2px;
+  background: rgba(253, 224, 71, 0.14);
+  color: #fde047;
+  font-weight: 900;
+  transition: all 0.25s ease;
+}
+
+.blank-slot.filled-correct {
+  background: rgba(34, 197, 94, 0.25);
+  border-bottom-color: #4ade80;
+  color: #86efac;
+  animation: popBlank 0.3s ease;
+}
+
+.blank-slot.filled-reveal {
+  background: rgba(251, 191, 36, 0.25);
+  border-bottom-color: #fbbf24;
+  color: #fef08a;
+}
+
+.hl {
+  color: #fde047;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+body.clues-off .hl {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ==========================================================================
+   OPTIONS GRID (Standard 2x2 & Boss Dialogue 2x2 Cards)
+   ========================================================================== */
+.options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.option-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: linear-gradient(180deg, #1a2d52 0%, #132240 100%);
+  border: 2px solid #4465a8;
+  border-radius: var(--radius-md);
+  padding: 9px 14px;
+  color: #ffffff;
+  font-size: 1.12rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #091224;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.option-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #233c6e 0%, #192d55 100%);
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+}
+
+.option-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #091224;
+}
+
+.option-btn:disabled {
+  cursor: default;
+}
+
+.opt-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(253, 224, 71, 0.14);
+  border: 1.5px solid rgba(253, 224, 71, 0.45);
+  color: #fde047;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.opt-label {
+  flex: 1;
+  line-height: 1.28;
+}
+
+/* Boss Question Option Layout (2-Line A/B Mini-Dialogue inside Button) */
+.options-grid.boss-options .option-btn {
+  align-items: flex-start;
+  padding: 7px 12px;
+  font-size: 0.93rem;
+}
+
+.boss-opt-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.boss-opt-lines span strong {
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  margin-right: 4px;
+}
+
+.boss-opt-lines span:last-child strong {
+  color: #6ee7b7;
+}
+
+.option-btn.correct {
+  background: linear-gradient(180deg, #166534 0%, #14532d 100%);
+  border-color: #4ade80;
+  box-shadow: 0 0 16px rgba(74, 222, 128, 0.45);
+}
+
+.option-btn.correct .opt-key {
+  background: #22c55e;
+  border-color: #bbf7d0;
+  color: #052e16;
+}
+
+.option-btn.wrong {
+  background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
+  border-color: #f87171;
+}
+
+.option-btn.wrong .opt-key {
+  background: #ef4444;
+  border-color: #fecaca;
+  color: #ffffff;
+}
+
+/* Field Note Explanation Banner */
+.explanation-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(22, 34, 58, 0.96);
+  border: 2px solid #fbbf24;
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 0.94rem;
+  line-height: 1.32;
+  color: #fef3c7;
+  animation: slideUpFade 0.22s ease;
+}
+
+.explanation-box.success-note {
+  border-color: #4ade80;
+  background: rgba(15, 48, 32, 0.92);
+  color: #dcfce7;
+}
+
+.explanation-pill {
+  background: #fbbf24;
+  color: #1c1002;
+  font-size: 0.74rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.explanation-box.success-note .explanation-pill {
+  background: #4ade80;
+  color: #052e16;
+}
+
+/* ==========================================================================
+   SEPARATED TACTILE SHUTTER & ADVANCE ACTION BAR
+   ========================================================================== */
+.action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+.btn-snap, .btn-next {
+  min-width: 210px;
+  padding: 9px 20px;
+  border-radius: var(--radius-md);
+  font-size: 1.08rem;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+
+.kbd-hint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  letter-spacing: 0;
+}
+
+.btn-snap {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #1e1302;
+  border: 2.5px solid #fef9c3;
+  box-shadow: 0 4px 0 var(--gold-dark);
+}
+
+.btn-snap:not(:disabled) {
+  animation: snapReadyPulse 0.85s infinite alternate;
+}
+
+.btn-next {
+  background: linear-gradient(180deg, #2dd4bf 0%, #0d9488 100%);
+  color: #031f1c;
+  border: 2.5px solid #ccfbf1;
+  box-shadow: 0 4px 0 var(--teal-dark);
+}
+
+.btn-next.finish-mode {
+  background: linear-gradient(180deg, #f472b6 0%, #9333ea 100%);
+  color: #ffffff;
+  border-color: #fbcfe8;
+  box-shadow: 0 4px 0 #581c87;
+}
+
+.btn-snap:disabled, .btn-next:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+  animation: none;
+  box-shadow: none;
+}
+
+.btn-snap:active:not(:disabled), .btn-next:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+/* Live Focus Meter Center Strip */
+.focus-meter-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  max-width: 280px;
+}
+
+.focus-meter-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.focus-meter-label.sweet {
+  color: #fde047;
+}
+
+.focus-meter-track {
+  width: 100%;
+  height: 9px;
+  background: #070d1a;
+  border: 1.5px solid #2b4575;
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+
+.focus-meter-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #4ade80, #fde047);
+  border-radius: 999px;
+  transition: width 0.05s linear;
+}
+
+@media (max-width: 860px), (orientation: portrait) {
+  #control-deck {
+    padding: 7px 10px 9px;
+    gap: 6px;
+  }
+
+  .dialogue-row {
+    font-size: 1.02rem;
+  }
+
+  .options-grid {
+    gap: 6px;
+  }
+
+  .options-grid.boss-options {
+    grid-template-columns: 1fr;
+  }
+
+  .option-btn {
+    padding: 8px 10px;
+    font-size: 0.98rem;
+  }
+
+  .focus-meter-wrap, .kbd-hint {
+    display: none;
+  }
+
+  .btn-snap, .btn-next {
+    min-width: 0;
+    flex: 1;
+    padding: 10px 10px;
+    font-size: 0.98rem;
+  }
+}

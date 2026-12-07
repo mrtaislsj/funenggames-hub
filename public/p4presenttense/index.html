@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Class 4A: Quest for Knowledge</title>
+
+  <style>
+    @font-face {
+      font-family: 'RuneScape-Plain-12';
+      src: url('RuneScape-Plain-12.ttf') format('truetype'),
+           url('RuneScape-Plain-12.tff') format('truetype'),
+           url('https://fonts.cdnfonts.com/s/14878/RuneScape-Plain-12.woff') format('woff'),
+           local('RuneScape-Plain-12');
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      image-rendering: pixelated;
+    }
+
+    body {
+      font-family: 'RuneScape-Plain-12', 'Press Start 2P', monospace, sans-serif;
+      background-color: #12100e;
+      background-image: 
+        radial-gradient(#2b241b 15%, transparent 16%), 
+        radial-gradient(#1e1812 15%, transparent 16%);
+      background-size: 20px 20px;
+      background-position: 0 0, 10px 10px;
+      margin: 0;
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #ffff00;
+      text-shadow: 2px 2px 0px #000000;
+    }
+
+    /* RuneScape Stone Dialogue Frame */
+    .rs-window {
+      background: #493f35;
+      width: 100%;
+      max-width: 640px;
+      border: 4px solid #2b2219;
+      box-shadow: 
+        inset 2px 2px 0px #6d5e4f,
+        inset -2px -2px 0px #221a13,
+        0 0 0 3px #534537,
+        0 12px 30px rgba(0, 0, 0, 0.85);
+      border-radius: 4px;
+      padding: 18px;
+      position: relative;
+    }
+
+    /* Top Corner Stats */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+      background: #2e261f;
+      padding: 8px 12px;
+      border: 2px solid #1a1511;
+      border-top-color: #1a1511;
+      border-left-color: #1a1511;
+      border-right-color: #534537;
+      border-bottom-color: #534537;
+    }
+
+    .player-tag {
+      color: #00ff00;
+      font-size: 1.15rem;
+      font-weight: bold;
+    }
+
+    .badge {
+      color: #ff981f;
+      font-size: 1.15rem;
+    }
+
+    .score-badge {
+      color: #00ffff;
+      font-size: 1.15rem;
+    }
+
+    /* Welcome / Name Screen */
+    .start-view {
+      text-align: center;
+      padding: 24px 12px;
+    }
+
+    .name-input {
+      font-family: inherit;
+      background: #2e261f;
+      border: 3px solid #1a1511;
+      border-right-color: #534537;
+      border-bottom-color: #534537;
+      color: #ffff00;
+      padding: 14px 16px;
+      font-size: 1.3rem;
+      width: 80%;
+      max-width: 320px;
+      text-align: center;
+      text-shadow: 2px 2px 0px #000;
+      outline: none;
+      margin: 15px 0 20px 0;
+      border-radius: 4px;
+    }
+
+    .name-input::placeholder {
+      color: #8c7865;
+    }
+
+    .graphic-container {
+      width: 100%;
+      height: 160px;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1c1813;
+      border: 3px solid #33281d;
+      box-shadow: inset 0 0 10px #000000;
+    }
+
+    .graphic-container svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .question-box {
+      background: #382e24;
+      border: 2px solid #231b14;
+      border-top-color: #231b14;
+      border-left-color: #231b14;
+      border-right-color: #554434;
+      border-bottom-color: #554434;
+      padding: 14px 10px;
+      margin-bottom: 14px;
+      font-size: 1.35rem;
+      color: #ffffff;
+      line-height: 1.35;
+      text-align: center;
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-shadow: 2px 2px 0px #000000;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .option-btn {
+      font-family: inherit;
+      background: #504437;
+      border: 3px solid #73614e;
+      border-top-color: #73614e;
+      border-left-color: #73614e;
+      border-right-color: #231a12;
+      border-bottom-color: #231a12;
+      border-radius: 4px;
+      padding: 13px 18px;
+      font-size: 1.25rem;
+      color: #fffe9e;
+      cursor: pointer;
+      text-align: left;
+      text-shadow: 2px 2px 0px #000000;
+      transition: background-color 0.1s ease;
+    }
+
+    .option-btn:hover:not([disabled]) {
+      background: #5c4f40;
+      color: #ffffff;
+    }
+
+    .option-btn:active:not([disabled]) {
+      border-top-color: #231a12;
+      border-left-color: #231a12;
+      border-right-color: #73614e;
+      border-bottom-color: #73614e;
+      transform: translateY(1px);
+    }
+
+    .option-btn.selected-correct {
+      background-color: #15803d !important;
+      border-color: #22c55e #14532d #14532d #22c55e !important;
+      color: #ffffff !important;
+    }
+
+    .option-btn.selected-wrong {
+      background-color: #b91c1c !important;
+      border-color: #ef4444 #7f1d1d #7f1d1d #ef4444 !important;
+      color: #ffffff !important;
+    }
+
+    .option-btn.reveal-answer {
+      border: 2px dashed #22c55e !important;
+      background-color: #2a3c2a !important;
+      color: #86efac !important;
+    }
+
+    /* RuneScape Classic Level-Up Box */
+    .level-up-banner {
+      display: none;
+      background: #2b2219;
+      border: 3px double #facc15;
+      padding: 12px 14px;
+      margin-top: 14px;
+      text-align: center;
+      animation: pulse 1s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { box-shadow: 0 0 6px #ca8a04; }
+      to { box-shadow: 0 0 16px #fde047; }
+    }
+
+    .level-up-title {
+      font-size: 1.2rem;
+      color: #ff0000;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .level-up-text {
+      font-size: 1.25rem;
+      background: #fed7aa;
+      color: #451a03;
+      padding: 4px 8px;
+      border-radius: 2px;
+      display: inline-block;
+      text-shadow: none;
+      font-weight: bold;
+    }
+
+    .action-btn {
+      font-family: inherit;
+      margin-top: 16px;
+      width: 100%;
+      padding: 14px;
+      font-size: 1.3rem;
+      color: #ffffff;
+      background: #8b2500;
+      border: 3px solid #b23a0d;
+      border-top-color: #b23a0d;
+      border-left-color: #b23a0d;
+      border-right-color: #4a1200;
+      border-bottom-color: #4a1200;
+      border-radius: 4px;
+      cursor: pointer;
+      text-shadow: 2px 2px 0px #000;
+    }
+
+    .action-btn:active {
+      border-top-color: #4a1200;
+      border-left-color: #4a1200;
+      border-right-color: #b23a0d;
+      border-bottom-color: #b23a0d;
+    }
+
+    .result-view {
+      display: none;
+      text-align: center;
+      padding: 15px 0;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="rs-window">
+    <!-- PAGE 1: NAME INPUT SCREEN -->
+    <div id="start-view" class="start-view">
+      <div style="font-size: 2rem; color: #ffff00; margin-bottom: 8px;">⚔️ CLASS 4A QUEST ⚔️</div>
+      <p style="color: #ff981f; font-size: 1.25rem; margin-bottom: 12px;">Welcome to the Trial of English.</p>
+      <p style="color: #ffffff; font-size: 1.2rem;">What is your name, adventurer?</p>
+      
+      <input type="text" id="player-name-input" class="name-input" placeholder="Type your English name..." maxlength="18" />
+      
+      <button class="action-btn" onclick="startGame()">Begin Quest ➜</button>
+    </div>
+
+    <!-- PAGE 2: GAME SCREEN -->
+    <div id="quiz-view" style="display: none;">
+      <div class="status-bar">
+        <span class="player-tag" id="player-display">Player: Guest</span>
+        <span class="badge" id="question-tracker">Quest: 1 / 8</span>
+        <span class="score-badge" id="score-tracker">XP: 0 / 800</span>
+      </div>
+
+      <div class="graphic-container" id="graphic-box"></div>
+
+      <div class="question-box" id="question-text">Loading quest...</div>
+      
+      <div class="options-grid" id="options-box"></div>
+
+      <!-- Level-Up Notification Box -->
+      <div class="level-up-banner" id="level-up-banner">
+        <div class="level-up-title">★ CONGRATULATIONS! ★</div>
+        <div class="level-up-text">Congratulations! You have levelled up!</div>
+      </div>
+
+      <button class="action-btn" id="next-btn" style="display: none;" onclick="nextQuestion()">Click here to continue ➜</button>
+    </div>
+
+    <!-- PAGE 3: RESULT SCREEN -->
+    <div class="result-view" id="result-view">
+      <div style="font-size: 2.8rem; margin-bottom: 8px;">🏆 QUEST COMPLETE! 🏆</div>
+      <p style="color: #ff981f; font-size: 1.3rem;" id="final-player-name"></p>
+      <div style="font-size: 2.2rem; color: #ffff00; margin: 18px 0;" id="final-score-display">0 / 800 XP</div>
+      <p id="feedback-message" style="font-size: 1.25rem; color: #00ffff; margin-bottom: 22px;"></p>
+      <button class="action-btn" onclick="restartQuiz()">Play Again 🔄</button>
+    </div>
+  </div>
+
+  <script>
+    let playerName = "Adventurer";
+
+    const quizData = [
+      {
+        question: "1. How ________ you ________ to school?",
+        options: ["do...goes", "does...go", "do...go", "does...goes"],
+        correctIndex: 2,
+        svg: `<svg viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="160" fill="#1c1813"/>
+          <rect y="120" width="400" height="40" fill="#382e24"/>
+          <line x1="0" y1="138" x2="400" y2="138" stroke="#ff981f" stroke-width="3" stroke-dasharray="16,12"/>
+          <rect x="75" y="40" width="240" height="72" rx="6" fill="#f59e0b" stroke="#78350f" stroke-width="3"/>
+          <rect x="265" y="58" width="45" height="52" fill="#d97706"/>
+          <rect x="92" y="48" width="42" height="28" fill="#1e1812" stroke="#451a03" stroke-width="2"/>
+          <rect x="146" y="48" width="42" height="28" fill="#1e1812" stroke="#451a03" stroke-width="2"/>
+          <rect x="200" y="48" width="42" height="28" fill="#1e1812" stroke="#451a03" stroke-width="2"/>
+          <rect x="254" y="48" width="34" height="28" fill="#1e1812" stroke="#451a03" stroke-width="2"/>
+          <text x="145" y="102" font-family="'RuneScape-Plain-12', monospace" font-size="14" font-weight="bold" fill="#000000">SCHOOL BUS</text>
+          <circle cx="120" cy="116" r="16" fill="#000000"/>
+          <circle cx="120" cy="116" r="7" fill="#6d5e4f"/>
+          <circle cx="265" cy="116" r="16" fill="#000000"/>
+          <circle cx="265" cy="116" r="7" fill="#6d5e4f"/>
+        </svg>`
+      },
+      {
+        question: "2. What ________ Jimmy ________ doing in his spare time?",
+        options: ["do...likes", "does...likes", "do...like", "does...like"],
+        correctIndex: 3,
+        svg: `<svg viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="160" fill="#1c1813"/>
+          <path d="M120 60 C100 60, 70 75, 75 115 C80 135, 110 135, 130 110 L150 90 L250 90 L270 110 C290 135, 320 135, 325 115 C330 75, 300 60, 280 60 Z" fill="#4f46e5" stroke="#1e1b4b" stroke-width="4"/>
+          <rect x="105" y="75" width="10" height="26" fill="#000000"/>
+          <rect x="97" y="83" width="26" height="10" fill="#000000"/>
+          <circle cx="280" cy="80" r="6" fill="#ef4444"/>
+          <circle cx="295" cy="90" r="6" fill="#22c55e"/>
+          <circle cx="265" cy="90" r="6" fill="#3b82f6"/>
+          <circle cx="280" cy="100" r="6" fill="#facc15"/>
+        </svg>`
+      },
+      {
+        question: "3. Is there a computer room on the fifth floor?",
+        options: ["Yes, there is.", "No, there is.", "Yes, there isn't.", "No, there isn't."],
+        correctIndex: 3,
+        svg: `<svg viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="160" fill="#1c1813"/>
+          <rect x="110" y="20" width="180" height="100" fill="#000000" stroke="#534537" stroke-width="4"/>
+          <rect x="122" y="30" width="156" height="80" fill="#00ffff" opacity="0.85"/>
+          <text x="200" y="75" font-family="'RuneScape-Plain-12', monospace" font-size="16" fill="#000000" text-anchor="middle" font-weight="bold">404: NOT FOUND</text>
+          <rect x="185" y="122" width="30" height="18" fill="#534537"/>
+          <rect x="155" y="140" width="90" height="8" fill="#382e24"/>
+        </svg>`
+      },
+      {
+        question: "4. ________ Class 4A ________ Music lessons on Fridays?",
+        options: ["do...have", "does...have", "Does...have", "Do...have"],
+        correctIndex: 3,
+        svg: `<svg viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="160" fill="#1c1813"/>
+          <path d="M125 35 L225 20 L225 45 L125 60 Z" fill="#ff981f"/>
+          <rect x="125" y="35" width="8" height="75" fill="#ff981f"/>
+          <rect x="217" y="20" width="8" height="75" fill="#ff981f"/>
+          <ellipse cx="115" cy="110" rx="18" ry="12" fill="#ff981f" transform="rotate(-20,115,110)"/>
+          <ellipse cx="207" cy="95" rx="18" ry="12" fill="#ff981f" transform="rotate(-20,207,95)"/>
+          <text x="290" y="85" font-family="'RuneScape-Plain-12', monospace" font-size="44" fill="#ffff00">♪ ♫</text>
+        </svg>`
+      },
+      {
+        question: "5. Do Class 4A have Music lessons on Fridays?",
+        options: ["Yes, he has.", "Yes, they have.", "No, they don't.", "No, they doesn't."],
+        correctIndex: 2,
+        svg: `<svg viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="160" fill="#1c1813"/>
+          <rect x="135" y="20" width="130" height="115" fill="#2e261f" stroke="#534537" stroke-width="3"/>
+          <rect x="135" y="20" width="130" height="32" fill="#8b2500"/>
+          <text x="200" y="42" font-family="'RuneScape-Plain-12', monospace" font-size="16" fill="#ffff00" text-anchor="middle">FRIDAY</text>
+          <circle cx="200" cy="88" r="24" fill="#1a1511" stroke="#dc2626" stroke-width="3"/>
+          <line x1="186" y1="74" x2="214" y2="102" stroke="#dc2626" stroke-width="5" stroke-linecap="square"/>
+          <line x1="214" y1="74" x2="186" y2="102" stroke="#dc2626" stroke-width="5" stroke-linecap="square"/>
+        </svg>`
+      },
+      {
+        question: "6. ________ Mr Tai ________ handsome?",
+        options: ["Is... (no verb)", "Does... (no verb)", "Is...do", "Does...be"],
+        correctIndex: 0,
+        svg: `<svg viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="160" fill="#1c1813"/>
+          <circle cx="200" cy="72" r="38" fill="#fed7aa" stroke="#7c2d12" stroke-width="3"/>
+          <path d="M165 60 Q 200 20 235 55 Q 210 40 180 45 Z" fill="#3b2514"/>
+          <circle cx="187" cy="70" r="9" fill="none" stroke="#000000" stroke-width="3"/>
+          <circle cx="213" cy="70" r="9" fill="none" stroke="#000000" stroke-width="3"/>
+          <line x1="196" y1="70" x2="204" y2="70" stroke="#000000" stroke-width="3"/>
+          <path d="M190 92 Q 200 102 210 92" fill="none" stroke="#7c2d12" stroke-width="3"/>
+          <rect x="160" y="115" width="80" height="45" fill="#1e3a8a" stroke="#172554" stroke-width="3"/>
+          <polygon points="200,120 192,155 208,155" fill="#dc2626"/>
+          <text x="80" y="85" font-family="'RuneScape-Plain-12', monospace" font-size="28" fill="#ffff00">★</text>
+          <text x="310" y="85" font-family="'RuneScape-Plain-12', monospace" font-size="28" fill="#ffff00">★</text>
+        </svg>`
+      },
+      {
+        question: "7. Is Mr. Tai handsome?",
+        options: ["Yes, he has.", "Yes, he does.", "Yes, he isn't.", "Yes, he is."],
+        correctIndex: 3,
+        svg: `<svg viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="160" fill="#1c1813"/>
+          <circle cx="200" cy="70" r="48" fill="#facc15" stroke="#854d0e" stroke-width="4"/>
+          <rect x="172" y="58" width="22" height="12" rx="3" fill="#000000"/>
+          <rect x="206" y="58" width="22" height="12" rx="3" fill="#000000"/>
+          <line x1="194" y1="64" x2="206" y2="64" stroke="#000000" stroke-width="3"/>
+          <path d="M180 88 Q 200 110 220 88" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+          <text x="200" y="145" font-family="'RuneScape-Plain-12', monospace" font-size="16" font-weight="bold" fill="#ff981f" text-anchor="middle">LVL 99 HANDSOME</text>
+        </svg>`
+      },
+      {
+        question: "8. ________ there toilets on the ground floor?",
+        options: ["Do", "Are", "Is", "Does"],
+        correctIndex: 1,
+        svg: `<svg viewBox="0 0 400 160" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="160" fill="#1c1813"/>
+          <rect x="135" y="15" width="130" height="130" rx="4" fill="#1d4ed8" stroke="#1e40af" stroke-width="3"/>
+          <text x="200" y="44" font-family="'RuneScape-Plain-12', monospace" font-size="14" fill="#ffffff" text-anchor="middle">RESTROOM</text>
+          <circle cx="178" cy="65" r="7" fill="#ffffff"/>
+          <rect x="172" y="75" width="12" height="24" fill="#ffffff"/>
+          <circle cx="222" cy="65" r="7" fill="#ffffff"/>
+          <polygon points="222,75 211,99 233,99" fill="#ffffff"/>
+          <text x="200" y="125" font-family="'RuneScape-Plain-12', monospace" font-size="13" fill="#facc15" text-anchor="middle">G / F</text>
+        </svg>`
+      }
+    ];
+
+    let currentIndex = 0;
+    let score = 0;
+    const POINTS_PER_QUESTION = 100;
+    const TOTAL_POSSIBLE = quizData.length * POINTS_PER_QUESTION;
+
+    const startView = document.getElementById("start-view");
+    const quizView = document.getElementById("quiz-view");
+    const resultView = document.getElementById("result-view");
+
+    const playerNameInput = document.getElementById("player-name-input");
+    const playerDisplay = document.getElementById("player-display");
+    const finalPlayerName = document.getElementById("final-player-name");
+
+    const qText = document.getElementById("question-text");
+    const graphicBox = document.getElementById("graphic-box");
+    const optBox = document.getElementById("options-box");
+    const qTracker = document.getElementById("question-tracker");
+    const sTracker = document.getElementById("score-tracker");
+    const levelUpBanner = document.getElementById("level-up-banner");
+    const nextBtn = document.getElementById("next-btn");
+    const finalScoreDisplay = document.getElementById("final-score-display");
+    const feedbackMsg = document.getElementById("feedback-message");
+
+    const prefixes = ['a', 'b', 'c', 'd'];
+
+    function startGame() {
+      const enteredName = playerNameInput.value.trim();
+      playerName = enteredName !== "" ? enteredName : "Player";
+
+      playerDisplay.textContent = `Player: ${playerName}`;
+      startView.style.display = "none";
+      quizView.style.display = "block";
+      loadQuestion();
+    }
+
+    playerNameInput.addEventListener("keydown", function(e) {
+      if (e.key === "Enter") {
+        startGame();
+      }
+    });
+
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let confettiPieces = [];
+    let animationFrameId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function triggerConfetti() {
+      confettiPieces = [];
+      const colors = ['#ffff00', '#ff981f', '#00ffff', '#22c55e', '#ef4444', '#ffffff'];
+      for (let i = 0; i < 90; i++) {
+        confettiPieces.push({
+          x: canvas.width / 2,
+          y: canvas.height / 2,
+          w: Math.random() * 9 + 5,
+          h: Math.random() * 9 + 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vx: (Math.random() - 0.5) * 16,
+          vy: (Math.random() - 0.7) * 16,
+          rotation: Math.random() * 360,
+          rotationSpeed: (Math.random() - 0.5) * 10,
+          opacity: 1
+        });
+      }
+      if (!animationFrameId) renderConfetti();
+    }
+
+    function renderConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let activePieces = 0;
+
+      confettiPieces.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.35;
+        p.rotation += p.rotationSpeed;
+        p.opacity -= 0.012;
+
+        if (p.opacity > 0) {
+          activePieces++;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rotation * Math.PI) / 180);
+          ctx.globalAlpha = p.opacity;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+      });
+
+      if (activePieces > 0) {
+        animationFrameId = requestAnimationFrame(renderConfetti);
+      } else {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    function loadQuestion() {
+      nextBtn.style.display = "none";
+      levelUpBanner.style.display = "none";
+      const q = quizData[currentIndex];
+
+      qTracker.textContent = `Quest: ${currentIndex + 1} / ${quizData.length}`;
+      sTracker.textContent = `XP: ${score} / ${TOTAL_POSSIBLE}`;
+      qText.textContent = q.question;
+      graphicBox.innerHTML = q.svg;
+      optBox.innerHTML = "";
+
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.textContent = `${prefixes[idx]}) ${opt}`;
+        btn.onclick = () => handleAnswer(idx);
+        optBox.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(selectedIndex) {
+      const q = quizData[currentIndex];
+      const buttons = optBox.querySelectorAll(".option-btn");
+
+      buttons.forEach(btn => btn.disabled = true);
+
+      if (selectedIndex === q.correctIndex) {
+        buttons[selectedIndex].classList.add("selected-correct");
+        score += POINTS_PER_QUESTION;
+        sTracker.textContent = `XP: ${score} / ${TOTAL_POSSIBLE}`;
+        triggerConfetti();
+        levelUpBanner.style.display = "block";
+      } else {
+        buttons[selectedIndex].classList.add("selected-wrong");
+        buttons[q.correctIndex].classList.add("reveal-answer");
+      }
+
+      nextBtn.style.display = "block";
+    }
+
+    function nextQuestion() {
+      currentIndex++;
+      if (currentIndex < quizData.length) {
+        loadQuestion();
+      } else {
+        showResults();
+      }
+    }
+
+    function showResults() {
+      quizView.style.display = "none";
+      resultView.style.display = "block";
+      finalPlayerName.textContent = `Hero: ${playerName}`;
+      finalScoreDisplay.textContent = `${score} / ${TOTAL_POSSIBLE} XP`;
+
+      if (score === 800) {
+        feedbackMsg.textContent = "🏆 Level 99 Master! A legendary performance!";
+        triggerConfetti();
+      } else if (score >= 600) {
+        feedbackMsg.textContent = "⚔️ Well fought! You have levelled up greatly!";
+      } else {
+        feedbackMsg.textContent = "🛡️ You've done well. Practise more! Try again!";
+      }
+    }
+
+    function restartQuiz() {
+      currentIndex = 0;
+      score = 0;
+      resultView.style.display = "none";
+      startView.style.display = "block";
+      playerNameInput.value = "";
+    }
+  </script>
+</body>
+</html>

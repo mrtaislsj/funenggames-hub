@@ -1,0 +1,2809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ORDINAL DUNGEON: Days of the Month</title>
+  <!-- Google Fonts: Fredoka for high-legibility primary-friendly ordinals, Cinzel for fantasy headers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/webaudio-tinysynth@1.1.3/webaudio-tinysynth.js"></script>
+  <style>
+    /* ==========================================================================
+       CSS VARIABLES & THEME TOKENS
+       ========================================================================== */
+    :root {
+      --bg-void: #09080d;
+      --bg-stone-dark: #14121d;
+      --bg-stone-mid: #1f1b2e;
+      --bg-stone-light: #2d2742;
+      --gold-bright: #ffd166;
+      --gold-mid: #d4a338;
+      --gold-dark: #855e14;
+      --cyan-rune: #38bdf8;
+      --cyan-glow: rgba(56, 189, 248, 0.45);
+      --crimson-hp: #ef4444;
+      --emerald-heal: #10b981;
+      --shield-blue: #3b82f6;
+      --arcane-purple: #c084fc;
+      --text-parchment: #f8fafc;
+      --text-muted: #94a3b8;
+      --font-display: 'Cinzel', Georgia, serif;
+      --font-ui: 'Fredoka', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #1b1629 0%, #07060a 100%);
+      color: var(--text-parchment);
+      font-family: var(--font-ui);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ==========================================================================
+       RESPONSIVE VIEWPORT CONTAINER (4:3 IPAD/PC vs VERTICAL PORTRAIT PHONE)
+       ========================================================================== */
+    #app-stage {
+      position: relative;
+      background:
+        radial-gradient(circle at 20% 12%, rgba(255, 166, 43, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 80% 12%, rgba(255, 166, 43, 0.14) 0%, transparent 42%),
+        linear-gradient(180deg, #161322 0%, #100e18 55%, #0c0a12 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.85), inset 0 0 60px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Desktop & iPad (>= 700px): Constrained 4:3 Dungeon Frame fitting 100% viewport */
+    @media (min-width: 700px) {
+      #app-stage {
+        width: min(97vw, calc(96dvh * (4 / 3)));
+        height: min(96dvh, calc(97vw * (3 / 4)));
+        aspect-ratio: 4 / 3;
+        border: 3px solid var(--gold-dark);
+        border-radius: 20px;
+        box-shadow:
+          0 0 0 2px #09080d,
+          0 0 0 5px rgba(212, 163, 56, 0.35),
+          0 24px 65px rgba(0, 0, 0, 0.9);
+      }
+    }
+
+    /* Phones (< 700px): Full-height Vertical Portrait Layout inside 100dvh */
+    @media (max-width: 699px) {
+      #app-stage {
+        width: 100vw;
+        height: 100dvh;
+        border-radius: 0;
+        border: none;
+      }
+    }
+
+    /* Stone Brick Subtle Texture Overlay */
+    #app-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.06;
+      background-image:
+        linear-gradient(335deg, rgba(255,255,255,0.2) 23px, transparent 23px),
+        linear-gradient(155deg, rgba(255,255,255,0.2) 23px, transparent 23px),
+        linear-gradient(335deg, rgba(255,255,255,0.15) 23px, transparent 23px),
+        linear-gradient(155deg, rgba(255,255,255,0.15) 23px, transparent 23px);
+      background-size: 58px 58px;
+      background-position: 0px 2px, 4px 35px, 29px 31px, 34px 6px;
+      z-index: 0;
+    }
+
+    /* Screen Shake Effect */
+    .shake-light {
+      animation: shakeLight 0.32s cubic-bezier(.36,.07,.19,.97) both;
+    }
+    .shake-heavy {
+      animation: shakeHeavy 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+    @keyframes shakeLight {
+      10%, 90% { transform: translate3d(-2px, 0, 0); }
+      20%, 80% { transform: translate3d(3px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+      40%, 60% { transform: translate3d(4px, 0, 0); }
+    }
+    @keyframes shakeHeavy {
+      10%, 90% { transform: translate3d(-5px, 2px, 0); }
+      20%, 80% { transform: translate3d(6px, -2px, 0); }
+      30%, 50%, 70% { transform: translate3d(-7px, 2px, 0); }
+      40%, 60% { transform: translate3d(7px, -2px, 0); }
+    }
+
+    /* ==========================================================================
+       SCREEN VIEWS (TITLE SCREEN vs GAMEPLAY SCREEN)
+       ========================================================================== */
+    .screen {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       TITLE SCREEN
+       ========================================================================== */
+    #title-screen {
+      justify-content: space-between;
+      align-items: center;
+      padding: clamp(12px, 2.5vh, 24px) clamp(14px, 3vw, 32px);
+      text-align: center;
+    }
+
+    .title-top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      background: linear-gradient(180deg, #2b253d 0%, #1a1626 100%);
+      border: 1.5px solid var(--gold-dark);
+      color: var(--text-parchment);
+      font-family: var(--font-ui);
+      font-weight: 600;
+      font-size: clamp(0.75rem, 1.5vw, 0.9rem);
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .pill-btn:hover {
+      border-color: var(--gold-bright);
+      transform: translateY(-1px);
+    }
+    .pill-btn:active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    .title-hero-emblem {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(4px, 1vh, 10px);
+    }
+
+    .torch-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 209, 102, 0.12);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      color: var(--gold-bright);
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: clamp(0.72rem, 1.4vw, 0.85rem);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .game-main-title {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: clamp(1.65rem, 4.4vw, 2.95rem);
+      line-height: 1.05;
+      background: linear-gradient(180deg, #fff5d6 0%, #ffd166 48%, #c78b1e 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.85));
+      letter-spacing: 0.03em;
+    }
+
+    .game-subtitle {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: clamp(0.9rem, 2.1vw, 1.35rem);
+      color: var(--cyan-rune);
+      text-shadow: 0 2px 10px rgba(56, 189, 248, 0.4);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .title-desc {
+      max-width: 580px;
+      font-size: clamp(0.8rem, 1.55vw, 0.96rem);
+      color: #cbd5e1;
+      line-height: 1.38;
+    }
+    .title-desc strong {
+      color: var(--gold-bright);
+    }
+    .title-desc span.cyan {
+      color: var(--cyan-rune);
+      font-weight: 700;
+    }
+
+    /* Difficulty Mode Selector */
+    .difficulty-switch {
+      display: flex;
+      background: #12101a;
+      border: 2px solid #2e2842;
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+      width: min(100%, 440px);
+    }
+
+    .diff-option {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-ui);
+      padding: 7px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: all 0.18s ease;
+    }
+    .diff-option.active {
+      background: linear-gradient(180deg, #332a4d 0%, #221c36 100%);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), inset 0 0 0 1.5px var(--gold-mid);
+    }
+    .diff-title {
+      font-weight: 700;
+      font-size: clamp(0.8rem, 1.6vw, 0.95rem);
+    }
+    .diff-sub {
+      font-size: clamp(0.66rem, 1.25vw, 0.76rem);
+      opacity: 0.85;
+    }
+
+    /* Start Run CTA */
+    .btn-primary-run {
+      width: min(100%, 440px);
+      padding: clamp(11px, 1.8vh, 15px) 20px;
+      border-radius: 16px;
+      border: 2px solid #ffe49e;
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+      color: #fff;
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: clamp(0.95rem, 2vw, 1.2rem);
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #78350f, 0 12px 24px rgba(245, 158, 11, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+    .btn-primary-run:hover {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 #78350f, 0 16px 28px rgba(245, 158, 11, 0.45);
+    }
+    .btn-primary-run:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #78350f;
+    }
+
+    /* 3 Act Cards Grid */
+    .acts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: clamp(8px, 1.5vw, 14px);
+      width: min(100%, 640px);
+    }
+
+    @media (max-width: 699px) {
+      .acts-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+    }
+
+    .act-card-btn {
+      background: linear-gradient(180deg, #252036 0%, #171424 100%);
+      border: 1.5px solid #3c3457;
+      border-radius: 14px;
+      padding: clamp(8px, 1.4vh, 12px) 10px;
+      color: #fff;
+      font-family: var(--font-ui);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    .act-card-btn:hover {
+      border-color: var(--cyan-rune);
+      transform: translateY(-2px);
+      background: linear-gradient(180deg, #2f2845 0%, #1d182e 100%);
+    }
+    .act-card-btn:active {
+      transform: scale(0.98);
+    }
+    .act-tag {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      letter-spacing: 0.06em;
+    }
+    .act-name {
+      font-weight: 700;
+      font-size: clamp(0.84rem, 1.5vw, 0.96rem);
+    }
+    .act-range {
+      font-size: clamp(0.72rem, 1.3vw, 0.82rem);
+      color: var(--cyan-rune);
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       GAMEPLAY SCREEN LAYOUT
+       ========================================================================== */
+    #game-screen {
+      justify-content: space-between;
+      padding: clamp(6px, 1.1vh, 10px) clamp(8px, 1.5vw, 14px);
+      gap: clamp(5px, 0.9vh, 8px);
+    }
+
+    /* Top Utility Strip */
+    .hud-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .floor-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 13, 24, 0.85);
+      border: 1.5px solid var(--gold-dark);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: clamp(0.72rem, 1.4vw, 0.88rem);
+      font-weight: 700;
+      color: var(--gold-bright);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: #221d33;
+      border: 1.5px solid #3f365c;
+      color: #f1f5f9;
+      border-radius: 10px;
+      padding: 4px 9px;
+      font-family: var(--font-ui);
+      font-size: clamp(0.72rem, 1.35vw, 0.84rem);
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.12s ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--gold-bright);
+      background: #2e2745;
+    }
+
+    /* ==========================================================================
+       BATTLE ARENA (HERO VS BOSS)
+       ========================================================================== */
+    .battle-arena {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: clamp(6px, 1.4vw, 14px);
+      background: linear-gradient(180deg, rgba(34, 28, 52, 0.9) 0%, rgba(18, 15, 28, 0.95) 100%);
+      border: 2px solid #3a3154;
+      border-radius: 16px;
+      padding: clamp(6px, 1vh, 10px) clamp(8px, 1.5vw, 14px);
+      box-shadow: inset 0 2px 15px rgba(0, 0, 0, 0.6);
+      flex-shrink: 0;
+    }
+
+    .combatant-box {
+      display: flex;
+      align-items: center;
+      gap: clamp(6px, 1.2vw, 12px);
+      min-width: 0;
+    }
+    .combatant-box.boss-side {
+      flex-direction: row-reverse;
+      text-align: right;
+    }
+
+    .avatar-stage {
+      position: relative;
+      width: clamp(46px, 7.2vh, 66px);
+      height: clamp(46px, 7.2vh, 66px);
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 35%, #372f52 0%, #171324 100%);
+      border: 2px solid var(--gold-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    .boss-side .avatar-stage {
+      border-color: #991b1b;
+      background: radial-gradient(circle at 50% 35%, #451a2b 0%, #171019 100%);
+    }
+
+    .avatar-svg {
+      width: 86%;
+      height: 86%;
+      animation: idleBob 2.2s ease-in-out infinite;
+    }
+    @keyframes idleBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .anim-lunge-right {
+      animation: lungeRight 0.36s ease-out !important;
+    }
+    @keyframes lungeRight {
+      0% { transform: translateX(0) scale(1); }
+      40% { transform: translateX(18px) scale(1.12); }
+      100% { transform: translateX(0) scale(1); }
+    }
+
+    .anim-lunge-left {
+      animation: lungeLeft 0.36s ease-out !important;
+    }
+    @keyframes lungeLeft {
+      0% { transform: translateX(0) scale(1); }
+      40% { transform: translateX(-18px) scale(1.12); }
+      100% { transform: translateX(0) scale(1); }
+    }
+
+    .anim-hit-flash {
+      animation: hitFlash 0.35s ease !important;
+    }
+    @keyframes hitFlash {
+      0%, 100% { filter: brightness(1); transform: translateX(0); }
+      25% { filter: brightness(2.4) sepia(1) hue-rotate(-50deg) saturate(5); transform: translateX(-5px); }
+      60% { filter: brightness(1.8); transform: translateX(5px); }
+    }
+
+    .combatant-stats {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .combatant-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-weight: 700;
+      font-size: clamp(0.75rem, 1.45vw, 0.92rem);
+    }
+    .boss-side .combatant-name-row {
+      flex-direction: row-reverse;
+    }
+    .combatant-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* HP & Shield Bars */
+    .bar-track {
+      position: relative;
+      width: 100%;
+      height: clamp(12px, 1.8vh, 16px);
+      background: #0d0b14;
+      border-radius: 999px;
+      border: 1.5px solid #352e4d;
+      overflow: hidden;
+    }
+    .bar-fill-hp {
+      height: 100%;
+      background: linear-gradient(90deg, #dc2626 0%, #f87171 100%);
+      border-radius: 999px;
+      transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hero-side .bar-fill-hp {
+      background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+    }
+    .bar-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(0.64rem, 1.2vw, 0.74rem);
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .sub-stat-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: clamp(0.68rem, 1.25vw, 0.78rem);
+      font-weight: 700;
+    }
+    .boss-side .sub-stat-row {
+      justify-content: flex-end;
+    }
+
+    .shield-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(59, 130, 246, 0.22);
+      border: 1px solid #60a5fa;
+      color: #93c5fd;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .intent-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid #f87171;
+      color: #fca5a5;
+      padding: 1px 7px;
+      border-radius: 999px;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .intent-pill.danger {
+      background: rgba(239, 68, 68, 0.45);
+      border-color: #ffd166;
+      color: #fff;
+      animation: pulseDanger 0.9s infinite alternate;
+    }
+    @keyframes pulseDanger {
+      from { transform: scale(1); }
+      to { transform: scale(1.07); }
+    }
+
+    /* Center Arena Status (Combo & Progress) */
+    .arena-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 0 4px;
+    }
+    .pairs-counter {
+      font-size: clamp(0.7rem, 1.3vw, 0.82rem);
+      font-weight: 700;
+      color: var(--cyan-rune);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .combo-badge {
+      font-size: clamp(0.72rem, 1.4vw, 0.86rem);
+      font-weight: 700;
+      color: var(--gold-bright);
+      min-height: 1.2em;
+      text-shadow: 0 0 8px rgba(255, 209, 102, 0.6);
+    }
+
+    /* ==========================================================================
+       CARD GRID BOARD (ADAPTIVE 5x4 / 6x4 ON 4:3, 4x5 / 4x6 ON VERTICAL PHONE)
+       ========================================================================== */
+    #board-wrapper {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #card-grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      gap: clamp(5px, 1vw, 10px);
+      perspective: 1100px;
+    }
+
+    /* Landscape / 4:3 Desktop & iPad Grid Templates */
+    @media (min-width: 700px) {
+      #card-grid.grid-20 {
+        grid-template-columns: repeat(5, 1fr);
+        grid-template-rows: repeat(4, 1fr);
+      }
+      #card-grid.grid-22 {
+        grid-template-columns: repeat(6, 1fr);
+        grid-template-rows: repeat(4, 1fr);
+      }
+      /* Center the final 2 cards cleanly in row 4 of the 6x4 grid */
+      #card-grid.grid-22 .card-slot:nth-child(19) { grid-column: 2; }
+      #card-grid.grid-22 .card-slot:nth-child(20) { grid-column: 3; }
+      #card-grid.grid-22 .card-slot:nth-child(21) { grid-column: 4; }
+      #card-grid.grid-22 .card-slot:nth-child(22) { grid-column: 5; }
+    }
+
+    /* Vertical Phone Portrait Grid Templates */
+    @media (max-width: 699px) {
+      #card-grid.grid-20 {
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(5, 1fr);
+      }
+      #card-grid.grid-22 {
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(6, 1fr);
+      }
+      /* Center the final 2 cards cleanly in row 6 of the 4x6 grid */
+      #card-grid.grid-22 .card-slot:nth-child(21) { grid-column: 2; }
+      #card-grid.grid-22 .card-slot:nth-child(22) { grid-column: 3; }
+    }
+
+    /* Individual 3D Flip Card */
+    .card-slot {
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.42s cubic-bezier(0.25, 0.9, 0.35, 1.15);
+      border-radius: clamp(10px, 1.5vw, 14px);
+    }
+
+    .card-slot.flipped .card-inner,
+    .card-slot.matched .card-inner,
+    .card-slot.peeking .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-slot.hint-glow .card-inner {
+      box-shadow: 0 0 18px 4px var(--gold-bright), 0 0 30px var(--cyan-rune);
+      animation: hintPulse 0.9s ease-in-out infinite alternate;
+    }
+    @keyframes hintPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: clamp(10px, 1.5vw, 14px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Card Back: Arcane Dungeon Stone Tile */
+    .card-back {
+      background:
+        radial-gradient(circle at 50% 50%, #2d2547 0%, #191429 75%, #110d1c 100%);
+      border: 2px solid #4c3f73;
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.65), 0 3px 6px rgba(0, 0, 0, 0.4);
+      transition: border-color 0.15s ease;
+    }
+    .card-slot:hover:not(.flipped):not(.matched) .card-back {
+      border-color: var(--gold-bright);
+    }
+    .card-back-rune {
+      width: clamp(24px, 4.2vh, 38px);
+      height: clamp(24px, 4.2vh, 38px);
+      opacity: 0.65;
+      color: var(--gold-mid);
+    }
+
+    /* Card Front: High-Legibility Educational Face */
+    .card-front {
+      transform: rotateY(180deg);
+      padding: 4px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Distinct Visual Coding for Numeric Cards vs Spelled-Out Word Cards */
+    .card-front.type-num {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 2.5px solid #38bdf8;
+      color: #f8fafc;
+    }
+    .card-front.type-word {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border: 2.5px solid #d97706;
+      color: #1e1b4b;
+    }
+
+    /* Matched State */
+    .card-slot.matched .card-front {
+      border-color: #10b981;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+      opacity: 0.88;
+    }
+    .card-slot.matched::after {
+      content: "✓";
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      background: #10b981;
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+
+    /* RPG Action Suit Badge on Card Top-Left */
+    .card-suit-badge {
+      position: absolute;
+      top: 4px;
+      left: 5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: clamp(0.62rem, 1.15vw, 0.76rem);
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 6px;
+      line-height: 1.1;
+    }
+    .type-num .card-suit-badge {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .type-word .card-suit-badge {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(180, 83, 9, 0.25);
+    }
+
+    .suit-sword { color: #f87171; }
+    .type-word .suit-sword { color: #dc2626; }
+    .suit-shield { color: #60a5fa; }
+    .type-word .suit-shield { color: #2563eb; }
+    .suit-potion { color: #34d399; }
+    .type-word .suit-potion { color: #059669; }
+    .suit-orb { color: #c084fc; }
+    .type-word .suit-orb { color: #7e22ce; }
+
+    /* Numeric Ordinal Typography (e.g., 1st, 22nd) */
+    .ordinal-num-text {
+      font-weight: 700;
+      font-size: clamp(1.35rem, 3.2vw, 2.15rem);
+      line-height: 1;
+      letter-spacing: -0.02em;
+      margin-top: 8px;
+    }
+    .ordinal-num-text sup {
+      font-size: 0.56em;
+      font-weight: 700;
+      color: var(--gold-bright);
+      text-shadow: 0 0 8px rgba(255, 209, 102, 0.55);
+      margin-left: 1px;
+      vertical-align: super;
+    }
+
+    /* Spelled-Out English Word Typography (e.g., first, twenty-third) */
+    .ordinal-word-text {
+      font-weight: 700;
+      font-size: clamp(0.84rem, 1.85vw, 1.24rem);
+      line-height: 1.12;
+      margin-top: 8px;
+      padding: 0 2px;
+      word-break: keep-all;
+    }
+    .ordinal-word-text.long-word {
+      font-size: clamp(0.74rem, 1.55vw, 1.05rem);
+    }
+    .ordinal-word-text .suffix-hl {
+      color: #b45309;
+      background: rgba(245, 158, 11, 0.22);
+      border-bottom: 2px solid #d97706;
+      border-radius: 3px;
+      padding: 0 1px;
+    }
+
+    /* ==========================================================================
+       BOTTOM HUD BAR (GOLD SCROLLS & ACTIVE RELICS)
+       ========================================================================== */
+    .hud-bottombar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(16, 14, 24, 0.92);
+      border: 1.5px solid #352e4d;
+      border-radius: 14px;
+      padding: clamp(5px, 0.9vh, 8px) clamp(8px, 1.4vw, 12px);
+      flex-shrink: 0;
+    }
+
+    .gold-display {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 209, 102, 0.14);
+      border: 1.5px solid var(--gold-mid);
+      color: var(--gold-bright);
+      font-weight: 700;
+      font-size: clamp(0.78rem, 1.5vw, 0.95rem);
+      padding: 4px 10px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+
+    .scroll-shop-group {
+      display: flex;
+      align-items: center;
+      gap: clamp(4px, 0.9vw, 8px);
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+
+    .scroll-btn {
+      background: linear-gradient(180deg, #2b2440 0%, #1b1629 100%);
+      border: 1.5px solid #4c4070;
+      color: #f8fafc;
+      font-family: var(--font-ui);
+      font-size: clamp(0.68rem, 1.3vw, 0.82rem);
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+    .scroll-btn:hover:not(:disabled) {
+      border-color: var(--gold-bright);
+      transform: translateY(-1px);
+    }
+    .scroll-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .scroll-cost {
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+
+    .relics-strip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .relic-chip {
+      width: clamp(26px, 3.6vh, 32px);
+      height: clamp(26px, 3.6vh, 32px);
+      border-radius: 8px;
+      background: #27203b;
+      border: 1.5px solid var(--gold-mid);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      cursor: pointer;
+      position: relative;
+    }
+
+    @media (max-width: 699px) {
+      .scroll-label-hide {
+        display: none;
+      }
+    }
+
+    /* ==========================================================================
+       FLOATING COMBAT NUMBERS & PARTICLE FX
+       ========================================================================== */
+    #fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 30;
+      overflow: hidden;
+    }
+
+    .float-popup {
+      position: absolute;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: clamp(1rem, 2.2vw, 1.45rem);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+      animation: floatUpFade 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+    }
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, 0) scale(0.7); }
+      20% { opacity: 1; transform: translate(-50%, -14px) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -55px) scale(0.95); }
+    }
+
+    .particle-dot {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      animation: particleBurst 0.65s ease-out forwards;
+    }
+    @keyframes particleBurst {
+      0% { opacity: 1; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); }
+    }
+
+    /* ==========================================================================
+       MODALS (STUDY SCROLL, RELIC DRAFT, FLOOR VICTORY, GAME OVER)
+       ========================================================================== */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 5, 10, 0.86);
+      backdrop-filter: blur(5px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(10px, 2vw, 20px);
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-panel {
+      width: min(100%, 660px);
+      max-height: 92%;
+      background: linear-gradient(180deg, #211c33 0%, #13101f 100%);
+      border: 2px solid var(--gold-mid);
+      border-radius: 18px;
+      padding: clamp(14px, 2.2vh, 22px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #352e4d;
+      padding-bottom: 8px;
+    }
+    .modal-title {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: clamp(1.1rem, 2.4vw, 1.5rem);
+      color: var(--gold-bright);
+    }
+
+    .modal-body-scroll {
+      overflow-y: auto;
+      flex: 1;
+      padding-right: 4px;
+    }
+
+    /* Study Scroll Table Grid */
+    .study-act-group {
+      margin-bottom: 14px;
+    }
+    .study-act-heading {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--cyan-rune);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .study-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 6px;
+    }
+    .study-item {
+      background: #171424;
+      border: 1px solid #312a47;
+      border-radius: 10px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: border-color 0.12s ease;
+    }
+    .study-item:hover {
+      border-color: var(--gold-bright);
+    }
+    .study-num {
+      font-weight: 700;
+      color: var(--cyan-rune);
+    }
+    .study-num sup {
+      color: var(--gold-bright);
+    }
+    .study-word {
+      font-weight: 600;
+      color: #f8fafc;
+    }
+    .study-word .suffix-hl {
+      color: var(--gold-bright);
+      text-decoration: underline;
+    }
+
+    /* Relic Draft Cards */
+    .relic-choices-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 699px) {
+      .relic-choices-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .relic-draft-card {
+      background: linear-gradient(180deg, #2c2445 0%, #191429 100%);
+      border: 2px solid #4d3f75;
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .relic-draft-card:hover {
+      border-color: var(--gold-bright);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 20px rgba(255, 209, 102, 0.25);
+    }
+    .relic-draft-icon {
+      font-size: 2rem;
+    }
+    .relic-draft-name {
+      font-weight: 700;
+      color: var(--gold-bright);
+      font-size: 0.95rem;
+    }
+    .relic-draft-desc {
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      line-height: 1.3;
+    }
+
+    /* Toast Banner inside Arena */
+    #battle-toast {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(9, 8, 13, 0.9);
+      border: 1px solid var(--gold-mid);
+      color: var(--gold-bright);
+      font-size: clamp(0.7rem, 1.3vw, 0.82rem);
+      font-weight: 600;
+      padding: 2px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 10;
+    }
+    #battle-toast.visible {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-stage">
+    <!-- Floating Particles & Damage Numbers Layer -->
+    <div id="fx-layer"></div>
+
+    <!-- ======================================================================
+         SCREEN 1: TITLE SCREEN
+         ====================================================================== -->
+    <section id="title-screen" class="screen active">
+      <div class="title-top-bar">
+        <button class="pill-btn" id="btn-open-study-title">📜 Study Scroll (1st–31st)</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+          <button class="pill-btn" id="btn-toggle-bgm-title">🎵 BGM: ON</button>
+          <button class="pill-btn" id="btn-toggle-sfx-title">🔊 SFX: ON</button>
+          <button class="pill-btn" id="btn-toggle-voice-title">🗣️ Voice: ON</button>
+        </div>
+      </div>
+
+      <div class="title-hero-emblem">
+        <div class="torch-badge">🔥 ROGUELIKE CALENDAR PELMANISM 🔥</div>
+        <h1 class="game-main-title">ORDINAL DUNGEON</h1>
+        <div class="game-subtitle">Days of the Month</div>
+        <p class="title-desc">
+          Match numeric ordinals (<strong>1<sup>st</sup></strong>, <strong>22<sup>nd</sup></strong>) with their exact English words (<span class="cyan">first</span>, <span class="cyan">twenty-second</span>) to unleash Swords, Shields, Potions, and Arcane Orbs against dungeon bosses!
+        </p>
+      </div>
+
+      <!-- Difficulty Selector -->
+      <div class="difficulty-switch" role="group" aria-label="Game Mode">
+        <button class="diff-option active" data-mode="adventure" id="mode-adventure">
+          <span class="diff-title">⚔️ Adventure Mode</span>
+          <span class="diff-sub">Boss strikes every 3 misses</span>
+        </button>
+        <button class="diff-option" data-mode="practice" id="mode-practice">
+          <span class="diff-title">🛡️ Practice Mode</span>
+          <span class="diff-sub">Boss strikes every 5 misses</span>
+        </button>
+      </div>
+
+      <!-- Full Campaign Start -->
+      <button class="btn-primary-run" id="btn-start-campaign">
+        🏰 START FULL DUNGEON RUN (PART 1 → 3)
+      </button>
+
+      <!-- Individual Act Jump Buttons -->
+      <div class="acts-grid">
+        <button class="act-card-btn" data-act="0">
+          <span class="act-tag">Part 1 • Act I</span>
+          <span class="act-name">Crypt of Beginnings</span>
+          <span class="act-range">1st – 10th (10 Pairs)</span>
+        </button>
+        <button class="act-card-btn" data-act="1">
+          <span class="act-tag">Part 2 • Act II</span>
+          <span class="act-name">Caverns of Teens</span>
+          <span class="act-range">11th – 20th (10 Pairs)</span>
+        </button>
+        <button class="act-card-btn" data-act="2">
+          <span class="act-tag">Part 3 • Act III</span>
+          <span class="act-name">Citadel of Thirty-One</span>
+          <span class="act-range">21st – 31st (11 Pairs)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         SCREEN 2: GAMEPLAY SCREEN
+         ====================================================================== -->
+    <section id="game-screen" class="screen">
+      <!-- Top HUD Strip -->
+      <div class="hud-topbar">
+        <div class="floor-banner" id="hud-floor-title">Act I: Crypt of Beginnings (1st–10th)</div>
+        <div class="hud-controls">
+          <button class="icon-btn" id="btn-open-study-hud" title="Open Study Scroll">📜<span class="scroll-label-hide"> Scroll</span></button>
+          <button class="icon-btn" id="btn-toggle-bgm-hud" title="Toggle Background Music">🎵</button>
+          <button class="icon-btn" id="btn-toggle-sfx-hud" title="Toggle Sound Effects">🔊</button>
+          <button class="icon-btn" id="btn-toggle-voice-hud" title="Toggle Pronunciation Voice">🗣️</button>
+          <button class="icon-btn" id="btn-quit-title" title="Return to Title">🏠</button>
+        </div>
+      </div>
+
+      <!-- Top Battle Arena -->
+      <div class="battle-arena" id="battle-arena">
+        <!-- Hero Knight (Left) -->
+        <div class="combatant-box hero-side">
+          <div class="avatar-stage" id="hero-avatar-box">
+            <svg class="avatar-svg" viewBox="0 0 80 80" fill="none">
+              <!-- Cape -->
+              <path d="M22 34 L12 68 L34 64 Z" fill="#dc2626"/>
+              <!-- Armored Body -->
+              <rect x="26" y="34" width="28" height="28" rx="6" fill="#94a3b8" stroke="#e2e8f0" stroke-width="2"/>
+              <!-- Gold Chest Trim -->
+              <path d="M32 38 L40 48 L48 38" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+              <!-- Knight Helmet -->
+              <rect x="25" y="12" width="30" height="24" rx="10" fill="#cbd5e1" stroke="#f8fafc" stroke-width="2"/>
+              <!-- Helmet Plume -->
+              <path d="M40 4 C48 2, 54 8, 48 13 C42 13, 38 9, 40 4 Z" fill="#ffd166"/>
+              <!-- Visor Slit -->
+              <rect x="30" y="21" width="20" height="5" rx="2.5" fill="#0f172a"/>
+              <circle cx="36" cy="23.5" r="1.5" fill="#38bdf8"/>
+              <circle cx="44" cy="23.5" r="1.5" fill="#38bdf8"/>
+              <!-- Heater Shield -->
+              <path d="M14 38 H28 V50 C28 57 21 62 21 62 C21 62 14 57 14 50 Z" fill="#2563eb" stroke="#ffd166" stroke-width="2"/>
+              <!-- Broadsword -->
+              <path d="M58 46 L70 16 L73 18 L61 48 Z" fill="#f8fafc" stroke="#38bdf8" stroke-width="1"/>
+              <rect x="54" y="44" width="12" height="3.5" rx="1.5" transform="rotate(22 54 44)" fill="#ffd166"/>
+            </svg>
+          </div>
+          <div class="combatant-stats">
+            <div class="combatant-name-row">
+              <span class="combatant-name" style="color:#6ee7b7;">Sir Calendar</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-hp" id="hero-hp-bar" style="width:100%;"></div>
+              <div class="bar-text" id="hero-hp-text">100 / 100 HP</div>
+            </div>
+            <div class="sub-stat-row">
+              <span class="shield-pill" id="hero-shield-pill">🛡️ 0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center Arena Match Progress & Combo -->
+        <div class="arena-center">
+          <div class="pairs-counter" id="pairs-counter">0 / 10 Pairs</div>
+          <div class="combo-badge" id="combo-badge"></div>
+        </div>
+
+        <!-- Floor Boss (Right) -->
+        <div class="combatant-box boss-side">
+          <div class="avatar-stage" id="boss-avatar-box">
+            <!-- Dynamically injected SVG per Act Boss -->
+          </div>
+          <div class="combatant-stats">
+            <div class="combatant-name-row">
+              <span class="combatant-name" id="boss-name" style="color:#fca5a5;">Goblin King Decimus</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-hp" id="boss-hp-bar" style="width:100%;"></div>
+              <div class="bar-text" id="boss-hp-text">80 / 80 HP</div>
+            </div>
+            <div class="sub-stat-row">
+              <span class="intent-pill" id="boss-intent-pill">⚔️ Strikes in 3 misses</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="battle-toast">Match ordinal pairs to strike!</div>
+      </div>
+
+      <!-- Pelmanism Card Grid -->
+      <div id="board-wrapper">
+        <div id="card-grid" class="grid-20"></div>
+      </div>
+
+      <!-- Bottom HUD: Gold, Dungeon Scrolls & Relics -->
+      <div class="hud-bottombar">
+        <div class="gold-display" id="gold-display">🪙 20g</div>
+
+        <div class="scroll-shop-group">
+          <button class="scroll-btn" id="btn-scroll-vision" title="Reveal all face-down cards for 2.2s">
+            👁️ <span class="scroll-label-hide">Vision</span> <span class="scroll-cost">15g</span>
+          </button>
+          <button class="scroll-btn" id="btn-scroll-heal" title="Restore +20 HP">
+            🧪 <span class="scroll-label-hide">Potion</span> <span class="scroll-cost">12g</span>
+          </button>
+          <button class="scroll-btn" id="btn-scroll-compass" title="Auto-match 1 remaining pair">
+            🧭 <span class="scroll-label-hide">Compass</span> <span class="scroll-cost">10g</span>
+          </button>
+        </div>
+
+        <div class="relics-strip" id="relics-strip" title="Active Relics"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         MODAL 1: STUDY SCROLL / REFERENCE GUIDE (ALL 31 DAYS)
+         ====================================================================== -->
+    <div id="study-modal" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 class="modal-title">📜 Study Scroll: Days of the Month</h2>
+          <button class="pill-btn" id="btn-close-study">✕ Close</button>
+        </div>
+        <p style="font-size:0.82rem; color:#cbd5e1;">
+          Tap any day below to hear its pronunciation! Notice how <strong style="color:var(--gold-bright);">st, nd, rd, th</strong> endings match and hyphens appear only on <strong>twenty-</strong> and <strong>thirty-</strong> compounds.
+        </p>
+        <div class="modal-body-scroll" id="study-scroll-content"></div>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         MODAL 2: BETWEEN-FLOOR RELIC DRAFT & VICTORY / GAME OVER
+         ====================================================================== -->
+    <div id="event-modal" class="modal-backdrop">
+      <div class="modal-panel" style="text-align:center;">
+        <div class="modal-header" style="justify-content:center;">
+          <h2 class="modal-title" id="event-modal-title">🏆 Floor Cleared!</h2>
+        </div>
+        <p id="event-modal-desc" style="font-size:0.92rem; color:#e2e8f0; line-height:1.4;"></p>
+        <div id="event-modal-body"></div>
+        <div id="event-modal-actions" style="display:flex; justify-content:center; gap:10px; margin-top:6px; flex-wrap:wrap;"></div>
+      </div>
+    </div>
+
+    <!-- Hidden fallback MIDI picker if opened outside HTTP server (e.g. file://) -->
+    <input type="file" id="bgm-file-input" accept=".mid,.midi" style="display:none;" />
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. EDUCATIONAL DATASET: ALL 31 ORDINAL DAYS OF THE MONTH
+       ========================================================================== */
+    const ORDINAL_DAYS = [
+      // Part 1: 1st - 10th (Act I)
+      { num: 1,  digits: "1",  suffix: "st", word: "first",          hlSuffix: "st", act: 0, irregular: true },
+      { num: 2,  digits: "2",  suffix: "nd", word: "second",         hlSuffix: "nd", act: 0, irregular: true },
+      { num: 3,  digits: "3",  suffix: "rd", word: "third",          hlSuffix: "rd", act: 0, irregular: true },
+      { num: 4,  digits: "4",  suffix: "th", word: "fourth",         hlSuffix: "th", act: 0, irregular: false },
+      { num: 5,  digits: "5",  suffix: "th", word: "fifth",          hlSuffix: "th", act: 0, irregular: true },
+      { num: 6,  digits: "6",  suffix: "th", word: "sixth",          hlSuffix: "th", act: 0, irregular: false },
+      { num: 7,  digits: "7",  suffix: "th", word: "seventh",        hlSuffix: "th", act: 0, irregular: false },
+      { num: 8,  digits: "8",  suffix: "th", word: "eighth",         hlSuffix: "th", act: 0, irregular: true },
+      { num: 9,  digits: "9",  suffix: "th", word: "ninth",          hlSuffix: "th", act: 0, irregular: true },
+      { num: 10, digits: "10", suffix: "th", word: "tenth",          hlSuffix: "th", act: 0, irregular: false },
+
+      // Part 2: 11th - 20th (Act II)
+      { num: 11, digits: "11", suffix: "th", word: "eleventh",       hlSuffix: "th", act: 1, irregular: false },
+      { num: 12, digits: "12", suffix: "th", word: "twelfth",        hlSuffix: "th", act: 1, irregular: true },
+      { num: 13, digits: "13", suffix: "th", word: "thirteenth",     hlSuffix: "th", act: 1, irregular: false },
+      { num: 14, digits: "14", suffix: "th", word: "fourteenth",     hlSuffix: "th", act: 1, irregular: false },
+      { num: 15, digits: "15", suffix: "th", word: "fifteenth",      hlSuffix: "th", act: 1, irregular: false },
+      { num: 16, digits: "16", suffix: "th", word: "sixteenth",      hlSuffix: "th", act: 1, irregular: false },
+      { num: 17, digits: "17", suffix: "th", word: "seventeenth",    hlSuffix: "th", act: 1, irregular: false },
+      { num: 18, digits: "18", suffix: "th", word: "eighteenth",     hlSuffix: "th", act: 1, irregular: false },
+      { num: 19, digits: "19", suffix: "th", word: "nineteenth",     hlSuffix: "th", act: 1, irregular: false },
+      { num: 20, digits: "20", suffix: "th", word: "twentieth",      hlSuffix: "th", act: 1, irregular: true },
+
+      // Part 3: 21st - 31st (Act III)
+      { num: 21, digits: "21", suffix: "st", word: "twenty-first",   hlSuffix: "st", act: 2, irregular: false },
+      { num: 22, digits: "22", suffix: "nd", word: "twenty-second",  hlSuffix: "nd", act: 2, irregular: false },
+      { num: 23, digits: "23", suffix: "rd", word: "twenty-third",   hlSuffix: "rd", act: 2, irregular: false },
+      { num: 24, digits: "24", suffix: "th", word: "twenty-fourth",  hlSuffix: "th", act: 2, irregular: false },
+      { num: 25, digits: "25", suffix: "th", word: "twenty-fifth",   hlSuffix: "th", act: 2, irregular: false },
+      { num: 26, digits: "26", suffix: "th", word: "twenty-sixth",   hlSuffix: "th", act: 2, irregular: false },
+      { num: 27, digits: "27", suffix: "th", word: "twenty-seventh", hlSuffix: "th", act: 2, irregular: false },
+      { num: 28, digits: "28", suffix: "th", word: "twenty-eighth",  hlSuffix: "th", act: 2, irregular: false },
+      { num: 29, digits: "29", suffix: "th", word: "twenty-ninth",   hlSuffix: "th", act: 2, irregular: false },
+      { num: 30, digits: "30", suffix: "th", word: "thirtieth",      hlSuffix: "th", act: 2, irregular: true },
+      { num: 31, digits: "31", suffix: "st", word: "thirty-first",   hlSuffix: "st", act: 2, irregular: false }
+    ];
+
+    /* ==========================================================================
+       2. ACTS, FLOOR BOSSES, RPG SUITS & ROGUELIKE RELICS
+       ========================================================================== */
+    const ACTS_DATA = [
+      {
+        index: 0,
+        title: "Act I: The Crypt of Beginnings (1st–10th)",
+        shortTitle: "Part 1: Crypt of Beginnings",
+        bossName: "Goblin King Decimus",
+        bossMaxHp: 80,
+        bossAtkAdventure: 10,
+        bossAtkPractice: 6,
+        bossSvg: `
+          <svg class="avatar-svg" viewBox="0 0 80 80" fill="none">
+            <!-- Ears -->
+            <path d="M18 32 L4 24 L16 44 Z" fill="#4d7c0f"/>
+            <path d="M62 32 L76 24 L64 44 Z" fill="#4d7c0f"/>
+            <!-- Body -->
+            <rect x="24" y="44" width="32" height="24" rx="8" fill="#3f6212" stroke="#84cc16" stroke-width="2"/>
+            <!-- Head -->
+            <circle cx="40" cy="34" r="18" fill="#65a30d" stroke="#bef264" stroke-width="2"/>
+            <!-- Gold Crown -->
+            <path d="M26 19 L30 9 L36 16 L40 7 L44 16 L50 9 L54 19 Z" fill="#ffd166" stroke="#b45309" stroke-width="1.5"/>
+            <!-- Glowing Red Eyes -->
+            <circle cx="33" cy="32" r="3.5" fill="#ef4444"/>
+            <circle cx="47" cy="32" r="3.5" fill="#ef4444"/>
+            <!-- Tusks & Grin -->
+            <path d="M30 41 Q40 47 50 41" stroke="#1a2e05" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M32 42 L30 37 L35 41 Z" fill="#fef9c3"/>
+            <path d="M48 42 L50 37 L45 41 Z" fill="#fef9c3"/>
+          </svg>`
+      },
+      {
+        index: 1,
+        title: "Act II: The Caverns of Teens (11th–20th)",
+        shortTitle: "Part 2: Caverns of Teens",
+        bossName: "Stone Golem Viginti",
+        bossMaxHp: 90,
+        bossAtkAdventure: 13,
+        bossAtkPractice: 8,
+        bossSvg: `
+          <svg class="avatar-svg" viewBox="0 0 80 80" fill="none">
+            <!-- Massive Shoulders -->
+            <rect x="12" y="34" width="56" height="32" rx="10" fill="#475569" stroke="#94a3b8" stroke-width="2"/>
+            <!-- Rune Core -->
+            <polygon points="40,42 48,50 40,58 32,50" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.5"/>
+            <!-- Boulder Head -->
+            <polygon points="26,14 54,14 60,34 20,34" fill="#64748b" stroke="#cbd5e1" stroke-width="2"/>
+            <!-- Glowing Cyan Eyes -->
+            <rect x="28" y="22" width="8" height="4" rx="2" fill="#38bdf8"/>
+            <rect x="44" y="22" width="8" height="4" rx="2" fill="#38bdf8"/>
+            <!-- Cracks -->
+            <path d="M40 14 L38 21 L42 25" stroke="#1e293b" stroke-width="2"/>
+          </svg>`
+      },
+      {
+        index: 2,
+        title: "Act III: The Citadel of Thirty-One (21st–31st)",
+        shortTitle: "Part 3: Citadel of Thirty-One",
+        bossName: "Chronos Dragon Kalendar",
+        bossMaxHp: 105,
+        bossAtkAdventure: 16,
+        bossAtkPractice: 10,
+        bossSvg: `
+          <svg class="avatar-svg" viewBox="0 0 80 80" fill="none">
+            <!-- Dragon Wings -->
+            <path d="M22 36 L4 16 L14 46 Z" fill="#7e22ce" stroke="#c084fc" stroke-width="1.5"/>
+            <path d="M58 36 L76 16 L66 46 Z" fill="#7e22ce" stroke="#c084fc" stroke-width="1.5"/>
+            <!-- Horns -->
+            <path d="M28 18 L20 5 L34 15 Z" fill="#ffd166"/>
+            <path d="M52 18 L60 5 L46 15 Z" fill="#ffd166"/>
+            <!-- Dragon Head & Chest -->
+            <ellipse cx="40" cy="48" rx="18" ry="20" fill="#581c87" stroke="#a855f7" stroke-width="2"/>
+            <path d="M24 22 C24 12, 56 12, 56 22 L52 38 L28 38 Z" fill="#6b21a8" stroke="#e9d5ff" stroke-width="2"/>
+            <!-- Fierce Gold Eyes -->
+            <polygon points="29,24 36,26 30,29" fill="#ffd166"/>
+            <polygon points="51,24 44,26 50,29" fill="#ffd166"/>
+            <!-- Flame Breath Spark -->
+            <circle cx="40" cy="35" r="3" fill="#f97316"/>
+          </svg>`
+      }
+    ];
+
+    const RPG_SUITS = [
+      { id: "sword",  icon: "⚔️", label: "Sword",  cls: "suit-sword"  },
+      { id: "shield", icon: "🛡️", label: "Shield", cls: "suit-shield" },
+      { id: "potion", icon: "🧪", label: "Potion", cls: "suit-potion" },
+      { id: "orb",    icon: "🔮", label: "Orb",    cls: "suit-orb"    }
+    ];
+
+    const RELIC_POOL = [
+      {
+        id: "monocle",
+        icon: "🧐",
+        name: "Monocle of Foresight",
+        desc: "Automatically peeks 1 matching pair at the start of every round."
+      },
+      {
+        id: "whetstone",
+        icon: "🗡️",
+        name: "Whetstone of Order",
+        desc: "Sword matches deal +4 bonus DMG to the Boss."
+      },
+      {
+        id: "aegis",
+        icon: "🔰",
+        name: "Aegis of the Calendar",
+        desc: "Start every Act with +12 Shield & gain +4 bonus Shield on Shield matches."
+      },
+      {
+        id: "hourglass",
+        icon: "⏳",
+        name: "Alchemist's Hourglass",
+        desc: "+1 extra miss buffer before the Boss counterattacks."
+      },
+      {
+        id: "bookmark",
+        icon: "🔖",
+        name: "Vampiric Bookmark",
+        desc: "Matching on a 2+ streak heals +5 HP."
+      },
+      {
+        id: "boots",
+        icon: "⚡",
+        name: "Lightning Boots",
+        desc: "40% chance to dodge Boss counterattacks completely!"
+      },
+      {
+        id: "crown",
+        icon: "👑",
+        name: "Crown of the Thirty-First",
+        desc: "Earn +50% Gold and deal +5 bonus Arcane Orb DMG."
+      }
+    ];
+
+    /* ==========================================================================
+       3. WEB AUDIO SYNTHESIZER, MIDI BGM ("attack 1.mid") & SPEECH ENGINE
+       ========================================================================== */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.sfxEnabled = true;
+        this.voiceEnabled = true;
+        this.bgmEnabled = true;
+        this.bgmSynth = null;
+        this.bgmBuffer = null;
+        this.bgmFetchPromise = null;
+        this.bgmLoadFailed = false;
+        this.bgmLoaded = false;
+        this.bgmStarted = false;
+        this.bgmVolume = 0.30; // 30% volume background music
+        this.bgmWatchdog = null;
+      }
+
+      ensureCtx() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      getCandidateMidiUrls() {
+        const urls = [
+          "./attack%201.mid",
+          "attack%201.mid",
+          "./attack 1.mid",
+          "attack 1.mid",
+          "./Attack%201.mid",
+          "Attack%201.mid",
+          "./attack%201.MID",
+          "./attack_1.mid",
+          "./attack1.mid",
+          "./music/attack%201.mid",
+          "./audio/attack%201.mid",
+          "./assets/attack%201.mid"
+        ];
+
+        // Also check GitHub Pages repository root if hosted in a subfolder
+        try {
+          if (window.location.hostname.endsWith("github.io")) {
+            const parts = window.location.pathname.split("/").filter(Boolean);
+            if (parts.length >= 1) {
+              const repoRoot = `/${parts[0]}`;
+              urls.push(
+                `${repoRoot}/attack%201.mid`,
+                `${repoRoot}/attack 1.mid`,
+                `${repoRoot}/Attack%201.mid`,
+                `${repoRoot}/attack_1.mid`
+              );
+            }
+          }
+        } catch (e) {}
+
+        return [...new Set(urls)];
+      }
+
+      isValidMidiBuffer(buf) {
+        if (!buf || buf.byteLength < 14) return false;
+        const h = new Uint8Array(buf.slice(0, 4));
+        // Check standard MIDI header magic bytes: "MThd" (0x4D 0x54 0x68 0x64)
+        return h[0] === 0x4d && h[1] === 0x54 && h[2] === 0x68 && h[3] === 0x64;
+      }
+
+      async preloadMidiFile() {
+        if (this.bgmBuffer) return this.bgmBuffer;
+        if (this.bgmFetchPromise) return this.bgmFetchPromise;
+
+        const candidates = this.getCandidateMidiUrls();
+
+        this.bgmFetchPromise = (async () => {
+          for (const url of candidates) {
+            try {
+              const res = await fetch(url, { cache: "no-cache" });
+              if (res.ok) {
+                const buf = await res.arrayBuffer();
+                if (this.isValidMidiBuffer(buf)) {
+                  this.bgmBuffer = buf;
+                  this.bgmLoadFailed = false;
+                  await this.loadBufferIntoSynth();
+                  await this.ensureBgmPlaying();
+                  return buf;
+                }
+              }
+            } catch (e) {
+              // Try next candidate path
+            }
+          }
+          this.bgmLoadFailed = true;
+          console.warn("Could not load 'attack 1.mid' via HTTP. Click the BGM button to select it locally if needed.");
+          return null;
+        })();
+
+        return this.bgmFetchPromise;
+      }
+
+      async ensureSynthReady() {
+        if (typeof WebAudioTinySynth === "undefined") return null;
+        if (!this.bgmSynth) {
+          try {
+            this.bgmSynth = new WebAudioTinySynth({ voices: 64, quality: 1 });
+          } catch (e) {
+            return null;
+          }
+        }
+        if (typeof this.bgmSynth.ready === "function") {
+          try {
+            await this.bgmSynth.ready();
+          } catch (e) {}
+        }
+        this.bgmSynth.setLoop(1);
+        this.bgmSynth.setMasterVol(this.bgmEnabled ? this.bgmVolume : 0);
+        return this.bgmSynth;
+      }
+
+      async loadBufferIntoSynth() {
+        if (!this.bgmBuffer || this.bgmLoaded) return;
+        const synth = await this.ensureSynthReady();
+        if (!synth) return;
+        try {
+          synth.loadMIDI(this.bgmBuffer);
+          synth.setLoop(1);
+          synth.setMasterVol(this.bgmEnabled ? this.bgmVolume : 0);
+          this.bgmLoaded = true;
+        } catch (e) {
+          console.warn("MIDI parse error:", e);
+        }
+      }
+
+      async loadMidiFromArrayBuffer(buf) {
+        if (!this.isValidMidiBuffer(buf)) return false;
+        this.bgmBuffer = buf;
+        this.bgmLoadFailed = false;
+        this.bgmLoaded = false;
+        this.bgmStarted = false;
+        await this.loadBufferIntoSynth();
+        await this.ensureBgmPlaying();
+        return this.bgmLoaded;
+      }
+
+      startWatchdog() {
+        if (this.bgmWatchdog) return;
+        this.bgmWatchdog = setInterval(() => {
+          if (!this.bgmEnabled || !this.bgmLoaded || !this.bgmSynth) return;
+          try {
+            const mCtx = (this.bgmSynth.getAudioContext && this.bgmSynth.getAudioContext()) || this.bgmSynth.actx;
+            if (mCtx && mCtx.state === "running") {
+              const st = this.bgmSynth.getPlayStatus ? this.bgmSynth.getPlayStatus() : { play: 0 };
+              if (!st.play) {
+                this.bgmSynth.setLoop(1);
+                this.bgmSynth.setMasterVol(this.bgmVolume);
+                this.bgmSynth.playMIDI();
+                this.bgmStarted = true;
+              }
+            }
+          } catch (e) {}
+        }, 1000);
+      }
+
+      async ensureBgmPlaying() {
+        if (!this.bgmBuffer && !this.bgmFetchPromise) {
+          this.preloadMidiFile();
+        }
+        const synth = await this.ensureSynthReady();
+        if (!synth) return;
+
+        if (this.bgmBuffer && !this.bgmLoaded) {
+          await this.loadBufferIntoSynth();
+        }
+
+        try {
+          const mCtx = (synth.getAudioContext && synth.getAudioContext()) || synth.actx;
+          if (mCtx && mCtx.state !== "running") {
+            await mCtx.resume().catch(() => {});
+          }
+
+          synth.setLoop(1);
+          synth.setMasterVol(this.bgmEnabled ? this.bgmVolume : 0);
+
+          if (this.bgmLoaded && this.bgmEnabled && (!mCtx || mCtx.state === "running")) {
+            const st = synth.getPlayStatus ? synth.getPlayStatus() : { play: 0 };
+            if (!this.bgmStarted || !st.play) {
+              synth.playMIDI();
+              this.bgmStarted = true;
+            }
+            this.startWatchdog();
+          }
+        } catch (e) {}
+      }
+
+      setBgmEnabled(enabled) {
+        this.bgmEnabled = enabled;
+        this.ensureCtx();
+        if (this.bgmSynth) {
+          try {
+            this.bgmSynth.setMasterVol(this.bgmEnabled ? this.bgmVolume : 0);
+          } catch (e) {}
+        }
+        if (this.bgmEnabled) {
+          this.ensureBgmPlaying();
+        }
+      }
+
+      playTone(freq, type, duration, gainVal = 0.16, delay = 0, slideTo = null) {
+        if (!this.sfxEnabled) return;
+        this.ensureCtx();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      flip() {
+        this.playTone(340, "triangle", 0.09, 0.14, 0, 560);
+      }
+
+      mismatch() {
+        this.playTone(210, "sawtooth", 0.16, 0.1, 0, 150);
+      }
+
+      matchChime() {
+        this.playTone(523.25, "triangle", 0.16, 0.16, 0);
+        this.playTone(659.25, "triangle", 0.18, 0.16, 0.08);
+        this.playTone(783.99, "sine",     0.26, 0.18, 0.16);
+      }
+
+      swordSlash() {
+        this.playTone(620, "sawtooth", 0.14, 0.15, 0, 120);
+        this.playTone(140, "square",   0.18, 0.14, 0.04, 55);
+      }
+
+      shieldBlock() {
+        this.playTone(440, "sine", 0.22, 0.18, 0, 880);
+        this.playTone(660, "triangle", 0.25, 0.14, 0.06);
+      }
+
+      potionHeal() {
+        this.playTone(440, "sine", 0.14, 0.15, 0);
+        this.playTone(554.37, "sine", 0.14, 0.15, 0.07);
+        this.playTone(659.25, "sine", 0.22, 0.16, 0.14);
+      }
+
+      orbSparkle() {
+        this.playTone(784, "sine", 0.12, 0.14, 0);
+        this.playTone(1046.5, "sine", 0.14, 0.14, 0.06);
+        this.playTone(1318.5, "sine", 0.22, 0.14, 0.12);
+      }
+
+      bossHit() {
+        this.playTone(130, "sawtooth", 0.28, 0.22, 0, 48);
+        this.playTone(95,  "square",   0.25, 0.18, 0.05, 40);
+      }
+
+      victoryFanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => {
+          this.playTone(n, "triangle", 0.28, 0.18, i * 0.11);
+        });
+      }
+
+      speakWord(word) {
+        if (!this.voiceEnabled || !("speechSynthesis" in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(word);
+          utter.lang = "en-US";
+          utter.rate = 0.94;
+          utter.pitch = 1.05;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          // Ignore speech synthesis sandbox restrictions gracefully
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /* ==========================================================================
+       4. GAME STATE MANAGEMENT
+       ========================================================================== */
+    const state = {
+      mode: "adventure", // "adventure" (3 misses) or "practice" (5 misses)
+      isCampaign: true,
+      currentAct: 0,
+      roundNum: 1,
+      heroHp: 100,
+      heroMaxHp: 100,
+      heroShield: 0,
+      gold: 20,
+      relics: [],
+      bossHp: 80,
+      bossMaxHp: 80,
+      bossDefeatedEarly: false,
+      missesUntilAttack: 3,
+      combo: 0,
+      matchedPairs: 0,
+      totalPairs: 10,
+      cards: [],
+      flippedIndices: [],
+      inputLocked: false
+    };
+
+    /* ==========================================================================
+       5. DOM REFERENCES
+       ========================================================================== */
+    const elAppStage = document.getElementById("app-stage");
+    const elTitleScreen = document.getElementById("title-screen");
+    const elGameScreen = document.getElementById("game-screen");
+    const elCardGrid = document.getElementById("card-grid");
+    const elFxLayer = document.getElementById("fx-layer");
+
+    const elHudFloorTitle = document.getElementById("hud-floor-title");
+    const elHeroHpBar = document.getElementById("hero-hp-bar");
+    const elHeroHpText = document.getElementById("hero-hp-text");
+    const elHeroShieldPill = document.getElementById("hero-shield-pill");
+    const elHeroAvatarBox = document.getElementById("hero-avatar-box");
+
+    const elBossName = document.getElementById("boss-name");
+    const elBossHpBar = document.getElementById("boss-hp-bar");
+    const elBossHpText = document.getElementById("boss-hp-text");
+    const elBossIntentPill = document.getElementById("boss-intent-pill");
+    const elBossAvatarBox = document.getElementById("boss-avatar-box");
+
+    const elPairsCounter = document.getElementById("pairs-counter");
+    const elComboBadge = document.getElementById("combo-badge");
+    const elBattleToast = document.getElementById("battle-toast");
+    const elGoldDisplay = document.getElementById("gold-display");
+    const elRelicsStrip = document.getElementById("relics-strip");
+
+    const btnScrollVision = document.getElementById("btn-scroll-vision");
+    const btnScrollHeal = document.getElementById("btn-scroll-heal");
+    const btnScrollCompass = document.getElementById("btn-scroll-compass");
+
+    const elStudyModal = document.getElementById("study-modal");
+    const elEventModal = document.getElementById("event-modal");
+
+    /* ==========================================================================
+       6. HELPER FUNCTIONS: FORMATTING, VFX & UI SYNC
+       ========================================================================== */
+    function formatHighlightedWord(dayObj) {
+      const w = dayObj.word;
+      const suf = dayObj.hlSuffix;
+      const base = w.slice(0, w.length - suf.length);
+      return `${base}<span class="suffix-hl">${suf}</span>`;
+    }
+
+    function hasRelic(id) {
+      return state.relics.some(r => r.id === id);
+    }
+
+    function getMaxMissesAllowed() {
+      const base = state.mode === "adventure" ? 3 : 5;
+      return base + (hasRelic("hourglass") ? 1 : 0);
+    }
+
+    function triggerShake(heavy = false) {
+      const cls = heavy ? "shake-heavy" : "shake-light";
+      elAppStage.classList.remove("shake-light", "shake-heavy");
+      void elAppStage.offsetWidth;
+      elAppStage.classList.add(cls);
+    }
+
+    function showToast(msg) {
+      elBattleToast.textContent = msg;
+      elBattleToast.classList.add("visible");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        elBattleToast.classList.remove("visible");
+      }, 2400);
+    }
+
+    function spawnFloatingText(targetEl, text, color = "#ffd166") {
+      if (!targetEl) return;
+      const stageRect = elAppStage.getBoundingClientRect();
+      const rect = targetEl.getBoundingClientRect();
+      const x = rect.left - stageRect.left + rect.width / 2;
+      const y = rect.top - stageRect.top + rect.height * 0.35;
+
+      const popup = document.createElement("div");
+      popup.className = "float-popup";
+      popup.textContent = text;
+      popup.style.left = `${x}px`;
+      popup.style.top = `${y}px`;
+      popup.style.color = color;
+      elFxLayer.appendChild(popup);
+      setTimeout(() => popup.remove(), 1100);
+    }
+
+    function spawnParticles(targetEl, color = "#ffd166", count = 12) {
+      if (!targetEl) return;
+      const stageRect = elAppStage.getBoundingClientRect();
+      const rect = targetEl.getBoundingClientRect();
+      const cx = rect.left - stageRect.left + rect.width / 2;
+      const cy = rect.top - stageRect.top + rect.height / 2;
+
+      for (let i = 0; i < count; i++) {
+        const dot = document.createElement("div");
+        dot.className = "particle-dot";
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const dist = 28 + Math.random() * 44;
+        dot.style.left = `${cx}px`;
+        dot.style.top = `${cy}px`;
+        dot.style.background = color;
+        dot.style.boxShadow = `0 0 6px ${color}`;
+        dot.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+        dot.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
+        elFxLayer.appendChild(dot);
+        setTimeout(() => dot.remove(), 700);
+      }
+    }
+
+    function updateAudioButtons() {
+      const bgmTextTitle = sound.bgmEnabled ? "🎵 BGM: ON" : "🔇 BGM: OFF";
+      const sfxTextTitle = sound.sfxEnabled ? "🔊 SFX: ON" : "🔇 SFX: OFF";
+      const voiceTextTitle = sound.voiceEnabled ? "🗣️ Voice: ON" : "🤐 Voice: OFF";
+      document.getElementById("btn-toggle-bgm-title").textContent = bgmTextTitle;
+      document.getElementById("btn-toggle-sfx-title").textContent = sfxTextTitle;
+      document.getElementById("btn-toggle-voice-title").textContent = voiceTextTitle;
+      document.getElementById("btn-toggle-bgm-hud").textContent = sound.bgmEnabled ? "🎵" : "🔇";
+      document.getElementById("btn-toggle-sfx-hud").textContent = sound.sfxEnabled ? "🔊" : "🔇";
+      document.getElementById("btn-toggle-voice-hud").textContent = sound.voiceEnabled ? "🗣️" : "🤐";
+    }
+
+    function updateHUD() {
+      const act = ACTS_DATA[state.currentAct];
+      elHudFloorTitle.textContent = `${act.title} • Round ${state.roundNum}`;
+
+      // Hero HP & Shield
+      const heroPct = Math.max(0, Math.min(100, (state.heroHp / state.heroMaxHp) * 100));
+      elHeroHpBar.style.width = `${heroPct}%`;
+      elHeroHpText.textContent = `${state.heroHp} / ${state.heroMaxHp} HP`;
+      elHeroShieldPill.textContent = `🛡️ ${state.heroShield}`;
+
+      // Boss HP & Intent
+      elBossName.textContent = act.bossName;
+      const bossPct = Math.max(0, Math.min(100, (state.bossHp / state.bossMaxHp) * 100));
+      elBossHpBar.style.width = `${bossPct}%`;
+      elBossHpText.textContent = state.bossDefeatedEarly
+        ? "DEFEATED!"
+        : `${state.bossHp} / ${state.bossMaxHp} HP`;
+
+      if (state.bossDefeatedEarly) {
+        elBossIntentPill.textContent = "👑 Vanquished";
+        elBossIntentPill.classList.remove("danger");
+      } else {
+        const m = state.missesUntilAttack;
+        const atkDmg = state.mode === "adventure" ? act.bossAtkAdventure : act.bossAtkPractice;
+        elBossIntentPill.textContent = m === 1
+          ? `⚠️ Strikes NEXT miss (${atkDmg} DMG)`
+          : `⚔️ Strikes in ${m} misses (${atkDmg} DMG)`;
+        elBossIntentPill.classList.toggle("danger", m === 1);
+      }
+
+      // Pairs & Combo
+      elPairsCounter.textContent = `${state.matchedPairs} / ${state.totalPairs} Pairs`;
+      elComboBadge.textContent = state.combo >= 2 ? `🔥 ${state.combo}x Streak!` : "";
+
+      // Gold & Scroll Buttons
+      elGoldDisplay.textContent = `🪙 ${state.gold}g`;
+      btnScrollVision.disabled = state.gold < 15 || state.inputLocked;
+      btnScrollHeal.disabled = state.gold < 12 || state.heroHp >= state.heroMaxHp || state.inputLocked;
+      btnScrollCompass.disabled = state.gold < 10 || state.inputLocked;
+
+      // Active Relics
+      elRelicsStrip.innerHTML = "";
+      state.relics.forEach(relic => {
+        const chip = document.createElement("div");
+        chip.className = "relic-chip";
+        chip.textContent = relic.icon;
+        chip.title = `${relic.name}: ${relic.desc}`;
+        chip.addEventListener("click", () => {
+          showToast(`${relic.icon} ${relic.name}: ${relic.desc}`);
+        });
+        elRelicsStrip.appendChild(chip);
+      });
+    }
+
+    /* ==========================================================================
+       7. STUDY SCROLL MODAL BUILDER
+       ========================================================================== */
+    function buildStudyScroll() {
+      const container = document.getElementById("study-scroll-content");
+      container.innerHTML = "";
+
+      const sections = [
+        { act: 0, label: "Part 1 — Act I: 1st to 10th (The Crypt of Beginnings)" },
+        { act: 1, label: "Part 2 — Act II: 11th to 20th (The Caverns of Teens)" },
+        { act: 2, label: "Part 3 — Act III: 21st to 31st (The Citadel of Thirty-One)" }
+      ];
+
+      sections.forEach(sec => {
+        const group = document.createElement("div");
+        group.className = "study-act-group";
+
+        const heading = document.createElement("div");
+        heading.className = "study-act-heading";
+        heading.textContent = sec.label;
+        group.appendChild(heading);
+
+        const grid = document.createElement("div");
+        grid.className = "study-grid";
+
+        ORDINAL_DAYS.filter(d => d.act === sec.act).forEach(day => {
+          const item = document.createElement("div");
+          item.className = "study-item";
+          item.innerHTML = `
+            <span class="study-num">${day.digits}<sup>${day.suffix}</sup></span>
+            <span class="study-word">${formatHighlightedWord(day)}</span>
+          `;
+          item.addEventListener("click", () => {
+            sound.flip();
+            sound.speakWord(day.word);
+          });
+          grid.appendChild(item);
+        });
+
+        group.appendChild(grid);
+        container.appendChild(group);
+      });
+    }
+
+    /* ==========================================================================
+       8. FLOOR INITIALIZATION & CARD DECK GENERATION
+       ========================================================================== */
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function setupFloor(actIndex, isNewWave = false) {
+      state.currentAct = actIndex;
+      const act = ACTS_DATA[actIndex];
+      const actDays = ORDINAL_DAYS.filter(d => d.act === actIndex);
+
+      if (!isNewWave) {
+        state.roundNum = 1;
+        state.bossMaxHp = act.bossMaxHp;
+        state.bossHp = act.bossMaxHp;
+        state.bossDefeatedEarly = false;
+        state.missesUntilAttack = getMaxMissesAllowed();
+        state.combo = 0;
+        // Apply Aegis of the Calendar starting shield on new Act
+        state.heroShield = hasRelic("aegis") ? 12 : 0;
+      } else {
+        state.roundNum += 1;
+      }
+
+      state.matchedPairs = 0;
+      state.totalPairs = actDays.length;
+      state.flippedIndices = [];
+      state.inputLocked = false;
+
+      // Set Boss SVG
+      elBossAvatarBox.innerHTML = act.bossSvg;
+
+      // Assign balanced RPG suits across pairs and Fisher-Yates shuffle every single round
+      const suitDeck = [];
+      for (let i = 0; i < actDays.length; i++) {
+        suitDeck.push(RPG_SUITS[i % RPG_SUITS.length]);
+      }
+      const shuffledSuits = shuffleArray(suitDeck);
+
+      // Build paired deck: 1 Numeric Card + 1 Spelled Word Card per day
+      const rawCards = [];
+      actDays.forEach((day, idx) => {
+        const suit = shuffledSuits[idx];
+        rawCards.push({
+          uid: `${day.num}-num-r${state.roundNum}`,
+          day,
+          type: "num",
+          suit,
+          matched: false
+        });
+        rawCards.push({
+          uid: `${day.num}-word-r${state.roundNum}`,
+          day,
+          type: "word",
+          suit,
+          matched: false
+        });
+      });
+
+      // Full Fisher-Yates shuffle of grid positions every round
+      state.cards = shuffleArray(rawCards);
+      renderBoard();
+      updateHUD();
+
+      if (isNewWave) {
+        sound.orbSparkle();
+        spawnFloatingText(elCardGrid, `🔄 ROUND ${state.roundNum} — DECK RESHUFFLED!`, "#38bdf8");
+        showToast(`🔄 Round ${state.roundNum}! Cards & suits reshuffled against ${act.bossName}!`);
+      } else {
+        showToast(`${act.shortTitle} — Match pairs to battle ${act.bossName}!`);
+      }
+
+      // Apply Monocle of Foresight relic (peeks 1 matching pair at the start of every round)
+      if (hasRelic("monocle")) {
+        setTimeout(() => {
+          peekOneMatchingPair(1700);
+          showToast("🧐 Monocle of Foresight reveals 1 matching pair!");
+        }, 450);
+      }
+    }
+
+    function renderBoard() {
+      elCardGrid.innerHTML = "";
+      elCardGrid.className = state.cards.length === 22 ? "grid-22" : "grid-20";
+
+      state.cards.forEach((card, index) => {
+        const slot = document.createElement("div");
+        slot.className = "card-slot";
+        slot.dataset.index = index;
+
+        const isLongWord = card.day.word.length >= 12;
+        const centerContent = card.type === "num"
+          ? `<div class="ordinal-num-text">${card.day.digits}<sup>${card.day.suffix}</sup></div>`
+          : `<div class="ordinal-word-text ${isLongWord ? "long-word" : ""}">${formatHighlightedWord(card.day)}</div>`;
+
+        slot.innerHTML = `
+          <div class="card-inner">
+            <div class="card-face card-back">
+              <svg class="card-back-rune" viewBox="0 0 40 40" fill="none">
+                <circle cx="20" cy="20" r="15" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>
+                <polygon points="20,7 31,20 20,33 9,20" stroke="currentColor" stroke-width="2" fill="none"/>
+                <circle cx="20" cy="20" r="3" fill="currentColor"/>
+              </svg>
+            </div>
+            <div class="card-face card-front type-${card.type}">
+              <span class="card-suit-badge ${card.suit.cls}">${card.suit.icon} ${card.suit.label}</span>
+              ${centerContent}
+            </div>
+          </div>
+        `;
+
+        slot.addEventListener("click", () => handleCardClick(index));
+        elCardGrid.appendChild(slot);
+      });
+    }
+
+    function getCardSlotEl(index) {
+      return elCardGrid.querySelector(`.card-slot[data-index="${index}"]`);
+    }
+
+    function startNewRun(startActIndex, isCampaign) {
+      state.isCampaign = isCampaign;
+      state.heroHp = state.heroMaxHp;
+      state.heroShield = 0;
+      state.gold = 20;
+      state.relics = [];
+
+      elTitleScreen.classList.remove("active");
+      elGameScreen.classList.add("active");
+      setupFloor(startActIndex, false);
+    }
+
+    function peekRandomUnmatchedCards(count = 1, duration = 1600) {
+      const candidates = state.cards
+        .map((c, idx) => ({ c, idx }))
+        .filter(item => !item.c.matched && !state.flippedIndices.includes(item.idx));
+
+      if (candidates.length === 0) return;
+      const chosen = shuffleArray(candidates).slice(0, count);
+
+      chosen.forEach(({ idx }) => {
+        const el = getCardSlotEl(idx);
+        if (el) el.classList.add("peeking");
+      });
+
+      setTimeout(() => {
+        chosen.forEach(({ idx }) => {
+          const el = getCardSlotEl(idx);
+          if (el) el.classList.remove("peeking");
+        });
+      }, duration);
+    }
+
+    function peekOneMatchingPair(duration = 1700) {
+      const unmatched = state.cards
+        .map((c, idx) => ({ c, idx }))
+        .filter(item => !item.c.matched && !state.flippedIndices.includes(item.idx));
+
+      const byDay = {};
+      unmatched.forEach(item => {
+        if (!byDay[item.c.day.num]) byDay[item.c.day.num] = [];
+        byDay[item.c.day.num].push(item.idx);
+      });
+
+      const validPairs = Object.values(byDay).filter(pair => pair.length === 2);
+      if (validPairs.length === 0) return;
+
+      const chosenPair = validPairs[Math.floor(Math.random() * validPairs.length)];
+      chosenPair.forEach(idx => {
+        const el = getCardSlotEl(idx);
+        if (el) el.classList.add("peeking");
+      });
+
+      setTimeout(() => {
+        chosenPair.forEach(idx => {
+          const el = getCardSlotEl(idx);
+          if (el) el.classList.remove("peeking");
+        });
+      }, duration);
+    }
+
+    /* ==========================================================================
+       9. CORE PELMANISM MATCHING & ROGUELIKE COMBAT LOOP
+       ========================================================================== */
+    function handleCardClick(index) {
+      if (state.inputLocked) return;
+      const card = state.cards[index];
+      if (!card || card.matched) return;
+      if (state.flippedIndices.includes(index)) return;
+
+      // Clear any active compass hint glow
+      document.querySelectorAll(".card-slot.hint-glow").forEach(el => el.classList.remove("hint-glow"));
+
+      // Flip card face-up
+      state.flippedIndices.push(index);
+      const slotEl = getCardSlotEl(index);
+      slotEl.classList.remove("peeking");
+      slotEl.classList.add("flipped");
+
+      sound.flip();
+      sound.speakWord(card.day.word);
+
+      if (state.flippedIndices.length === 2) {
+        state.inputLocked = true;
+        const [idxA, idxB] = state.flippedIndices;
+        const cardA = state.cards[idxA];
+        const cardB = state.cards[idxB];
+
+        if (cardA.day.num === cardB.day.num) {
+          setTimeout(() => resolveMatch(idxA, idxB), 420);
+        } else {
+          setTimeout(() => resolveMismatch(idxA, idxB), 950);
+        }
+      }
+    }
+
+    function resolveMatch(idxA, idxB) {
+      const cardA = state.cards[idxA];
+      const cardB = state.cards[idxB];
+      cardA.matched = true;
+      cardB.matched = true;
+
+      const elA = getCardSlotEl(idxA);
+      const elB = getCardSlotEl(idxB);
+      elA.classList.add("matched");
+      elB.classList.add("matched");
+
+      state.flippedIndices = [];
+      state.matchedPairs += 1;
+      state.combo += 1;
+
+      sound.matchChime();
+
+      // Calculate Gold Reward
+      const baseGold = 6 + (state.combo > 1 ? (state.combo - 1) * 2 : 0);
+      const goldEarned = hasRelic("crown") ? Math.round(baseGold * 1.5) : baseGold;
+      state.gold += goldEarned;
+      spawnParticles(elA, "#ffd166", 10);
+      spawnParticles(elB, "#38bdf8", 10);
+
+      // Relic: Vampiric Bookmark heals +5 HP on 2+ streak
+      if (hasRelic("bookmark") && state.combo >= 2) {
+        state.heroHp = Math.min(state.heroMaxHp, state.heroHp + 5);
+        spawnFloatingText(elHeroAvatarBox, "+5 HP (Bookmark)", "#34d399");
+      }
+
+      // Execute Tactical RPG Action Suit Effect
+      const suitId = cardA.suit.id;
+      const comboBonus = (state.combo - 1) * 3;
+      let rawDmg = 0;
+
+      if (suitId === "sword") {
+        sound.swordSlash();
+        rawDmg = 18 + comboBonus + (hasRelic("whetstone") ? 4 : 0);
+        animateHeroAttack();
+        damageBoss(rawDmg, "#f87171");
+        showToast(`⚔️ Sword Strike! ${cardA.day.digits}${cardA.day.suffix} = "${cardA.day.word}" (-${rawDmg} Boss HP)`);
+      } else if (suitId === "shield") {
+        sound.shieldBlock();
+        const shieldGain = 12 + (hasRelic("aegis") ? 4 : 0);
+        state.heroShield += shieldGain;
+        spawnFloatingText(elHeroAvatarBox, `+${shieldGain} 🛡️`, "#60a5fa");
+        showToast(`🛡️ Shield Raised! +${shieldGain} Armor (${cardA.day.digits}${cardA.day.suffix} = "${cardA.day.word}")`);
+      } else if (suitId === "potion") {
+        sound.potionHeal();
+        const healAmt = 14;
+        state.heroHp = Math.min(state.heroMaxHp, state.heroHp + healAmt);
+        spawnFloatingText(elHeroAvatarBox, `+${healAmt} HP`, "#34d399");
+        showToast(`🧪 Healing Potion! +${healAmt} HP (${cardA.day.digits}${cardA.day.suffix} = "${cardA.day.word}")`);
+      } else if (suitId === "orb") {
+        sound.orbSparkle();
+        rawDmg = 14 + comboBonus + (hasRelic("crown") ? 5 : 0);
+        state.missesUntilAttack += 1;
+        animateHeroAttack();
+        damageBoss(rawDmg, "#c084fc");
+        peekRandomUnmatchedCards(2, 1600);
+        showToast(`🔮 Arcane Orb! -${rawDmg} DMG, 2 Cards Peeked & Boss Delayed +1!`);
+      }
+
+      state.inputLocked = false;
+      updateHUD();
+      checkFloorCompletion();
+    }
+
+    function animateHeroAttack() {
+      const svg = elHeroAvatarBox.querySelector("svg");
+      if (svg) {
+        svg.classList.remove("anim-lunge-right");
+        void svg.offsetWidth;
+        svg.classList.add("anim-lunge-right");
+      }
+    }
+
+    function damageBoss(dmg, color) {
+      state.bossHp = Math.max(0, state.bossHp - dmg);
+      triggerShake(dmg >= 25);
+
+      const bossSvg = elBossAvatarBox.querySelector("svg");
+      if (bossSvg) {
+        bossSvg.classList.remove("anim-hit-flash");
+        void bossSvg.offsetWidth;
+        bossSvg.classList.add("anim-hit-flash");
+      }
+
+      spawnFloatingText(elBossAvatarBox, `-${dmg} HP`, color);
+      spawnParticles(elBossAvatarBox, color, 14);
+
+      if (state.bossHp === 0 && !state.bossDefeatedEarly) {
+        state.bossDefeatedEarly = true;
+        sound.victoryFanfare();
+        spawnFloatingText(elBossAvatarBox, "BOSS VANQUISHED!", "#ffd166");
+      }
+    }
+
+    function resolveMismatch(idxA, idxB) {
+      const elA = getCardSlotEl(idxA);
+      const elB = getCardSlotEl(idxB);
+      if (elA) elA.classList.remove("flipped");
+      if (elB) elB.classList.remove("flipped");
+
+      state.flippedIndices = [];
+      state.combo = 0;
+      sound.mismatch();
+
+      if (!state.bossDefeatedEarly) {
+        state.missesUntilAttack -= 1;
+        if (state.missesUntilAttack <= 0) {
+          state.missesUntilAttack = getMaxMissesAllowed();
+          updateHUD();
+          setTimeout(() => executeBossCounterattack(), 280);
+          return;
+        }
+      }
+
+      state.inputLocked = false;
+      updateHUD();
+    }
+
+    function executeBossCounterattack() {
+      const act = ACTS_DATA[state.currentAct];
+      const bossDmg = state.mode === "adventure" ? act.bossAtkAdventure : act.bossAtkPractice;
+
+      // Lunge Boss SVG
+      const bossSvg = elBossAvatarBox.querySelector("svg");
+      if (bossSvg) {
+        bossSvg.classList.remove("anim-lunge-left");
+        void bossSvg.offsetWidth;
+        bossSvg.classList.add("anim-lunge-left");
+      }
+
+      // Check Lightning Boots Dodge Relic (40%)
+      if (hasRelic("boots") && Math.random() < 0.4) {
+        sound.orbSparkle();
+        spawnFloatingText(elHeroAvatarBox, "⚡ DODGED!", "#ffd166");
+        showToast("⚡ Lightning Boots dodged the Boss attack!");
+        state.inputLocked = false;
+        updateHUD();
+        return;
+      }
+
+      sound.bossHit();
+      triggerShake(true);
+
+      const heroSvg = elHeroAvatarBox.querySelector("svg");
+      if (heroSvg) {
+        heroSvg.classList.remove("anim-hit-flash");
+        void heroSvg.offsetWidth;
+        heroSvg.classList.add("anim-hit-flash");
+      }
+
+      // Shield absorbs damage first
+      let remainingDmg = bossDmg;
+      if (state.heroShield > 0) {
+        const absorbed = Math.min(state.heroShield, remainingDmg);
+        state.heroShield -= absorbed;
+        remainingDmg -= absorbed;
+        spawnFloatingText(elHeroAvatarBox, `-${absorbed} 🛡️`, "#60a5fa");
+      }
+
+      if (remainingDmg > 0) {
+        state.heroHp = Math.max(0, state.heroHp - remainingDmg);
+        spawnFloatingText(elHeroAvatarBox, `-${remainingDmg} HP`, "#ef4444");
+      }
+
+      spawnParticles(elHeroAvatarBox, "#ef4444", 12);
+      showToast(`💥 ${act.bossName} strikes for ${bossDmg} DMG!`);
+      state.inputLocked = false;
+      updateHUD();
+
+      if (state.heroHp <= 0) {
+        setTimeout(() => openGameOverModal(), 500);
+      }
+    }
+
+    function checkFloorCompletion() {
+      // Immediate victory as soon as Boss reaches 0 HP
+      if (state.bossHp <= 0) {
+        state.inputLocked = true;
+        setTimeout(() => handleFloorVictory(), 650);
+        return;
+      }
+
+      // Board Clear Finisher: matching all pairs in the current part finishes off any remaining Boss HP
+      if (state.matchedPairs >= state.totalPairs) {
+        state.inputLocked = true;
+        setTimeout(() => {
+          animateHeroAttack();
+          damageBoss(state.bossHp, "#ffd166");
+          showToast("✨ Board Cleared! Final blow vanquishes the Boss!");
+          updateHUD();
+          setTimeout(() => handleFloorVictory(), 650);
+        }, 420);
+      }
+    }
+
+    /* ==========================================================================
+       10. GOLD SCROLL SHOP ACTIONS
+       ========================================================================== */
+    btnScrollVision.addEventListener("click", () => {
+      if (state.gold < 15 || state.inputLocked) return;
+      state.gold -= 15;
+      sound.orbSparkle();
+      updateHUD();
+      showToast("👁️ Scroll of Vision! All cards revealed for 2.2s!");
+
+      const unflipped = [];
+      state.cards.forEach((c, idx) => {
+        if (!c.matched && !state.flippedIndices.includes(idx)) {
+          const el = getCardSlotEl(idx);
+          if (el) {
+            el.classList.add("peeking");
+            unflipped.push(el);
+          }
+        }
+      });
+
+      setTimeout(() => {
+        unflipped.forEach(el => el.classList.remove("peeking"));
+      }, 2200);
+    });
+
+    btnScrollHeal.addEventListener("click", () => {
+      if (state.gold < 12 || state.heroHp >= state.heroMaxHp || state.inputLocked) return;
+      state.gold -= 12;
+      state.heroHp = Math.min(state.heroMaxHp, state.heroHp + 20);
+      sound.potionHeal();
+      spawnFloatingText(elHeroAvatarBox, "+20 HP", "#34d399");
+      spawnParticles(elHeroAvatarBox, "#34d399", 10);
+      showToast("🧪 Draught of Mending restored +20 HP!");
+      updateHUD();
+    });
+
+    btnScrollCompass.addEventListener("click", () => {
+      if (state.gold < 10 || state.inputLocked) return;
+      const unmatched = state.cards
+        .map((c, idx) => ({ c, idx }))
+        .filter(item => !item.c.matched && !state.flippedIndices.includes(item.idx));
+
+      // Find a pair whose both cards are currently face-down
+      const byDay = {};
+      unmatched.forEach(item => {
+        if (!byDay[item.c.day.num]) byDay[item.c.day.num] = [];
+        byDay[item.c.day.num].push(item.idx);
+      });
+
+      const validPairs = Object.values(byDay).filter(pair => pair.length === 2);
+      if (validPairs.length === 0) {
+        showToast("🧭 Flip or clear current cards first!");
+        return;
+      }
+
+      state.gold -= 10;
+      state.inputLocked = true;
+      const chosenPair = validPairs[Math.floor(Math.random() * validPairs.length)];
+      chosenPair.forEach(idx => {
+        const el = getCardSlotEl(idx);
+        if (el) {
+          el.classList.remove("peeking", "hint-glow");
+          el.classList.add("flipped");
+        }
+      });
+      sound.flip();
+      sound.speakWord(state.cards[chosenPair[0]].day.word);
+      showToast("🧭 Runic Compass auto-matched a pair!");
+      setTimeout(() => resolveMatch(chosenPair[0], chosenPair[1]), 450);
+    });
+
+    /* ==========================================================================
+       11. FLOOR VICTORY, RELIC DRAFT & GAME OVER MODALS
+       ========================================================================== */
+    function handleFloorVictory() {
+      sound.victoryFanfare();
+      const act = ACTS_DATA[state.currentAct];
+      const titleEl = document.getElementById("event-modal-title");
+      const descEl = document.getElementById("event-modal-desc");
+      const bodyEl = document.getElementById("event-modal-body");
+      const actionsEl = document.getElementById("event-modal-actions");
+
+      bodyEl.innerHTML = "";
+      actionsEl.innerHTML = "";
+
+      // Progress from Part 1 -> Part 2 -> Part 3
+      if (state.currentAct < 2) {
+        const nextAct = ACTS_DATA[state.currentAct + 1];
+        titleEl.textContent = `🏆 ${act.shortTitle} Cleared!`;
+        descEl.textContent = `You defeated ${act.bossName} and mastered every ordinal! Choose 1 permanent Relic to advance into ${nextAct.shortTitle}:`;
+
+        const availableRelics = RELIC_POOL.filter(r => !hasRelic(r.id));
+        const choices = shuffleArray(availableRelics).slice(0, 3);
+
+        const grid = document.createElement("div");
+        grid.className = "relic-choices-grid";
+
+        choices.forEach(relic => {
+          const card = document.createElement("div");
+          card.className = "relic-draft-card";
+          card.innerHTML = `
+            <div class="relic-draft-icon">${relic.icon}</div>
+            <div class="relic-draft-name">${relic.name}</div>
+            <div class="relic-draft-desc">${relic.desc}</div>
+          `;
+          card.addEventListener("click", () => {
+            state.relics.push(relic);
+            sound.orbSparkle();
+            elEventModal.classList.remove("open");
+            setupFloor(state.currentAct + 1, false);
+          });
+          grid.appendChild(card);
+        });
+
+        bodyEl.appendChild(grid);
+      } else {
+        // Final Victory after clearing Part 3 (21st - 31st)
+        titleEl.textContent = "👑 GRAND CHAMPION OF THE CALENDAR!";
+        descEl.textContent = state.isCampaign
+          ? "Incredible! You conquered all three dungeon acts and mastered every English ordinal from 1st (first) to 31st (thirty-first)!"
+          : `You defeated ${act.bossName} and mastered every ordinal from 21st (twenty-first) to 31st (thirty-first)!`;
+
+        const btnHome = document.createElement("button");
+        btnHome.className = "btn-primary-run";
+        btnHome.textContent = "🏰 RETURN TO DUNGEON GATE";
+        btnHome.addEventListener("click", () => {
+          elEventModal.classList.remove("open");
+          elGameScreen.classList.remove("active");
+          elTitleScreen.classList.add("active");
+        });
+        actionsEl.appendChild(btnHome);
+      }
+
+      elEventModal.classList.add("open");
+    }
+
+    function openGameOverModal() {
+      const act = ACTS_DATA[state.currentAct];
+      const titleEl = document.getElementById("event-modal-title");
+      const descEl = document.getElementById("event-modal-desc");
+      const bodyEl = document.getElementById("event-modal-body");
+      const actionsEl = document.getElementById("event-modal-actions");
+
+      titleEl.textContent = "💀 Fallen in the Dungeon!";
+      descEl.textContent = `${act.bossName} overwhelmed Sir Calendar! Review the Study Scroll or try the floor again.`;
+      bodyEl.innerHTML = "";
+      actionsEl.innerHTML = "";
+
+      const btnRetry = document.createElement("button");
+      btnRetry.className = "btn-primary-run";
+      btnRetry.textContent = "⚔️ RETRY THIS FLOOR";
+      btnRetry.addEventListener("click", () => {
+        elEventModal.classList.remove("open");
+        state.heroHp = state.heroMaxHp;
+        setupFloor(state.currentAct, false);
+      });
+
+      const btnTitle = document.createElement("button");
+      btnTitle.className = "pill-btn";
+      btnTitle.textContent = "🏠 Title Screen";
+      btnTitle.addEventListener("click", () => {
+        elEventModal.classList.remove("open");
+        elGameScreen.classList.remove("active");
+        elTitleScreen.classList.add("active");
+      });
+
+      actionsEl.appendChild(btnRetry);
+      actionsEl.appendChild(btnTitle);
+      elEventModal.classList.add("open");
+    }
+
+    /* ==========================================================================
+       12. EVENT LISTENERS & INITIALIZATION
+       ========================================================================== */
+    // Difficulty Toggle
+    document.querySelectorAll(".diff-option").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".diff-option").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.mode = btn.dataset.mode;
+        sound.flip();
+      });
+    });
+
+    // Start Full Campaign
+    document.getElementById("btn-start-campaign").addEventListener("click", () => {
+      sound.victoryFanfare();
+      startNewRun(0, true);
+    });
+
+    // Jump Straight to Act I, II, or III
+    document.querySelectorAll(".act-card-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const actIdx = parseInt(btn.dataset.act, 10);
+        sound.matchChime();
+        startNewRun(actIdx, false);
+      });
+    });
+
+    // Study Scroll Modal Open / Close
+    document.getElementById("btn-open-study-title").addEventListener("click", () => {
+      sound.flip();
+      elStudyModal.classList.add("open");
+    });
+    document.getElementById("btn-open-study-hud").addEventListener("click", () => {
+      sound.flip();
+      elStudyModal.classList.add("open");
+    });
+    document.getElementById("btn-close-study").addEventListener("click", () => {
+      sound.flip();
+      elStudyModal.classList.remove("open");
+    });
+    elStudyModal.addEventListener("click", (e) => {
+      if (e.target === elStudyModal) elStudyModal.classList.remove("open");
+    });
+
+    // Audio Toggles (Title + HUD)
+    const elBgmFileInput = document.getElementById("bgm-file-input");
+    elBgmFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const ok = await sound.loadMidiFromArrayBuffer(buf);
+        if (ok) {
+          sound.bgmEnabled = true;
+          updateAudioButtons();
+          showToast(`🎵 Playing "${file.name}" at 30% volume!`);
+        } else {
+          showToast("⚠️ Invalid MIDI file selected.");
+        }
+      } catch (err) {}
+      elBgmFileInput.value = "";
+    });
+
+    function toggleBgm() {
+      // If MIDI failed to load over HTTP (e.g. file:// or path mismatch), offer file picker
+      if (sound.bgmLoadFailed && !sound.bgmLoaded) {
+        showToast("🎵 Select 'attack 1.mid' to start 30% BGM!");
+        elBgmFileInput.click();
+        return;
+      }
+      sound.setBgmEnabled(!sound.bgmEnabled);
+      updateAudioButtons();
+      if (sound.sfxEnabled) sound.flip();
+    }
+    function toggleSfx() {
+      sound.sfxEnabled = !sound.sfxEnabled;
+      updateAudioButtons();
+      if (sound.sfxEnabled) sound.flip();
+    }
+    function toggleVoice() {
+      sound.voiceEnabled = !sound.voiceEnabled;
+      updateAudioButtons();
+      if (sound.voiceEnabled) sound.speakWord("first");
+    }
+
+    document.getElementById("btn-toggle-bgm-title").addEventListener("click", toggleBgm);
+    document.getElementById("btn-toggle-bgm-hud").addEventListener("click", toggleBgm);
+    document.getElementById("btn-toggle-sfx-title").addEventListener("click", toggleSfx);
+    document.getElementById("btn-toggle-sfx-hud").addEventListener("click", toggleSfx);
+    document.getElementById("btn-toggle-voice-title").addEventListener("click", toggleVoice);
+    document.getElementById("btn-toggle-voice-hud").addEventListener("click", toggleVoice);
+
+    // Unlock audio context & start looping "attack 1.mid" on first user interaction
+    const unlockBgmOnGesture = () => {
+      sound.ensureCtx();
+      sound.ensureBgmPlaying();
+    };
+    window.addEventListener("pointerdown", unlockBgmOnGesture);
+    window.addEventListener("touchstart", unlockBgmOnGesture, { passive: true });
+    window.addEventListener("click", unlockBgmOnGesture);
+    window.addEventListener("keydown", unlockBgmOnGesture);
+
+    // Return to Title Screen
+    document.getElementById("btn-quit-title").addEventListener("click", () => {
+      sound.flip();
+      elGameScreen.classList.remove("active");
+      elTitleScreen.classList.add("active");
+    });
+
+    // Boot Sequence
+    window.addEventListener("DOMContentLoaded", () => {
+      buildStudyScroll();
+      updateAudioButtons();
+      sound.preloadMidiFile();
+    });
+  </script>
+</body>
+</html>

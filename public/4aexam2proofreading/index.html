@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Trials of Gielinor — Grammar Proofreading Gauntlet</title>
+  <link rel="icon" type="image/png" href="assets/items/slayer.png" />
+  <link rel="stylesheet" href="css/fonts.css" />
+  <link rel="stylesheet" href="css/stone-theme.css" />
+</head>
+<body>
+  <div class="app-stage">
+    <main class="stone-client" id="stone-client">
+      <!-- ==================== TOP STONE HUD ==================== -->
+      <header class="top-hud">
+        <div class="brand-cluster">
+          <span id="brand-ico"></span>
+          <span class="brand-title">Trials of Gielinor</span>
+          <span class="brand-sub">Grammar Proofreading Gauntlet · 30 Questions</span>
+        </div>
+
+        <div class="hud-center">
+          <div class="lives-pill" id="lives-pill" title="Strict 2 Lives for the entire run (2nd death resets to Q1)">
+            <span id="lives-hearts"></span>
+            <span class="lives-label" id="lives-text">2/2</span>
+          </div>
+          <div class="progress-pill">
+            <span id="progress-ico"></span>
+            <span id="progress-text">Q 1/30</span>
+          </div>
+          <div class="xp-pill">
+            <span id="xp-ico"></span>
+            <span id="xp-text">0 XP</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button type="button" class="stone-icon-btn icon-only" id="btn-guide" title="Combat & Proofreading Guide" aria-label="Guide">
+            <span id="guide-ico"></span>
+          </button>
+          <button type="button" class="stone-icon-btn icon-only" id="btn-sound" title="Toggle Music & SFX" aria-label="Toggle Audio">
+            <span id="sound-ico"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== UPPER SPLIT: ARENA + SIDE PANEL ==================== -->
+      <section class="upper-deck">
+        <div class="arena-frame">
+          <canvas id="arena-canvas"></canvas>
+
+          <div class="arena-top-overlay">
+            <div class="arena-location-tag" id="arena-location">
+              <strong>Wave I · Initiate</strong> · Approaching Slayer Tower Crypt
+            </div>
+
+            <div class="boss-hud-box" id="boss-hud" hidden>
+              <div class="boss-hud-row">
+                <div class="boss-name-wrap">
+                  <span class="boss-name" id="boss-name">Bloodveld</span>
+                  <span class="boss-diff-badge" id="boss-diff-badge">EASY</span>
+                </div>
+                <span class="boss-hp-text" id="boss-hp-text">95 / 95 HP</span>
+              </div>
+              <div class="boss-hp-track">
+                <div class="boss-hp-fill" id="boss-hp-fill"></div>
+              </div>
+            </div>
+
+            <div class="telegraph-banner" id="telegraph-banner" hidden>
+              <span class="telegraph-style-pill" id="telegraph-style">MELEE</span>
+              <div class="telegraph-info">
+                <div class="telegraph-title" id="telegraph-title">Boss winding up attack!</div>
+                <div class="telegraph-bar-track">
+                  <div class="telegraph-bar-fill" id="telegraph-fill"></div>
+                </div>
+              </div>
+              <div class="telegraph-hint" id="telegraph-hint"></div>
+            </div>
+          </div>
+
+          <div class="arena-status-row" id="arena-status-row"></div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="vitals-grid">
+            <div class="vital-orb" title="Hitpoints">
+              <div class="vital-head">
+                <span id="ico-hp"></span>
+                <span id="val-hp">99/99</span>
+              </div>
+              <div class="vital-bar"><div class="vital-fill hp" id="fill-hp" style="width:100%"></div></div>
+            </div>
+
+            <div class="vital-orb" title="Prayer Points">
+              <div class="vital-head">
+                <span id="ico-pray"></span>
+                <span id="val-pray">99/99</span>
+              </div>
+              <div class="vital-bar"><div class="vital-fill pray" id="fill-pray" style="width:100%"></div></div>
+            </div>
+
+            <div class="vital-orb" title="Special Attack Energy">
+              <div class="vital-head">
+                <span id="ico-spec"></span>
+                <span id="val-spec">100%</span>
+              </div>
+              <div class="vital-bar"><div class="vital-fill spec" id="fill-spec" style="width:100%"></div></div>
+            </div>
+          </div>
+
+          <button type="button" class="weapon-card" id="weapon-card" title="Equipped weapon (tap here to re-equip if Disarmed)">
+            <div class="wep-slot-ico" id="wep-ico"></div>
+            <div class="wep-meta">
+              <div class="wep-name" id="wep-name">Wooden Training Sword</div>
+              <div class="wep-sub" id="wep-sub">Max Hit 6</div>
+            </div>
+          </button>
+
+          <nav class="stone-tabs" aria-label="Tactical Panel Tabs">
+            <button type="button" class="stone-tab active" data-tab="combat" title="Combat Controls" aria-label="Combat">
+              <span id="tab-ico-combat"></span>
+            </button>
+            <button type="button" class="stone-tab" data-tab="bag" title="Backpack" aria-label="Backpack">
+              <span id="tab-ico-bag"></span>
+              <span class="tab-badge" id="bag-count">0/16</span>
+            </button>
+            <button type="button" class="stone-tab" data-tab="prayer" title="Overhead Prayers" aria-label="Prayers">
+              <span id="tab-ico-prayer"></span>
+            </button>
+          </nav>
+
+          <div class="tab-body">
+            <div class="tab-pane combat-pane-stack" id="pane-combat">
+              <div class="atk-btn-row">
+                <button type="button" class="tactical-btn primary-atk important-btn" id="btn-attack" title="Auto-Attack [Space]">
+                  <span id="btn-atk-ico"></span>
+                  <span>ATTACK</span>
+                </button>
+                <button type="button" class="tactical-btn eat-btn icon-only" id="btn-eat" title="Eat Best Food [E]" aria-label="Eat Food">
+                  <span id="btn-eat-ico"></span>
+                </button>
+              </div>
+
+              <div class="atk-btn-row">
+                <button type="button" class="tactical-btn combo-btn important-btn" id="btn-combo" title="Combo-Eat Food + Cooked Karambwan for instant +38 HP [C]">
+                  <span id="btn-combo-ico"></span>
+                  <span>COMBO</span>
+                </button>
+                <button type="button" class="tactical-btn icon-only" id="btn-praypot" title="Drink Prayer Potion / Super Restore [R]" aria-label="Restore Prayer">
+                  <span id="btn-pot-ico"></span>
+                </button>
+              </div>
+
+              <button type="button" class="spec-bar-btn" id="btn-spec" title="Toggle Special Attack [S]">
+                <div class="spec-bar-fill" id="spec-bar-fill" style="width:100%"></div>
+                <div class="spec-bar-label">
+                  <span id="spec-ico"></span>
+                  <span id="spec-bar-text">SPECIAL · 100%</span>
+                </div>
+              </button>
+
+              <div class="quick-prayer-row" id="quick-prayers"></div>
+            </div>
+
+            <div class="tab-pane" id="pane-bag" hidden>
+              <div class="backpack-grid" id="backpack-grid"></div>
+            </div>
+
+            <div class="tab-pane" id="pane-prayer" hidden>
+              <div class="prayer-list" id="prayer-list"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- ==================== BOTTOM PARCHMENT SCROLL ==================== -->
+      <section class="bottom-scroll">
+        <!-- Proofreading Step 1: Tap the Wrong Word -->
+        <div class="question-deck" id="question-deck">
+          <div class="q-header-row">
+            <span class="q-wave-badge" id="q-wave-badge">Q1 / 30 · Wave I</span>
+            <span class="q-step-pill" id="q-step-pill">Step 1: Tap the Wrong Word (2 Taps Left)</span>
+            <span class="q-boss-countdown" id="q-boss-countdown">5 questions until Boss 1</span>
+          </div>
+
+          <div class="sentence-stage">
+            <div class="sentence-tokens" id="sentence-tokens"></div>
+          </div>
+
+          <div class="tap-helper-bar">
+            <span id="tap-helper-text">Tap the grammar mistake in the sentence above to open the correction choices.</span>
+          </div>
+        </div>
+
+        <!-- Loot / Explanation Overlay -->
+        <div class="q-feedback-overlay" id="q-feedback-overlay" hidden>
+          <div class="fb-left">
+            <div class="fb-loot-icons" id="fb-loot-icons"></div>
+            <div class="fb-copy">
+              <div class="fb-headline" id="fb-headline">Correct!</div>
+              <div class="fb-detail" id="fb-detail"></div>
+            </div>
+          </div>
+          <button type="button" class="gold-cta-btn" id="btn-next-q">Next Question ▶</button>
+        </div>
+
+        <!-- Boss Battle Log & Tactical Hints -->
+        <div class="combat-deck" id="combat-deck" hidden>
+          <div class="combat-log-box" id="combat-log" aria-live="polite"></div>
+          <div class="boss-tips-box">
+            <div>
+              <div class="boss-tips-title">⚔ Boss Tactical Intel</div>
+              <ul class="boss-tips-list" id="boss-tips-list"></ul>
+            </div>
+            <div class="hotkey-bar">Hotkeys: [1] Melee [2] Magic [3] Missiles · [E] Eat [C] Combo-Eat [S] Spec [R] Restore/Re-equip</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 2: MC CORRECTION POPUP ==================== -->
+      <div class="mc-popup-backdrop" id="mc-popup-backdrop" hidden>
+        <div class="mc-popup-card" role="dialog" aria-modal="true" aria-label="Choose the best correction">
+          <div class="mc-popup-kicker">
+            <span class="mc-found-badge">✓ Mistake Spotted: "<span id="mc-found-word"></span>"</span>
+            <span style="font-size:12px;font-weight:700;color:#59442b;">Step 2: Pick the Best Correction [A–D]</span>
+          </div>
+          <div class="mc-popup-sentence" id="mc-popup-sentence"></div>
+          <div class="choices-grid" id="choices-grid"></div>
+        </div>
+      </div>
+
+      <!-- ==================== MODAL OVERLAY ==================== -->
+      <div class="modal-backdrop" id="modal-backdrop">
+        <div class="stone-modal" id="modal-content" role="dialog" aria-modal="true"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/icons.js"></script>
+  <script src="assets/bosses/boss-sprites.js"></script>
+  <script src="assets/audio/midi-data.js"></script>
+  <script src="data/questions.js"></script>
+  <script src="js/question-engine.js"></script>
+  <script src="js/audio-engine.js"></script>
+  <script src="js/combat-engine.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

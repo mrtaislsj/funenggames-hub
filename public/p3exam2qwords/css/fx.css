@@ -1,0 +1,180 @@
+/* ==========================================================================
+   PokéSnap DX — Shutter Curtain, Xenon Flash, Zone Banner & Micro-Animations
+   ========================================================================== */
+
+/* Mechanical Dual-Blade SLR Shutter Curtain */
+.shutter-curtain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.shutter-blade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 52%;
+  background: linear-gradient(180deg, #050811 0%, #111827 100%);
+  transform: scaleY(0);
+}
+
+.shutter-blade.top {
+  top: 0;
+  transform-origin: top center;
+}
+
+.shutter-blade.bottom {
+  bottom: 0;
+  transform-origin: bottom center;
+}
+
+.shutter-curtain.snap .shutter-blade {
+  animation: shutterCloseOpen 0.16s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+@keyframes shutterCloseOpen {
+  0%   { transform: scaleY(0); }
+  45%  { transform: scaleY(1.02); }
+  100% { transform: scaleY(0); }
+}
+
+/* Xenon Flash Bloom */
+.flash-overlay {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #ffffff 0%, #fef9c3 65%, rgba(255, 255, 255, 0.9) 100%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.flash-overlay.active {
+  animation: xenonFlash 0.48s ease-out forwards;
+}
+
+@keyframes xenonFlash {
+  0%   { opacity: 0.98; }
+  100% { opacity: 0; }
+}
+
+/* Cinematic Zone Arrival Banner */
+.zone-banner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 7;
+  opacity: 0;
+}
+
+.zone-banner.show {
+  animation: zoneSweep 1.65s ease forwards;
+}
+
+.zone-banner-inner {
+  background: linear-gradient(90deg, transparent 0%, rgba(7, 13, 27, 0.92) 15%, rgba(7, 13, 27, 0.92) 85%, transparent 100%);
+  border-top: 2px solid var(--biome-accent);
+  border-bottom: 2px solid var(--biome-accent);
+  padding: 12px 48px;
+  text-align: center;
+  min-width: 72%;
+  box-shadow: 0 0 36px var(--biome-glow);
+}
+
+.zone-banner-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 2.2px;
+  color: var(--biome-accent);
+  text-transform: uppercase;
+}
+
+.zone-banner-title {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+
+.zone-banner-sub {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+
+@keyframes zoneSweep {
+  0%   { opacity: 0; transform: scale(0.95); }
+  14%  { opacity: 1; transform: scale(1); }
+  80%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.03); }
+}
+
+/* Toast Notification */
+.toast-banner {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: rgba(9, 16, 32, 0.96);
+  border: 2px solid #38bdf8;
+  color: #f8fafc;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 100;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.toast-banner.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Keyframes */
+@keyframes pulseBadge {
+  from { transform: translateX(-50%) scale(0.98); }
+  to   { transform: translateX(-50%) scale(1.04); }
+}
+
+@keyframes snapReadyPulse {
+  from { box-shadow: 0 4px 0 var(--gold-dark), 0 0 8px rgba(251, 191, 36, 0.45); }
+  to   { box-shadow: 0 4px 0 var(--gold-dark), 0 0 24px rgba(253, 224, 71, 0.95); }
+}
+
+@keyframes popReveal {
+  from { transform: scale(0.84) rotate(-2.5deg); opacity: 0; }
+  to   { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes stampSlam {
+  0%   { transform: scale(2.2) rotate(-18deg); opacity: 0; }
+  75%  { transform: scale(0.92) rotate(-5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-7deg); opacity: 1; }
+}
+
+@keyframes popBlank {
+  0%   { transform: scale(0.85); }
+  60%  { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes slideUpFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes prismShift {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}

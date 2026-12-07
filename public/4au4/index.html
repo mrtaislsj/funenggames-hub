@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Analog Darkroom: 1988 — World Skylines & Monuments</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,700;1,700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app-viewport">
+    <div id="game-shell" class="aspect-auto">
+      
+      <!-- TOP INSTRUMENT BAR -->
+      <header id="top-bar">
+        <div class="brand-group">
+          <span class="safelight-dot"></span>
+          <div class="brand-titles">
+            <h1>ANALOG DARKROOM <span class="year-tag">1988</span></h1>
+            <p class="subtitle">WORLD SKYLINES &amp; MONUMENTS</p>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="stat-pill" title="Current Roll Progress">
+            <span class="stat-label">ROLL</span>
+            <span id="hud-frame" class="stat-val">01/20</span>
+          </div>
+          <div class="stat-pill streak-pill" title="Streak boosts Rare & Mythic landmarks">
+            <span class="stat-label">STREAK</span>
+            <span id="hud-streak" class="stat-val">x0</span>
+          </div>
+          <button id="btn-aspect" class="icon-btn" title="Switch 4:3 Desktop / 3:4 Phone Aspect Ratio">
+            <span id="aspect-label">AUTO</span>
+          </button>
+          <button id="btn-audio" class="icon-btn" title="Toggle Turntable MIDI & Foley">
+            <span id="audio-icon">🔊</span>
+          </button>
+          <button id="btn-dex" class="dex-btn">
+            <span>🎞️ DEX</span>
+            <span id="hud-dex-count" class="dex-badge">0/18</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN DUAL-STAGE WORKSPACE -->
+      <main id="workspace">
+        
+        <!-- LEFT / TOP: CANVAS OPTICAL & DARKROOM STAGE -->
+        <section id="stage-panel">
+          <div class="canvas-frame">
+            <canvas id="stage-canvas"></canvas>
+
+            <!-- Top Optical Overlay -->
+            <div class="optical-overlay-top">
+              <span id="badge-stage" class="stage-chip">STAGE 1 • SPLIT-PRISM FOCUS</span>
+              <span id="badge-film" class="film-chip">CINESTILL 800T</span>
+            </div>
+
+            <!-- Bottom Optical Overlay -->
+            <div class="optical-overlay-bottom">
+              <span id="badge-camera" class="exif-text">NIKON FE2 • 24mm f/2.0 • 1/125s</span>
+              <span id="badge-luck" class="luck-text">RARE ODDS: BASE</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT / BOTTOM: INTERACTIVE CONTROL DECK -->
+        <section id="control-panel">
+          
+          <!-- PHASE 1: VIEWFINDER MC QUESTION -->
+          <div id="panel-question" class="control-view active">
+            <div class="q-header">
+              <span id="q-part-badge" class="part-badge">PART 1 • MULTIPLE CHOICE</span>
+              <span id="q-diff-badge" class="diff-badge">STANDARD EXPOSURE</span>
+            </div>
+
+            <div id="q-prompt-box" class="q-prompt-box">
+              <p id="q-prompt-text">Loading film roll...</p>
+            </div>
+
+            <div id="options-grid" class="options-grid">
+              <!-- Populated dynamically by game.js -->
+            </div>
+
+            <!-- Grammar Explanation Drawer (Appears on Wrong Answer) -->
+            <div id="feedback-drawer" class="feedback-drawer hidden">
+              <div class="feedback-header">
+                <span class="feedback-title">⚠️ SHUTTER LOCKED — GRAMMAR NOTE</span>
+                <button id="btn-close-feedback" class="mini-close">OK</button>
+              </div>
+              <p id="feedback-text"></p>
+            </div>
+          </div>
+
+          <!-- PHASE 2: DARKROOM DEVELOPER TRAY AGITATION (HOLD BUTTON AT TOP) -->
+          <div id="panel-darkroom" class="control-view darkroom-layout">
+            <div class="darkroom-header">
+              <span class="safelight-badge">🔴 SAFELIGHT ACTIVE • DEVELOPER BATH</span>
+              <span id="dev-temp" class="temp-readout">20.0°C</span>
+            </div>
+
+            <!-- Hold Button Positioned at TOP to prevent misclicks with Next Frame -->
+            <button id="btn-agitate" class="agitate-btn">
+              <span class="agitate-icon">🌊</span>
+              <span>HOLD TO AGITATE TRAY</span>
+            </button>
+
+            <p class="darkroom-instruction">
+              Hold <strong>AGITATE TRAY</strong> (or hold <strong>SPACE</strong>) to rock the chemical bath inside the <strong>GREEN SWEET SPOT</strong>!
+            </p>
+
+            <!-- Chemical Agitation Gauge -->
+            <div class="agitation-gauge-wrap">
+              <div class="gauge-labels">
+                <span>STILL</span>
+                <span class="sweet-label">OPTIMAL AGITATION</span>
+                <span>OVER-SPLASH</span>
+              </div>
+              <div id="agitation-track" class="agitation-track">
+                <div id="agitation-sweet-zone" class="agitation-sweet-zone"></div>
+                <div id="agitation-needle" class="agitation-needle"></div>
+              </div>
+            </div>
+
+            <!-- Development Progress -->
+            <div class="dev-progress-wrap">
+              <div class="dev-progress-meta">
+                <span>IMAGE EMERGENCE</span>
+                <span id="dev-percent-text">0%</span>
+              </div>
+              <div class="dev-bar-bg">
+                <div id="dev-bar-fill" class="dev-bar-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE 3: DEVELOPED PHOTOGRAPH REVEAL (NEXT BUTTON AT BOTTOM) -->
+          <div id="panel-reveal" class="control-view reveal-layout">
+            <div class="reveal-content-scroll">
+              <div class="reveal-top-row">
+                <span id="reveal-rarity" class="rarity-pill rarity-common">COMMON</span>
+                <span id="reveal-grade" class="grade-pill">GRADE S</span>
+                <span id="reveal-new-tag" class="new-pill">NEW PRINT!</span>
+              </div>
+
+              <h2 id="reveal-title" class="reveal-title">Victoria Harbour Skyline</h2>
+              <p id="reveal-location" class="reveal-location">📍 Central, Hong Kong • Asia</p>
+              <p id="reveal-desc" class="reveal-desc">
+                Iconic skyscrapers reflect across the harbor waters at night.
+              </p>
+
+              <div class="reveal-meta-grid">
+                <div class="meta-cell">
+                  <span class="meta-k">FILM STOCK</span>
+                  <span id="reveal-film" class="meta-v">Cinestill 800T</span>
+                </div>
+                <div class="meta-cell">
+                  <span class="meta-k">ARCHIVE COUNT</span>
+                  <span id="reveal-count" class="meta-v">Print #1</span>
+                </div>
+              </div>
+            </div>
+
+            <button id="btn-next-frame" class="next-btn">
+              ADVANCE FILM TO NEXT FRAME →
+            </button>
+          </div>
+
+          <!-- PHASE 4: ROLL COMPLETE SUMMARY -->
+          <div id="panel-summary" class="control-view">
+            <div class="summary-header">
+              <span class="part-badge">35MM ROLL DEVELOPED</span>
+              <h2>WORLD EXPEDITION COMPLETE!</h2>
+            </div>
+            <div class="summary-stats">
+              <div class="sum-box">
+                <span class="sum-label">FIRST-TRY ACCURACY</span>
+                <span id="sum-accuracy" class="sum-val">100%</span>
+              </div>
+              <div class="sum-box">
+                <span class="sum-label">BEST STREAK</span>
+                <span id="sum-streak" class="sum-val">x12</span>
+              </div>
+              <div class="sum-box">
+                <span class="sum-label">LANDMARK DEX</span>
+                <span id="sum-dex" class="sum-val">12 / 18</span>
+              </div>
+            </div>
+            <p class="summary-note">
+              Your developed prints are permanently archived in your World Skylines &amp; Monuments Contact Sheet Dex. Load a fresh roll to capture remaining Epic and Mythic landmarks!
+            </p>
+            <div class="summary-actions">
+              <button id="btn-open-dex-end" class="secondary-btn">🎞️ INSPECT CONTACT SHEET</button>
+              <button id="btn-restart-roll" class="next-btn">🔄 LOAD NEW SHUFFLED ROLL</button>
+            </div>
+          </div>
+
+        </section>
+      </main>
+
+      <!-- CONTACT SHEET DEX MODAL -->
+      <div id="dex-modal" class="modal-backdrop hidden">
+        <div class="dex-window">
+          <div class="dex-header">
+            <div>
+              <h2>WORLD SKYLINES &amp; MONUMENTS DEX</h2>
+              <p id="dex-subtitle">Collected 0 of 18 Iconic Landmarks Around the World</p>
+            </div>
+            <button id="btn-close-dex" class="close-modal-btn">✕</button>
+          </div>
+
+          <div class="dex-filters" id="dex-filters">
+            <button class="filter-chip active" data-filter="ALL">ALL (18)</button>
+            <button class="filter-chip" data-filter="COMMON">COMMON</button>
+            <button class="filter-chip" data-filter="UNCOMMON">UNCOMMON</button>
+            <button class="filter-chip" data-filter="RARE">RARE</button>
+            <button class="filter-chip" data-filter="SUPER RARE">SUPER RARE</button>
+            <button class="filter-chip" data-filter="EPIC">EPIC</button>
+            <button class="filter-chip" data-filter="MYTHIC">MYTHIC</button>
+          </div>
+
+          <div id="dex-grid" class="dex-grid">
+            <!-- Populated by game.js -->
+          </div>
+
+          <!-- Loupe Detail Drawer inside Dex -->
+          <div id="dex-loupe" class="dex-loupe hidden">
+            <img id="loupe-img" alt="Developed Landmark Photograph" />
+            <div class="loupe-info">
+              <div class="loupe-badges">
+                <span id="loupe-rarity" class="rarity-pill">RARE</span>
+                <span id="loupe-grade" class="grade-pill">BEST: SSS</span>
+                <span id="loupe-prints" class="new-pill">PRINTS: 2</span>
+              </div>
+              <h3 id="loupe-title">Landmark Name</h3>
+              <p id="loupe-region" class="reveal-location">City, Country</p>
+              <p id="loupe-desc" class="loupe-desc"></p>
+              <p id="loupe-exif" class="exif-text"></p>
+            </div>
+            <button id="btn-close-loupe" class="mini-close">CLOSE LOUPE</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Scripts loaded in strict dependency order -->
+  <script src="questions.js"></script>
+  <script src="js/photos-data.js"></script>
+  <script src="js/audio-engine.js"></script>
+  <script src="js/vfx-renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Analog Darkroom: 1988 — World Skylines & Monuments</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,700;1,700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app-viewport">
+    <div id="game-shell" class="aspect-auto">
+      
+      <!-- TOP INSTRUMENT BAR -->
+      <header id="top-bar">
+        <div class="brand-group">
+          <span class="safelight-dot"></span>
+          <div class="brand-titles">
+            <h1>ANALOG DARKROOM <span class="year-tag">1988</span></h1>
+            <p class="subtitle">WORLD SKYLINES &amp; MONUMENTS</p>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="stat-pill" title="Current Roll Progress">
+            <span class="stat-label">ROLL</span>
+            <span id="hud-frame" class="stat-val">01/20</span>
+          </div>
+          <div class="stat-pill streak-pill" title="Streak boosts Rare & Mythic landmarks">
+            <span class="stat-label">STREAK</span>
+            <span id="hud-streak" class="stat-val">x0</span>
+          </div>
+          <button id="btn-aspect" class="icon-btn" title="Switch 4:3 Desktop / 3:4 Phone Aspect Ratio">
+            <span id="aspect-label">AUTO</span>
+          </button>
+          <button id="btn-audio" class="icon-btn" title="Toggle Web Audio Synth & Foley">
+            <span id="audio-icon">🔊</span>
+          </button>
+          <button id="btn-dex" class="dex-btn">
+            <span>🎞️ DEX</span>
+            <span id="hud-dex-count" class="dex-badge">0/18</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN DUAL-STAGE WORKSPACE -->
+      <main id="workspace">
+        
+        <!-- LEFT / TOP: CANVAS OPTICAL & DARKROOM STAGE -->
+        <section id="stage-panel">
+          <div class="canvas-frame">
+            <canvas id="stage-canvas"></canvas>
+
+            <!-- Top Optical Overlay -->
+            <div class="optical-overlay-top">
+              <span id="badge-stage" class="stage-chip">STAGE 1 • SPLIT-PRISM FOCUS</span>
+              <span id="badge-film" class="film-chip">CINESTILL 800T</span>
+            </div>
+
+            <!-- Bottom Optical Overlay -->
+            <div class="optical-overlay-bottom">
+              <span id="badge-camera" class="exif-text">NIKON FE2 • 24mm f/2.0 • 1/125s</span>
+              <span id="badge-luck" class="luck-text">RARE ODDS: BASE</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT / BOTTOM: INTERACTIVE CONTROL DECK -->
+        <section id="control-panel">
+          
+          <!-- PHASE 1: VIEWFINDER MC QUESTION -->
+          <div id="panel-question" class="control-view active">
+            <div class="q-header">
+              <span id="q-part-badge" class="part-badge">PART 1 • MULTIPLE CHOICE</span>
+              <span id="q-diff-badge" class="diff-badge">STANDARD EXPOSURE</span>
+            </div>
+
+            <div id="q-prompt-box" class="q-prompt-box">
+              <p id="q-prompt-text">Loading film roll...</p>
+            </div>
+
+            <div id="options-grid" class="options-grid">
+              <!-- Populated dynamically by game.js -->
+            </div>
+
+            <!-- Grammar Explanation Drawer (Appears on Wrong Answer) -->
+            <div id="feedback-drawer" class="feedback-drawer hidden">
+              <div class="feedback-header">
+                <span class="feedback-title">⚠️ SHUTTER LOCKED — GRAMMAR NOTE</span>
+                <button id="btn-close-feedback" class="mini-close">OK</button>
+              </div>
+              <p id="feedback-text"></p>
+            </div>
+          </div>
+
+          <!-- PHASE 2: DARKROOM DEVELOPER TRAY AGITATION -->
+          <div id="panel-darkroom" class="control-view">
+            <div class="darkroom-header">
+              <span class="safelight-badge">🔴 SAFELIGHT ACTIVE • DEVELOPER BATH</span>
+              <span id="dev-temp" class="temp-readout">20.0°C</span>
+            </div>
+
+            <p class="darkroom-instruction">
+              Hold <strong>AGITATE TRAY</strong> (or hold <strong>SPACE</strong>) to rock the chemical bath and keep the indicator inside the <strong>GREEN SWEET SPOT</strong>!
+            </p>
+
+            <!-- Chemical Agitation Gauge -->
+            <div class="agitation-gauge-wrap">
+              <div class="gauge-labels">
+                <span>STILL</span>
+                <span class="sweet-label">OPTIMAL AGITATION</span>
+                <span>OVER-SPLASH</span>
+              </div>
+              <div id="agitation-track" class="agitation-track">
+                <div id="agitation-sweet-zone" class="agitation-sweet-zone"></div>
+                <div id="agitation-needle" class="agitation-needle"></div>
+              </div>
+            </div>
+
+            <!-- Development Progress -->
+            <div class="dev-progress-wrap">
+              <div class="dev-progress-meta">
+                <span>IMAGE EMERGENCE</span>
+                <span id="dev-percent-text">0%</span>
+              </div>
+              <div class="dev-bar-bg">
+                <div id="dev-bar-fill" class="dev-bar-fill"></div>
+              </div>
+            </div>
+
+            <button id="btn-agitate" class="agitate-btn">
+              <span class="agitate-icon">🌊</span>
+              <span>HOLD TO AGITATE TRAY</span>
+            </button>
+          </div>
+
+          <!-- PHASE 3: DEVELOPED PHOTOGRAPH REVEAL -->
+          <div id="panel-reveal" class="control-view">
+            <div class="reveal-top-row">
+              <span id="reveal-rarity" class="rarity-pill rarity-common">COMMON</span>
+              <span id="reveal-grade" class="grade-pill">GRADE S</span>
+              <span id="reveal-new-tag" class="new-pill">NEW PRINT!</span>
+            </div>
+
+            <h2 id="reveal-title" class="reveal-title">Victoria Harbour Skyline</h2>
+            <p id="reveal-location" class="reveal-location">📍 Central, Hong Kong • Asia</p>
+            <p id="reveal-desc" class="reveal-desc">
+              Iconic skyscrapers reflect across the harbor waters at night.
+            </p>
+
+            <div class="reveal-meta-grid">
+              <div class="meta-cell">
+                <span class="meta-k">FILM STOCK</span>
+                <span id="reveal-film" class="meta-v">Cinestill 800T</span>
+              </div>
+              <div class="meta-cell">
+                <span class="meta-k">ARCHIVE COUNT</span>
+                <span id="reveal-count" class="meta-v">Print #1</span>
+              </div>
+            </div>
+
+            <button id="btn-next-frame" class="next-btn">
+              ADVANCE FILM TO NEXT FRAME →
+            </button>
+          </div>
+
+          <!-- PHASE 4: ROLL COMPLETE SUMMARY -->
+          <div id="panel-summary" class="control-view">
+            <div class="summary-header">
+              <span class="part-badge">35MM ROLL DEVELOPED</span>
+              <h2>WORLD EXPEDITION COMPLETE!</h2>
+            </div>
+            <div class="summary-stats">
+              <div class="sum-box">
+                <span class="sum-label">FIRST-TRY ACCURACY</span>
+                <span id="sum-accuracy" class="sum-val">100%</span>
+              </div>
+              <div class="sum-box">
+                <span class="sum-label">BEST STREAK</span>
+                <span id="sum-streak" class="sum-val">x12</span>
+              </div>
+              <div class="sum-box">
+                <span class="sum-label">LANDMARK DEX</span>
+                <span id="sum-dex" class="sum-val">12 / 18</span>
+              </div>
+            </div>
+            <p class="summary-note">
+              Your developed prints are permanently archived in your World Skylines &amp; Monuments Contact Sheet Dex. Load a fresh roll to capture remaining Epic and Mythic landmarks!
+            </p>
+            <div class="summary-actions">
+              <button id="btn-open-dex-end" class="secondary-btn">🎞️ INSPECT CONTACT SHEET</button>
+              <button id="btn-restart-roll" class="next-btn">🔄 LOAD NEW SHUFFLED ROLL</button>
+            </div>
+          </div>
+
+        </section>
+      </main>
+
+      <!-- CONTACT SHEET DEX MODAL -->
+      <div id="dex-modal" class="modal-backdrop hidden">
+        <div class="dex-window">
+          <div class="dex-header">
+            <div>
+              <h2>WORLD SKYLINES &amp; MONUMENTS DEX</h2>
+              <p id="dex-subtitle">Collected 0 of 18 Iconic Landmarks Around the World</p>
+            </div>
+            <button id="btn-close-dex" class="close-modal-btn">✕</button>
+          </div>
+
+          <div class="dex-filters" id="dex-filters">
+            <button class="filter-chip active" data-filter="ALL">ALL (18)</button>
+            <button class="filter-chip" data-filter="COMMON">COMMON</button>
+            <button class="filter-chip" data-filter="UNCOMMON">UNCOMMON</button>
+            <button class="filter-chip" data-filter="RARE">RARE</button>
+            <button class="filter-chip" data-filter="SUPER RARE">SUPER RARE</button>
+            <button class="filter-chip" data-filter="EPIC">EPIC</button>
+            <button class="filter-chip" data-filter="MYTHIC">MYTHIC</button>
+          </div>
+
+          <div id="dex-grid" class="dex-grid">
+            <!-- Populated by game.js -->
+          </div>
+
+          <!-- Loupe Detail Drawer inside Dex -->
+          <div id="dex-loupe" class="dex-loupe hidden">
+            <img id="loupe-img" alt="Developed Landmark Photograph" />
+            <div class="loupe-info">
+              <div class="loupe-badges">
+                <span id="loupe-rarity" class="rarity-pill">RARE</span>
+                <span id="loupe-grade" class="grade-pill">BEST: SSS</span>
+                <span id="loupe-prints" class="new-pill">PRINTS: 2</span>
+              </div>
+              <h3 id="loupe-title">Landmark Name</h3>
+              <p id="loupe-region" class="reveal-location">City, Country</p>
+              <p id="loupe-desc" class="loupe-desc"></p>
+              <p id="loupe-exif" class="exif-text"></p>
+            </div>
+            <button id="btn-close-loupe" class="mini-close">CLOSE LOUPE</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Scripts loaded in strict dependency order -->
+  <script src="questions.js"></script>
+  <script src="js/photos-data.js"></script>
+  <script src="js/audio-engine.js"></script>
+  <script src="js/vfx-renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

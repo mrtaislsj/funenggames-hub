@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pokémon Emerald: Hoenn League Tenses Championship</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="viewport-backdrop">
+    <div id="gba-frame" class="gba-frame">
+
+      <!-- TOP GBA UTILITY HEADER -->
+      <header class="gba-topbar">
+        <div class="topbar-left">
+          <span id="chamber-tag" class="px-badge badge-emerald">CHAMBER 1/5: SIDNEY</span>
+          <span id="q-counter-tag" class="px-badge badge-blue">Q 1/25</span>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-party" class="px-btn btn-party" type="button" title="Switch Pokémon">
+            <span class="mini-ball"></span> PARTY <span id="party-alive-count">3/3</span>
+          </button>
+          <button id="btn-dex" class="px-btn btn-dex" type="button" title="Hoenn League Dex">
+            DEX
+          </button>
+          <button id="btn-sound" class="px-btn btn-icon" type="button" title="Toggle GBA Audio">
+            🔊
+          </button>
+          <button id="btn-fullscreen" class="px-btn btn-icon" type="button" title="Fullscreen">
+            ⛶
+          </button>
+        </div>
+      </header>
+
+      <!-- UPPER BATTLE ARENA (Exact Emerald Screenshot Composition) -->
+      <section id="arena-stage" class="arena-stage">
+        <canvas id="bg-canvas" width="240" height="120"></canvas>
+        <canvas id="sprite-canvas" width="240" height="120"></canvas>
+        <canvas id="vfx-canvas" width="240" height="120"></canvas>
+
+        <!-- TOP-RIGHT STREAK & DEX COUNTERS (Matching Screenshot) -->
+        <div class="arena-top-stats">
+          <div class="arena-stat-item">
+            <div class="stat-lbl">STREAK</div>
+            <div class="stat-val" id="hud-streak">×0</div>
+          </div>
+          <div class="arena-stat-item">
+            <div class="stat-lbl">DEX</div>
+            <div class="stat-val" id="hud-dex">0/36</div>
+          </div>
+        </div>
+
+        <!-- ENEMY STATUS BOX (Top-Left Beveled Cream/Emerald Frame) -->
+        <div id="enemy-status-box" class="gba-status-box enemy-box">
+          <div class="status-row-top">
+            <span class="mon-title" id="enemy-name">MIGHTYENA</span>
+            <span class="mon-gender female" id="enemy-gender">♂</span>
+            <span class="mon-level" id="enemy-lvl">Lv46</span>
+          </div>
+          <div class="status-row-hp">
+            <span id="enemy-caught-ball" class="caught-icon" title="Registered in Dex">●</span>
+            <div class="hp-pill-wrap">
+              <span class="hp-tag">HP</span>
+              <div class="hp-bar-outer">
+                <div id="enemy-hp-bar" class="hp-bar-inner green"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAYER STATUS BOX (Bottom-Right Beveled Cream/Emerald Frame + EXP Bar) -->
+        <div id="player-status-box" class="gba-status-box player-box">
+          <div class="party-balls-row" id="player-party-balls">
+            <span class="p-ball alive"></span>
+            <span class="p-ball alive"></span>
+            <span class="p-ball alive"></span>
+          </div>
+          <div class="status-row-top">
+            <span class="mon-title" id="player-name">SCEPTILE</span>
+            <span class="mon-gender male">♂</span>
+            <span class="mon-level" id="player-lvl">Lv56</span>
+          </div>
+          <div class="status-row-hp">
+            <div class="hp-pill-wrap">
+              <span class="hp-tag">HP</span>
+              <div class="hp-bar-outer">
+                <div id="player-hp-bar" class="hp-bar-inner green"></div>
+              </div>
+            </div>
+          </div>
+          <div class="status-row-numbers">
+            <span id="player-hp-nums">154/ 154</span>
+          </div>
+          <div class="status-row-exp">
+            <span class="exp-tag">EXP</span>
+            <div class="exp-bar-outer">
+              <div id="player-exp-bar" class="exp-bar-inner"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOSS CHAMBER INTRO OVERLAY -->
+        <div id="boss-intro-banner" class="boss-intro-banner hidden">
+          <canvas id="boss-portrait-canvas" width="48" height="48"></canvas>
+          <div class="boss-intro-text">
+            <div id="boss-role-lbl" class="boss-role-lbl">ELITE FOUR · CHAMBER 1</div>
+            <div id="boss-name-lbl" class="boss-name-lbl">SIDNEY</div>
+            <div id="boss-quote-lbl" class="boss-quote-lbl">"Let's test your tense mastery!"</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LOWER SPLIT CONSOLE (Teal Question Frame + White/Green Fight Menu) -->
+      <section id="bottom-console" class="bottom-console">
+        <!-- LEFT / TOP: TEAL & GOLD-BEVELED DIALOGUE / QUESTION BOX -->
+        <div id="dialogue-panel" class="dialogue-panel">
+          <div id="question-header-strip" class="question-header-strip">
+            <span id="q-topic-label">Q1 · PRESENT CONTINUOUS</span>
+            <span id="q-eff-hint">2× MOVE READY!</span>
+          </div>
+          <div id="dialogue-text" class="dialogue-text">
+            Loading Hoenn Pokémon League...
+          </div>
+          <div id="dialogue-prompt-arrow" class="dialogue-arrow hidden">▼</div>
+        </div>
+
+        <!-- RIGHT / BOTTOM: WHITE & EMERALD-BEVELED 2x2 FIGHT MENU -->
+        <div id="fight-menu-panel" class="fight-menu-panel">
+          <div id="fight-grid" class="fight-grid">
+            <button class="fight-opt-btn" data-opt="A" type="button">
+              <div class="opt-main-line">
+                <span class="gba-cursor">▶</span>
+                <span class="opt-key">A:</span>
+                <span class="opt-word" id="opt-word-A">run</span>
+              </div>
+              <div class="opt-move-sub" id="opt-sub-A">LEAF BLADE · GRASS</div>
+            </button>
+
+            <button class="fight-opt-btn" data-opt="B" type="button">
+              <div class="opt-main-line">
+                <span class="gba-cursor">▶</span>
+                <span class="opt-key">B:</span>
+                <span class="opt-word" id="opt-word-B">runs</span>
+              </div>
+              <div class="opt-move-sub" id="opt-sub-B">DRAGON CLAW · DRAGON</div>
+            </button>
+
+            <button class="fight-opt-btn" data-opt="C" type="button">
+              <div class="opt-main-line">
+                <span class="gba-cursor">▶</span>
+                <span class="opt-key">C:</span>
+                <span class="opt-word" id="opt-word-C">is running</span>
+              </div>
+              <div class="opt-move-sub" id="opt-sub-C">AERIAL ACE · FLYING</div>
+            </button>
+
+            <button class="fight-opt-btn" data-opt="D" type="button">
+              <div class="opt-main-line">
+                <span class="gba-cursor">▶</span>
+                <span class="opt-key">D:</span>
+                <span class="opt-word" id="opt-word-D">ran</span>
+              </div>
+              <div class="opt-move-sub" id="opt-sub-D">CRUNCH · DARK</div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- EXPLANATION-FIRST OVERLAY (Appears BEFORE Battle Animations!) -->
+      <div id="explanation-modal" class="gba-overlay hidden" role="dialog" aria-modal="true">
+        <div class="gba-window explanation-window">
+          <div id="exp-banner" class="exp-banner correct">
+            <span id="exp-badge-icon" class="exp-badge-icon">✓</span>
+            <div>
+              <div id="exp-headline" class="exp-headline">CRITICAL LOCK-ON!</div>
+              <div id="exp-subline" class="exp-subline">Read the tense rule before unleashing your attack!</div>
+            </div>
+          </div>
+
+          <div class="exp-summary-strip">
+            <div id="exp-wrong-row" class="exp-row hidden">
+              <span class="exp-lbl">YOUR CHOICE:</span>
+              <span id="exp-user-ans" class="exp-val wrong">A: run</span>
+            </div>
+            <div class="exp-row">
+              <span class="exp-lbl">CORRECT ANSWER:</span>
+              <span id="exp-right-ans" class="exp-val right">C: is running</span>
+            </div>
+          </div>
+
+          <div class="exp-rule-box">
+            <div class="exp-rule-title">GRAMMAR EXPLANATION</div>
+            <p id="exp-rule-text" class="exp-rule-text"></p>
+          </div>
+
+          <button id="btn-continue-battle" class="gba-big-btn gold-btn" type="button">
+            ▶ UNLEASH ATTACK!
+          </button>
+        </div>
+      </div>
+
+      <!-- TITLE & RANDOM SQUAD ROLL OVERLAY -->
+      <div id="start-modal" class="gba-overlay">
+        <div class="gba-window start-window">
+          <div class="start-top-ribbon">POKÉMON EMERALD · HOENN LEAGUE</div>
+          <h1 class="start-main-title">TENSES CHAMPIONSHIP</h1>
+          <p class="start-subtitle">
+            Battle all <strong>4 Elite Four Masters</strong> &amp; <strong>Champion Wallace</strong> across
+            <strong>25 Tenses Questions</strong>! Tap <strong>PARTY</strong> anytime to swap into a
+            <strong>2× Super Effective</strong> matchup.
+          </p>
+
+          <div class="squad-roll-panel">
+            <div class="squad-roll-top">
+              <span id="squad-title-lbl" class="squad-title-lbl">SQUAD: HOENN STARTER TRIO</span>
+              <button id="btn-reroll" class="px-btn btn-reroll" type="button">🎲 REROLL SQUAD</button>
+            </div>
+            <div id="squad-cards-row" class="squad-cards-row"></div>
+          </div>
+
+          <label class="shuffle-check-row">
+            <input type="checkbox" id="chk-randomize" />
+            <span>Randomize Question Order (Unchecked = Progressive 1 → 25)</span>
+          </label>
+
+          <button id="btn-begin-league" class="gba-big-btn emerald-btn" type="button">
+            ▶ ENTER THE POKÉMON LEAGUE
+          </button>
+        </div>
+      </div>
+
+      <!-- PARTY SWITCHER OVERLAY -->
+      <div id="party-modal" class="gba-overlay hidden">
+        <div class="gba-window party-window">
+          <div class="win-header">
+            <span id="party-modal-title">HOENN SQUAD (TAP TO SEND OUT)</span>
+            <button id="btn-close-party" class="px-btn btn-close" type="button">✕</button>
+          </div>
+          <p id="party-modal-hint" class="win-hint">
+            Choose a healthy Pokémon! Look for <strong>2× SUPER!</strong> moves against the opponent.
+          </p>
+          <div id="party-slots-container" class="party-slots-container"></div>
+        </div>
+      </div>
+
+      <!-- HOENN DEX & HALL OF FAME OVERLAY -->
+      <div id="dex-modal" class="gba-overlay hidden">
+        <div class="gba-window dex-window">
+          <div class="win-header">
+            <span>HOENN LEAGUE POKÉDEX</span>
+            <button id="btn-close-dex" class="px-btn btn-close" type="button">✕</button>
+          </div>
+          <div id="dex-summary-strip" class="dex-summary-strip"></div>
+          <div id="dex-cards-grid" class="dex-cards-grid"></div>
+        </div>
+      </div>
+
+      <!-- ENDGAME OVERLAY (CHAMPION HALL OF FAME OR PARTY WIPEOUT) -->
+      <div id="endgame-modal" class="gba-overlay hidden">
+        <div class="gba-window endgame-window">
+          <div id="endgame-ribbon" class="start-top-ribbon">🏆 HALL OF FAME 🏆</div>
+          <h1 id="endgame-title" class="start-main-title">HOENN LEAGUE CHAMPION!</h1>
+          <p id="endgame-desc" class="start-subtitle"></p>
+          <div id="endgame-squad-row" class="squad-cards-row"></div>
+          <button id="btn-restart-run" class="gba-big-btn gold-btn" type="button">
+            ↺ NEW LEAGUE RUN (ROLL NEW SQUAD)
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="js/pokemon-data.js"></script>
+  <script src="js/pixel-art.js"></script>
+  <script src="js/gba-audio.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

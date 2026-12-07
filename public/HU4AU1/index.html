@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Mario Kart 地圖知識大賽車</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      min-height: 100vh;
+      background: #0f172a radial-gradient(#1e293b 15%, transparent 16%);
+      background-size: 18px 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Microsoft JhengHei", sans-serif;
+      color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* iPad 寬螢幕賽車機台面板 */
+    .kart-cabinet {
+      width: 100%;
+      max-width: 980px;
+      background: #dc2626;
+      border: 8px solid #000000;
+      border-radius: 24px;
+      box-shadow: 0 0 0 5px #f59e0b, 0 16px 40px rgba(0, 0, 0, 0.85);
+      padding: 14px;
+      position: relative;
+    }
+
+    .kart-screen {
+      background: #1e293b;
+      border: 6px solid #000000;
+      border-radius: 16px;
+      padding: 18px;
+      min-height: 640px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* 頂部 HUD 與前進賽道 */
+    .hud-bar {
+      background: #0f172a;
+      border: 4px solid #facc15;
+      border-radius: 12px;
+      padding: 10px 16px;
+      margin-bottom: 12px;
+    }
+
+    .hud-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #facc15;
+      margin-bottom: 8px;
+    }
+
+    .track-road {
+      position: relative;
+      width: 100%;
+      height: 32px;
+      background: #334155;
+      border-radius: 16px;
+      border: 2px solid #64748b;
+      overflow: visible;
+    }
+
+    .finish-flag {
+      position: absolute;
+      right: 4px;
+      top: -3px;
+      font-size: 1.5rem;
+      z-index: 2;
+    }
+
+    /* 朝向右方前進的專屬 SVG 賽車 */
+    .kart-runner {
+      position: absolute;
+      top: -12px;
+      left: 2%;
+      transition: left 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      width: 54px;
+      height: 44px;
+      z-index: 3;
+    }
+
+    /* 角色選擇介面 */
+    .char-select-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin: 30px 0;
+    }
+
+    .char-card {
+      background: #0f172a;
+      border: 4px solid #64748b;
+      border-radius: 16px;
+      padding: 20px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .char-card:hover, .char-card:active {
+      transform: translateY(-6px) scale(1.03);
+      border-color: #facc15;
+      background: #1e293b;
+    }
+
+    .char-card svg {
+      width: 82px;
+      height: 82px;
+      margin-bottom: 12px;
+    }
+
+    .char-name {
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    /* 題目佈局與情境插圖 */
+    .question-layout {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      gap: 18px;
+      align-items: center;
+      background: #0f172a;
+      border: 4px solid #334155;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .graphic-box {
+      width: 100%;
+      height: 195px;
+      background: #1e293b;
+      border: 3px solid #475569;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .graphic-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .question-content {
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1.5;
+      color: #ffffff;
+    }
+
+    /* iPad 觸控大選項按鈕 */
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .opt-btn {
+      background: #ffffff;
+      color: #0f172a;
+      border: 4px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 18px 20px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .opt-btn:active:not([disabled]) {
+      transform: scale(0.98);
+      background: #fef08a;
+    }
+
+    .opt-btn.correct {
+      background: #22c55e !important;
+      border-color: #15803d !important;
+      color: #ffffff !important;
+    }
+
+    .opt-btn.wrong {
+      background: #ef4444 !important;
+      border-color: #991b1b !important;
+      color: #ffffff !important;
+    }
+
+    /* 彈窗畫面 */
+    .feedback-modal {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(15, 23, 42, 0.95);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 100;
+      border-radius: 10px;
+    }
+
+    .feedback-modal.active {
+      display: flex;
+    }
+
+    /* 動態結果展示舞台 (賽車被擊中/旋轉動畫) */
+    .hazard-stage {
+      width: 260px;
+      height: 150px;
+      position: relative;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 動態效果 1: 香蕉皮原地 720 度打轉 */
+    .anim-banana-spin {
+      animation: kartSpin 1.1s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+    }
+    @keyframes kartSpin {
+      0% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.15) rotate(360deg); }
+      100% { transform: scale(1) rotate(720deg); }
+    }
+
+    /* 動態效果 2: 綠龜殼撞擊前後晃動 */
+    .anim-shell-impact {
+      animation: shellHit 0.9s ease-out forwards;
+    }
+    @keyframes shellHit {
+      0% { transform: translateX(0); }
+      20% { transform: translateX(-35px) rotate(-15deg); }
+      40% { transform: translateX(25px) rotate(12deg); }
+      60% { transform: translateX(-15px) rotate(-6deg); }
+      80% { transform: translateX(8px) rotate(3deg); }
+      100% { transform: translateX(0) rotate(0deg); }
+    }
+
+    /* 動態效果 3: 藍龜殼空中翻滾大爆炸 */
+    .anim-blue-flip {
+      animation: kartFlipBlow 1.2s ease-in-out forwards;
+    }
+    @keyframes kartFlipBlow {
+      0% { transform: translateY(0) rotate(0deg) scale(1); }
+      40% { transform: translateY(-75px) rotate(-180deg) scale(1.3); }
+      75% { transform: translateY(-20px) rotate(-360deg) scale(1.1); }
+      100% { transform: translateY(0) rotate(-360deg) scale(1); }
+    }
+
+    /* 動態效果 4: 炸彈兵爆炸焦黑震退 */
+    .anim-bomb-blast {
+      animation: bombShake 0.9s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
+    }
+    @keyframes bombShake {
+      0% { transform: scale(1); filter: brightness(1); }
+      20% { transform: scale(1.3) translateY(-25px); filter: brightness(2) contrast(2); }
+      40% { transform: scale(0.9) translateY(10px); filter: contrast(1.5) brightness(0.6); }
+      100% { transform: scale(1) translateY(0); filter: contrast(1.2) brightness(0.8); }
+    }
+
+    /* 動態效果 5: 墨汁擴散遮擋 */
+    .ink-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      animation: inkSplat 0.6s ease-out forwards;
+    }
+    @keyframes inkSplat {
+      0% { transform: scale(0.1); opacity: 0; }
+      50% { transform: scale(1.1); opacity: 0.95; }
+      100% { transform: scale(1); opacity: 0.85; }
+    }
+
+    /* 吃到蘑菇推進動畫 */
+    .anim-boost-rush {
+      animation: boostRush 0.9s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    @keyframes boostRush {
+      0% { transform: translateX(-40px) scale(0.85); opacity: 0; }
+      60% { transform: translateX(25px) scale(1.15); opacity: 1; }
+      100% { transform: translateX(0) scale(1); opacity: 1; }
+    }
+
+    .modal-title {
+      font-size: 2.1rem;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .modal-text {
+      font-size: 1.25rem;
+      line-height: 1.5;
+      max-width: 680px;
+      margin-bottom: 18px;
+    }
+
+    .action-btn {
+      background: #f59e0b;
+      color: #000000;
+      border: 4px solid #000000;
+      border-radius: 14px;
+      padding: 16px 36px;
+      font-size: 1.35rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #b45309;
+    }
+
+    .action-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #b45309;
+    }
+
+    /* 結算畫面 */
+    .finish-screen {
+      display: none;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .finish-screen.active {
+      display: block;
+    }
+
+    .rank-trophy {
+      font-size: 4.8rem;
+      margin-bottom: 8px;
+    }
+
+    .rank-big-title {
+      font-size: 3rem;
+      font-weight: 900;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 768px) {
+      .question-layout {
+        grid-template-columns: 1fr;
+      }
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+      .char-select-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="kart-cabinet">
+    <div class="kart-screen">
+
+      <!-- 1. 角色選擇介面 -->
+      <div id="screen-char-select">
+        <h1 style="text-align:center; font-size: 2.5rem; margin-top:0; color:#facc15;">🏎️ MARIO KART 🗺️</h1>
+        <h2 style="text-align:center; font-size: 1.5rem; color:#ffffff;">選擇你的賽車手進入賽道：</h2>
+        <div class="char-select-grid">
+          
+          <!-- MARIO -->
+          <div class="char-card" onclick="selectRacer('Mario', '#ef4444')">
+            <svg viewBox="0 0 64 64">
+              <circle cx="32" cy="24" r="18" fill="#ef4444"/>
+              <rect x="20" y="20" width="24" height="10" fill="#fed7aa" rx="4"/>
+              <ellipse cx="32" cy="28" rx="8" ry="4" fill="#451a03"/>
+              <rect x="18" y="38" width="28" height="20" rx="6" fill="#2563eb"/>
+              <circle cx="16" cy="52" r="6" fill="#000"/>
+              <circle cx="48" cy="52" r="6" fill="#000"/>
+            </svg>
+            <span class="char-name" style="color:#ef4444;">Mario</span>
+          </div>
+
+          <!-- LUIGI -->
+          <div class="char-card" onclick="selectRacer('Luigi', '#22c55e')">
+            <svg viewBox="0 0 64 64">
+              <circle cx="32" cy="24" r="18" fill="#22c55e"/>
+              <rect x="20" y="20" width="24" height="10" fill="#fed7aa" rx="4"/>
+              <ellipse cx="32" cy="28" rx="8" ry="4" fill="#451a03"/>
+              <rect x="18" y="38" width="28" height="20" rx="6" fill="#2563eb"/>
+              <circle cx="16" cy="52" r="6" fill="#000"/>
+              <circle cx="48" cy="52" r="6" fill="#000"/>
+            </svg>
+            <span class="char-name" style="color:#22c55e;">Luigi</span>
+          </div>
+
+          <!-- WARIO -->
+          <div class="char-card" onclick="selectRacer('Wario', '#eab308')">
+            <svg viewBox="0 0 64 64">
+              <circle cx="32" cy="24" r="18" fill="#eab308"/>
+              <rect x="18" y="20" width="28" height="12" fill="#fed7aa" rx="4"/>
+              <path d="M22 28 L32 32 L42 28 Z" fill="#3b0764"/>
+              <rect x="18" y="38" width="28" height="20" rx="6" fill="#9333ea"/>
+              <circle cx="16" cy="52" r="6" fill="#000"/>
+              <circle cx="48" cy="52" r="6" fill="#000"/>
+            </svg>
+            <span class="char-name" style="color:#eab308;">Wario</span>
+          </div>
+
+          <!-- TOAD -->
+          <div class="char-card" onclick="selectRacer('Toad', '#38bdf8')">
+            <svg viewBox="0 0 64 64">
+              <ellipse cx="32" cy="22" rx="20" ry="16" fill="#ffffff"/>
+              <circle cx="22" cy="18" r="5" fill="#ef4444"/>
+              <circle cx="42" cy="18" r="5" fill="#ef4444"/>
+              <rect x="22" y="28" width="20" height="10" fill="#fed7aa" rx="4"/>
+              <rect x="20" y="38" width="24" height="18" rx="6" fill="#2563eb"/>
+              <circle cx="16" cy="52" r="6" fill="#000"/>
+              <circle cx="48" cy="52" r="6" fill="#000"/>
+            </svg>
+            <span class="char-name" style="color:#38bdf8;">Toad</span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 2. 比賽問答主畫面 -->
+      <div id="screen-racing" style="display:none; flex-direction:column; height:100%;">
+        
+        <!-- HUD 與前進賽道 -->
+        <div class="hud-bar">
+          <div class="hud-info">
+            <span id="hud-player">車手：Mario</span>
+            <span id="hud-lap">第 1 / 15 圈</span>
+            <span id="hud-score">目前得分：0 / 15</span>
+          </div>
+          <div class="track-road">
+            <div class="finish-flag">🏁</div>
+            <!-- 車頭朝右的專用前進賽車 -->
+            <div id="track-kart" class="kart-runner"></div>
+          </div>
+        </div>
+
+        <!-- 題目與圖示區塊 -->
+        <div class="question-layout">
+          <div class="graphic-box" id="question-graphic"></div>
+          <div class="question-content" id="question-text">載入題目中...</div>
+        </div>
+
+        <!-- 四大選項按鈕 -->
+        <div class="options-grid" id="options-container"></div>
+      </div>
+
+      <!-- 3. 結算畫面 (頒獎台 / 重試) -->
+      <div id="screen-finish" class="finish-screen">
+        <div id="finish-trophy" class="rank-trophy">🏆</div>
+        <div id="finish-rank-title" class="rank-big-title">第 1 名 / 12名</div>
+        <p id="finish-detail" style="font-size: 1.4rem; color:#cbd5e1; margin-bottom: 24px;"></p>
+        <button id="finish-btn" class="action-btn" onclick="restartRace()"></button>
+      </div>
+
+      <!-- 答對：吃到紅蘑菇加速彈窗 -->
+      <div id="modal-boost" class="feedback-modal">
+        <div class="hazard-stage">
+          <div id="boost-kart-anim" class="anim-boost-rush"></div>
+        </div>
+        <div class="modal-title" style="color:#22c55e;">🍄 吃到了超級紅蘑菇！加速狂飆！</div>
+        <div class="modal-text" id="boost-explanation">解析內容</div>
+        <button class="action-btn" onclick="nextQuestion()">繼續衝刺 ➜</button>
+      </div>
+
+      <!-- 答錯：遭到隨機道具襲擊動畫彈窗 -->
+      <div id="modal-hazard" class="feedback-modal">
+        <div class="hazard-stage" id="hazard-anim-stage"></div>
+        <div class="modal-title" id="hazard-title" style="color:#ef4444;">被攻擊了！</div>
+        <div class="modal-text" id="hazard-explanation">正確答案與解析</div>
+        <button class="action-btn" onclick="nextQuestion()">扶正賽車，重新出發 ➜</button>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // 15 題完整常識地圖題目（移除直白劇透提示，保留情境輔助與真實地圖探索）
+    const quizData = [
+      {
+        question: "1. 想知道世界上七大洲的分佈情況，最適合閱讀哪一種地圖？",
+        options: ["A. 香港街道圖", "B. 亞洲地圖", "C. 世界地圖", "D. 香港全境圖"],
+        answer: 2, // C
+        explanation: "世界地圖展示全球陸地與海洋分佈，最適合用來查閱七大洲與各大洋的全球相對分佈。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#0369a1"/><ellipse cx="95" cy="95" rx="65" ry="65" fill="#0284c7" stroke="#bae6fd" stroke-width="2"/><ellipse cx="195" cy="95" rx="65" ry="65" fill="#0284c7" stroke="#bae6fd" stroke-width="2"/><path d="M70 70 Q90 60 110 80 Q100 110 80 120 Z" fill="#22c55e"/><path d="M170 65 Q220 50 230 90 Q210 120 180 110 Z" fill="#22c55e"/><circle cx="215" cy="130" r="14" fill="#22c55e"/><text x="145" y="178" font-size="13" fill="#e0f2fe" text-anchor="middle">全球陸地與各大洋分佈概覽</text></svg>`
+      },
+      {
+        question: "2. 從亞洲地圖中，我們可以知道香港位於中國的甚麼位置？",
+        options: ["A. 西北端", "B. 東南端", "C. 東北端", "D. 西南端"],
+        answer: 1, // B
+        explanation: "在亞洲地圖上，中國位於亞洲，而香港是位於中國東南端沿海的重要城市。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#1e293b"/><path d="M70 45 L210 45 L230 110 L190 145 L100 125 Z" fill="#b45309" stroke="#f59e0b" stroke-width="2"/><circle cx="188" cy="136" r="5" fill="#ef4444"/><circle cx="240" cy="50" r="24" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/><line x1="240" y1="32" x2="240" y2="68" stroke="#facc15" stroke-width="2"/><line x1="222" y1="50" x2="258" y2="50" stroke="#94a3b8" stroke-width="2"/><text x="240" y="30" font-size="11" fill="#facc15" text-anchor="middle">北</text><text x="145" y="95" font-size="18" fill="#fef08a" font-weight="bold" text-anchor="middle">中國國境</text></svg>`
+      },
+      {
+        question: "3. 「香港全境圖」主要顯示香港的哪三個主要區域？",
+        options: ["A. 新界、九龍、香港島", "B. 港島、大嶼山、南丫島", "C. 九龍、新界、大嶼山", "D. 新界東、新界西、九龍"],
+        answer: 0, // A
+        explanation: "香港全境圖清楚展示香港的三大主要區域：新界（連離島）、九龍以及香港島。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#0f172a"/><path d="M50 35 Q145 25 240 45 Q235 90 195 95 Q140 85 50 75 Z" fill="#15803d" stroke="#fff" stroke-width="1.5"/><path d="M90 95 Q145 90 200 100 Q190 120 100 120 Z" fill="#0284c7" stroke="#fff" stroke-width="1.5"/><path d="M85 130 Q145 125 210 135 Q195 160 90 155 Z" fill="#b91c1c" stroke="#fff" stroke-width="1.5"/><text x="145" y="180" font-size="13" fill="#cbd5e1" text-anchor="middle">香港三大地理劃分區塊</text></svg>`
+      },
+      {
+        question: "4. 如果想知道家門口附近街道、大廈及街市的具體位置，應該查閱哪種地圖？",
+        options: ["A. 世界地圖", "B. 亞洲地圖", "C. 香港街道圖", "D. 香港全境圖"],
+        answer: 2, // C
+        explanation: "街道圖能詳細標示大廈名稱、街道交匯、公共設施及社區商鋪的準確位置。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#334155"/><rect x="35" y="25" width="60" height="55" fill="#64748b" rx="4"/><rect x="195" y="25" width="60" height="55" fill="#64748b" rx="4"/><rect x="35" y="115" width="60" height="55" fill="#64748b" rx="4"/><rect x="195" y="115" width="60" height="55" fill="#475569" rx="4"/><line x1="0" y1="95" x2="290" y2="95" stroke="#facc15" stroke-width="18"/><line x1="145" y1="0" x2="145" y2="190" stroke="#facc15" stroke-width="18"/><text x="145" y="100" font-size="11" fill="#000" font-weight="bold" text-anchor="middle">彌敦道</text></svg>`
+      },
+      {
+        question: "5. 一幅完整的地圖通常包含以下哪組基本要素？",
+        options: ["A. 標題、比例尺、方向標、圖例", "B. 標題、作者名、頁碼、目錄", "C. 封面、圖例、版權頁、附錄", "D. 比例尺、天氣預報、車費表、照片"],
+        answer: 0, // A
+        explanation: "地圖的基本四大要素是：標題（主題）、比例尺（縮圖比例）、方向標（方位指示）與圖例（符號解說）。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#1e293b" stroke="#64748b" stroke-width="2"/><rect x="40" y="20" width="210" height="25" fill="#0f172a" rx="4"/><circle cx="65" cy="85" r="20" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/><line x1="65" y1="72" x2="65" y2="98" stroke="#38bdf8" stroke-width="2"/><line x1="170" y1="85" x2="240" y2="85" stroke="#4ade80" stroke-width="3"/><rect x="40" y="125" width="210" height="45" fill="#0f172a" rx="4"/><text x="145" y="152" font-size="12" fill="#94a3b8" text-anchor="middle">■ 符號對照展示區 ■</text></svg>`
+      },
+      {
+        question: "6. 地圖上的「圖例」有甚麼主要作用？",
+        options: ["A. 測量地圖的重量與紙張厚度", "B. 說明地圖上的符號所代表的事物", "C. 標記當地的日出與日落時間", "D. 計算出發地與目的地的精確車費"],
+        answer: 1, // B
+        explanation: "「圖例」就像是地圖的字典，用來解說地圖上各種幾何圖形與符號所代表的實際事物或景物設施。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#0f172a"/><rect x="35" y="25" width="220" height="140" fill="#1e293b" stroke="#475569" stroke-width="2" rx="8"/><circle cx="70" cy="65" r="10" fill="#ef4444"/><rect x="62" y="95" width="16" height="16" fill="#3b82f6"/><polygon points="70,125 60,145 80,145" fill="#22c55e"/><text x="110" y="70" font-size="14" fill="#cbd5e1">＝  ？</text><text x="110" y="108" font-size="14" fill="#cbd5e1">＝  ？</text><text x="110" y="140" font-size="14" fill="#cbd5e1">＝  ？</text></svg>`
+      },
+      {
+        question: "7. 在街道圖上使用「格網座標」（例如 A1、B2）有甚麼主要好處？",
+        options: ["A. 方便快速找出景物在地圖上的位置", "B. 可以得知當地的即時氣溫變化", "C. 可以查詢展覽場館的門票價格", "D. 能直接改變地圖的放大比例"],
+        answer: 0, // A
+        explanation: "格網座標以橫列與直行交叉成網格，能協助讀者精準、迅速地查出各項景物在地圖上的方格位置。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#1e293b"/><line x1="70" y1="45" x2="240" y2="45" stroke="#64748b"/><line x1="70" y1="95" x2="240" y2="95" stroke="#64748b"/><line x1="70" y1="145" x2="240" y2="145" stroke="#64748b"/><line x1="70" y1="45" x2="70" y2="145" stroke="#64748b"/><line x1="155" y1="45" x2="155" y2="145" stroke="#64748b"/><line x1="240" y1="45" x2="240" y2="145" stroke="#64748b"/><text x="112" y="35" font-size="15" fill="#facc15" text-anchor="middle">A</text><text x="197" y="35" font-size="15" fill="#facc15" text-anchor="middle">B</text><text x="50" y="75" font-size="15" fill="#facc15">1</text><text x="50" y="125" font-size="15" fill="#facc15">2</text><circle cx="112" cy="70" r="10" fill="#38bdf8"/><circle cx="197" cy="120" r="10" fill="#a855f7"/></svg>`
+      },
+      {
+        question: "8. 到戶外進行地理或社區考察活動時，最重要的安全原則是甚麼？",
+        options: ["A. 必須由老師或家長陪同", "B. 必須獨自一人前往以訓練膽量", "C. 走路時全程低頭看手機", "D. 遇到任何小動物都隨意觸摸"],
+        answer: 0, // A
+        explanation: "小學生參與戶外實地考察活動，絕對不能私自單獨行動，必須有老師或家長隨行陪同以確保人身安全。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#064e3b"/><circle cx="110" cy="75" r="18" fill="#fed7aa"/><rect x="95" y="95" width="30" height="50" fill="#1d4ed8" rx="4"/><circle cx="170" cy="88" r="14" fill="#fed7aa"/><rect x="156" y="104" width="28" height="42" fill="#f59e0b" rx="4"/><rect x="188" y="96" width="36" height="36" fill="#facc15" stroke="#000" stroke-width="2" rx="4"/><text x="206" y="120" font-size="18" fill="#000" font-weight="bold" text-anchor="middle">⚠</text><text x="145" y="172" font-size="13" fill="#a7f3d0" text-anchor="middle">戶外集體考察活動情境</text></svg>`
+      },
+      {
+        question: "9. 根據尖沙咀街道圖，歷史建築「古物古蹟辦事處」位於哪一個格網座標內？",
+        options: ["A. A1", "B. B2", "C. C2", "D. C3"],
+        answer: 3, // D
+        explanation: "仔細觀察街道圖的垂直行與水平列，可發現「古蹟辦」位於垂直 C 行與水平 3 列交叉的格子內，即座標 C3。",
+        // 真實模擬尖沙咀街道地圖（不直接打答案標籤，需同學自行對照 C 與 3）
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#0f172a"/><line x1="60" y1="40" x2="260" y2="40" stroke="#475569"/><line x1="60" y1="80" x2="260" y2="80" stroke="#475569"/><line x1="60" y1="120" x2="260" y2="120" stroke="#475569"/><line x1="60" y1="160" x2="260" y2="160" stroke="#475569"/><line x1="60" y1="40" x2="60" y2="160" stroke="#475569"/><line x1="126" y1="40" x2="126" y2="160" stroke="#475569"/><line x1="193" y1="40" x2="193" y2="160" stroke="#475569"/><line x1="260" y1="40" x2="260" y2="160" stroke="#475569"/><text x="93" y="32" font-size="13" fill="#facc15" text-anchor="middle">A</text><text x="160" y="32" font-size="13" fill="#facc15" text-anchor="middle">B</text><text x="226" y="32" font-size="13" fill="#facc15" text-anchor="middle">C</text><text x="45" y="65" font-size="13" fill="#facc15">1</text><text x="45" y="105" font-size="13" fill="#facc15">2</text><text x="45" y="145" font-size="13" fill="#facc15">3</text><rect x="68" y="48" width="48" height="24" fill="#334155" rx="3"/><text x="92" y="64" font-size="9" fill="#94a3b8" text-anchor="middle">鐘樓</text><rect x="135" y="88" width="48" height="24" fill="#334155" rx="3"/><text x="159" y="104" font-size="9" fill="#94a3b8" text-anchor="middle">太空館</text><rect x="202" y="128" width="50" height="24" fill="#78350f" stroke="#f59e0b" stroke-width="1.5" rx="3"/><text x="227" y="144" font-size="9" fill="#fef08a" text-anchor="middle">古蹟辦</text></svg>`
+      },
+      {
+        question: "10. 在街道圖圖例中，圓圈內標有「市」字的符號代表甚麼設施？",
+        options: ["A. 街市", "B. 超市", "C. 城市大廈", "D. 市立圖書館"],
+        answer: 0, // A
+        explanation: "香港標準街道地圖規範中，圓圈內的「市」字代表政府公眾街市（市政街市）。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#1e293b"/><circle cx="145" cy="85" r="42" fill="#0f172a" stroke="#facc15" stroke-width="4"/><text x="145" y="100" font-size="44" fill="#facc15" font-weight="900" text-anchor="middle">市</text><text x="145" y="160" font-size="14" fill="#94a3b8" text-anchor="middle">（標準地圖符號考察）</text></svg>`
+      },
+      {
+        question: "11. 使用手機電子地圖搜尋前往「香港藝術館」的路線時，第一步通常要輸入甚麼？",
+        options: ["A. 使用者的年齡與性別", "B. 目的地名稱（如「香港藝術館」）", "C. 今日的天氣狀況", "D. 藝術館門票的價錢"],
+        answer: 1, // B
+        explanation: "開啟電子地圖進行路線規劃時，首要步驟是在頂部的搜尋欄鍵入你想前往的「目的地名稱」。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#0f172a"/><rect x="35" y="35" width="220" height="45" rx="22" fill="#ffffff"/><circle cx="60" cy="57" r="10" fill="#94a3b8"/><line x1="67" y1="64" x2="74" y2="71" stroke="#94a3b8" stroke-width="3"/><rect x="85" y="52" width="130" height="10" fill="#e2e8f0" rx="3"/><rect x="35" y="100" width="220" height="60" rx="8" fill="#1e293b" stroke="#334155" stroke-width="2"/><text x="145" y="135" font-size="13" fill="#60a5fa" text-anchor="middle">步驟一：在上方搜尋欄輸入？</text></svg>`
+      },
+      {
+        question: "12. 電子地圖規劃路線時，通常不會提供以下哪項資訊？",
+        options: ["A. 建議的步行路線及所需時間", "B. 沿途商鋪的所有貨品價目表", "C. 可乘搭的公共交通工具建議", "D. 沿途方向與實景街景畫面"],
+        answer: 1, // B
+        explanation: "電子導航地圖主力提供交通方式、行走方向及行程耗時，但不會記錄沿途私人商店的詳細商品標價單。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#1e293b"/><rect x="40" y="30" width="210" height="130" fill="#0f172a" stroke="#475569" stroke-width="2" rx="8"/><path d="M60 130 L100 80 L180 80 L220 50" stroke="#3b82f6" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="60" cy="130" r="7" fill="#22c55e"/><circle cx="220" cy="50" r="7" fill="#ef4444"/><text x="145" y="145" font-size="13" fill="#38bdf8" text-anchor="middle">路線規劃與交通導航面板</text></svg>`
+      },
+      {
+        question: "13. 電子地圖中的「街景」功能有甚麼實用價值？",
+        options: ["A. 可以更改現實中的街道景觀", "B. 可以查看沿途實景，確定行走的路線和方向是否正確", "C. 可以直接在街景上購買飲料", "D. 可以用來遙控街上的交通燈號"],
+        answer: 1, // B
+        explanation: "街景服務透過360度實景照片呈現道路與建築外貌，幫助使用者辨識真實地標，確認前行方向無誤。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#0284c7"/><polygon points="0,190 110,85 180,85 290,190" fill="#475569"/><line x1="145" y1="85" x2="145" y2="190" stroke="#facc15" stroke-width="4" stroke-dasharray="10,8"/><rect x="25" y="35" width="60" height="70" fill="#94a3b8" rx="2"/><rect x="205" y="25" width="65" height="80" fill="#64748b" rx="2"/><circle cx="145" cy="40" r="16" fill="#0f172a" stroke="#fff" stroke-width="2"/><text x="145" y="44" font-size="10" fill="#fff" text-anchor="middle">360°</text></svg>`
+      },
+      {
+        question: "14. 在街道上邊走邊查閱電子地圖時，下列哪項做法最恰當？",
+        options: ["A. 專注看手機螢幕，不理會身邊行人", "B. 一邊跑步一邊用手機找路", "C. 留意路面情況，注意安全以防發生意外", "D. 閉上雙眼只聽語音導航走過馬路"],
+        answer: 2, // C
+        explanation: "路上行人與車輛眾多，使用手機查閱地圖時應站在安全人行道旁停步觀看，時刻留意周遭路面情況。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#0f172a"/><rect x="20" y="30" width="250" height="130" fill="#1e293b" stroke="#f59e0b" stroke-width="2" rx="8"/><circle cx="145" cy="80" r="24" fill="#334155"/><rect x="139" y="68" width="12" height="24" fill="#38bdf8" rx="2"/><line x1="50" y1="125" x2="240" y2="125" stroke="#facc15" stroke-width="4"/><text x="145" y="150" font-size="13" fill="#cbd5e1" text-anchor="middle">道路安全與守則評估</text></svg>`
+      },
+      {
+        question: "15. 在閱讀地圖時，如果我們要辨別不同地點之間的方位（例如東、南、西、北），主要應該參考地圖上的哪一項要素？",
+        options: ["A. 標題", "B. 方向標", "C. 比例尺", "D. 圖例"],
+        answer: 1, // B
+        explanation: "「方向標」（通常帶有指向北方的標記或羅盤形狀）是用來確立空間方位的核心要素，協助判斷東、南、西、北。",
+        svg: `<svg viewBox="0 0 290 190"><rect width="290" height="190" fill="#1e293b"/><circle cx="145" cy="95" r="50" fill="#0f172a" stroke="#475569" stroke-width="2"/><polygon points="145,50 152,90 145,95 138,90" fill="#ef4444"/><polygon points="145,140 152,100 145,95 138,100" fill="#cbd5e1"/><polygon points="100,95 140,88 145,95 140,102" fill="#cbd5e1"/><polygon points="190,95 150,88 145,95 150,102" fill="#cbd5e1"/><text x="145" y="42" font-size="14" fill="#facc15" font-weight="bold" text-anchor="middle">N</text><text x="145" y="160" font-size="12" fill="#94a3b8" text-anchor="middle">地圖要素特寫</text></svg>`
+      }
+    ];
+
+    // 車手外觀配色與設定
+    const racers = {
+      Mario: { color: '#ef4444', suit: '#2563eb' },
+      Luigi: { color: '#22c55e', suit: '#2563eb' },
+      Wario: { color: '#eab308', suit: '#9333ea' },
+      Toad:  { color: '#ffffff', suit: '#38bdf8' }
+    };
+
+    // 答錯隨機觸發的 5 款道具與專屬動畫模式
+    const hazards = [
+      {
+        type: "banana",
+        name: "踩中香蕉皮！🍌",
+        desc: "哎呀！後輪壓中香蕉皮！賽車瞬間原地失控 720 度大打轉！",
+        animClass: "anim-banana-spin",
+        iconSvg: `<svg viewBox="0 0 64 64"><path d="M16 46 Q 32 10, 48 46 Q 32 38, 16 46 Z" fill="#facc15" stroke="#000" stroke-width="3"/><polygon points="32,20 28,10 36,10" fill="#854d0e"/><circle cx="32" cy="40" r="2" fill="#713f12"/></svg>`
+      },
+      {
+        type: "shell",
+        name: "遭綠龜殼追撞！🟢",
+        desc: "砰！被後方反彈的綠色龜殼直擊車尾，整輛車劇烈前後震盪！",
+        animClass: "anim-shell-impact",
+        iconSvg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#22c55e" stroke="#000" stroke-width="3"/><path d="M20 32 L44 32 M32 20 L32 44" stroke="#ffffff" stroke-width="4"/><circle cx="32" cy="32" r="8" fill="#15803d"/></svg>`
+      },
+      {
+        type: "blue",
+        name: "藍刺龜殼從天而降！🔵👑",
+        desc: "警報大響！巡航藍龜殼由天頂引爆，巨大的衝擊波將賽車炸飛半空翻滾！",
+        animClass: "anim-blue-flip",
+        iconSvg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#3b82f6" stroke="#000" stroke-width="3"/><polygon points="32,6 26,14 38,14" fill="#facc15"/><polygon points="10,26 18,22 16,30" fill="#ffffff"/><polygon points="54,26 46,22 48,30" fill="#ffffff"/></svg>`
+      },
+      {
+        type: "bomb",
+        name: "炸彈兵自爆波及！💣💥",
+        desc: "轟隆一聲！誤觸狂奔中的炸彈兵 (Bob-omb)，烈焰把賽車震退焦黑！",
+        animClass: "anim-bomb-blast",
+        iconSvg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="36" r="22" fill="#000000" stroke="#475569" stroke-width="2"/><ellipse cx="26" cy="32" rx="3" ry="6" fill="#fff"/><ellipse cx="38" cy="32" rx="3" ry="6" fill="#fff"/><rect x="28" y="8" width="8" height="8" fill="#f59e0b"/><line x1="32" y1="8" x2="38" y2="2" stroke="#ef4444" stroke-width="3"/></svg>`
+      },
+      {
+        type: "blooper",
+        name: "遭魷魷噴射墨汁！🦑",
+        desc: "噗滋！Blooper 噴出大團黑色墨汁糊滿擋風玻璃，視野全被墨滴覆蓋！",
+        animClass: "anim-shell-impact",
+        iconSvg: `<svg viewBox="0 0 64 64"><path d="M20 16 C20 8, 44 8, 44 16 L48 44 L16 44 Z" fill="#ffffff" stroke="#000" stroke-width="2"/><circle cx="26" cy="24" r="4" fill="#000"/><circle cx="38" cy="24" r="4" fill="#000"/><path d="M16 44 L20 58 L28 44 L36 58 L44 44" fill="#ffffff" stroke="#000" stroke-width="2"/></svg>`
+      }
+    ];
+
+    let currentQ = 0;
+    let score = 0;
+    let selectedPlayer = "Mario";
+
+    const screenChar = document.getElementById("screen-char-select");
+    const screenRacing = document.getElementById("screen-racing");
+    const screenFinish = document.getElementById("screen-finish");
+    const trackKart = document.getElementById("track-kart");
+
+    // 產生專屬車頭朝右（向終點前進）的向量賽車
+    function generateKartSVG(color, scale = 1) {
+      return `
+        <svg viewBox="0 0 68 48" width="${68 * scale}" height="${48 * scale}">
+          <!-- 排氣管加速氣流 (在左側向後噴) -->
+          <polygon points="4,28 12,25 12,31" fill="#f59e0b"/>
+          <circle cx="2" cy="28" r="2" fill="#ef4444"/>
+          <!-- 賽車底盤主體 (車頭朝右) -->
+          <rect x="12" y="22" width="46" height="16" rx="6" fill="${color}" stroke="#000" stroke-width="2"/>
+          <polygon points="50,22 66,28 50,38" fill="${color}" stroke="#000" stroke-width="1.5"/>
+          <!-- 車輪 (左右輪胎) -->
+          <rect x="16" y="32" width="12" height="12" rx="4" fill="#0f172a" stroke="#fff" stroke-width="1.5"/>
+          <rect x="44" y="32" width="12" height="12" rx="4" fill="#0f172a" stroke="#fff" stroke-width="1.5"/>
+          <!-- 賽車手頭部 -->
+          <circle cx="34" cy="14" r="9" fill="${color}" stroke="#000" stroke-width="1.5"/>
+          <rect x="30" y="16" width="10" height="4" fill="#fed7aa"/>
+          <!-- 方向盤 -->
+          <line x1="44" y1="18" x2="40" y2="24" stroke="#000" stroke-width="2"/>
+        </svg>
+      `;
+    }
+
+    function selectRacer(name, colorHex) {
+      selectedPlayer = name;
+      document.getElementById("hud-player").textContent = `車手：${selectedPlayer}`;
+      // 初始化進度條賽車外觀
+      trackKart.innerHTML = generateKartSVG(racers[selectedPlayer].color, 0.85);
+
+      screenChar.style.display = "none";
+      screenRacing.style.display = "flex";
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const q = quizData[currentQ];
+      document.getElementById("hud-lap").textContent = `第 ${currentQ + 1} / 15 圈`;
+      document.getElementById("hud-score").textContent = `目前得分：${score} / 15`;
+      document.getElementById("question-text").textContent = q.question;
+      document.getElementById("question-graphic").innerHTML = q.svg;
+
+      // 賽道進度：從左端 2% 平穩向右前進至 88%
+      const forwardPct = 2 + (currentQ / 15) * 86;
+      trackKart.style.left = `${forwardPct}%`;
+
+      const optBox = document.getElementById("options-container");
+      optBox.innerHTML = "";
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "opt-btn";
+        btn.textContent = optText;
+        btn.onclick = () => handleChoice(idx);
+        optBox.appendChild(btn);
+      });
+    }
+
+    function handleChoice(pickedIndex) {
+      const q = quizData[currentQ];
+      const buttons = document.querySelectorAll(".opt-btn");
+      buttons.forEach(b => b.disabled = true);
+
+      if (pickedIndex === q.answer) {
+        buttons[pickedIndex].classList.add("correct");
+        score++;
+        document.getElementById("hud-score").textContent = `目前得分：${score} / 15`;
+        showBoostModal(q.explanation);
+      } else {
+        buttons[pickedIndex].classList.add("wrong");
+        buttons[q.answer].classList.add("correct");
+        showHazardModal(q);
+      }
+    }
+
+    // 答對吃蘑菇加速動畫
+    function showBoostModal(explanationText) {
+      const boostStage = document.getElementById("boost-kart-anim");
+      boostStage.innerHTML = `
+        <div style="display:flex; align-items:center; gap:16px;">
+          <div style="font-size:3rem;">🍄</div>
+          ${generateKartSVG(racers[selectedPlayer].color, 1.4)}
+        </div>
+      `;
+      document.getElementById("boost-explanation").innerHTML = `<strong>【常識解析】</strong><br>${explanationText}`;
+      document.getElementById("modal-boost").classList.add("active");
+    }
+
+    // 答錯展示隨機道具與「對應實況動態翻車」動畫
+    function showHazardModal(questionObj) {
+      const hazard = hazards[Math.floor(Math.random() * hazards.length)];
+      const stage = document.getElementById("hazard-anim-stage");
+
+      // 構建不同道具的專屬動畫場景
+      let stageHTML = "";
+      if (hazard.type === "blooper") {
+        stageHTML = `
+          <div style="position:relative; width:100%; height:100%; display:flex; align-items:center; justify-content:center;">
+            <div style="transform:scale(1.2);">${generateKartSVG(racers[selectedPlayer].color, 1.3)}</div>
+            <!-- 墨汁噴濺覆蓋 -->
+            <svg class="ink-overlay" viewBox="0 0 200 120">
+              <circle cx="60" cy="50" r="28" fill="#000000"/>
+              <circle cx="130" cy="45" r="34" fill="#000000"/>
+              <circle cx="100" cy="80" r="24" fill="#000000"/>
+              <circle cx="160" cy="85" r="18" fill="#000000"/>
+              <circle cx="30" cy="75" r="14" fill="#000000"/>
+            </svg>
+          </div>
+        `;
+      } else {
+        stageHTML = `
+          <div style="display:flex; align-items:center; gap:20px;">
+            <div style="width:70px; height:70px;">${hazard.iconSvg}</div>
+            <div class="${hazard.animClass}">
+              ${generateKartSVG(racers[selectedPlayer].color, 1.3)}
+            </div>
+          </div>
+        `;
+      }
+
+      stage.innerHTML = stageHTML;
+      document.getElementById("hazard-title").textContent = hazard.name;
+      document.getElementById("hazard-explanation").innerHTML = `
+        <div style="color:#facc15; font-size:1.25rem; font-weight:700; margin-bottom:10px;">${hazard.desc}</div>
+        <div style="background:#0f172a; padding:12px; border-radius:10px; border:2px solid #475569;">
+          <strong style="color:#4ade80;">正確答案是：${questionObj.options[questionObj.answer]}</strong><br>
+          <span style="font-size:1.15rem; color:#cbd5e1;">${questionObj.explanation}</span>
+        </div>
+      `;
+      document.getElementById("modal-hazard").classList.add("active");
+    }
+
+    function nextQuestion() {
+      document.getElementById("modal-boost").classList.remove("active");
+      document.getElementById("modal-hazard").classList.remove("active");
+
+      currentQ++;
+      if (currentQ < quizData.length) {
+        renderQuestion();
+      } else {
+        showFinalResults();
+      }
+    }
+
+    // 結算畫面 (80%門檻：12題)
+    function showFinalResults() {
+      screenRacing.style.display = "none";
+      screenFinish.classList.add("active");
+
+      const accuracy = (score / 15) * 100;
+      const rankTitle = document.getElementById("finish-rank-title");
+      const trophyEl = document.getElementById("finish-trophy");
+      const detailEl = document.getElementById("finish-detail");
+      const btnEl = document.getElementById("finish-btn");
+
+      if (accuracy >= 80) {
+        trophyEl.textContent = "🏆";
+        rankTitle.style.color = "#facc15";
+        rankTitle.textContent = "第 1 名 / 12名！勇奪金盃冠軍！";
+        detailEl.innerHTML = `恭喜車手 <strong>${selectedPlayer}</strong> 答對了 <strong>${score} / 15</strong> 題（準確率 ${Math.round(accuracy)}%）！<br>成功跨過終點線，稱霸本次常識地圖盃！`;
+        btnEl.textContent = "贏咗！再跑一場衛冕 🏁";
+      } else {
+        // 低於 80%：依答對比例計算 2 至 12 名
+        let rank = 14 - score;
+        if (rank > 12) rank = 12;
+        if (rank < 2) rank = 2;
+
+        trophyEl.textContent = "🏎️💨";
+        rankTitle.style.color = "#f87171";
+        rankTitle.textContent = `第 ${rank} 名 / 12名`;
+        detailEl.innerHTML = `差一點點！車手 <strong>${selectedPlayer}</strong> 答對了 <strong>${score} / 15</strong> 題（準確率 ${Math.round(accuracy)}%）。<br>必須達到 <strong>80%（答對 12 題以上）</strong> 才能登上第 1 名寶座！`;
+        btnEl.textContent = "唔甘心！誓要拎第一名再戰 🔄";
+      }
+    }
+
+    function restartRace() {
+      currentQ = 0;
+      score = 0;
+      screenFinish.classList.remove("active");
+      screenChar.style.display = "block";
+    }
+  </script>
+</body>
+</html>

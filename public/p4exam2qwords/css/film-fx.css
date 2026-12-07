@@ -1,0 +1,551 @@
+/* ==========================================================================
+   DETECTIVE NOIR '49 — FILM POST-FX, CORKBOARD CASEBOARD & NEWSPAPER FINALE
+   ========================================================================== */
+
+/* Subtle Cinema Gate Vignette & Corner Marks */
+.film-gate-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  box-shadow: inset 0 0 68px rgba(0, 0, 0, 0.72);
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.24) 0%, transparent 12%, transparent 88%, rgba(0, 0, 0, 0.35) 100%);
+}
+
+/* Dramatic Rubber Stamp Center Overlay */
+.stamp-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.stamp-mark {
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 5vw, 3.6rem);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--neon-crimson);
+  border: 6px solid var(--neon-crimson);
+  padding: 8px 26px;
+  background: rgba(10, 6, 8, 0.62);
+  text-shadow: 0 0 22px rgba(255, 30, 60, 0.65);
+  box-shadow:
+    0 0 36px rgba(255, 30, 60, 0.4),
+    inset 0 0 22px rgba(255, 30, 60, 0.25);
+  transform: rotate(-8deg);
+  animation: stamp-slam 0.68s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+}
+
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: rotate(-16deg) scale(2.35);
+  }
+  26% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(0.94);
+  }
+  40% {
+    transform: rotate(-8deg) scale(1.02);
+  }
+  78% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.04);
+  }
+}
+
+@keyframes neon-hum {
+  0%, 18%, 20%, 62%, 64%, 100% {
+    opacity: 1;
+  }
+  19% {
+    opacity: 0.78;
+  }
+  63% {
+    opacity: 0.84;
+  }
+}
+
+/* ==========================================================================
+   MODAL BACKDROP
+   ========================================================================== */
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(4, 5, 7, 0.88);
+  backdrop-filter: blur(4px);
+}
+
+/* ==========================================================================
+   INTERACTIVE CORKBOARD CASEBOARD DRAWER
+   ========================================================================== */
+
+.caseboard-sheet {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #1b1410;
+  border: 6px solid #3c2a1d;
+  box-shadow:
+    inset 0 0 0 2px #140d08,
+    0 24px 64px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+}
+
+.caseboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #120e0b;
+  border-bottom: 2px solid #412f22;
+}
+
+.caseboard-eyebrow {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  letter-spacing: 0.18em;
+  color: var(--tungsten-amber);
+}
+
+.caseboard-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.14em;
+  color: var(--noir-white);
+}
+
+.caseboard-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.board-tab {
+  padding: 6px 12px;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  letter-spacing: 0.12em;
+  color: var(--noir-ash);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.board-tab.active {
+  color: var(--noir-white);
+  background: var(--neon-crimson-deep);
+  border-color: var(--neon-crimson);
+}
+
+.btn-close-modal {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  color: var(--noir-paper);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.btn-close-modal:hover {
+  background: var(--neon-crimson);
+}
+
+/* Corkboard Surface */
+.corkboard-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 18px 16px 26px;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(255, 198, 128, 0.09) 0%, transparent 45%),
+    radial-gradient(circle at 80% 75%, rgba(255, 30, 60, 0.07) 0%, transparent 48%),
+    repeating-linear-gradient(45deg, rgba(126, 86, 52, 0.2) 0px, rgba(126, 86, 52, 0.2) 2px, transparent 2px, transparent 8px),
+    repeating-linear-gradient(-45deg, rgba(35, 22, 13, 0.25) 0px, rgba(35, 22, 13, 0.25) 2px, transparent 2px, transparent 7px),
+    #4c3322;
+}
+
+.caseboard-yarn-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.caseboard-polaroids {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.caseboard-act-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.caseboard-act-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  padding: 4px 12px;
+  background: #14110f;
+  border: 1px solid rgba(255, 179, 71, 0.45);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  color: var(--tungsten-amber);
+}
+
+.caseboard-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 12px;
+}
+
+.polaroid-card {
+  position: relative;
+  padding: 8px 8px 10px;
+  background: #efede6;
+  color: #171615;
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.52);
+  transition: transform 0.16s ease;
+}
+
+.polaroid-card:nth-child(odd) { transform: rotate(-1.4deg); }
+.polaroid-card:nth-child(even) { transform: rotate(1.3deg); }
+.polaroid-card:hover { transform: scale(1.04) rotate(0deg); z-index: 5; }
+
+.polaroid-card.locked {
+  background: rgba(24, 18, 14, 0.62);
+  border: 1px dashed rgba(235, 210, 175, 0.25);
+  color: rgba(235, 210, 175, 0.45);
+  box-shadow: none;
+}
+
+.polaroid-pin {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff7a8a 0%, #d91c34 55%, #730816 100%);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.65);
+}
+
+.polaroid-card.locked .polaroid-pin {
+  background: #514a44;
+}
+
+.polaroid-photo {
+  height: 54px;
+  background: linear-gradient(160deg, #1b1d24 0%, #0a0b0e 100%);
+  border: 1px solid #2b2d34;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  text-align: center;
+}
+
+.polaroid-card.locked .polaroid-photo {
+  background: rgba(0, 0, 0, 0.35);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.polaroid-answer-word {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  color: var(--noir-white);
+  line-height: 1.15;
+}
+
+.polaroid-lead-num {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--neon-crimson);
+  letter-spacing: 0.1em;
+}
+
+.polaroid-caption {
+  font-family: var(--font-typewriter);
+  font-size: 0.82rem;
+  line-height: 1.3;
+  color: #8f1423;
+  min-height: 30px;
+}
+
+.polaroid-card.locked .polaroid-caption {
+  color: rgba(235, 210, 175, 0.42);
+}
+
+/* Notebook Panel */
+.notebook-panel {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 18px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      #f2ead7 0px,
+      #f2ead7 27px,
+      #d6cab0 27px,
+      #d6cab0 28px
+    );
+  color: #191714;
+}
+
+.notebook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notebook-entry {
+  padding: 12px 16px;
+  background: rgba(255, 252, 244, 0.92);
+  border: 1px solid #cbb996;
+  border-left: 5px solid #15803d;
+}
+
+.notebook-entry.had-mistake {
+  border-left-color: var(--stamp-red);
+}
+
+.notebook-q {
+  font-family: var(--font-mono);
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.42;
+  margin-bottom: 5px;
+}
+
+.notebook-ans {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  letter-spacing: 0.08em;
+  color: #9f1224;
+  margin-bottom: 5px;
+}
+
+.notebook-exp {
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
+  line-height: 1.48;
+  color: #2b2620;
+}
+
+/* ==========================================================================
+   1949 RAIN CITY CHRONICLE NEWSPAPER FINALE
+   ========================================================================== */
+
+.newspaper-page {
+  width: 100%;
+  max-width: 960px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px 26px 24px;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(255, 255, 255, 0.35), transparent 55%),
+    #e9e2cf;
+  color: #161412;
+  border: 3px solid #23201c;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.95);
+}
+
+.newspaper-masthead {
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.masthead-top-row {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #2b2722;
+}
+
+.masthead-title {
+  margin: 6px 0 4px;
+  font-family: var(--font-editorial);
+  font-size: clamp(1.7rem, 4vw, 2.75rem);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.masthead-rule {
+  height: 4px;
+  border-top: 2px solid #161412;
+  border-bottom: 1px solid #161412;
+}
+
+.newspaper-headline-block {
+  text-align: center;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #968c78;
+}
+
+.news-kicker {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  padding: 2px 10px;
+  background: var(--stamp-red);
+  color: var(--noir-white);
+  margin-bottom: 6px;
+}
+
+.news-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 3.1vw, 2.15rem);
+  line-height: 1.08;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.newspaper-columns {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.news-halftone-photo {
+  background: #141312;
+  padding: 6px;
+  border: 1px solid #2b2722;
+  margin-bottom: 10px;
+}
+
+#news-photo-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: contrast(1.12);
+}
+
+.photo-caption {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #dcd6c6;
+  padding-top: 5px;
+}
+
+.news-article-copy {
+  margin: 0;
+  font-family: var(--font-editorial);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  text-align: justify;
+}
+
+.news-box {
+  background: #dfd6be;
+  border: 2px solid #23201c;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.news-box-title {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  letter-spacing: 0.14em;
+  text-align: center;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #23201c;
+}
+
+.news-stat-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px dashed rgba(35, 32, 28, 0.3);
+  font-size: 0.78rem;
+}
+
+.news-stat-line strong {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  letter-spacing: 0.06em;
+  color: #9e1224;
+}
+
+.news-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.newspaper-study-footer {
+  border-top: 2px solid #23201c;
+  padding-top: 10px;
+}
+
+.study-footer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  letter-spacing: 0.12em;
+  margin-bottom: 8px;
+}
+
+.news-study-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 10px;
+}
+
+.news-study-item {
+  padding: 10px 12px;
+  background: rgba(255, 252, 244, 0.85);
+  border: 1px solid #b8ae97;
+  border-left: 4px solid #166534;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.news-study-item.missed {
+  border-left-color: var(--stamp-red);
+}

@@ -1,0 +1,248 @@
+/* ==========================================================================
+   DETECTIVE NOIR '49 — DUAL-ASPECT RESPONSIVE ARCHITECTURE
+   Target 1: 4:3 Cinema Detective Desk (iPad & PC)
+   Target 2: Vertical Portrait Stack (Phones)
+   ========================================================================== */
+
+/* Compact Desktop / iPad Landscape Tuning */
+@media (max-height: 760px) and (min-aspect-ratio: 4/5) {
+  .title-card {
+    padding: 14px 20px 12px;
+  }
+
+  .title-tagline {
+    margin: 6px auto 10px;
+    font-size: 0.94rem;
+  }
+
+  .title-case-strip {
+    margin-bottom: 10px;
+  }
+
+  .evidence-card {
+    padding: 14px 10px 12px;
+  }
+
+  .card-body-text {
+    font-size: 1.28rem;
+  }
+
+  .evidence-deck.deck-wide .card-body-text {
+    font-size: 0.98rem;
+  }
+
+  .question-text {
+    font-size: 1.18rem;
+  }
+
+  .feedback-explanation {
+    font-size: 1.02rem;
+  }
+}
+
+/* ==========================================================================
+   VERTICAL PORTRAIT STACK (PHONES / NARROW PORTRAIT VIEWPORTS)
+   Top 33% Canvas | Middle Testimony | Bottom 2x2 Manila Desk
+   ========================================================================== */
+
+@media (max-aspect-ratio: 4/5), (max-width: 720px) {
+  .stage-wrapper {
+    padding: 0;
+  }
+
+  .cinema-frame {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border: none;
+  }
+
+  /* Top 33% Noir Viewport */
+  .noir-viewport {
+    flex: 0 0 33%;
+    min-height: 195px;
+  }
+
+  .hud-bar {
+    padding: 7px 10px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .hud-title {
+    display: none;
+  }
+
+  .hud-progress {
+    border-left: none;
+    padding-left: 2px;
+    font-size: 0.74rem;
+  }
+
+  .hud-tab-btn {
+    padding: 4px 7px;
+    font-size: 0.68rem;
+  }
+
+  /* Dedicated Middle Testimony Row */
+  .phone-testimony-slot {
+    display: flex;
+    flex: 0 0 auto;
+    min-height: 126px;
+    max-height: 31%;
+    background: #0b0c10;
+    border-top: 1px solid #2b2d36;
+    border-bottom: 2px solid #3c2c20;
+    overflow-y: auto;
+  }
+
+  .phone-testimony-slot .testimony-bar {
+    position: static;
+    width: 100%;
+    border: none;
+    border-left: 4px solid var(--tungsten-amber);
+    box-shadow: none;
+    padding: 9px 12px;
+    background: #0d0e13;
+  }
+
+  .dialogue-lead {
+    font-size: 0.86rem;
+    margin-bottom: 5px;
+  }
+
+  .question-text {
+    font-size: 1.1rem;
+    line-height: 1.38;
+  }
+
+  /* Bottom Scarred Oak Desk with 2x2 Manila Cards */
+  .detective-desk {
+    flex: 1 1 auto;
+    padding: 8px 10px 10px;
+    overflow: hidden;
+  }
+
+  .desk-status-strip {
+    margin-bottom: 7px;
+  }
+
+  .desk-prompt-hint {
+    font-size: 0.68rem;
+  }
+
+  .evidence-deck,
+  .evidence-deck.deck-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .evidence-card {
+    padding: 18px 10px 12px;
+  }
+
+  .evidence-deck.deck-wide .evidence-card {
+    padding: 10px 10px 10px 36px;
+  }
+
+  .evidence-deck.deck-wide .card-corner-letter {
+    top: 7px;
+    left: 7px;
+    width: 24px;
+    height: 24px;
+    font-size: 0.85rem;
+  }
+
+  .card-body-text {
+    font-size: 1.28rem;
+  }
+
+  .evidence-deck.deck-wide .card-body-text {
+    font-size: 0.86rem;
+    line-height: 1.26;
+  }
+
+  .card-key-hint {
+    display: none;
+  }
+
+  .desk-magnifier-panel {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  /* On phone portrait, overlay desk cleanly so large explanation text is effortless to read */
+  .feedback-drawer {
+    position: absolute;
+    inset: 8px;
+    margin-top: 0;
+    z-index: 20;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 12px;
+    padding: 14px 14px;
+    overflow-y: auto;
+  }
+
+  .feedback-blooper {
+    font-size: 0.92rem;
+  }
+
+  .feedback-explanation {
+    font-size: 1.08rem;
+    line-height: 1.44;
+  }
+
+  .feedback-actions .btn-noir-primary {
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 0.96rem;
+  }
+
+  /* Overlays on Phone: Allow fullscreen coverage across cinema-frame */
+  .overlay-screen {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    align-items: flex-start;
+    padding: 16px 12px;
+  }
+
+  .title-card,
+  .case-intro-dossier,
+  .case-cleared-card,
+  .revoked-card {
+    margin: auto 0;
+    padding: 18px 16px;
+  }
+
+  .title-case-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .mode-selector {
+    grid-template-columns: 1fr;
+  }
+
+  .newspaper-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .newspaper-page {
+    padding: 14px 14px 18px;
+  }
+
+  .caseboard-header {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+  }
+
+  .caseboard-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

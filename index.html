@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fun Eng Games Hub</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px; }
+    .container { width: 100%; max-width: 960px; background: #1e293b; border-radius: 16px; padding: 24px; box-shadow: 0 12px 30px rgba(0,0,0,0.4); }
+    h1 { margin-top: 0; text-align: center; color: #38bdf8; }
+    .login-box { max-width: 360px; margin: 20px auto; display: flex; flex-direction: column; gap: 12px; }
+    input { padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 16px; }
+    button { padding: 10px 16px; border-radius: 8px; border: none; background: #38bdf8; color: #0f172a; font-weight: 700; font-size: 15px; cursor: pointer; }
+    button:hover { background: #7dd3fc; }
+    .error { color: #f87171; text-align: center; min-height: 20px; font-size: 14px; }
+    .header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #334155; padding-bottom: 14px; margin-bottom: 16px; }
+    .badge { background: #f59e0b; color: #0f172a; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-left: 8px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 18px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab { background: #334155; color: #e2e8f0; font-weight: 600; }
+    .tab.active { background: #38bdf8; color: #0f172a; }
+    .search-input { min-width: 220px; padding: 8px 12px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+    .card { display: block; text-decoration: none; background: #334155; color: #f8fafc; padding: 16px; border-radius: 12px; border: 1px solid #475569; transition: transform 0.15s, border-color 0.15s; }
+    .card:hover { transform: translateY(-3px); border-color: #38bdf8; }
+    .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #0f172a; color: #38bdf8; margin-bottom: 8px; }
+    .card h3 { margin: 0 0 6px; font-size: 17px; color: #f8fafc; }
+    .card p { margin: 0; font-size: 13px; color: #cbd5e1; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Fun Eng Games Hub</h1>
+
+    <form id="loginForm" class="login-box">
+      <input type="text" id="loginId" placeholder="Login ID (e.g. slsj23002)" required autocomplete="username" />
+      <input type="password" id="password" placeholder="Password (YYYYMMDD)" required autocomplete="current-password" />
+      <button type="submit">Log In</button>
+      <div id="errorMsg" class="error"></div>
+    </form>
+
+    <div id="hubView" class="hidden">
+      <div class="header-bar">
+        <div>
+          Welcome, <strong id="userName"></strong> (<span id="userClass"></span>)
+          <span id="adminBadge" class="badge hidden">ADMIN</span>
+        </div>
+        <button id="logoutBtn" style="background: #475569; color: #fff;">Log Out</button>
+      </div>
+
+      <div class="controls">
+        <div class="tabs" id="tabBar"></div>
+        <input type="search" id="searchBox" class="search-input" placeholder="Search games..." />
+      </div>
+
+      <div class="grid" id="gameGrid"></div>
+    </div>
+  </div>
+
+  <script>
+    const GAMES = [
+      // 3A Games
+      { folder: "p3exam2qwords", title: "P3 Exam 2 Q-Words", desc: "Question words practice", tag: "3A" },
+      { folder: "3aexam1proofreading", title: "3A Exam 1 Proofreading", desc: "Proofreading practice", tag: "3A" },
+      { folder: "3aspacetownu13", title: "3A Space Town U13", desc: "Unit 13 Space Town", tag: "3A" },
+      { folder: "3au2", title: "3A Unit 2", desc: "Unit 2 English practice", tag: "3A" },
+      { folder: "3au6andorbut", title: "3A U6 And / Or / But", desc: "Connectives practice", tag: "3A" },
+      { folder: "3au5days", title: "3A Unit 5 Days", desc: "Days of the week", tag: "3A" },
+
+      // 4A English Games
+      { folder: "p4exam2qwords", title: "P4 Exam 2 Q-Words", desc: "Question words challenge", tag: "4A" },
+      { folder: "4aexam1proofreading", title: "4A Exam 1 Proofreading", desc: "Exam 1 proofreading", tag: "4A" },
+      { folder: "4aexam2proofreading", title: "4A Exam 2 Proofreading", desc: "Exam 2 proofreading", tag: "4A" },
+      { folder: "4au2-3", title: "4A Units 2–3", desc: "Units 2 & 3 revision", tag: "4A" },
+      { folder: "4au2comparatives", title: "4A U2 Comparatives", desc: "Comparative adjectives", tag: "4A" },
+      { folder: "4au3", title: "4A Unit 3", desc: "Unit 3 English practice", tag: "4A" },
+      { folder: "p4presenttense", title: "P4 Present Tense", desc: "Simple present tense", tag: "4A" },
+      { folder: "4au5", title: "4A Unit 5", desc: "Unit 5 English practice", tag: "4A" },
+      { folder: "4au4", title: "4A Unit 4", desc: "Unit 4 English practice", tag: "4A" },
+      { folder: "4aexam2tenses", title: "4A Exam 2 Tenses", desc: "Tenses revision", tag: "4A" },
+      { folder: "4au5-body", title: "4A U5 Body", desc: "Body parts vocabulary", tag: "4A" },
+
+      // 4A Humanities & Science
+      { folder: "HU4AU1", title: "Humanities 4A U1", desc: "Unit 1 revision", tag: "4A Hum & Sci" },
+      { folder: "hu4au4", title: "Humanities 4A U4", desc: "Unit 4 revision", tag: "4A Hum & Sci" },
+      { folder: "hu4au6", title: "Humanities 4A U6", desc: "Unit 6 revision", tag: "4A Hum & Sci" },
+      { folder: "sci4au4", title: "Science 4A U4", desc: "Unit 4 science quiz", tag: "4A Hum & Sci" },
+      { folder: "sci4au4v2", title: "Science 4A U4 (v2)", desc: "Unit 4 science quiz v2", tag: "4A Hum & Sci" },
+      { folder: "sci4au6", title: "Science 4A U6", desc: "Unit 6 science quiz", tag: "4A Hum & Sci" },
+
+      // Tools
+      { folder: "countdown", title: "Countdown", desc: "Classroom timer & challenge", tag: "Tools" }
+    ];
+
+    const CATEGORIES = ["All", "3A", "4A", "4A Hum & Sci", "Tools"];
+    let activeCategory = "All";
+
+    function renderTabs() {
+      document.getElementById("tabBar").innerHTML = CATEGORIES.map(cat =>
+        `<button class="tab ${cat === activeCategory ? "active" : ""}" onclick="setCategory('${cat}')">${cat}</button>`
+      ).join("");
+    }
+
+    function setCategory(cat) {
+      activeCategory = cat;
+      renderTabs();
+      renderGames();
+    }
+
+    function renderGames() {
+      const q = document.getElementById("searchBox").value.toLowerCase();
+      const filtered = GAMES.filter(g => {
+        const matchCat = activeCategory === "All" || g.tag === activeCategory || (activeCategory === "4A" && g.tag.startsWith("4A"));
+        const matchText = g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q);
+        return matchCat && matchText;
+      });
+
+      document.getElementById("gameGrid").innerHTML = filtered.map(g => `
+        <a class="card" href="/${g.folder}/">
+          <span class="tag">${g.tag}</span>
+          <h3>${g.title}</h3>
+          <p>${g.desc}</p>
+        </a>
+      `).join("");
+    }
+
+    function showHub(user) {
+      document.getElementById("userName").textContent = user.display_name;
+      document.getElementById("userClass").textContent = user.class;
+      if (user.role === "admin") {
+        document.getElementById("adminBadge").classList.remove("hidden");
+        activeCategory = "All";
+      } else if (CATEGORIES.includes(user.class)) {
+        activeCategory = user.class;
+      }
+      document.getElementById("loginForm").classList.add("hidden");
+      document.getElementById("hubView").classList.remove("hidden");
+      renderTabs();
+      renderGames();
+    }
+
+    document.getElementById("searchBox").addEventListener("input", renderGames);
+    const saved = sessionStorage.getItem("currentUser");
+    if (saved) showHub(JSON.parse(saved));
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errorMsg = document.getElementById("errorMsg");
+      errorMsg.textContent = "";
+
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          loginId: document.getElementById("loginId").value,
+          password: document.getElementById("password").value
+        })
+      });
+      const data = await res.json();
+
+      if (!data.ok) {
+        errorMsg.textContent = data.error;
+        return;
+      }
+      sessionStorage.setItem("currentUser", JSON.stringify(data.user));
+      showHub(data.user);
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      sessionStorage.removeItem("currentUser");
+      location.reload();
+    });
+  </script>
+</body>
+</html>

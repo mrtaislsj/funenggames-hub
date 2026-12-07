@@ -83,9 +83,7 @@ describe("worker auth and route protection", () => {
       "/hub/audio-fx.js",
       "/hub/sprites.js",
       "/hub/sprites-student.js",
-      "/hub/item-manifest.js",
-      "/hub/sprites-custom-1.js",
-      "/hub/sprites-custom-2.js"
+      "/hub/item-manifest.js"
     ]) {
       const hubRes = await exports.default.fetch(new Request(`${ORIGIN}${hubAsset}`));
       expect(hubRes.status).toBe(200);

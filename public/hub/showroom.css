@@ -324,19 +324,33 @@
 }
 
 .sprite-preview-box {
+  position: relative;
   width: 100%;
-  height: 164px;
+  height: 152px;
   border-radius: 12px;
-  background: radial-gradient(circle at 50% 55%, rgba(0, 240, 255, 0.14), rgba(4, 7, 20, 0.94));
+  background: radial-gradient(circle at 50% 55%, rgba(0, 240, 255, 0.14), rgba(4, 7, 20, 0.96));
   border: 1px solid rgba(255, 255, 255, 0.12);
   padding: 0;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
-/* Collector-Grade Holographic Sprite & Photo Stages */
+.sprite-preview-box img,
+.zone-sprite-box img,
+.glass-case-frame img,
+.pet-dock-sprite img {
+  display: block;
+  max-width: 84%;
+  max-height: 84%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+/* Collector-Grade 16-Bit Pixel-Art Showcase Stage */
 .sprite-stage {
   position: relative;
   width: 100%;
@@ -346,81 +360,54 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 55%, rgba(14, 30, 72, 0.9), rgba(4, 7, 20, 0.98));
+  background: radial-gradient(circle at 50% 58%, rgba(14, 30, 72, 0.88), rgba(4, 7, 20, 0.98));
 }
 
 .stage-aura {
   position: absolute;
-  inset: 14%;
+  inset: 16%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 240, 255, 0.28) 0%, rgba(168, 85, 247, 0.12) 55%, transparent 75%);
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.24) 0%, rgba(168, 85, 247, 0.1) 55%, transparent 75%);
   pointer-events: none;
   animation: sprPulse 2.6s ease-in-out infinite;
 }
 
 .holo-tier-4 .stage-aura {
-  background: radial-gradient(circle, rgba(249, 115, 22, 0.34) 0%, rgba(0, 240, 255, 0.14) 58%, transparent 78%);
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.32) 0%, rgba(0, 240, 255, 0.14) 58%, transparent 78%);
 }
 
 .holo-tier-5 .stage-aura {
-  background: radial-gradient(circle, rgba(255, 42, 133, 0.38) 0%, rgba(192, 132, 252, 0.2) 58%, transparent 78%);
+  background: radial-gradient(circle, rgba(255, 42, 133, 0.36) 0%, rgba(192, 132, 252, 0.18) 58%, transparent 78%);
 }
 
 .holo-tier-6 .stage-aura {
-  background: radial-gradient(circle, rgba(251, 191, 36, 0.48) 0%, rgba(255, 42, 133, 0.24) 55%, transparent 78%);
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.46) 0%, rgba(255, 42, 133, 0.22) 55%, transparent 78%);
 }
 
 .sprite-img-anim {
   position: relative;
   z-index: 2;
-  max-width: 84%;
-  max-height: 84%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  image-rendering: auto;
-  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 12px rgba(0, 240, 255, 0.22));
-  transition: transform 0.22s ease;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 10px rgba(0, 240, 255, 0.22));
+  transition: transform 0.2s ease;
 }
 
-.sprite-img-cutout {
+.sprite-img-pixel {
   position: relative;
   z-index: 2;
-  max-width: 86%;
-  max-height: 86%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 14px rgba(0, 240, 255, 0.28));
-  animation: sprFloat 3.6s ease-in-out infinite;
-  transition: transform 0.22s ease;
-}
-
-.sprite-img-photo {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  transition: transform 0.45s ease, filter 0.3s ease;
-  filter: contrast(1.06) saturate(1.12);
-}
-
-.stage-custom .item-svg {
-  position: relative;
-  z-index: 2;
-  padding: 6px;
-}
-
-.sprite-stage:hover .sprite-img-photo {
-  transform: scale(1.08);
-  filter: contrast(1.1) saturate(1.18) brightness(1.06);
+  min-width: 96px;
+  min-height: 84px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 10px rgba(0, 240, 255, 0.2));
+  animation: sprBob 2.8s ease-in-out infinite;
+  transition: transform 0.2s ease;
 }
 
 .sprite-stage:hover .sprite-img-anim,
-.sprite-stage:hover .sprite-img-cutout {
-  transform: scale(1.09);
+.sprite-stage:hover .sprite-img-pixel {
+  transform: scale(1.1);
 }
 
 .stage-vignette {
@@ -471,6 +458,10 @@
 }
 
 /* Tiered Shop Cards */
+.shop-card {
+  overflow: hidden;
+}
+
 .shop-card.tier-1 { border-color: rgba(56, 189, 248, 0.35); }
 .shop-card.tier-2 { border-color: rgba(52, 211, 153, 0.4); }
 .shop-card.tier-3 { border-color: rgba(192, 132, 252, 0.45); }

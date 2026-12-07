@@ -316,6 +316,58 @@
       border-color: #e0f2fe;
     }
 
+    /* Subject Chooser (English vs 人文科學) */
+    .subject-chooser {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .subject-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 20px 18px;
+      min-height: 104px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #1b2a4e, #121c38);
+      color: #f8fafc;
+      border: 3px solid var(--border-pixel);
+      box-shadow: 0 5px 0 #050814;
+      text-align: center;
+    }
+    .subject-btn:hover:not(:disabled) {
+      background: linear-gradient(145deg, #233663, #172447);
+      border-color: var(--accent-cyan);
+    }
+    .subject-btn.active {
+      background: linear-gradient(145deg, #0ea5e9, #0284c7);
+      color: #0b1021;
+      border-color: #e0f2fe;
+      box-shadow: 0 5px 0 #0c4a6e;
+    }
+    .subject-btn.sci-btn.active {
+      background: linear-gradient(145deg, #fbbf24, #d97706);
+      color: #0b1021;
+      border-color: #fef3c7;
+      box-shadow: 0 5px 0 #78350f;
+    }
+    .subject-btn-title {
+      font-size: 20px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .subject-btn-sub {
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0.88;
+    }
+
     /* Spotlights */
     .spotlights {
       display: grid;
@@ -595,7 +647,7 @@
       <div class="school-marquee">
         <div class="school-kicker">Shek Lei St. John's Primary School</div>
         <h1 class="marquee-title pixel-font">ENGLISH ARCADE</h1>
-        <p class="marquee-sub">Play English, Humanities &amp; Science games · Earn coins · Unlock gear</p>
+        <p class="marquee-sub">Play English, 人文 &amp; 科學 games · Earn coins · Unlock gear</p>
       </div>
 
       <div id="loadingView" class="loading-msg pixel-font">LOADING ARCADE...</div>
@@ -643,17 +695,30 @@
 
         <!-- VIEW: HOME -->
         <section id="view-home">
-          <div class="spotlights" id="spotlights"></div>
-
-          <div class="controls-stack">
-            <div class="controls-row">
-              <div class="tabs" id="classTabBar"></div>
-              <input type="search" id="searchBox" class="search-input" placeholder="Search games or units..." />
-            </div>
-            <div class="tabs" id="trackTabBar"></div>
+          <div class="subject-chooser" id="subjectChooser">
+            <button type="button" class="subject-btn" id="btnSubjectEnglish" data-subject="English">
+              <span class="subject-btn-title">📚 English</span>
+              <span class="subject-btn-sub" id="subEnglishDesc">Grammar, Proofreading &amp; Vocabulary</span>
+            </button>
+            <button type="button" class="subject-btn sci-btn" id="btnSubjectSciHum" data-subject="人文科學">
+              <span class="subject-btn-title">🌏 人文科學</span>
+              <span class="subject-btn-sub" id="subSciHumDesc">人文及科學專題挑戰</span>
+            </button>
           </div>
 
-          <div class="grid" id="gameGrid"></div>
+          <div class="spotlights" id="spotlights"></div>
+
+          <div id="subjectGamesArea" class="hidden">
+            <div class="controls-stack">
+              <div class="controls-row">
+                <div class="tabs" id="classTabBar"></div>
+                <input type="search" id="searchBox" class="search-input" placeholder="Search games or grammar..." />
+              </div>
+              <div class="tabs" id="trackTabBar"></div>
+            </div>
+
+            <div class="grid" id="gameGrid"></div>
+          </div>
 
           <h2 class="section-title pixel-font">COMING SOON ROADMAP</h2>
           <div class="grid" id="comingSoonGrid"></div>
@@ -756,8 +821,9 @@
   </div>
 
   <script>
-    const CLASS_CATEGORIES = ["All", "3A", "4A", "4A Hum & Sci", "Tools"];
-    const TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Humanities & Science", "Tools"];
+    const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
+    const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
+    const SCIHUM_CATEGORIES = ["全部", "人文", "科學"];
     const SHOP_FILTERS = [
       { id: "all", label: "All Items" },
       { id: "avatar", label: "Avatars" },
@@ -773,8 +839,10 @@
       shopItems: [],
       ownedIds: [],
       dailyQuestFolder: null,
+      activeSubject: null,
       activeClass: "All",
       activeTrack: "All Tracks",
+      activeSciHumFilter: "全部",
       activeView: "home",
       activeShopFilter: "all",
       adminClassFilter: "All",
@@ -872,11 +940,47 @@
       document.getElementById("userTitlePill").textContent = titleItem?.badgeText || "Arcade Explorer";
     }
 
+    function isClass3Student() {
+      const role = (state.user?.role || "").toLowerCase();
+      if (role === "admin") return false;
+      return /^3/i.test((state.user?.class || "").trim());
+    }
+
+    function renderSubjectChooser() {
+      const btnEng = document.getElementById("btnSubjectEnglish");
+      const btnSci = document.getElementById("btnSubjectSciHum");
+      btnEng.classList.toggle("active", state.activeSubject === "English");
+      btnSci.classList.toggle("active", state.activeSubject === "人文科學");
+      document.getElementById("subEnglishDesc").textContent = isClass3Student()
+        ? "3A Grammar, Proofreading & Vocabulary"
+        : "3A & 4A Grammar, Proofreading & Vocabulary";
+      document.getElementById("subSciHumDesc").textContent = isClass3Student()
+        ? "4A 人文及科學專題（只限 4A 班）"
+        : "人文及科學專題挑戰（4A）";
+      document.getElementById("subjectGamesArea").classList.toggle("hidden", !state.activeSubject);
+    }
+
+    function selectSubject(subject) {
+      state.activeSubject = subject;
+      if (subject === "English") {
+        if (isClass3Student()) {
+          state.activeClass = "3A";
+        }
+        state.activeTrack = "All Tracks";
+      } else if (subject === "人文科學") {
+        state.activeSciHumFilter = "全部";
+      }
+      renderSubjectChooser();
+      renderHomeFilters();
+      renderGames();
+    }
+
     function renderSpotlights() {
       const wrap = document.getElementById("spotlights");
       wrap.innerHTML = "";
-      const pinnedGames = state.games.filter((g) => g.pinned && (!g.locked || (state.user?.role || "").toLowerCase() === "admin"));
-      const dailyGame = state.games.find((g) => g.folder === state.dailyQuestFolder);
+      const isAdmin = (state.user?.role || "").toLowerCase() === "admin";
+      const pinnedGames = state.games.filter((g) => g.pinned && (g.accessible !== false || isAdmin) && (!g.locked || isAdmin));
+      const dailyGame = state.games.find((g) => g.folder === state.dailyQuestFolder && (g.accessible !== false || isAdmin));
 
       if (pinnedGames.length > 0) {
         const firstPinned = pinnedGames[0];
@@ -939,12 +1043,34 @@
 
     function renderHomeFilters() {
       const classBar = document.getElementById("classTabBar");
+      const trackBar = document.getElementById("trackTabBar");
       classBar.innerHTML = "";
-      CLASS_CATEGORIES.forEach((cat) => {
+      trackBar.innerHTML = "";
+      if (!state.activeSubject) return;
+
+      if (state.activeSubject === "人文科學") {
+        SCIHUM_CATEGORIES.forEach((cat) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `tab${cat === state.activeSciHumFilter ? " active" : ""}`;
+          btn.textContent = cat;
+          btn.addEventListener("click", () => {
+            playSfx("click");
+            state.activeSciHumFilter = cat;
+            renderHomeFilters();
+            renderGames();
+          });
+          classBar.appendChild(btn);
+        });
+        return;
+      }
+
+      const classTabs = isClass3Student() ? ["3A"] : ENGLISH_CLASS_CATEGORIES;
+      classTabs.forEach((cat) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = `tab${cat === state.activeClass ? " active" : ""}`;
-        btn.textContent = cat;
+        btn.textContent = cat === "All" ? "All (4A & 3A)" : cat;
         btn.addEventListener("click", () => {
           playSfx("click");
           state.activeClass = cat;
@@ -954,9 +1080,10 @@
         classBar.appendChild(btn);
       });
 
-      const trackBar = document.getElementById("trackTabBar");
-      trackBar.innerHTML = "";
-      TRACK_CATEGORIES.forEach((track) => {
+      const trackTabs = isClass3Student()
+        ? ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary"]
+        : ENGLISH_TRACK_CATEGORIES;
+      trackTabs.forEach((track) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = `tab track-tab${track === state.activeTrack ? " active" : ""}`;
@@ -972,19 +1099,51 @@
     }
 
     function renderGames() {
+      const csGrid = document.getElementById("comingSoonGrid");
+      csGrid.innerHTML = "";
+      state.comingSoon.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "roadmap-card";
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = `${item.tag} · ${item.track}`;
+        const h4 = document.createElement("h4");
+        h4.textContent = item.title;
+        const p = document.createElement("p");
+        p.textContent = item.desc;
+        card.append(tag, h4, p);
+        csGrid.appendChild(card);
+      });
+
+      if (!state.activeSubject) return;
+
       const q = document.getElementById("searchBox").value.trim().toLowerCase();
       const isAdmin = (state.user?.role || "").toLowerCase() === "admin";
-      const filtered = state.games
-        .filter((g) => {
+      const filtered = state.games.filter((g) => {
+        if (g.subject !== state.activeSubject) return false;
+        if (state.activeSubject === "English") {
+          if (isClass3Student() && g.classLevel !== "3A") return false;
           const matchClass = state.activeClass === "All" || g.tag === state.activeClass;
           const matchTrack = state.activeTrack === "All Tracks" || g.track === state.activeTrack;
-          const matchText = !q || g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q) || g.track.toLowerCase().includes(q);
-          return matchClass && matchTrack && matchText;
-        })
-        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(b.isDailyQuest) - Number(a.isDailyQuest));
+          if (!matchClass || !matchTrack) return false;
+        } else {
+          const matchSciHum = state.activeSciHumFilter === "全部" || g.tag === state.activeSciHumFilter;
+          if (!matchSciHum) return false;
+        }
+        return !q || g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q) || g.track.toLowerCase().includes(q) || g.tag.toLowerCase().includes(q);
+      });
 
       const grid = document.getElementById("gameGrid");
       grid.innerHTML = "";
+
+      if (state.activeSubject === "人文科學" && isClass3Student()) {
+        const notice = document.createElement("div");
+        notice.className = "banner-alert";
+        notice.style.gridColumn = "1 / -1";
+        notice.textContent = "🔒 Class 3A 同學只可遊玩 3A 遊戲，人文科學 4A 遊戲只限 4A 班開放。";
+        grid.appendChild(notice);
+      }
+
       if (filtered.length === 0) {
         const msg = document.createElement("div");
         msg.style.color = "var(--text-muted)";
@@ -992,7 +1151,8 @@
         grid.appendChild(msg);
       } else {
         filtered.forEach((g) => {
-          const lockedForStudent = g.locked && !isAdmin;
+          const restrictedForStudent = g.accessible === false && !isAdmin;
+          const lockedForStudent = (g.locked || restrictedForStudent) && !isAdmin;
           const card = document.createElement("a");
           card.className = `card${g.isDailyQuest ? " daily-card" : ""}${g.pinned ? " pinned-card" : ""}${lockedForStudent ? " locked" : ""}`;
           card.href = lockedForStudent ? "#" : `/${g.folder}/`;
@@ -1000,7 +1160,11 @@
             card.addEventListener("click", (e) => {
               e.preventDefault();
               playSfx("click");
-              showBanner(`🔒 "${g.title}" is currently locked by your teacher.`);
+              showBanner(
+                restrictedForStudent
+                  ? `🔒 "${g.title}" is only available for Class 4A.`
+                  : `🔒 "${g.title}" is currently locked by your teacher.`
+              );
             });
           } else {
             card.addEventListener("click", () => playSfx("click"));
@@ -1032,7 +1196,12 @@
             dqTag.textContent = "2× DAILY";
             badges.appendChild(dqTag);
           }
-          if (g.locked) {
+          if (restrictedForStudent) {
+            const restrictTag = document.createElement("span");
+            restrictTag.className = "tag locked";
+            restrictTag.textContent = "🔒 4A ONLY";
+            badges.appendChild(restrictTag);
+          } else if (g.locked) {
             const lockTag = document.createElement("span");
             lockTag.className = "tag locked";
             lockTag.textContent = isAdmin ? "🔒 LOCKED (ADMIN)" : "🔒 LOCKED";
@@ -1065,22 +1234,6 @@
           grid.appendChild(card);
         });
       }
-
-      const csGrid = document.getElementById("comingSoonGrid");
-      csGrid.innerHTML = "";
-      state.comingSoon.forEach((item) => {
-        const card = document.createElement("div");
-        card.className = "roadmap-card";
-        const tag = document.createElement("span");
-        tag.className = "tag";
-        tag.textContent = `${item.tag} · ${item.track}`;
-        const h4 = document.createElement("h4");
-        h4.textContent = item.title;
-        const p = document.createElement("p");
-        p.textContent = item.desc;
-        card.append(tag, h4, p);
-        csGrid.appendChild(card);
-      });
     }
 
     function renderShop() {
@@ -1359,10 +1512,19 @@
       const data = state.adminOverview;
       if (!data) return;
 
+      const sortedStudents = data.students.slice().sort((a, b) => {
+        const clsCmp = String(a.class || "").localeCompare(String(b.class || ""));
+        if (clsCmp !== 0) return clsCmp;
+        const na = a.class_number != null && String(a.class_number).trim() !== "" ? Number(a.class_number) : Number.MAX_SAFE_INTEGER;
+        const nb = b.class_number != null && String(b.class_number).trim() !== "" ? Number(b.class_number) : Number.MAX_SAFE_INTEGER;
+        if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+        return String(a.display_name || "").localeCompare(String(b.display_name || ""));
+      });
+
       const select = document.getElementById("adminStudentSelect");
       const prevVal = select.value;
       select.innerHTML = "";
-      data.students.forEach((s) => {
+      sortedStudents.forEach((s) => {
         const opt = document.createElement("option");
         opt.value = s.login_id;
         const numPart = s.class_number != null ? ` #${s.class_number}` : "";
@@ -1409,7 +1571,7 @@
         progressByStudent.get(key).push(p);
       });
 
-      const students = data.students.filter((s) => {
+      const students = sortedStudents.filter((s) => {
         if (state.adminClassFilter === "All") return true;
         return (s.class || "").toUpperCase().startsWith(state.adminClassFilter);
       });
@@ -1483,6 +1645,10 @@
     }
 
     function switchView(view) {
+      if (view === "home" && state.activeView === "home" && state.activeSubject) {
+        state.activeSubject = null;
+        renderSubjectChooser();
+      }
       state.activeView = view;
       document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.view === view);
@@ -1500,10 +1666,15 @@
       document.getElementById("loadingView").classList.add("hidden");
       document.getElementById("hubView").classList.add("hidden");
       document.getElementById("loginForm").classList.remove("hidden");
-      const lockedGame = new URLSearchParams(window.location.search).get("locked");
+      const params = new URLSearchParams(window.location.search);
+      const lockedGame = params.get("locked");
+      const restrictedGame = params.get("restricted");
       const notice = document.getElementById("loginNotice");
       if (lockedGame) {
         notice.textContent = `🔒 "${lockedGame}" is currently locked by your teacher.`;
+        notice.classList.remove("hidden");
+      } else if (restrictedGame) {
+        notice.textContent = `🔒 "${restrictedGame}" is only available for Class 4A.`;
         notice.classList.remove("hidden");
       }
     }
@@ -1532,12 +1703,12 @@
         const cls = (state.user.class || "").trim();
         if ((state.user.role || "").toLowerCase() === "admin") {
           state.activeClass = "All";
-        } else if (CLASS_CATEGORIES.includes(cls)) {
-          state.activeClass = cls;
         } else if (/^3/i.test(cls)) {
           state.activeClass = "3A";
         } else if (/^4/i.test(cls)) {
           state.activeClass = "4A";
+        } else {
+          state.activeClass = "All";
         }
       }
 
@@ -1546,6 +1717,7 @@
       document.getElementById("hubView").classList.remove("hidden");
 
       renderWelcomeHud();
+      renderSubjectChooser();
       renderSpotlights();
       renderHomeFilters();
       renderGames();
@@ -1555,9 +1727,13 @@
         showBanner(`🔥 Daily Login Bonus! +${data.streakAwardedToday} pts added (${state.user.streak_days}-day streak)!`);
       }
 
-      const lockedParam = new URLSearchParams(window.location.search).get("locked");
+      const params = new URLSearchParams(window.location.search);
+      const lockedParam = params.get("locked");
+      const restrictedParam = params.get("restricted");
       if (lockedParam) {
         showBanner(`🔒 "${lockedParam}" is currently locked by your teacher.`);
+      } else if (restrictedParam) {
+        showBanner(`🔒 "${restrictedParam}" is only available for Class 4A.`);
       }
       return { ok: true };
     }
@@ -1581,6 +1757,12 @@
     }
 
     document.getElementById("searchBox").addEventListener("input", renderGames);
+    document.getElementById("subjectChooser").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-subject]");
+      if (!btn) return;
+      playSfx("click");
+      selectSubject(btn.dataset.subject);
+    });
     document.getElementById("soundToggleBtn").addEventListener("click", () => {
       state.muted = !state.muted;
       localStorage.setItem("arcade_muted", state.muted ? "1" : "0");

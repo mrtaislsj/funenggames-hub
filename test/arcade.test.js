@@ -361,4 +361,138 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     const board = await boardRes.json();
     expect(board.classBattle).toEqual({ total3A: 0, count3A: 0, total4A: 120, count4A: 1 });
   });
+
+  it("enforces curriculum order, Chinese labels, subject buttons, and 3A vs 4A access rules", async () => {
+    const cookie3A = await loginAs("slsj23003", "20160601"); // Class 3A
+    const cookie4A = await loginAs("slsj23002", "20160512"); // Class 4A
+    const adminCookie = await loginAs("teacher1", "adminpass");
+
+    // Check public hub HTML includes the two subject buttons and updated labels
+    const rootHtml = await (await exports.default.fetch(new Request(`${ORIGIN}/`))).text();
+    expect(rootHtml).toContain('data-subject="English"');
+    expect(rootHtml).toContain('data-subject="人文科學"');
+
+    // Verify exact ordering in /api/hub
+    const hub3Res = await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: cookie3A } }));
+    const hub3 = await hub3Res.json();
+
+    const eng3AOrder = hub3.games.filter((g) => g.subject === "English" && g.tag === "3A").map((g) => g.folder);
+    expect(eng3AOrder).toEqual([
+      "p3exam2qwords",
+      "3au5days",
+      "3au2",
+      "3aexam1proofreading",
+      "3aspacetownu13",
+      "3au6andorbut"
+    ]);
+
+    const eng4AOrder = hub3.games.filter((g) => g.subject === "English" && g.tag === "4A").map((g) => g.folder);
+    expect(eng4AOrder).toEqual([
+      "4aexam2proofreading",
+      "4aexam2tenses",
+      "p4exam2qwords",
+      "4au5",
+      "4au5-body",
+      "4au4",
+      "4au3",
+      "4aexam1proofreading",
+      "4au2-3",
+      "4au2comparatives",
+      "p4presenttense"
+    ]);
+
+    const sciHumOrder = hub3.games.filter((g) => g.subject === "人文科學").map((g) => g.folder);
+    expect(sciHumOrder).toEqual(["hu4au6", "sci4au6", "sci4au4v2", "sci4au4", "hu4au4", "HU4AU1"]);
+
+    // Verify 人文 & 科學 tags and grammar-item descriptions
+    expect(hub3.games.find((g) => g.folder === "hu4au6").tag).toBe("人文");
+    expect(hub3.games.find((g) => g.folder === "sci4au6").tag).toBe("科學");
+    expect(hub3.games.find((g) => g.folder === "4au5-body").desc).toContain("Everybody / Nobody");
+
+    // Class 3A Daily Quest must be a 3A game
+    const dq3Game = hub3.games.find((g) => g.folder === hub3.dailyQuestFolder);
+    expect(dq3Game.tag).toBe("3A");
+
+    // Class 3A can open 3A games, but is blocked from 4A English & 人文科學
+    const ok3A = await exports.default.fetch(
+      new Request(`${ORIGIN}/3au2/`, { redirect: "manual", headers: { Cookie: cookie3A } })
+    );
+    expect(ok3A.status).toBe(200);
+
+    const blocked4A = await exports.default.fetch(
+      new Request(`${ORIGIN}/4aexam2proofreading/`, { redirect: "manual", headers: { Cookie: cookie3A } })
+    );
+    expect(blocked4A.status).toBe(302);
+    expect(blocked4A.headers.get("Location")).toBe(`${ORIGIN}/?restricted=4aexam2proofreading`);
+
+    const blockedAsset = await exports.default.fetch(
+      new Request(`${ORIGIN}/4aexam2proofreading/data/questions.js`, { headers: { Cookie: cookie3A } })
+    );
+    expect(blockedAsset.status).toBe(403);
+
+    const blockedSci = await exports.default.fetch(
+      new Request(`${ORIGIN}/sci4au6/`, { redirect: "manual", headers: { Cookie: cookie3A } })
+    );
+    expect(blockedSci.status).toBe(302);
+    expect(blockedSci.headers.get("Location")).toBe(`${ORIGIN}/?restricted=sci4au6`);
+
+    const blockedPoints = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie3A },
+        body: JSON.stringify({ game: "4au5", points: 25, runId: "try-4a" })
+      })
+    );
+    expect(blockedPoints.status).toBe(403);
+
+    // Class 4A can play 3A, 4A English, and 人文科學
+    for (const path of ["/3au2/", "/4aexam2proofreading/", "/hu4au6/", "/sci4au6/"]) {
+      const res4A = await exports.default.fetch(
+        new Request(`${ORIGIN}${path}`, { redirect: "manual", headers: { Cookie: cookie4A } })
+      );
+      expect(res4A.status).toBe(200);
+    }
+
+    // Admin can play all games
+    const resAdmin = await exports.default.fetch(
+      new Request(`${ORIGIN}/sci4au6/`, { redirect: "manual", headers: { Cookie: adminCookie } })
+    );
+    expect(resAdmin.status).toBe(200);
+  });
+
+  it("sorts classlist numerically by class_number even when stored as TEXT", async () => {
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS users_text_num (
+        login_id TEXT PRIMARY KEY,
+        password TEXT NOT NULL,
+        display_name TEXT,
+        full_name TEXT,
+        class TEXT,
+        class_number TEXT,
+        role TEXT,
+        points INTEGER
+      )`
+    ).run();
+    await env.DB.prepare("DROP TABLE users").run();
+    await env.DB.prepare("ALTER TABLE users_text_num RENAME TO users").run();
+    await env.DB.prepare(
+      `INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points)
+       VALUES
+         ('admin', 'jasonissmall', 'Master', NULL, NULL, NULL, 'admin', 0),
+         ('s11', 'p', 'S11', 'S11', '4A', '11', 'student', 0),
+         ('s2', 'p', 'S2', 'S2', '4A', '2', 'student', 0),
+         ('s20', 'p', 'S20', 'S20', '4A', '20', 'student', 0),
+         ('s1', 'p', 'S1', 'S1', '4A', '1', 'student', 0),
+         ('s10', 'p', 'S10', 'S10', '4A', '10', 'student', 0),
+         ('s3', 'p', 'S3', 'S3', '4A', '3', 'student', 0)`
+    ).run();
+
+    const adminCookie = await loginAs("admin", "jasonissmall");
+    const overviewRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/overview`, { headers: { Cookie: adminCookie } })
+    );
+    expect(overviewRes.status).toBe(200);
+    const overview = await overviewRes.json();
+    expect(overview.students.map((s) => s.class_number)).toEqual(["1", "2", "3", "10", "11", "20"]);
+  });
 });

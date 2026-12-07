@@ -1,4 +1,4 @@
-import { COMING_SOON_GAMES, GAMES_BY_FOLDER, SHOP_ITEMS } from "./lib/catalog.js";
+import { canUserAccessGame, COMING_SOON_GAMES, GAMES_BY_FOLDER, SHOP_ITEMS } from "./lib/catalog.js";
 import {
   adminAdjustPoints,
   awardGamePoints,
@@ -394,7 +394,23 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     }
 
     const firstSegment = url.pathname.split("/").filter(Boolean)[0];
-    if (firstSegment && GAMES_BY_FOLDER[firstSegment]) {
+    const targetGame = firstSegment ? GAMES_BY_FOLDER[firstSegment] : null;
+    if (targetGame) {
+      const userRow = await env.DB.prepare("SELECT role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
+        .bind(session.sub)
+        .first();
+      if (!canUserAccessGame(userRow, targetGame)) {
+        if (isPageNavigation(request, url.pathname)) {
+          const restrictedUrl = new URL("/", url.origin);
+          restrictedUrl.searchParams.set("restricted", firstSegment);
+          return new Response(null, {
+            status: 302,
+            headers: { Location: restrictedUrl.toString(), "Cache-Control": "no-store" }
+          });
+        }
+        return jsonResponse({ ok: false, error: "Class 3A can only play 3A games." }, 403);
+      }
+
       let gameRow = null;
       try {
         gameRow = await env.DB.prepare("SELECT locked FROM game_settings WHERE game = ?")
@@ -404,9 +420,6 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         // Table may not exist yet before first hub/admin call; treat as unlocked
       }
       if (gameRow && gameRow.locked) {
-        const userRow = await env.DB.prepare("SELECT role FROM users WHERE LOWER(login_id) = LOWER(?)")
-          .bind(session.sub)
-          .first();
         const locked = await isGameLockedForUser(env.DB, firstSegment, userRow?.role);
         if (locked) {
           if (isPageNavigation(request, url.pathname)) {

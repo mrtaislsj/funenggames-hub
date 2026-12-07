@@ -33,13 +33,13 @@
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        background: rgba(11, 16, 33, 0.94);
+        background: rgba(8, 12, 28, 0.94);
         color: #f8fafc;
-        border: 2px solid #38bdf8;
-        border-radius: 10px;
-        padding: 5px 9px;
-        box-shadow: 0 4px 0 #020617, 0 8px 20px rgba(0, 0, 0, 0.45);
-        backdrop-filter: blur(8px);
+        border: 1.5px solid #00f0ff;
+        border-radius: 11px;
+        padding: 5px 10px;
+        box-shadow: 0 4px 0 #020617, 0 0 18px rgba(0, 240, 255, 0.32), 0 10px 24px rgba(0, 0, 0, 0.55);
+        backdrop-filter: blur(10px);
         font-size: 13px;
         line-height: 1;
         pointer-events: auto;
@@ -49,17 +49,19 @@
         align-items: center;
         gap: 4px;
         text-decoration: none;
-        background: #38bdf8;
-        color: #0b1021;
-        font-weight: 800;
+        background: linear-gradient(180deg, #22d3ee 0%, #0284c7 100%);
+        color: #020617;
+        font-weight: 900;
         padding: 6px 10px;
         border-radius: 7px;
-        box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
-        transition: background 0.15s ease;
+        border: 1px solid rgba(224, 242, 254, 0.7);
+        box-shadow: 0 2px 0 #075985, 0 0 12px rgba(0, 240, 255, 0.45);
+        transition: filter 0.15s ease, box-shadow 0.15s ease;
         white-space: nowrap;
       }
       .hub-link:hover {
-        background: #7dd3fc;
+        filter: brightness(1.1);
+        box-shadow: 0 2px 0 #075985, 0 0 18px rgba(0, 240, 255, 0.75);
       }
       .meta {
         display: inline-flex;

@@ -25,6 +25,11 @@ import {
 export { createSessionToken, verifySessionToken };
 
 const PUBLIC_ASSET_PATHS = new Set(["/", "/index.html", "/favicon.ico"]);
+
+function isPublicAssetPath(pathname) {
+  if (PUBLIC_ASSET_PATHS.has(pathname)) return true;
+  return pathname.startsWith("/hub/") && !pathname.includes("..");
+}
 const USER_SELECT_SQL =
   "SELECT login_id, display_name, full_name, class, class_number, role, points FROM users";
 
@@ -375,7 +380,7 @@ class HubBarInjector {
 }
 
 async function serveProtectedOrPublicAsset(request, env, url) {
-  const isPublic = PUBLIC_ASSET_PATHS.has(url.pathname);
+  const isPublic = isPublicAssetPath(url.pathname);
   if (!isPublic) {
     if (!hasSessionSecret(env)) {
       console.error(JSON.stringify({ event: "config_error", message: "SESSION_SECRET is not configured" }));
@@ -444,7 +449,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
 
   if (!isPublic) {
     headers.set("Cache-Control", contentType.includes("text/html") ? "private, no-store" : "private, no-cache");
-  } else if (contentType.includes("text/html")) {
+  } else if (contentType.includes("text/html") || url.pathname.startsWith("/hub/")) {
     headers.set("Cache-Control", "no-cache");
   }
 

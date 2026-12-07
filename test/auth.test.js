@@ -69,9 +69,22 @@ describe("worker auth and route protection", () => {
     expect(rootRes.status).toBe(200);
     const html = await rootRes.text();
     expect(html).toContain("Shek Lei St. John's English Arcade");
+    expect(html).toContain('/hub/neon.css');
+    expect(html).toContain('/hub/app.js');
     expect(html).not.toContain('sessionStorage.getItem("currentUser")');
     expect(html).not.toContain('g.tag.startsWith("4A")');
     expect(html).not.toContain("funeng-hub-bar");
+
+    for (const hubAsset of ["/hub/neon.css", "/hub/app.js", "/hub/bg-canvas.js", "/hub/audio-fx.js"]) {
+      const hubRes = await exports.default.fetch(new Request(`${ORIGIN}${hubAsset}`));
+      expect(hubRes.status).toBe(200);
+      expect(hubRes.headers.get("Cache-Control")).toBe("no-cache");
+      const assetText = await hubRes.text();
+      expect(assetText).not.toContain("funeng-hub-bar");
+    }
+
+    const unauthBridge = await exports.default.fetch(new Request(`${ORIGIN}/hub-bridge.js`, { redirect: "manual" }));
+    expect(unauthBridge.status).toBe(401);
 
     const meRes = await exports.default.fetch(new Request(`${ORIGIN}/api/me`));
     expect(meRes.status).toBe(401);

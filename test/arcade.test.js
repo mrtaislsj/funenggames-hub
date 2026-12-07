@@ -316,4 +316,49 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(map.slsj23003).toBe(0);
     expect(map.teacher1).toBe(500);
   });
+
+  it("supports admin account login and hub bootstrap when class, class_number, or points are null", async () => {
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS users_nullable (
+        login_id TEXT PRIMARY KEY,
+        password TEXT NOT NULL,
+        display_name TEXT,
+        full_name TEXT,
+        class TEXT,
+        class_number INTEGER,
+        role TEXT,
+        points INTEGER
+      )`
+    ).run();
+    await env.DB.prepare("DROP TABLE users").run();
+    await env.DB.prepare("ALTER TABLE users_nullable RENAME TO users").run();
+    await env.DB.prepare(
+      `INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points)
+       VALUES
+         ('admin', 'jasonissmall', 'Master', NULL, NULL, NULL, 'admin', NULL),
+         ('slsj23002', '20160512', 'Alice', 'Alice Chan', '4A', 2, NULL, 120)`
+    ).run();
+
+    const adminCookie = await loginAs("admin", "jasonissmall");
+    const hubRes = await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: adminCookie } }));
+    expect(hubRes.status).toBe(200);
+    const hubData = await hubRes.json();
+    expect(hubData.ok).toBe(true);
+    expect(hubData.user.role).toBe("admin");
+    expect(hubData.user.points).toBe(5);
+
+    const overviewRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/overview`, { headers: { Cookie: adminCookie } })
+    );
+    expect(overviewRes.status).toBe(200);
+    const overview = await overviewRes.json();
+    expect(overview.students.map((s) => s.login_id)).toEqual(["slsj23002"]);
+
+    const boardRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/leaderboard`, { headers: { Cookie: adminCookie } })
+    );
+    expect(boardRes.status).toBe(200);
+    const board = await boardRes.json();
+    expect(board.classBattle).toEqual({ total3A: 0, count3A: 0, total4A: 120, count4A: 1 });
+  });
 });

@@ -854,8 +854,8 @@
     function renderWelcomeHud() {
       const u = state.user;
       if (!u) return;
-      document.getElementById("userName").textContent = u.display_name;
-      document.getElementById("userClass").textContent = u.class;
+      document.getElementById("userName").textContent = u.display_name || u.login_id || "User";
+      document.getElementById("userClass").textContent = u.class || "Staff";
       document.getElementById("userPoints").textContent = u.points ?? 0;
       document.getElementById("userStreak").textContent = u.streak_days ?? 0;
 
@@ -1365,7 +1365,8 @@
       data.students.forEach((s) => {
         const opt = document.createElement("option");
         opt.value = s.login_id;
-        opt.textContent = `${s.class} #${s.class_number} ${s.display_name} (${s.points} pts)`;
+        const numPart = s.class_number != null ? ` #${s.class_number}` : "";
+        opt.textContent = `${s.class || "—"}` + `${numPart} ${s.display_name || s.login_id} (${s.points ?? 0} pts)`;
         select.appendChild(opt);
       });
       if (prevVal) select.value = prevVal;
@@ -1430,13 +1431,19 @@
           .join(", ");
 
         const tr = document.createElement("tr");
-        [s.class, s.class_number, s.display_name, `${s.points} pts`, `${s.streak_days}d`, `${cleared} / ${data.games.length}`, topPlayed || "—"].forEach(
-          (val) => {
-            const td = document.createElement("td");
-            td.textContent = String(val);
-            tr.appendChild(td);
-          }
-        );
+        [
+          s.class || "—",
+          s.class_number ?? "—",
+          s.display_name || s.login_id,
+          `${s.points ?? 0} pts`,
+          `${s.streak_days ?? 0}d`,
+          `${cleared} / ${data.games.length}`,
+          topPlayed || "—"
+        ].forEach((val) => {
+          const td = document.createElement("td");
+          td.textContent = String(val);
+          tr.appendChild(td);
+        });
         tbody.appendChild(tr);
       });
     }
@@ -1503,9 +1510,15 @@
 
     async function loadHubData() {
       const res = await fetch("/api/hub", { credentials: "same-origin", cache: "no-store" });
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (!data.ok || !data.user) return false;
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data?.ok || !data?.user) {
+        return { ok: false, error: data?.error || `Hub error (${res.status})` };
+      }
 
       const firstLoad = !state.user;
       state.user = data.user;
@@ -1546,14 +1559,14 @@
       if (lockedParam) {
         showBanner(`🔒 "${lockedParam}" is currently locked by your teacher.`);
       }
-      return true;
+      return { ok: true };
     }
 
     async function restoreSession() {
       sessionStorage.removeItem("currentUser");
       try {
-        const ok = await loadHubData();
-        if (ok) {
+        const result = await loadHubData();
+        if (result.ok) {
           const nextPath = getSafeNextPath();
           if (nextPath) {
             window.location.replace(nextPath);
@@ -1631,9 +1644,14 @@
             password: document.getElementById("password").value
           })
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          errorMsg.textContent = data.error || "Invalid Login ID or Password.";
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+        if (!res.ok || !data?.ok) {
+          errorMsg.textContent = data?.error || `Login failed (${res.status}).`;
           return;
         }
         const nextPath = getSafeNextPath();
@@ -1641,7 +1659,10 @@
           window.location.assign(nextPath);
           return;
         }
-        await loadHubData();
+        const hubResult = await loadHubData();
+        if (!hubResult.ok) {
+          errorMsg.textContent = hubResult.error || "Unable to load arcade hub.";
+        }
       } catch {
         errorMsg.textContent = "Network error during login. Please try again.";
       } finally {

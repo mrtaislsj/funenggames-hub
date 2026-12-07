@@ -479,6 +479,8 @@ async function serveProtectedOrPublicAsset(request, env, url) {
 
   if (!isPublic) {
     headers.set("Cache-Control", contentType.includes("text/html") ? "private, no-store" : "private, no-cache");
+  } else if (url.pathname.startsWith("/hub/assets/")) {
+    headers.set("Cache-Control", "public, max-age=604800");
   } else if (contentType.includes("text/html") || url.pathname.startsWith("/hub/")) {
     headers.set("Cache-Control", "no-cache");
   }

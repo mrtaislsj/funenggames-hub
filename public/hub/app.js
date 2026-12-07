@@ -574,7 +574,7 @@ function renderShop() {
 
     const preview = document.createElement("div");
     preview.className = "sprite-preview-box";
-    preview.innerHTML = renderItemSprite(item.id);
+    preview.innerHTML = renderItemSprite(item.id, { name: item.name, tier: item.tier });
     preview.addEventListener("click", () => {
       audio.play(SILLY_SOUND_ITEMS.has(item.id) ? "squawk" : "hover");
     });
@@ -798,7 +798,7 @@ function renderProfileShowroom() {
   if (vehicleItem) {
     const spr = document.createElement("div");
     spr.className = "zone-sprite-box";
-    spr.innerHTML = renderItemSprite(vehicleItem.id);
+    spr.innerHTML = renderItemSprite(vehicleItem.id, { name: vehicleItem.name, tier: vehicleItem.tier });
     spr.addEventListener("click", () => audio.play("portal"));
     const nm = document.createElement("div");
     nm.className = "zone-item-name";
@@ -847,7 +847,7 @@ function renderProfileShowroom() {
   if (gadgetItem) {
     const glass = document.createElement("div");
     glass.className = "glass-case-frame";
-    glass.innerHTML = renderItemSprite(gadgetItem.id);
+    glass.innerHTML = renderItemSprite(gadgetItem.id, { name: gadgetItem.name, tier: gadgetItem.tier });
     glass.addEventListener("click", () => {
       audio.play(SILLY_SOUND_ITEMS.has(gadgetItem.id) ? "squawk" : "coin");
     });
@@ -877,7 +877,7 @@ function renderProfileShowroom() {
   if (petItem) {
     const pSpr = document.createElement("div");
     pSpr.className = "pet-dock-sprite";
-    pSpr.innerHTML = renderItemSprite(petItem.id);
+    pSpr.innerHTML = renderItemSprite(petItem.id, { name: petItem.name, tier: petItem.tier });
     pSpr.addEventListener("click", () => {
       audio.play(SILLY_SOUND_ITEMS.has(petItem.id) ? "squawk" : "coin");
     });
@@ -950,7 +950,7 @@ function renderProfileShowroom() {
 
     const preview = document.createElement("div");
     preview.className = "sprite-preview-box";
-    preview.innerHTML = renderItemSprite(item.id);
+    preview.innerHTML = renderItemSprite(item.id, { name: item.name, tier: item.tier });
     preview.addEventListener("click", () => audio.play(SILLY_SOUND_ITEMS.has(item.id) ? "squawk" : "hover"));
 
     const tag = document.createElement("span");

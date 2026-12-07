@@ -231,7 +231,7 @@
 
 .zone-sprite-box {
   width: 100%;
-  height: 155px;
+  height: 184px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -240,12 +240,12 @@
 
 .glass-case-frame {
   width: 100%;
-  height: 155px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  height: 184px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(0, 240, 255, 0.08) 100%);
-  box-shadow: inset 0 0 18px rgba(255, 255, 255, 0.08);
-  padding: 10px;
+  box-shadow: inset 0 0 22px rgba(255, 255, 255, 0.08);
+  padding: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -294,8 +294,8 @@
 }
 
 .pet-dock-sprite {
-  width: 96px;
-  height: 82px;
+  width: 120px;
+  height: 98px;
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -325,14 +325,149 @@
 
 .sprite-preview-box {
   width: 100%;
-  height: 112px;
-  border-radius: 10px;
-  background: radial-gradient(circle at 50% 60%, rgba(0, 240, 255, 0.12), rgba(4, 7, 20, 0.9));
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 8px;
+  height: 164px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 55%, rgba(0, 240, 255, 0.14), rgba(4, 7, 20, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Collector-Grade Holographic Sprite & Photo Stages */
+.sprite-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 55%, rgba(14, 30, 72, 0.9), rgba(4, 7, 20, 0.98));
+}
+
+.stage-aura {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.28) 0%, rgba(168, 85, 247, 0.12) 55%, transparent 75%);
+  pointer-events: none;
+  animation: sprPulse 2.6s ease-in-out infinite;
+}
+
+.holo-tier-4 .stage-aura {
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.34) 0%, rgba(0, 240, 255, 0.14) 58%, transparent 78%);
+}
+
+.holo-tier-5 .stage-aura {
+  background: radial-gradient(circle, rgba(255, 42, 133, 0.38) 0%, rgba(192, 132, 252, 0.2) 58%, transparent 78%);
+}
+
+.holo-tier-6 .stage-aura {
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.48) 0%, rgba(255, 42, 133, 0.24) 55%, transparent 78%);
+}
+
+.sprite-img-anim {
+  position: relative;
+  z-index: 2;
+  max-width: 84%;
+  max-height: 84%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  image-rendering: auto;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 12px rgba(0, 240, 255, 0.22));
+  transition: transform 0.22s ease;
+}
+
+.sprite-img-cutout {
+  position: relative;
+  z-index: 2;
+  max-width: 86%;
+  max-height: 86%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 14px rgba(0, 240, 255, 0.28));
+  animation: sprFloat 3.6s ease-in-out infinite;
+  transition: transform 0.22s ease;
+}
+
+.sprite-img-photo {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.45s ease, filter 0.3s ease;
+  filter: contrast(1.06) saturate(1.12);
+}
+
+.stage-custom .item-svg {
+  position: relative;
+  z-index: 2;
+  padding: 6px;
+}
+
+.sprite-stage:hover .sprite-img-photo {
+  transform: scale(1.08);
+  filter: contrast(1.1) saturate(1.18) brightness(1.06);
+}
+
+.sprite-stage:hover .sprite-img-anim,
+.sprite-stage:hover .sprite-img-cutout {
+  transform: scale(1.09);
+}
+
+.stage-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  box-shadow: inset 0 0 26px rgba(4, 6, 17, 0.65);
+  background: linear-gradient(180deg, rgba(0, 240, 255, 0.08) 0%, transparent 25%, transparent 72%, rgba(4, 6, 17, 0.52) 100%);
+}
+
+@keyframes holoSweep {
+  0% { transform: translateX(-140%) skewX(-22deg); }
+  100% { transform: translateX(240%) skewX(-22deg); }
+}
+
+.stage-sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 48%;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+  transform: translateX(-140%) skewX(-22deg);
+}
+
+.sprite-stage:hover .stage-sheen,
+.holo-tier-5 .stage-sheen,
+.holo-tier-6 .stage-sheen {
+  animation: holoSweep 3.4s ease-in-out infinite;
+}
+
+.holo-tier-6 .stage-sheen {
+  background: linear-gradient(90deg, transparent, rgba(254, 240, 138, 0.34), rgba(0, 240, 255, 0.22), transparent);
+  animation-duration: 2.6s;
+}
+
+.photo-fx-badge {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 4;
+  font-size: 24px;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.7));
+  pointer-events: none;
 }
 
 /* Tiered Shop Cards */

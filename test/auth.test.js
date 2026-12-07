@@ -83,9 +83,9 @@ describe("worker auth and route protection", () => {
       "/hub/audio-fx.js",
       "/hub/sprites.js",
       "/hub/sprites-student.js",
-      "/hub/sprites-vehicles.js",
-      "/hub/sprites-pets.js",
-      "/hub/sprites-gadgets.js"
+      "/hub/item-manifest.js",
+      "/hub/sprites-custom-1.js",
+      "/hub/sprites-custom-2.js"
     ]) {
       const hubRes = await exports.default.fetch(new Request(`${ORIGIN}${hubAsset}`));
       expect(hubRes.status).toBe(200);
@@ -93,6 +93,10 @@ describe("worker auth and route protection", () => {
       const assetText = await hubRes.text();
       expect(assetText).not.toContain("funeng-hub-bar");
     }
+
+    const spriteAssetRes = await exports.default.fetch(new Request(`${ORIGIN}/hub/assets/items/pikachu.gif`));
+    expect(spriteAssetRes.status).toBe(200);
+    expect(spriteAssetRes.headers.get("Cache-Control")).toBe("public, max-age=604800");
 
     const unauthBridge = await exports.default.fetch(new Request(`${ORIGIN}/hub-bridge.js`, { redirect: "manual" }));
     expect(unauthBridge.status).toBe(401);

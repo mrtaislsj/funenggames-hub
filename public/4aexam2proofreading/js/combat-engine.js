@@ -1018,6 +1018,13 @@
       this.s.poison = null;
       this.s.disarmed = false;
       this.emit(result === "win" ? "bossDeath" : "playerDeath", { stats: this.s.stats, time: this.time });
+      if (result === "win" && typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("funeng:complete", {
+            detail: { source: "Boss defeated", score: this.s.stats?.totalDmg || 0, points: 25 }
+          })
+        );
+      }
     }
 
     telegraphProgress() {

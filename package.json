@@ -1,0 +1,17 @@
+{
+  "name": "funenggames-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "cf-typegen": "wrangler types"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  }
+}

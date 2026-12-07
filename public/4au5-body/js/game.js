@@ -290,6 +290,18 @@ class PokeSnapGame {
     };
     this._saveDex();
     this._updateHUD();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("funeng:complete", {
+          detail: {
+            source: isNew ? "New snapshot!" : "Snapshot",
+            score: totalScore,
+            points: isNew ? 10 : 5,
+            cooldownMs: 1000
+          }
+        })
+      );
+    }
 
     document.getElementById("vf-timing-badge").classList.add("hidden");
     document.getElementById("btn-snap").disabled = true;

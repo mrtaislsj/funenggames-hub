@@ -14,7 +14,21 @@
     button { padding: 10px 16px; border-radius: 8px; border: none; background: #38bdf8; color: #0f172a; font-weight: 700; font-size: 15px; cursor: pointer; }
     button:hover { background: #7dd3fc; }
     .error { color: #f87171; text-align: center; min-height: 20px; font-size: 14px; }
+    .loading-msg { text-align: center; color: #94a3b8; padding: 28px 0; font-size: 15px; }
     .header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #334155; padding-bottom: 14px; margin-bottom: 16px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .points-pill { background: #0f172a; border: 1px solid #f59e0b; color: #fbbf24; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+    .btn-secondary { background: #334155; color: #e2e8f0; }
+    .btn-secondary:hover { background: #475569; }
+    .board-panel { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 18px; }
+    .board-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .board-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .board-tab { padding: 6px 12px; font-size: 13px; background: #1e293b; color: #cbd5e1; }
+    .board-tab.active { background: #38bdf8; color: #0f172a; }
+    .board-list { display: flex; flex-direction: column; gap: 6px; }
+    .board-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 8px; background: #1e293b; font-size: 14px; }
+    .board-row.self { border: 1px solid #38bdf8; background: #172554; }
+    .board-empty { color: #94a3b8; font-size: 13px; padding: 8px 0; }
     .badge { background: #f59e0b; color: #0f172a; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-left: 8px; }
     .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 18px; }
     .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -34,10 +48,12 @@
   <div class="container">
     <h1>Fun Eng Games Hub</h1>
 
-    <form id="loginForm" class="login-box">
+    <div id="loadingView" class="loading-msg">Checking session...</div>
+
+    <form id="loginForm" class="login-box hidden">
       <input type="text" id="loginId" placeholder="Login ID (e.g. slsj23002)" required autocomplete="username" />
       <input type="password" id="password" placeholder="Password (YYYYMMDD)" required autocomplete="current-password" />
-      <button type="submit">Log In</button>
+      <button type="submit" id="loginBtn">Log In</button>
       <div id="errorMsg" class="error"></div>
     </form>
 
@@ -47,7 +63,23 @@
           Welcome, <strong id="userName"></strong> (<span id="userClass"></span>)
           <span id="adminBadge" class="badge hidden">ADMIN</span>
         </div>
-        <button id="logoutBtn" style="background: #475569; color: #fff;">Log Out</button>
+        <div class="header-actions">
+          <span class="points-pill">★ <strong id="userPoints">0</strong> pts</span>
+          <button id="leaderboardBtn" class="btn-secondary" type="button">Leaderboard</button>
+          <button id="logoutBtn" style="background: #475569; color: #fff;">Log Out</button>
+        </div>
+      </div>
+
+      <div id="boardPanel" class="board-panel hidden">
+        <div class="board-header">
+          <div class="board-tabs" id="boardTabs">
+            <button type="button" class="board-tab active" data-board="class">Class Top</button>
+            <button type="button" class="board-tab" data-board="school">School Top</button>
+            <button type="button" class="board-tab" data-board="recent">Recent Plays</button>
+          </div>
+          <button type="button" id="refreshBoardBtn" class="board-tab">Refresh</button>
+        </div>
+        <div class="board-list" id="boardList"></div>
       </div>
 
       <div class="controls">
@@ -95,7 +127,10 @@
     ];
 
     const CATEGORIES = ["All", "3A", "4A", "4A Hum & Sci", "Tools"];
+    const GAME_TITLES = Object.fromEntries(GAMES.map((g) => [g.folder, g.title]));
     let activeCategory = "All";
+    let activeBoardTab = "class";
+    let leaderboardData = null;
 
     function renderTabs() {
       document.getElementById("tabBar").innerHTML = CATEGORIES.map(cat =>
@@ -112,7 +147,7 @@
     function renderGames() {
       const q = document.getElementById("searchBox").value.toLowerCase();
       const filtered = GAMES.filter(g => {
-        const matchCat = activeCategory === "All" || g.tag === activeCategory || (activeCategory === "4A" && g.tag.startsWith("4A"));
+        const matchCat = activeCategory === "All" || g.tag === activeCategory;
         const matchText = g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q);
         return matchCat && matchText;
       });
@@ -126,51 +161,217 @@
       `).join("");
     }
 
+    function renderLeaderboard() {
+      const list = document.getElementById("boardList");
+      list.innerHTML = "";
+      if (!leaderboardData) {
+        const msg = document.createElement("div");
+        msg.className = "board-empty";
+        msg.textContent = "Loading...";
+        list.appendChild(msg);
+        return;
+      }
+
+      if (activeBoardTab === "recent") {
+        const rows = leaderboardData.recentScores || [];
+        if (rows.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "board-empty";
+          empty.textContent = "No recorded game points yet. Play a game to earn points!";
+          list.appendChild(empty);
+          return;
+        }
+        rows.forEach((entry) => {
+          const row = document.createElement("div");
+          row.className = "board-row";
+          const left = document.createElement("span");
+          left.textContent = GAME_TITLES[entry.game] || entry.game;
+          const right = document.createElement("strong");
+          right.style.color = "#4ade80";
+          right.textContent = `+${entry.points_awarded} pts`;
+          row.append(left, right);
+          list.appendChild(row);
+        });
+        return;
+      }
+
+      const entries =
+        activeBoardTab === "class"
+          ? leaderboardData.classLeaderboard || []
+          : leaderboardData.schoolLeaderboard || [];
+
+      if (entries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "board-empty";
+        empty.textContent = "No student scores recorded yet.";
+        list.appendChild(empty);
+        return;
+      }
+
+      entries.forEach((entry, index) => {
+        const row = document.createElement("div");
+        row.className = `board-row${entry.isSelf ? " self" : ""}`;
+        const left = document.createElement("span");
+        left.textContent = `#${index + 1} ${entry.display_name} (${entry.class})`;
+        const right = document.createElement("strong");
+        right.style.color = "#fbbf24";
+        right.textContent = `${entry.points} pts`;
+        row.append(left, right);
+        list.appendChild(row);
+      });
+    }
+
+    async function loadLeaderboard() {
+      try {
+        const res = await fetch("/api/leaderboard", { credentials: "same-origin", cache: "no-store" });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          leaderboardData = data;
+          if (typeof data.userPoints === "number") {
+            document.getElementById("userPoints").textContent = data.userPoints;
+          }
+          renderLeaderboard();
+        }
+      } catch {
+        // Ignore transient errors on optional leaderboard load
+      }
+    }
+
+    function getSafeNextPath() {
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\") || next.startsWith("/api/")) {
+        return null;
+      }
+      try {
+        const parsed = new URL(next, window.location.origin);
+        if (parsed.origin !== window.location.origin || parsed.pathname.startsWith("//") || parsed.pathname.startsWith("/api/")) {
+          return null;
+        }
+        return parsed.pathname + parsed.search + parsed.hash;
+      } catch {
+        return null;
+      }
+    }
+
+    function showLogin() {
+      document.getElementById("loadingView").classList.add("hidden");
+      document.getElementById("hubView").classList.add("hidden");
+      document.getElementById("adminBadge").classList.add("hidden");
+      document.getElementById("loginForm").classList.remove("hidden");
+    }
+
     function showHub(user) {
+      const cls = (user.class || "").trim();
       document.getElementById("userName").textContent = user.display_name;
-      document.getElementById("userClass").textContent = user.class;
+      document.getElementById("userClass").textContent = cls;
+      document.getElementById("userPoints").textContent = user.points ?? 0;
       if (user.role === "admin") {
         document.getElementById("adminBadge").classList.remove("hidden");
         activeCategory = "All";
-      } else if (CATEGORIES.includes(user.class)) {
-        activeCategory = user.class;
+      } else {
+        document.getElementById("adminBadge").classList.add("hidden");
+        if (CATEGORIES.includes(cls)) {
+          activeCategory = cls;
+        } else if (/^3/i.test(cls)) {
+          activeCategory = "3A";
+        } else if (/^4/i.test(cls)) {
+          activeCategory = "4A";
+        }
       }
+      document.getElementById("loadingView").classList.add("hidden");
       document.getElementById("loginForm").classList.add("hidden");
       document.getElementById("hubView").classList.remove("hidden");
       renderTabs();
       renderGames();
     }
 
+    async function restoreSession() {
+      sessionStorage.removeItem("currentUser");
+      try {
+        const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
+        const data = await res.json();
+        if (res.ok && data.ok && data.user) {
+          const nextPath = getSafeNextPath();
+          if (nextPath) {
+            window.location.replace(nextPath);
+            return;
+          }
+          showHub(data.user);
+          return;
+        }
+      } catch {
+        // Fall back to login view when session verification cannot complete
+      }
+      showLogin();
+    }
+
     document.getElementById("searchBox").addEventListener("input", renderGames);
-    const saved = sessionStorage.getItem("currentUser");
-    if (saved) showHub(JSON.parse(saved));
+    document.getElementById("leaderboardBtn").addEventListener("click", () => {
+      const panel = document.getElementById("boardPanel");
+      const opening = panel.classList.toggle("hidden") === false;
+      if (opening) {
+        renderLeaderboard();
+        loadLeaderboard();
+      }
+    });
+    document.getElementById("refreshBoardBtn").addEventListener("click", loadLeaderboard);
+    document.getElementById("boardTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-board]");
+      if (!btn) return;
+      activeBoardTab = btn.dataset.board;
+      document.querySelectorAll("#boardTabs .board-tab").forEach((el) => {
+        el.classList.toggle("active", el.dataset.board === activeBoardTab);
+      });
+      renderLeaderboard();
+    });
+    restoreSession();
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errorMsg = document.getElementById("errorMsg");
+      const loginBtn = document.getElementById("loginBtn");
       errorMsg.textContent = "";
+      loginBtn.disabled = true;
+      loginBtn.textContent = "Logging in...";
 
-      const res = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          loginId: document.getElementById("loginId").value,
-          password: document.getElementById("password").value
-        })
-      });
-      const data = await res.json();
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            loginId: document.getElementById("loginId").value,
+            password: document.getElementById("password").value
+          })
+        });
+        const data = await res.json();
 
-      if (!data.ok) {
-        errorMsg.textContent = data.error;
-        return;
+        if (!res.ok || !data.ok) {
+          errorMsg.textContent = data.error || "Invalid Login ID or Password.";
+          return;
+        }
+
+        const nextPath = getSafeNextPath();
+        if (nextPath) {
+          window.location.assign(nextPath);
+          return;
+        }
+        showHub(data.user);
+      } catch {
+        errorMsg.textContent = "Network error during login. Please try again.";
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Log In";
       }
-      sessionStorage.setItem("currentUser", JSON.stringify(data.user));
-      showHub(data.user);
     });
 
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      sessionStorage.removeItem("currentUser");
-      location.reload();
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      try {
+        await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
+      } finally {
+        sessionStorage.removeItem("currentUser");
+        window.location.replace("/");
+      }
     });
   </script>
 </body>

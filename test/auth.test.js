@@ -1,0 +1,358 @@
+import { env, exports } from "cloudflare:workers";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import worker, { createSessionToken, verifySessionToken } from "../worker.js";
+
+const ORIGIN = "https://funenggames-hub.example.workers.dev";
+const TEST_SECRET = "test-session-secret-for-vitest-at-least-32-bytes";
+
+function extractCookiePair(setCookieHeader) {
+  expect(setCookieHeader).toBeTruthy();
+  return setCookieHeader.split(";")[0];
+}
+
+describe("session token crypto", () => {
+  it("creates and verifies a valid signed token", async () => {
+    const now = 1_700_000_000;
+    const token = await createSessionToken("slsj23002", TEST_SECRET, now);
+    const payload = await verifySessionToken(token, TEST_SECRET, now + 60);
+    expect(payload).toMatchObject({ sub: "slsj23002", iat: now, exp: now + 43200 });
+  });
+
+  it("rejects tampered, malformed, or expired tokens", async () => {
+    const now = 1_700_000_000;
+    const token = await createSessionToken("slsj23002", TEST_SECRET, now);
+    const [payloadPart, sigPart] = token.split(".");
+    const tamperedSig = `${sigPart.slice(0, -1)}${sigPart.endsWith("A") ? "B" : "A"}`;
+
+    expect(await verifySessionToken(`${payloadPart}.${tamperedSig}`, TEST_SECRET, now + 60)).toBeNull();
+    expect(await verifySessionToken(token, "wrong-secret", now + 60)).toBeNull();
+    expect(await verifySessionToken(token, TEST_SECRET, now + 43201)).toBeNull();
+    expect(await verifySessionToken("not-a-valid-token", TEST_SECRET, now)).toBeNull();
+    expect(await verifySessionToken("", TEST_SECRET, now)).toBeNull();
+  });
+});
+
+describe("worker auth and route protection", () => {
+  beforeAll(async () => {
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS users (
+        login_id TEXT PRIMARY KEY,
+        password TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        full_name TEXT NOT NULL,
+        class TEXT NOT NULL,
+        class_number INTEGER NOT NULL,
+        role TEXT NOT NULL,
+        points INTEGER NOT NULL DEFAULT 0
+      )`
+    ).run();
+  });
+
+  beforeEach(async () => {
+    await env.DB.prepare("DROP TABLE IF EXISTS score_logs").run();
+    await env.DB.prepare("DELETE FROM users").run();
+    await env.DB.prepare(
+      "INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+      .bind("slsj23002", "20160512", "Alice", "Alice Chan", "4A", 2, "student", 120)
+      .run();
+  });
+
+  it("serves the public hub login shell and rejects unauthenticated /api/me", async () => {
+    const rootRes = await exports.default.fetch(new Request(`${ORIGIN}/`));
+    expect(rootRes.status).toBe(200);
+    const html = await rootRes.text();
+    expect(html).toContain("Fun Eng Games Hub");
+    expect(html).not.toContain('sessionStorage.getItem("currentUser")');
+    expect(html).not.toContain('g.tag.startsWith("4A")');
+    expect(html).not.toContain("funeng-hub-bar");
+
+    const meRes = await exports.default.fetch(new Request(`${ORIGIN}/api/me`));
+    expect(meRes.status).toBe(401);
+    expect(meRes.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("redirects unauthenticated game page requests to login and blocks game assets", async () => {
+    const pageRes = await exports.default.fetch(new Request(`${ORIGIN}/3au2/`, { redirect: "manual" }));
+    expect(pageRes.status).toBe(302);
+    expect(pageRes.headers.get("Location")).toBe(`${ORIGIN}/?next=%2F3au2%2F`);
+
+    const noSlashRes = await exports.default.fetch(new Request(`${ORIGIN}/3au2`, { redirect: "manual" }));
+    expect(noSlashRes.status).toBe(302);
+    expect(noSlashRes.headers.get("Location")).toBe(`${ORIGIN}/?next=%2F3au2`);
+
+    const assetRes = await exports.default.fetch(new Request(`${ORIGIN}/p3exam2qwords/js/game.js`, { redirect: "manual" }));
+    expect(assetRes.status).toBe(401);
+    expect(await assetRes.json()).toEqual({ ok: false, error: "Authentication required." });
+  });
+
+  it("prevents open redirects in next parameter", async () => {
+    const res = await exports.default.fetch(new Request(`${ORIGIN}//evil.com/`, { redirect: "manual" }));
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe(`${ORIGIN}/`);
+  });
+
+  it("rejects forged or tampered cookies on protected routes", async () => {
+    const res = await exports.default.fetch(
+      new Request(`${ORIGIN}/3au2/`, {
+        redirect: "manual",
+        headers: { Cookie: "funenggames_session=forged.cookie" }
+      })
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe(`${ORIGIN}/?next=%2F3au2%2F`);
+  });
+
+  it("issues an HttpOnly signed cookie on login and unlocks protected games and /api/me", async () => {
+    const badLogin = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "wrong" })
+      })
+    );
+    expect(badLogin.status).toBe(401);
+    expect(badLogin.headers.get("Set-Cookie")).toBeNull();
+
+    const loginRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "SLSJ23002", password: "20160512" })
+      })
+    );
+    expect(loginRes.status).toBe(200);
+    const loginData = await loginRes.json();
+    expect(loginData.ok).toBe(true);
+    expect(loginData.user).toMatchObject({
+      login_id: "slsj23002",
+      display_name: "Alice",
+      class: "4A",
+      role: "student",
+      points: 120
+    });
+    expect(loginData.user.password).toBeUndefined();
+
+    const setCookie = loginRes.headers.get("Set-Cookie");
+    expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("SameSite=Lax");
+    expect(setCookie).toContain("Secure");
+    const cookiePair = extractCookiePair(setCookie);
+
+    // Update points in D1 and confirm /api/me returns fresh DB data
+    await env.DB.prepare("UPDATE users SET points = 250 WHERE login_id = ?").bind("slsj23002").run();
+    const meRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/me`, {
+        headers: { Cookie: cookiePair }
+      })
+    );
+    expect(meRes.status).toBe(200);
+    const meData = await meRes.json();
+    expect(meData.user.points).toBe(250);
+
+    // Protected game HTML & JS are now accessible with strict cache headers and Back-to-Hub widget
+    const gameRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/3au2/`, {
+        headers: { Cookie: cookiePair }
+      })
+    );
+    expect(gameRes.status).toBe(200);
+    expect(gameRes.headers.get("Cache-Control")).toBe("private, no-store");
+    const gameHtml = await gameRes.text();
+    expect(gameHtml).toContain("Who Wants to Be a Millionaire");
+    expect(gameHtml).toContain('id="funeng-hub-bar" data-game="3au2"');
+    expect(gameHtml).toContain('/hub-bridge.js');
+
+    const bridgeRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/hub-bridge.js`, {
+        headers: { Cookie: cookiePair }
+      })
+    );
+    expect(bridgeRes.status).toBe(200);
+    expect(await bridgeRes.text()).toContain("FunEngHub");
+
+    const jsRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/p3exam2qwords/js/game.js`, {
+        headers: { Cookie: cookiePair }
+      })
+    );
+    expect(jsRes.status).toBe(200);
+    expect(jsRes.headers.get("Cache-Control")).toBe("private, no-cache");
+  });
+
+  it("omits Secure attribute on local http dev requests", async () => {
+    const loginRes = await exports.default.fetch(
+      new Request("http://localhost:8787/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+      })
+    );
+    expect(loginRes.status).toBe(200);
+    const setCookie = loginRes.headers.get("Set-Cookie");
+    expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).not.toContain("Secure");
+  });
+
+  it("clears the session cookie on logout and invalidates /api/me if user is removed", async () => {
+    const loginRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+      })
+    );
+    const cookiePair = extractCookiePair(loginRes.headers.get("Set-Cookie"));
+
+    const logoutRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/logout`, {
+        method: "POST",
+        headers: { Cookie: cookiePair }
+      })
+    );
+    expect(logoutRes.status).toBe(200);
+    expect(logoutRes.headers.get("Set-Cookie")).toContain("Max-Age=0");
+
+    // Even with an old cookie, deleting user from D1 causes /api/me to reject and clear cookie
+    await env.DB.prepare("DELETE FROM users WHERE login_id = ?").bind("slsj23002").run();
+    const meAfterDelete = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/me`, {
+        headers: { Cookie: cookiePair }
+      })
+    );
+    expect(meAfterDelete.status).toBe(401);
+    expect(meAfterDelete.headers.get("Set-Cookie")).toContain("Max-Age=0");
+  });
+
+  it("fails closed when SESSION_SECRET is not configured", async () => {
+    const envWithoutSecret = { DB: env.DB, ASSETS: env.ASSETS };
+    const loginRes = await worker.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+      }),
+      envWithoutSecret
+    );
+    expect(loginRes.status).toBe(500);
+
+    const protectedAsset = await worker.fetch(new Request(`${ORIGIN}/p3exam2qwords/js/game.js`), envWithoutSecret);
+    expect(protectedAsset.status).toBe(500);
+
+    const protectedPage = await worker.fetch(new Request(`${ORIGIN}/3au2/`), envWithoutSecret);
+    expect(protectedPage.status).toBe(302);
+    expect(protectedPage.headers.get("Location")).toBe(`${ORIGIN}/?next=%2F3au2%2F`);
+  });
+
+  it("handles malformed requests and unsupported methods cleanly", async () => {
+    const badJson = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{bad-json"
+      })
+    );
+    expect(badJson.status).toBe(400);
+
+    const emptyCreds = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "   ", password: "" })
+      })
+    );
+    expect(emptyCreds.status).toBe(400);
+
+    const wrongMethodLogin = await exports.default.fetch(new Request(`${ORIGIN}/api/login`, { method: "GET" }));
+    expect(wrongMethodLogin.status).toBe(405);
+
+    const wrongMethodMe = await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { method: "POST" }));
+    expect(wrongMethodMe.status).toBe(405);
+
+    const unknownApi = await exports.default.fetch(new Request(`${ORIGIN}/api/unknown`));
+    expect(unknownApi.status).toBe(404);
+  });
+
+  it("saves D1 points idempotently and serves class/school leaderboard", async () => {
+    await env.DB.prepare(
+      "INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+      .bind("slsj23003", "20160101", "Bob", "Bob Lee", "4A", 3, "student", 200, "teacher1", "secret", "Mr Tai", "Teacher", "4A", 0, "admin", 999)
+      .run();
+
+    const unauthPoints = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ game: "3au2", points: 25 })
+      })
+    );
+    expect(unauthPoints.status).toBe(401);
+
+    const loginRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+      })
+    );
+    const cookiePair = extractCookiePair(loginRes.headers.get("Set-Cookie"));
+
+    // Validation bounds
+    const badGame = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookiePair },
+        body: JSON.stringify({ game: "../etc", points: 10 })
+      })
+    );
+    expect(badGame.status).toBe(400);
+
+    const badPoints = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookiePair },
+        body: JSON.stringify({ game: "3au2", points: 500 })
+      })
+    );
+    expect(badPoints.status).toBe(400);
+
+    // Award points with runId
+    const awardRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookiePair },
+        body: JSON.stringify({ game: "3au2", points: 25, score: 1000, runId: "run-123" })
+      })
+    );
+    expect(awardRes.status).toBe(200);
+    expect(await awardRes.json()).toEqual({ ok: true, duplicate: false, pointsAwarded: 25, points: 145 });
+
+    // Duplicate runId must not double-award
+    const dupRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookiePair },
+        body: JSON.stringify({ game: "3au2", points: 25, score: 1000, runId: "run-123" })
+      })
+    );
+    expect(dupRes.status).toBe(200);
+    expect(await dupRes.json()).toEqual({ ok: true, duplicate: true, pointsAwarded: 0, points: 145 });
+
+    // Leaderboard reflects updated points, excludes admins, and hides login_id/password
+    const boardRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/leaderboard`, { headers: { Cookie: cookiePair } })
+    );
+    expect(boardRes.status).toBe(200);
+    const board = await boardRes.json();
+    expect(board.ok).toBe(true);
+    expect(board.userPoints).toBe(145);
+    expect(board.classLeaderboard).toHaveLength(2);
+    expect(board.classLeaderboard[0]).toMatchObject({ display_name: "Bob", points: 200, isSelf: false });
+    expect(board.classLeaderboard[1]).toMatchObject({ display_name: "Alice", points: 145, isSelf: true });
+    expect(board.classLeaderboard[0].login_id).toBeUndefined();
+    expect(board.classLeaderboard[0].password).toBeUndefined();
+    expect(board.recentScores).toHaveLength(1);
+    expect(board.recentScores[0]).toMatchObject({ game: "3au2", score: 1000, points_awarded: 25 });
+  });
+});

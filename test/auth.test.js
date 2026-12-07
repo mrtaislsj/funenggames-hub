@@ -49,7 +49,13 @@ describe("worker auth and route protection", () => {
   });
 
   beforeEach(async () => {
-    await env.DB.prepare("DROP TABLE IF EXISTS score_logs").run();
+    await env.DB.batch([
+      env.DB.prepare("DROP TABLE IF EXISTS score_logs"),
+      env.DB.prepare("DROP TABLE IF EXISTS user_profiles"),
+      env.DB.prepare("DROP TABLE IF EXISTS user_inventory"),
+      env.DB.prepare("DROP TABLE IF EXISTS game_progress"),
+      env.DB.prepare("DROP TABLE IF EXISTS game_settings")
+    ]);
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
       "INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
@@ -62,7 +68,7 @@ describe("worker auth and route protection", () => {
     const rootRes = await exports.default.fetch(new Request(`${ORIGIN}/`));
     expect(rootRes.status).toBe(200);
     const html = await rootRes.text();
-    expect(html).toContain("Fun Eng Games Hub");
+    expect(html).toContain("Shek Lei St. John's English Arcade");
     expect(html).not.toContain('sessionStorage.getItem("currentUser")');
     expect(html).not.toContain('g.tag.startsWith("4A")');
     expect(html).not.toContain("funeng-hub-bar");
@@ -326,7 +332,15 @@ describe("worker auth and route protection", () => {
       })
     );
     expect(awardRes.status).toBe(200);
-    expect(await awardRes.json()).toEqual({ ok: true, duplicate: false, pointsAwarded: 25, points: 145 });
+    const awardBody = await awardRes.json();
+    const expectedAward = awardBody.dailyQuestBonus ? 50 : 25;
+    expect(awardBody).toEqual({
+      ok: true,
+      duplicate: false,
+      dailyQuestBonus: awardBody.dailyQuestBonus,
+      pointsAwarded: expectedAward,
+      points: 120 + expectedAward
+    });
 
     // Duplicate runId must not double-award
     const dupRes = await exports.default.fetch(
@@ -337,7 +351,7 @@ describe("worker auth and route protection", () => {
       })
     );
     expect(dupRes.status).toBe(200);
-    expect(await dupRes.json()).toEqual({ ok: true, duplicate: true, pointsAwarded: 0, points: 145 });
+    expect(await dupRes.json()).toEqual({ ok: true, duplicate: true, pointsAwarded: 0, points: 120 + expectedAward });
 
     // Leaderboard reflects updated points, excludes admins, and hides login_id/password
     const boardRes = await exports.default.fetch(
@@ -346,13 +360,13 @@ describe("worker auth and route protection", () => {
     expect(boardRes.status).toBe(200);
     const board = await boardRes.json();
     expect(board.ok).toBe(true);
-    expect(board.userPoints).toBe(145);
+    expect(board.userPoints).toBe(120 + expectedAward);
     expect(board.classLeaderboard).toHaveLength(2);
     expect(board.classLeaderboard[0]).toMatchObject({ display_name: "Bob", points: 200, isSelf: false });
-    expect(board.classLeaderboard[1]).toMatchObject({ display_name: "Alice", points: 145, isSelf: true });
+    expect(board.classLeaderboard[1]).toMatchObject({ display_name: "Alice", points: 120 + expectedAward, isSelf: true });
     expect(board.classLeaderboard[0].login_id).toBeUndefined();
     expect(board.classLeaderboard[0].password).toBeUndefined();
     expect(board.recentScores).toHaveLength(1);
-    expect(board.recentScores[0]).toMatchObject({ game: "3au2", score: 1000, points_awarded: 25 });
+    expect(board.recentScores[0]).toMatchObject({ game: "3au2", score: 1000, points_awarded: expectedAward });
   });
 });

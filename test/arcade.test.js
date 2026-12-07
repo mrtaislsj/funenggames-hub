@@ -1,0 +1,319 @@
+import { env, exports } from "cloudflare:workers";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { pickDailyQuestFolder } from "../lib/catalog.js";
+import {
+  awardGamePoints,
+  DAILY_CHECKIN_POINTS,
+  DAILY_STREAK_MILESTONE_POINTS,
+  ensureHubTables,
+  getHkDateInfo,
+  MAX_DAILY_POINTS_PER_GAME,
+  recordDailyCheckIn
+} from "../lib/db.js";
+
+const ORIGIN = "https://funenggames-hub.example.workers.dev";
+
+async function loginAs(loginId, password) {
+  const res = await exports.default.fetch(
+    new Request(`${ORIGIN}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ loginId, password })
+    })
+  );
+  expect(res.status).toBe(200);
+  return res.headers.get("Set-Cookie").split(";")[0];
+}
+
+describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
+  beforeAll(async () => {
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS users (
+        login_id TEXT PRIMARY KEY,
+        password TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        full_name TEXT NOT NULL,
+        class TEXT NOT NULL,
+        class_number INTEGER NOT NULL,
+        role TEXT NOT NULL,
+        points INTEGER NOT NULL DEFAULT 0
+      )`
+    ).run();
+  });
+
+  beforeEach(async () => {
+    await env.DB.batch([
+      env.DB.prepare("DROP TABLE IF EXISTS score_logs"),
+      env.DB.prepare("DROP TABLE IF EXISTS user_profiles"),
+      env.DB.prepare("DROP TABLE IF EXISTS user_inventory"),
+      env.DB.prepare("DROP TABLE IF EXISTS game_progress"),
+      env.DB.prepare("DROP TABLE IF EXISTS game_settings")
+    ]);
+    await env.DB.prepare("DELETE FROM users").run();
+    await env.DB.prepare(
+      `INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points)
+       VALUES
+         ('slsj23002', '20160512', 'Alice', 'Alice Chan', '4A', 2, 'student', 120),
+         ('slsj23003', '20160601', 'Bob', 'Bob Lee', '3A', 5, 'student', 80),
+         ('teacher1', 'adminpass', 'Mr Tai', 'Michael Tai', '4A', 0, 'admin', 500)`
+    ).run();
+  });
+
+  it("bootstraps /api/hub with daily login streak, tracks, daily quest, and prevents double check-in", async () => {
+    const cookie = await loginAs("slsj23002", "20160512");
+
+    const hub1 = await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: cookie } }));
+    expect(hub1.status).toBe(200);
+    const data1 = await hub1.json();
+    expect(data1.ok).toBe(true);
+    expect(data1.streakAwardedToday).toBe(DAILY_CHECKIN_POINTS);
+    expect(data1.user.streak_days).toBe(1);
+    expect(data1.user.points).toBe(125);
+    expect(data1.games).toHaveLength(24);
+    expect(data1.games.filter((g) => g.isDailyQuest)).toHaveLength(1);
+    expect(data1.comingSoon.length).toBeGreaterThan(0);
+
+    // Second /api/hub load same day must not double-award daily check-in
+    const hub2 = await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: cookie } }));
+    const data2 = await hub2.json();
+    expect(data2.streakAwardedToday).toBe(0);
+    expect(data2.user.points).toBe(125);
+  });
+
+  it("increments consecutive HK-timezone streaks and awards 7-day milestone bonus", async () => {
+    await ensureHubTables(env.DB);
+    const day1 = Date.parse("2026-12-01T01:00:00+08:00");
+    let user = await env.DB.prepare("SELECT * FROM users WHERE login_id = 'slsj23002'").first();
+
+    for (let d = 0; d < 6; d += 1) {
+      const res = await recordDailyCheckIn(env.DB, user, day1 + d * 86400 * 1000);
+      expect(res.profile.streak_days).toBe(d + 1);
+      expect(res.streakAwardedToday).toBe(DAILY_CHECKIN_POINTS);
+      user = await env.DB.prepare("SELECT * FROM users WHERE login_id = 'slsj23002'").first();
+    }
+
+    const day7 = await recordDailyCheckIn(env.DB, user, day1 + 6 * 86400 * 1000);
+    expect(day7.profile.streak_days).toBe(7);
+    expect(day7.streakAwardedToday).toBe(DAILY_STREAK_MILESTONE_POINTS);
+
+    // Skipping a day resets streak back to 1
+    user = await env.DB.prepare("SELECT * FROM users WHERE login_id = 'slsj23002'").first();
+    const day9 = await recordDailyCheckIn(env.DB, user, day1 + 8 * 86400 * 1000);
+    expect(day9.profile.streak_days).toBe(1);
+  });
+
+  it("enforces anti-farming cooldown, daily cap, and 2x Daily Quest once per day", async () => {
+    const cookie = await loginAs("slsj23002", "20160512");
+    const { todayHk } = getHkDateInfo(Date.now());
+    const dailyGame = pickDailyQuestFolder(todayHk);
+    const otherGame = dailyGame === "3au2" ? "4au3" : "3au2";
+
+    // First completion on Daily Quest grants 2x (25 * 2 = 50)
+    const dqRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ game: dailyGame, points: 25, score: 900, runId: "dq-run-1" })
+      })
+    );
+    expect(dqRes.status).toBe(200);
+    const dqBody = await dqRes.json();
+    expect(dqBody).toMatchObject({ ok: true, dailyQuestBonus: true, pointsAwarded: 50, points: 170 });
+
+    // Immediate second submission with a different runId hits 30s cooldown (429)
+    const fastRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ game: dailyGame, points: 25, score: 950, runId: "dq-run-2" })
+      })
+    );
+    expect(fastRes.status).toBe(429);
+    const fastBody = await fastRes.json();
+    expect(fastBody.cooldown).toBe(true);
+
+    // Direct unit check with future timestamps verifies 2nd Daily Quest completion is 1x and daily cap stops at 120
+    let user = await env.DB.prepare("SELECT * FROM users WHERE login_id = 'slsj23002'").first();
+    const now = Date.now();
+    const dq2 = await awardGamePoints(
+      env.DB,
+      user,
+      { game: dailyGame, points: 30, score: 1100, runId: "dq-run-3", kind: "complete" },
+      now + 35_000
+    );
+    expect(dq2.status).toBe(200);
+    expect(dq2.body).toMatchObject({ dailyQuestBonus: false, pointsAwarded: 30, points: 200 });
+
+    // Fill remaining daily allowance on otherGame up to MAX_DAILY_POINTS_PER_GAME (120)
+    let ts = now;
+    for (let i = 1; i <= 5; i += 1) {
+      user = await env.DB.prepare("SELECT * FROM users WHERE login_id = 'slsj23002'").first();
+      ts += 35_000;
+      const r = await awardGamePoints(
+        env.DB,
+        user,
+        { game: otherGame, points: 30, score: 500 + i, runId: `cap-${i}`, kind: "complete" },
+        ts
+      );
+      if (i <= 4) {
+        expect(r.body.pointsAwarded).toBe(30);
+      } else {
+        expect(r.body).toMatchObject({ ok: true, capped: true, pointsAwarded: 0 });
+      }
+    }
+
+    const prog = await env.DB.prepare("SELECT best_score, completed_count FROM game_progress WHERE login_id = 'slsj23002' AND game = ?")
+      .bind(otherGame)
+      .first();
+    expect(prog.best_score).toBe(505);
+    expect(prog.completed_count).toBe(5);
+    expect(MAX_DAILY_POINTS_PER_GAME).toBe(120);
+  });
+
+  it("handles reward shop purchases, insufficient points, equipping, and 3A vs 4A battle", async () => {
+    const aliceCookie = await loginAs("slsj23002", "20160512");
+
+    // Try buying expensive item (400 pts) with only 120 pts
+    const tooExpensive = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "champion" })
+      })
+    );
+    expect(tooExpensive.status).toBe(400);
+
+    // Buy Gielinor Knight (50 pts)
+    const buyRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "knight" })
+      })
+    );
+    expect(buyRes.status).toBe(200);
+    const buyData = await buyRes.json();
+    expect(buyData.points).toBe(70);
+    expect(buyData.ownedIds).toContain("knight");
+    expect(buyData.equipped.equipped_avatar).toBe("knight");
+
+    // Re-buying same item returns 409 without charging
+    const dupBuy = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "knight" })
+      })
+    );
+    expect(dupBuy.status).toBe(409);
+
+    // Cannot equip unowned item
+    const unownedEquip = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/equip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "frame_gold" })
+      })
+    );
+    expect(unownedEquip.status).toBe(403);
+
+    // Switch back to starter avatar
+    const equipRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/equip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "rookie" })
+      })
+    );
+    expect(equipRes.status).toBe(200);
+    expect((await equipRes.json()).equipped.equipped_avatar).toBe("rookie");
+
+    // 3A vs 4A Battle totals exclude admin (teacher1=500)
+    const boardRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/leaderboard`, { headers: { Cookie: aliceCookie } })
+    );
+    const board = await boardRes.json();
+    expect(board.classBattle).toEqual({ total3A: 80, count3A: 1, total4A: 70, count4A: 1 });
+    expect(board.class3ATop).toHaveLength(1);
+    expect(board.class4ATop).toHaveLength(1);
+  });
+
+  it("enforces admin-only teacher controls, locks games for students, and manages points", async () => {
+    const studentCookie = await loginAs("slsj23002", "20160512");
+    const adminCookie = await loginAs("teacher1", "adminpass");
+
+    // Student blocked from admin APIs
+    const studentAdminRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/overview`, { headers: { Cookie: studentCookie } })
+    );
+    expect(studentAdminRes.status).toBe(403);
+
+    // Admin pins & locks 3au2
+    const lockRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/game-setting`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ game: "3au2", pinned: true, locked: true })
+      })
+    );
+    expect(lockRes.status).toBe(200);
+    expect(await lockRes.json()).toEqual({ ok: true, game: "3au2", pinned: true, locked: true });
+
+    // Student redirected away from locked game & blocked from earning points on it
+    const studentGameNav = await exports.default.fetch(
+      new Request(`${ORIGIN}/3au2/`, { redirect: "manual", headers: { Cookie: studentCookie } })
+    );
+    expect(studentGameNav.status).toBe(302);
+    expect(studentGameNav.headers.get("Location")).toBe(`${ORIGIN}/?locked=3au2`);
+
+    const studentLockedPts = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: studentCookie },
+        body: JSON.stringify({ game: "3au2", points: 25, runId: "locked-try" })
+      })
+    );
+    expect(studentLockedPts.status).toBe(403);
+
+    // Admin can still access locked game
+    const adminGameNav = await exports.default.fetch(
+      new Request(`${ORIGIN}/3au2/`, { redirect: "manual", headers: { Cookie: adminCookie } })
+    );
+    expect(adminGameNav.status).toBe(200);
+
+    // Admin awards bonus points and views student overview
+    const awardRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ action: "award", loginId: "slsj23002", delta: 30, reason: "Class star" })
+      })
+    );
+    expect(awardRes.status).toBe(200);
+    expect((await awardRes.json()).points).toBe(150);
+
+    const overviewRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/overview`, { headers: { Cookie: adminCookie } })
+    );
+    expect(overviewRes.status).toBe(200);
+    const overview = await overviewRes.json();
+    expect(overview.students.find((s) => s.login_id === "slsj23002").points).toBe(150);
+    expect(overview.games.find((g) => g.folder === "3au2")).toMatchObject({ pinned: true, locked: true });
+
+    // Reset all students leaves admin points intact
+    const resetAllRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ action: "reset_all" })
+      })
+    );
+    expect(resetAllRes.status).toBe(200);
+
+    const afterReset = await env.DB.prepare("SELECT login_id, points FROM users").all();
+    const map = Object.fromEntries(afterReset.results.map((r) => [r.login_id, r.points]));
+    expect(map.slsj23002).toBe(0);
+    expect(map.slsj23003).toBe(0);
+    expect(map.teacher1).toBe(500);
+  });
+});

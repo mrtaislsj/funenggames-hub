@@ -5,6 +5,17 @@
   if (!host || host.dataset.initialized === "1") return;
   host.dataset.initialized = "1";
 
+  const AVATAR_ICONS = {
+    rookie: "🕹️",
+    knight: "🛡️",
+    astronaut: "🚀",
+    detective: "🕵️",
+    snapper: "📸",
+    angler: "🎣",
+    dragon: "🐉",
+    champion: "👑"
+  };
+
   const gameFolder = host.dataset.game || location.pathname.split("/").filter(Boolean)[0] || "game";
   const shadow = host.attachShadow({ mode: "open" });
 
@@ -12,8 +23,8 @@
     <style>
       :host {
         position: fixed;
-        left: 12px;
-        bottom: 12px;
+        top: 10px;
+        right: 10px;
         z-index: 2147483647;
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         pointer-events: none;
@@ -22,12 +33,12 @@
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        background: rgba(15, 23, 42, 0.92);
+        background: rgba(11, 16, 33, 0.94);
         color: #f8fafc;
-        border: 1px solid rgba(56, 189, 248, 0.45);
-        border-radius: 999px;
-        padding: 6px 10px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+        border: 2px solid #38bdf8;
+        border-radius: 10px;
+        padding: 5px 9px;
+        box-shadow: 0 4px 0 #020617, 0 8px 20px rgba(0, 0, 0, 0.45);
         backdrop-filter: blur(8px);
         font-size: 13px;
         line-height: 1;
@@ -39,11 +50,13 @@
         gap: 4px;
         text-decoration: none;
         background: #38bdf8;
-        color: #0f172a;
-        font-weight: 700;
-        padding: 5px 10px;
-        border-radius: 999px;
+        color: #0b1021;
+        font-weight: 800;
+        padding: 6px 10px;
+        border-radius: 7px;
+        box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
         transition: background 0.15s ease;
+        white-space: nowrap;
       }
       .hub-link:hover {
         background: #7dd3fc;
@@ -53,44 +66,50 @@
         align-items: center;
         gap: 6px;
         color: #e2e8f0;
-        font-weight: 600;
+        font-weight: 700;
         white-space: nowrap;
       }
       .pts {
         color: #fbbf24;
-        font-weight: 700;
+        font-weight: 800;
       }
       .toggle-btn {
-        background: transparent;
-        border: none;
-        color: #94a3b8;
+        background: #1e293b;
+        border: 1px solid #475569;
+        border-radius: 6px;
+        color: #cbd5e1;
         cursor: pointer;
-        font-size: 14px;
-        padding: 2px 4px;
+        font-size: 12px;
+        padding: 4px 6px;
         line-height: 1;
       }
       .toggle-btn:hover {
-        color: #f8fafc;
+        color: #fff;
+        border-color: #38bdf8;
       }
-      .wrap.collapsed .meta {
+      .wrap.collapsed .user-name {
         display: none;
       }
       .toast {
         position: fixed;
-        left: 12px;
-        bottom: 54px;
-        background: #0f172a;
+        top: 52px;
+        right: 10px;
+        background: #0b1021;
         color: #4ade80;
-        border: 1px solid rgba(74, 222, 128, 0.5);
-        border-radius: 10px;
+        border: 2px solid #4ade80;
+        border-radius: 8px;
         padding: 7px 12px;
         font-size: 12px;
-        font-weight: 700;
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+        font-weight: 800;
+        box-shadow: 0 4px 0 #020617;
         opacity: 0;
-        transform: translateY(6px);
+        transform: translateY(-6px);
         transition: opacity 0.2s ease, transform 0.2s ease;
         pointer-events: none;
+      }
+      .toast.info {
+        color: #fbbf24;
+        border-color: #fbbf24;
       }
       .toast.show {
         opacity: 1;
@@ -99,17 +118,18 @@
     </style>
     <div class="toast" id="toast"></div>
     <div class="wrap" id="bar">
-      <a class="hub-link" href="/" title="Back to Fun Eng Games Hub">← Hub</a>
+      <a class="hub-link" href="/" title="Back to Shek Lei St. John's English Arcade">← Hub</a>
       <span class="meta">
-        <span id="userLabel">Student</span>
-        <span>·</span>
-        <span class="pts" id="ptsLabel">★ -- pts</span>
+        <span id="avatarIcon">🕹️</span>
+        <span class="user-name" id="userLabel">Student</span>
+        <span class="pts" id="ptsLabel">🪙 --</span>
       </span>
-      <button class="toggle-btn" id="toggleBtn" type="button" title="Collapse or expand">▾</button>
+      <button class="toggle-btn" id="toggleBtn" type="button" title="Collapse or expand">▴</button>
     </div>
   `;
 
   const barEl = shadow.getElementById("bar");
+  const avatarEl = shadow.getElementById("avatarIcon");
   const userEl = shadow.getElementById("userLabel");
   const ptsEl = shadow.getElementById("ptsLabel");
   const toastEl = shadow.getElementById("toast");
@@ -126,22 +146,23 @@
       ? crypto.randomUUID().slice(0, 8)
       : Math.random().toString(36).slice(2, 10);
 
-  function showToast(text) {
+  function showToast(text, isInfo = false) {
     toastEl.textContent = text;
+    toastEl.classList.toggle("info", isInfo);
     toastEl.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2800);
   }
 
   function updatePointsDisplay(points) {
     if (typeof points === "number" && Number.isFinite(points)) {
-      ptsEl.textContent = `★ ${points} pts`;
+      ptsEl.textContent = `🪙 ${points}`;
     }
   }
 
   toggleBtn.addEventListener("click", () => {
     const collapsed = barEl.classList.toggle("collapsed");
-    toggleBtn.textContent = collapsed ? "▸" : "▾";
+    toggleBtn.textContent = collapsed ? "▾" : "▴";
   });
 
   async function refreshUser() {
@@ -150,6 +171,7 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data.ok && data.user) {
+        avatarEl.textContent = AVATAR_ICONS[data.user.equipped_avatar] || "🕹️";
         userEl.textContent = data.user.display_name;
         updatePointsDisplay(data.user.points);
       }
@@ -158,8 +180,8 @@
     }
   }
 
-  async function awardPoints({ points = 10, score = 0, runId, reason } = {}) {
-    const clampedPoints = Math.max(1, Math.min(100, Math.round(Number(points) || 10)));
+  async function awardPoints({ points = 15, score = 0, runId, reason, kind = "complete" } = {}) {
+    const clampedPoints = Math.max(1, Math.min(100, Math.round(Number(points) || 15)));
     const normalizedScore = Math.max(0, Math.round(Number(score) || 0));
     const finalRunId = runId || `${gameFolder}-${pageNonce}-${Date.now()}`;
 
@@ -172,16 +194,28 @@
           game: gameFolder,
           points: clampedPoints,
           score: normalizedScore,
-          runId: finalRunId
+          runId: finalRunId,
+          kind
         })
       });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (data.ok) {
+      const data = await res.json().catch(() => null);
+      if (!data) return null;
+
+      if (typeof data.points === "number") {
         updatePointsDisplay(data.points);
-        if (!data.duplicate && data.pointsAwarded > 0) {
-          showToast(`+${data.pointsAwarded} pts saved!${reason ? ` (${reason})` : ""}`);
-        }
+      }
+
+      if (res.status === 429 && data.cooldown) {
+        showToast(`⏳ Wait ${data.retryAfterSeconds}s before next score`, true);
+        return data;
+      }
+      if (!res.ok) return data;
+
+      if (data.capped && data.message) {
+        showToast(data.message, true);
+      } else if (!data.duplicate && data.pointsAwarded > 0) {
+        const dqTag = data.dailyQuestBonus ? "2× DAILY QUEST! " : "";
+        showToast(`🪙 ${dqTag}+${data.pointsAwarded} pts!${reason ? ` (${reason})` : ""}`);
       }
       return data;
     } catch {
@@ -195,7 +229,7 @@
     lastCompletionAt = now;
     completionCount += 1;
     const runId = `${gameFolder}-done-${pageNonce}-${completionCount}`;
-    awardPoints({ points, score, runId, reason: source || "Game completed" });
+    awardPoints({ points, score, runId, reason: source || "Completed", kind: "complete" });
   }
 
   window.FunEngHub = {
@@ -209,7 +243,6 @@
     recordCompletion(detail.source || "Completed", detail.score || 0, detail.points || 25, detail.cooldownMs || 1500);
   });
 
-  // Wrap known global completion functions exposed by single-file games
   const COMPLETION_FN_NAMES = [
     "completeQuest",
     "finishGrandPrix",
@@ -238,7 +271,6 @@
     }
   }
 
-  // Watch common completion modal/panel elements transitioning from hidden to visible
   const MODAL_SELECTORS = [
     "#victoryScreen",
     "#result-panel",
@@ -275,7 +307,6 @@
     }
   }
 
-  // Active practice bonus for arcade/endless games (60s of active play)
   function markInteraction() {
     lastInteractionAt = Date.now();
   }
@@ -292,7 +323,8 @@
           points: 10,
           score: 0,
           runId: `${gameFolder}-practice-${pageNonce}`,
-          reason: "Active practice"
+          reason: "Active practice",
+          kind: "practice"
         });
       }
     }

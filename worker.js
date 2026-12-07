@@ -1,160 +1,32 @@
-const SESSION_COOKIE_NAME = "funenggames_session";
-const SESSION_TTL_SECONDS = 43200; // 12 hours
+import { COMING_SOON_GAMES, GAMES_BY_FOLDER, SHOP_ITEMS } from "./lib/catalog.js";
+import {
+  adminAdjustPoints,
+  awardGamePoints,
+  buyShopItem,
+  ensureHubTables,
+  equipShopItem,
+  getHubBootstrap,
+  getLeaderboardData,
+  getUserProfile,
+  getAdminOverview,
+  isGameLockedForUser,
+  setGameSetting
+} from "./lib/db.js";
+import {
+  buildSessionCookie,
+  createSessionToken,
+  getCookieValue,
+  hasSessionSecret,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_SECONDS,
+  verifySessionToken
+} from "./lib/session.js";
+
+export { createSessionToken, verifySessionToken };
+
 const PUBLIC_ASSET_PATHS = new Set(["/", "/index.html", "/favicon.ico"]);
 const USER_SELECT_SQL =
   "SELECT login_id, display_name, full_name, class, class_number, role, points FROM users";
-const SCORE_LOGS_TABLE_SQL = `
-  CREATE TABLE IF NOT EXISTS score_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    login_id TEXT NOT NULL,
-    game TEXT NOT NULL,
-    score INTEGER NOT NULL DEFAULT 0,
-    points_awarded INTEGER NOT NULL,
-    run_id TEXT,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(login_id, run_id)
-  )
-`;
-
-const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
-
-function toBase64Url(bytes) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function fromBase64Url(str) {
-  if (typeof str !== "string" || !/^[A-Za-z0-9_-]+$/.test(str)) {
-    return null;
-  }
-  const padded = str.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (str.length % 4)) % 4);
-  try {
-    const binary = atob(padded);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return bytes;
-  } catch {
-    return null;
-  }
-}
-
-function hasSessionSecret(env) {
-  return typeof env.SESSION_SECRET === "string" && env.SESSION_SECRET.length > 0;
-}
-
-async function importSessionKey(secret, usages) {
-  return crypto.subtle.importKey(
-    "raw",
-    textEncoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    usages
-  );
-}
-
-/** Create an HMAC-SHA256 signed session token containing subject and expiry. */
-export async function createSessionToken(loginId, secret, nowSeconds = Math.floor(Date.now() / 1000)) {
-  const payload = {
-    sub: loginId,
-    iat: nowSeconds,
-    exp: nowSeconds + SESSION_TTL_SECONDS
-  };
-  const encodedPayload = toBase64Url(textEncoder.encode(JSON.stringify(payload)));
-  const key = await importSessionKey(secret, ["sign"]);
-  const signature = await crypto.subtle.sign("HMAC", key, textEncoder.encode(encodedPayload));
-  return `${encodedPayload}.${toBase64Url(new Uint8Array(signature))}`;
-}
-
-/** Verify an HMAC-SHA256 signed session token and check its expiration. */
-export async function verifySessionToken(token, secret, nowSeconds = Math.floor(Date.now() / 1000)) {
-  if (typeof token !== "string" || typeof secret !== "string" || secret.length === 0) {
-    return null;
-  }
-  const dotIndex = token.indexOf(".");
-  if (dotIndex <= 0 || dotIndex !== token.lastIndexOf(".")) {
-    return null;
-  }
-
-  const encodedPayload = token.slice(0, dotIndex);
-  const encodedSig = token.slice(dotIndex + 1);
-  const sigBytes = fromBase64Url(encodedSig);
-  if (!sigBytes || sigBytes.length !== 32) {
-    return null;
-  }
-
-  const key = await importSessionKey(secret, ["verify"]);
-  const valid = await crypto.subtle.verify("HMAC", key, sigBytes, textEncoder.encode(encodedPayload));
-  if (!valid) {
-    return null;
-  }
-
-  const payloadBytes = fromBase64Url(encodedPayload);
-  if (!payloadBytes) {
-    return null;
-  }
-
-  try {
-    const payload = JSON.parse(textDecoder.decode(payloadBytes));
-    if (
-      !payload ||
-      typeof payload.sub !== "string" ||
-      payload.sub.length === 0 ||
-      typeof payload.exp !== "number" ||
-      !Number.isFinite(payload.exp) ||
-      payload.exp <= nowSeconds
-    ) {
-      return null;
-    }
-    return payload;
-  } catch {
-    return null;
-  }
-}
-
-function getCookieValue(request, name) {
-  const header = request.headers.get("Cookie");
-  if (!header) {
-    return null;
-  }
-  const parts = header.split(";");
-  for (const part of parts) {
-    const eqIndex = part.indexOf("=");
-    if (eqIndex <= 0) {
-      continue;
-    }
-    const cookieName = part.slice(0, eqIndex).trim();
-    if (cookieName !== name) {
-      continue;
-    }
-    const rawValue = part.slice(eqIndex + 1).trim();
-    try {
-      return decodeURIComponent(rawValue);
-    } catch {
-      return rawValue;
-    }
-  }
-  return null;
-}
-
-function buildSessionCookie(value, maxAge, isHttps) {
-  const directives = [
-    `${SESSION_COOKIE_NAME}=${value}`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Lax",
-    `Max-Age=${maxAge}`
-  ];
-  if (isHttps) {
-    directives.push("Secure");
-  }
-  return directives.join("; ");
-}
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {
   const headers = new Headers({
@@ -162,6 +34,15 @@ function jsonResponse(body, status = 200, extraHeaders = {}) {
     ...extraHeaders
   });
   return Response.json(body, { status, headers });
+}
+
+async function parseJsonBody(request) {
+  try {
+    const data = await request.json();
+    return data && typeof data === "object" ? data : null;
+  } catch {
+    return null;
+  }
 }
 
 function isPageNavigation(request, pathname) {
@@ -194,54 +75,6 @@ function buildLoginRedirect(url) {
       Location: loginUrl.toString(),
       "Cache-Control": "no-store"
     }
-  });
-}
-
-async function handleLogin(request, env, url) {
-  if (request.method !== "POST") {
-    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
-  }
-  if (!hasSessionSecret(env)) {
-    console.error(JSON.stringify({ event: "config_error", message: "SESSION_SECRET is not configured" }));
-    return jsonResponse({ ok: false, error: "Server authentication is not configured." }, 500);
-  }
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
-  }
-
-  const loginId = typeof body?.loginId === "string" ? body.loginId.trim() : "";
-  const password = typeof body?.password === "string" ? body.password.trim() : "";
-  if (!loginId || !password) {
-    return jsonResponse({ ok: false, error: "Please enter Login ID and Password." }, 400);
-  }
-
-  const user = await env.DB.prepare(`${USER_SELECT_SQL} WHERE LOWER(login_id) = LOWER(?) AND password = ?`)
-    .bind(loginId, password)
-    .first();
-
-  if (!user) {
-    console.log(JSON.stringify({ event: "login_failed", loginId }));
-    return jsonResponse({ ok: false, error: "Invalid Login ID or Password." }, 401);
-  }
-
-  const token = await createSessionToken(user.login_id, env.SESSION_SECRET);
-  console.log(JSON.stringify({ event: "login_success", loginId: user.login_id, role: user.role }));
-
-  return jsonResponse({ ok: true, user }, 200, {
-    "Set-Cookie": buildSessionCookie(token, SESSION_TTL_SECONDS, url.protocol === "https:")
-  });
-}
-
-function handleLogout(request, url) {
-  if (request.method !== "POST") {
-    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
-  }
-  return jsonResponse({ ok: true }, 200, {
-    "Set-Cookie": buildSessionCookie("", 0, url.protocol === "https:")
   });
 }
 
@@ -281,6 +114,63 @@ async function requireAuthenticatedUser(request, env, url) {
   return { user };
 }
 
+async function requireAdminUser(request, env, url) {
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return { errorResponse };
+  }
+  if ((user.role || "").toLowerCase() !== "admin") {
+    return { errorResponse: jsonResponse({ ok: false, error: "Teacher admin access required." }, 403) };
+  }
+  return { user };
+}
+
+async function handleLogin(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  if (!hasSessionSecret(env)) {
+    console.error(JSON.stringify({ event: "config_error", message: "SESSION_SECRET is not configured" }));
+    return jsonResponse({ ok: false, error: "Server authentication is not configured." }, 500);
+  }
+
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
+  }
+
+  const loginId = typeof body.loginId === "string" ? body.loginId.trim() : "";
+  const password = typeof body.password === "string" ? body.password.trim() : "";
+  if (!loginId || !password) {
+    return jsonResponse({ ok: false, error: "Please enter Login ID and Password." }, 400);
+  }
+
+  const user = await env.DB.prepare(`${USER_SELECT_SQL} WHERE LOWER(login_id) = LOWER(?) AND password = ?`)
+    .bind(loginId, password)
+    .first();
+
+  if (!user) {
+    console.log(JSON.stringify({ event: "login_failed", loginId }));
+    return jsonResponse({ ok: false, error: "Invalid Login ID or Password." }, 401);
+  }
+
+  const token = await createSessionToken(user.login_id, env.SESSION_SECRET);
+  console.log(JSON.stringify({ event: "login_success", loginId: user.login_id, role: user.role }));
+
+  return jsonResponse({ ok: true, user }, 200, {
+    "Set-Cookie": buildSessionCookie(token, SESSION_TTL_SECONDS, url.protocol === "https:")
+  });
+}
+
+function handleLogout(request, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  return jsonResponse({ ok: true }, 200, {
+    "Set-Cookie": buildSessionCookie("", 0, url.protocol === "https:")
+  });
+}
+
 async function handleMe(request, env, url) {
   if (request.method !== "GET") {
     return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
@@ -289,7 +179,38 @@ async function handleMe(request, env, url) {
   if (errorResponse) {
     return errorResponse;
   }
-  return jsonResponse({ ok: true, user }, 200);
+  await ensureHubTables(env.DB);
+  const profile = await getUserProfile(env.DB, user.login_id);
+  return jsonResponse(
+    {
+      ok: true,
+      user: {
+        ...user,
+        streak_days: profile.streak_days,
+        equipped_avatar: profile.equipped_avatar,
+        equipped_frame: profile.equipped_frame,
+        equipped_title: profile.equipped_title
+      }
+    },
+    200
+  );
+}
+
+async function handleHub(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const bootstrap = await getHubBootstrap(env.DB, user);
+  return jsonResponse({
+    ok: true,
+    ...bootstrap,
+    comingSoon: COMING_SOON_GAMES,
+    shopItems: SHOP_ITEMS
+  });
 }
 
 async function handlePoints(request, env, url) {
@@ -301,71 +222,50 @@ async function handlePoints(request, env, url) {
     return errorResponse;
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
+  const body = await parseJsonBody(request);
+  if (!body) {
     return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
   }
 
-  const game = typeof body?.game === "string" ? body.game.trim() : "";
+  const game = typeof body.game === "string" ? body.game.trim() : "";
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(game)) {
     return jsonResponse({ ok: false, error: "Invalid game identifier." }, 400);
   }
 
-  const points = Number(body?.points);
+  const points = Number(body.points);
   if (!Number.isInteger(points) || points < 1 || points > 100) {
     return jsonResponse({ ok: false, error: "Points must be an integer between 1 and 100." }, 400);
   }
 
-  const rawScore = body?.score === undefined ? 0 : Number(body.score);
+  const rawScore = body.score === undefined ? 0 : Number(body.score);
   if (!Number.isFinite(rawScore) || rawScore < 0) {
     return jsonResponse({ ok: false, error: "Invalid score." }, 400);
   }
   const score = Math.round(rawScore);
 
   let runId = null;
-  if (body?.runId !== undefined && body.runId !== null) {
+  if (body.runId !== undefined && body.runId !== null) {
     if (typeof body.runId !== "string" || body.runId.trim().length === 0 || body.runId.trim().length > 128) {
       return jsonResponse({ ok: false, error: "Invalid runId." }, 400);
     }
     runId = body.runId.trim();
   }
 
-  await env.DB.prepare(SCORE_LOGS_TABLE_SQL).run();
-
-  const insertResult = await env.DB.prepare(
-    "INSERT OR IGNORE INTO score_logs (login_id, game, score, points_awarded, run_id) VALUES (?, ?, ?, ?, ?)"
-  )
-    .bind(user.login_id, game, score, points, runId)
-    .run();
-
-  if (runId && (!insertResult.meta || insertResult.meta.changes === 0)) {
-    return jsonResponse({
-      ok: true,
-      duplicate: true,
-      pointsAwarded: 0,
-      points: user.points ?? 0
-    });
+  const kind = body.kind === "practice" ? "practice" : "complete";
+  const result = await awardGamePoints(env.DB, user, { game, points, score, runId, kind });
+  if (result.body?.ok && result.body.pointsAwarded > 0) {
+    console.log(
+      JSON.stringify({
+        event: "points_awarded",
+        loginId: user.login_id,
+        game,
+        points: result.body.pointsAwarded,
+        total: result.body.points,
+        dailyQuestBonus: Boolean(result.body.dailyQuestBonus)
+      })
+    );
   }
-
-  const [, updatedUserResult] = await env.DB.batch([
-    env.DB.prepare("UPDATE users SET points = COALESCE(points, 0) + ? WHERE LOWER(login_id) = LOWER(?)").bind(
-      points,
-      user.login_id
-    ),
-    env.DB.prepare("SELECT points FROM users WHERE LOWER(login_id) = LOWER(?)").bind(user.login_id)
-  ]);
-
-  const updatedPoints = updatedUserResult.results?.[0]?.points ?? (user.points ?? 0) + points;
-  console.log(JSON.stringify({ event: "points_awarded", loginId: user.login_id, game, points, total: updatedPoints }));
-
-  return jsonResponse({
-    ok: true,
-    duplicate: false,
-    pointsAwarded: points,
-    points: updatedPoints
-  });
+  return jsonResponse(result.body, result.status);
 }
 
 async function handleLeaderboard(request, env, url) {
@@ -376,37 +276,84 @@ async function handleLeaderboard(request, env, url) {
   if (errorResponse) {
     return errorResponse;
   }
+  const data = await getLeaderboardData(env.DB, user);
+  return jsonResponse(data, 200);
+}
 
-  await env.DB.prepare(SCORE_LOGS_TABLE_SQL).run();
+async function handleShopBuy(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = await parseJsonBody(request);
+  const itemId = typeof body?.itemId === "string" ? body.itemId.trim() : "";
+  if (!itemId) {
+    return jsonResponse({ ok: false, error: "Missing itemId." }, 400);
+  }
+  const result = await buyShopItem(env.DB, user, itemId);
+  return jsonResponse(result.body, result.status);
+}
 
-  const [classRes, schoolRes, recentRes] = await env.DB.batch([
-    env.DB.prepare(
-      "SELECT login_id, display_name, class, class_number, COALESCE(points, 0) AS points FROM users WHERE class = ? AND LOWER(role) != 'admin' ORDER BY COALESCE(points, 0) DESC, display_name ASC LIMIT 15"
-    ).bind(user.class),
-    env.DB.prepare(
-      "SELECT login_id, display_name, class, COALESCE(points, 0) AS points FROM users WHERE LOWER(role) != 'admin' ORDER BY COALESCE(points, 0) DESC, display_name ASC LIMIT 15"
-    ),
-    env.DB.prepare(
-      "SELECT game, score, points_awarded, created_at FROM score_logs WHERE LOWER(login_id) = LOWER(?) ORDER BY id DESC LIMIT 10"
-    ).bind(user.login_id)
-  ]);
+async function handleShopEquip(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = await parseJsonBody(request);
+  const itemId = typeof body?.itemId === "string" ? body.itemId.trim() : "";
+  if (!itemId) {
+    return jsonResponse({ ok: false, error: "Missing itemId." }, 400);
+  }
+  const result = await equipShopItem(env.DB, user, itemId);
+  return jsonResponse(result.body, result.status);
+}
 
-  const normalizeRow = (row) => ({
-    display_name: row.display_name,
-    class: row.class,
-    class_number: row.class_number,
-    points: row.points ?? 0,
-    isSelf: row.login_id.toLowerCase() === user.login_id.toLowerCase()
-  });
+async function handleAdminOverview(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const overview = await getAdminOverview(env.DB);
+  return jsonResponse(overview, 200);
+}
 
-  return jsonResponse({
-    ok: true,
-    userPoints: user.points ?? 0,
-    className: user.class,
-    classLeaderboard: (classRes.results || []).map(normalizeRow),
-    schoolLeaderboard: (schoolRes.results || []).map(normalizeRow),
-    recentScores: recentRes.results || []
-  });
+async function handleAdminGameSetting(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = await parseJsonBody(request);
+  const game = typeof body?.game === "string" ? body.game.trim() : "";
+  const result = await setGameSetting(env.DB, game, { pinned: body?.pinned, locked: body?.locked });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleAdminPoints(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
+  }
+  const result = await adminAdjustPoints(env.DB, body);
+  return jsonResponse(result.body, result.status);
 }
 
 function escapeHtmlAttr(str) {
@@ -445,12 +392,42 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       }
       return jsonResponse({ ok: false, error: "Authentication required." }, 401);
     }
+
+    const firstSegment = url.pathname.split("/").filter(Boolean)[0];
+    if (firstSegment && GAMES_BY_FOLDER[firstSegment]) {
+      let gameRow = null;
+      try {
+        gameRow = await env.DB.prepare("SELECT locked FROM game_settings WHERE game = ?")
+          .bind(firstSegment)
+          .first();
+      } catch {
+        // Table may not exist yet before first hub/admin call; treat as unlocked
+      }
+      if (gameRow && gameRow.locked) {
+        const userRow = await env.DB.prepare("SELECT role FROM users WHERE LOWER(login_id) = LOWER(?)")
+          .bind(session.sub)
+          .first();
+        const locked = await isGameLockedForUser(env.DB, firstSegment, userRow?.role);
+        if (locked) {
+          if (isPageNavigation(request, url.pathname)) {
+            const lockedUrl = new URL("/", url.origin);
+            lockedUrl.searchParams.set("locked", firstSegment);
+            return new Response(null, {
+              status: 302,
+              headers: { Location: lockedUrl.toString(), "Cache-Control": "no-store" }
+            });
+          }
+          return jsonResponse({ ok: false, error: "Game is locked by teacher." }, 403);
+        }
+      }
+    }
   }
 
   const assetResponse = await env.ASSETS.fetch(request);
   const headers = new Headers(assetResponse.headers);
   const contentType = headers.get("Content-Type") || "";
-  const isGameHtml = !isPublic && assetResponse.status === 200 && request.method === "GET" && contentType.includes("text/html");
+  const isGameHtml =
+    !isPublic && assetResponse.status === 200 && request.method === "GET" && contentType.includes("text/html");
 
   if (!isPublic) {
     headers.set("Cache-Control", contentType.includes("text/html") ? "private, no-store" : "private, no-cache");
@@ -481,24 +458,27 @@ async function serveProtectedOrPublicAsset(request, env, url) {
   });
 }
 
+const API_ROUTES = {
+  "/api/login": handleLogin,
+  "/api/logout": handleLogout,
+  "/api/me": handleMe,
+  "/api/hub": handleHub,
+  "/api/points": handlePoints,
+  "/api/leaderboard": handleLeaderboard,
+  "/api/shop/buy": handleShopBuy,
+  "/api/shop/equip": handleShopEquip,
+  "/api/admin/overview": handleAdminOverview,
+  "/api/admin/game-setting": handleAdminGameSetting,
+  "/api/admin/points": handleAdminPoints
+};
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
-      if (url.pathname === "/api/login") {
-        return await handleLogin(request, env, url);
-      }
-      if (url.pathname === "/api/logout") {
-        return handleLogout(request, url);
-      }
-      if (url.pathname === "/api/me") {
-        return await handleMe(request, env, url);
-      }
-      if (url.pathname === "/api/points") {
-        return await handlePoints(request, env, url);
-      }
-      if (url.pathname === "/api/leaderboard") {
-        return await handleLeaderboard(request, env, url);
+      const apiHandler = API_ROUTES[url.pathname];
+      if (apiHandler) {
+        return await apiHandler(request, env, url);
       }
       if (url.pathname.startsWith("/api/")) {
         return jsonResponse({ ok: false, error: "Not found." }, 404);

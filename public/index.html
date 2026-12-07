@@ -3,237 +3,831 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fun Eng Games Hub</title>
+  <title>Shek Lei St. John's English Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 24px 16px; }
-    .container { width: 100%; max-width: 960px; background: #1e293b; border-radius: 16px; padding: 24px; box-shadow: 0 12px 30px rgba(0,0,0,0.4); }
-    h1 { margin-top: 0; text-align: center; color: #38bdf8; }
-    .login-box { max-width: 360px; margin: 20px auto; display: flex; flex-direction: column; gap: 12px; }
-    input { padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 16px; }
-    button { padding: 10px 16px; border-radius: 8px; border: none; background: #38bdf8; color: #0f172a; font-weight: 700; font-size: 15px; cursor: pointer; }
-    button:hover { background: #7dd3fc; }
-    .error { color: #f87171; text-align: center; min-height: 20px; font-size: 14px; }
-    .loading-msg { text-align: center; color: #94a3b8; padding: 28px 0; font-size: 15px; }
-    .header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #334155; padding-bottom: 14px; margin-bottom: 16px; }
-    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .points-pill { background: #0f172a; border: 1px solid #f59e0b; color: #fbbf24; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
-    .btn-secondary { background: #334155; color: #e2e8f0; }
-    .btn-secondary:hover { background: #475569; }
-    .board-panel { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 18px; }
-    .board-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-    .board-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .board-tab { padding: 6px 12px; font-size: 13px; background: #1e293b; color: #cbd5e1; }
-    .board-tab.active { background: #38bdf8; color: #0f172a; }
-    .board-list { display: flex; flex-direction: column; gap: 6px; }
-    .board-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 8px; background: #1e293b; font-size: 14px; }
-    .board-row.self { border: 1px solid #38bdf8; background: #172554; }
-    .board-empty { color: #94a3b8; font-size: 13px; padding: 8px 0; }
-    .badge { background: #f59e0b; color: #0f172a; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-left: 8px; }
-    .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 18px; }
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-    .tab { background: #334155; color: #e2e8f0; font-weight: 600; }
-    .tab.active { background: #38bdf8; color: #0f172a; }
-    .search-input { min-width: 220px; padding: 8px 12px; font-size: 14px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
-    .card { display: block; text-decoration: none; background: #334155; color: #f8fafc; padding: 16px; border-radius: 12px; border: 1px solid #475569; transition: transform 0.15s, border-color 0.15s; }
-    .card:hover { transform: translateY(-3px); border-color: #38bdf8; }
-    .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #0f172a; color: #38bdf8; margin-bottom: 8px; }
-    .card h3 { margin: 0 0 6px; font-size: 17px; color: #f8fafc; }
-    .card p { margin: 0; font-size: 13px; color: #cbd5e1; }
-    .hidden { display: none; }
+    :root {
+      --bg-deep: #0b1021;
+      --bg-panel: #16213e;
+      --bg-card: #1e2d52;
+      --bg-card-hover: #253866;
+      --border-pixel: #3b4f82;
+      --accent-cyan: #38bdf8;
+      --accent-gold: #fbbf24;
+      --accent-green: #4ade80;
+      --accent-red: #fb7185;
+      --accent-purple: #a78bfa;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.12), transparent 40%),
+        radial-gradient(circle at 80% 10%, rgba(251, 191, 36, 0.1), transparent 35%),
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
+      color: var(--text-main);
+      font-family: "Nunito", system-ui, -apple-system, sans-serif;
+      padding: 16px 12px 48px;
+    }
+
+    .pixel-font {
+      font-family: "Press Start 2P", "Courier New", monospace;
+      letter-spacing: 0.03em;
+    }
+
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .arcade-cabinet {
+      background: var(--bg-panel);
+      border: 3px solid var(--accent-cyan);
+      border-radius: 14px;
+      box-shadow: 0 6px 0 #050814, 0 18px 40px rgba(0, 0, 0, 0.55);
+      padding: 20px;
+    }
+
+    .school-marquee {
+      text-align: center;
+      padding-bottom: 16px;
+      border-bottom: 2px dashed var(--border-pixel);
+      margin-bottom: 18px;
+    }
+
+    .school-kicker {
+      display: inline-block;
+      background: #0b1021;
+      border: 2px solid var(--accent-gold);
+      color: var(--accent-gold);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .marquee-title {
+      margin: 0;
+      font-size: clamp(16px, 2.8vw, 24px);
+      line-height: 1.45;
+      color: var(--accent-cyan);
+      text-shadow: 3px 3px 0 #050814;
+    }
+
+    .marquee-sub {
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .loading-msg {
+      text-align: center;
+      color: var(--accent-cyan);
+      padding: 36px 0;
+      font-size: 14px;
+    }
+
+    .login-box {
+      max-width: 380px;
+      margin: 16px auto 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #0b1021;
+      border: 2px solid var(--border-pixel);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 0 #050814;
+    }
+
+    input, select {
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 2px solid var(--border-pixel);
+      background: #0f172a;
+      color: var(--text-main);
+      font-size: 15px;
+      font-family: inherit;
+      font-weight: 700;
+      min-height: 44px;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+    }
+
+    button {
+      padding: 10px 15px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      background: var(--accent-cyan);
+      color: #0b1021;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 14px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0c4a6e;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    button:hover:not(:disabled) { background: #7dd3fc; }
+    button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #0c4a6e; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-ghost {
+      background: #1e293b;
+      color: var(--text-main);
+      border-color: var(--border-pixel);
+      box-shadow: 0 3px 0 #050814;
+    }
+    .btn-ghost:hover:not(:disabled) { background: #2c3e66; border-color: var(--accent-cyan); }
+
+    .btn-gold {
+      background: var(--accent-gold);
+      color: #0b1021;
+      box-shadow: 0 3px 0 #92400e;
+    }
+    .btn-gold:hover:not(:disabled) { background: #fcd34d; }
+
+    .btn-green {
+      background: var(--accent-green);
+      color: #052e16;
+      box-shadow: 0 3px 0 #166534;
+    }
+    .btn-green:hover:not(:disabled) { background: #86efac; }
+
+    .btn-red {
+      background: var(--accent-red);
+      color: #4c0519;
+      box-shadow: 0 3px 0 #881337;
+    }
+    .btn-red:hover:not(:disabled) { background: #fda4af; }
+
+    .error { color: var(--accent-red); text-align: center; min-height: 20px; font-size: 14px; font-weight: 700; }
+
+    .banner-alert {
+      background: rgba(251, 191, 36, 0.14);
+      border: 2px solid var(--accent-gold);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Welcome HUD & Frames */
+    .welcome-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      background: #0b1021;
+      border: 2px solid var(--border-pixel);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .player-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .avatar-box {
+      width: 58px;
+      height: 58px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      background: #16213e;
+      border: 3px solid var(--border-pixel);
+      box-shadow: 0 4px 0 #050814;
+      flex-shrink: 0;
+    }
+
+    .frame-none { border-color: var(--border-pixel); }
+    .frame-gold { border-color: #fbbf24; box-shadow: 0 0 14px rgba(251, 191, 36, 0.45), 0 4px 0 #78350f; }
+    .frame-neon { border-color: #22d3ee; box-shadow: 0 0 14px rgba(34, 211, 238, 0.5), 0 4px 0 #155e75; }
+    .frame-emerald { border-color: #4ade80; box-shadow: 0 0 14px rgba(74, 222, 128, 0.45), 0 4px 0 #14532d; }
+    .frame-crimson { border-color: #fb7185; box-shadow: 0 0 14px rgba(251, 113, 133, 0.5), 0 4px 0 #881337; }
+
+    .player-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .title-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 1px solid var(--accent-purple);
+      color: #ddd6fe;
+      margin-top: 4px;
+    }
+
+    .admin-badge {
+      background: var(--accent-gold);
+      color: #0b1021;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: #16213e;
+      border: 2px solid var(--border-pixel);
+      font-weight: 800;
+      font-size: 14px;
+      min-height: 40px;
+    }
+    .stat-pill.coins { border-color: var(--accent-gold); color: var(--accent-gold); }
+    .stat-pill.streak { border-color: #fb923c; color: #fdba74; }
+
+    /* Top Nav */
+    .top-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .nav-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nav-btn {
+      background: #1e2d52;
+      color: #e2e8f0;
+      border: 2px solid var(--border-pixel);
+      box-shadow: 0 3px 0 #050814;
+    }
+    .nav-btn.active {
+      background: var(--accent-cyan);
+      color: #0b1021;
+      border-color: #e0f2fe;
+    }
+
+    /* Spotlights */
+    .spotlights {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .spotlight-card {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(167, 139, 250, 0.12));
+      border: 2px solid var(--accent-cyan);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .spotlight-card.daily {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(251, 146, 60, 0.12));
+      border-color: var(--accent-gold);
+    }
+
+    .spotlight-kicker {
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 7px; }
+    .tab {
+      background: #1e2d52;
+      color: #cbd5e1;
+      border: 2px solid var(--border-pixel);
+      box-shadow: 0 2px 0 #050814;
+      padding: 8px 13px;
+      min-height: 40px;
+      font-size: 13px;
+    }
+    .tab.active { background: var(--accent-cyan); color: #0b1021; border-color: #e0f2fe; }
+    .tab.track-tab.active { background: var(--accent-purple); color: #0b1021; border-color: #ede9fe; }
+
+    .search-input { min-width: 230px; flex: 0 1 280px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-decoration: none;
+      background: var(--bg-card);
+      color: var(--text-main);
+      padding: 15px;
+      border-radius: 12px;
+      border: 2px solid var(--border-pixel);
+      box-shadow: 0 4px 0 #050814;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .card:hover:not(.locked) {
+      transform: translateY(-3px);
+      border-color: var(--accent-cyan);
+      background: var(--bg-card-hover);
+    }
+    .card.daily-card { border-color: var(--accent-gold); }
+    .card.pinned-card { border-color: var(--accent-green); }
+    .card.locked { opacity: 0.62; cursor: not-allowed; }
+
+    .card-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: #0b1021;
+      color: var(--accent-cyan);
+    }
+    .tag.track { color: #ddd6fe; }
+    .tag.daily { background: var(--accent-gold); color: #0b1021; }
+    .tag.pinned { background: var(--accent-green); color: #052e16; }
+    .tag.locked { background: var(--accent-red); color: #4c0519; }
+
+    .card h3 { margin: 0 0 6px; font-size: 17px; color: #fff; font-weight: 800; }
+    .card p { margin: 0 0 10px; font-size: 13px; color: #cbd5e1; line-height: 1.35; }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 8px;
+    }
+    .cleared-badge { color: var(--accent-green); }
+    .best-badge { color: var(--accent-gold); }
+
+    .section-title {
+      margin: 26px 0 12px;
+      font-size: 14px;
+      color: var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .roadmap-card {
+      background: rgba(11, 16, 33, 0.65);
+      border: 2px dashed var(--border-pixel);
+      border-radius: 12px;
+      padding: 14px;
+      color: var(--text-muted);
+    }
+    .roadmap-card h4 { margin: 6px 0 4px; color: #e2e8f0; font-size: 15px; }
+    .roadmap-card p { margin: 0; font-size: 13px; }
+
+    /* Shop & Trophy Shelf */
+    .shop-card {
+      background: var(--bg-card);
+      border: 2px solid var(--border-pixel);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 4px 0 #050814;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .shop-card.owned { border-color: var(--accent-green); }
+    .shop-icon { font-size: 36px; line-height: 1; }
+
+    .shelf-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .shelf-item {
+      background: #0b1021;
+      border: 2px solid var(--border-pixel);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+    .shelf-item.unlocked { border-color: var(--accent-gold); background: #172554; }
+    .shelf-item.locked-badge { opacity: 0.48; }
+
+    /* Leaderboard & Class Battle */
+    .battle-card {
+      background: #0b1021;
+      border: 2px solid var(--accent-gold);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .battle-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 900;
+      margin-bottom: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .battle-bar-track {
+      height: 24px;
+      background: #1e293b;
+      border: 2px solid var(--border-pixel);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+    .battle-fill-3a {
+      background: linear-gradient(90deg, #38bdf8, #0284c7);
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+    .battle-fill-4a {
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .panel-box {
+      background: #0b1021;
+      border: 2px solid var(--border-pixel);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .panel-box h3 { margin: 0 0 10px; font-size: 16px; color: var(--accent-cyan); }
+
+    .rank-list { display: flex; flex-direction: column; gap: 7px; }
+    .rank-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: #16213e;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .rank-row.self { border: 2px solid var(--accent-cyan); background: #172554; }
+
+    /* Teacher Panel */
+    .admin-table-wrap {
+      overflow-x: auto;
+      border: 2px solid var(--border-pixel);
+      border-radius: 10px;
+      background: #0b1021;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid #1e293b;
+      white-space: nowrap;
+    }
+    th { background: #16213e; color: var(--accent-cyan); font-weight: 800; }
+
+    .mini-btn {
+      min-height: 34px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>Fun Eng Games Hub</h1>
-
-    <div id="loadingView" class="loading-msg">Checking session...</div>
-
-    <form id="loginForm" class="login-box hidden">
-      <input type="text" id="loginId" placeholder="Login ID (e.g. slsj23002)" required autocomplete="username" />
-      <input type="password" id="password" placeholder="Password (YYYYMMDD)" required autocomplete="current-password" />
-      <button type="submit" id="loginBtn">Log In</button>
-      <div id="errorMsg" class="error"></div>
-    </form>
-
-    <div id="hubView" class="hidden">
-      <div class="header-bar">
-        <div>
-          Welcome, <strong id="userName"></strong> (<span id="userClass"></span>)
-          <span id="adminBadge" class="badge hidden">ADMIN</span>
-        </div>
-        <div class="header-actions">
-          <span class="points-pill">★ <strong id="userPoints">0</strong> pts</span>
-          <button id="leaderboardBtn" class="btn-secondary" type="button">Leaderboard</button>
-          <button id="logoutBtn" style="background: #475569; color: #fff;">Log Out</button>
-        </div>
+  <div class="shell">
+    <div class="arcade-cabinet">
+      <div class="school-marquee">
+        <div class="school-kicker">Shek Lei St. John's Primary School</div>
+        <h1 class="marquee-title pixel-font">ENGLISH ARCADE</h1>
+        <p class="marquee-sub">Play English, Humanities &amp; Science games · Earn coins · Unlock gear</p>
       </div>
 
-      <div id="boardPanel" class="board-panel hidden">
-        <div class="board-header">
-          <div class="board-tabs" id="boardTabs">
-            <button type="button" class="board-tab active" data-board="class">Class Top</button>
-            <button type="button" class="board-tab" data-board="school">School Top</button>
-            <button type="button" class="board-tab" data-board="recent">Recent Plays</button>
+      <div id="loadingView" class="loading-msg pixel-font">LOADING ARCADE...</div>
+
+      <form id="loginForm" class="login-box hidden">
+        <div id="loginNotice" class="banner-alert hidden"></div>
+        <input type="text" id="loginId" placeholder="Login ID (e.g. slsj23002)" required autocomplete="username" />
+        <input type="password" id="password" placeholder="Password (YYYYMMDD)" required autocomplete="current-password" />
+        <button type="submit" id="loginBtn">INSERT COIN · LOG IN</button>
+        <div id="errorMsg" class="error"></div>
+      </form>
+
+      <div id="hubView" class="hidden">
+        <div id="hubAlert" class="banner-alert hidden"></div>
+
+        <div class="welcome-hud">
+          <div class="player-card">
+            <div id="avatarBox" class="avatar-box frame-none">🕹️</div>
+            <div>
+              <div class="player-name-row">
+                <span id="userName"></span>
+                <span style="color: var(--accent-cyan);">(<span id="userClass"></span>)</span>
+                <span id="adminBadge" class="admin-badge hidden">TEACHER ADMIN</span>
+              </div>
+              <div id="userTitlePill" class="title-pill">Arcade Explorer</div>
+            </div>
           </div>
-          <button type="button" id="refreshBoardBtn" class="board-tab">Refresh</button>
+          <div class="hud-stats">
+            <span class="stat-pill coins">🪙 <strong id="userPoints">0</strong> pts</span>
+            <span class="stat-pill streak">🔥 <strong id="userStreak">0</strong> day streak</span>
+            <button type="button" id="soundToggleBtn" class="btn-ghost" title="Toggle retro SFX">🔊 SFX</button>
+          </div>
         </div>
-        <div class="board-list" id="boardList"></div>
-      </div>
 
-      <div class="controls">
-        <div class="tabs" id="tabBar"></div>
-        <input type="search" id="searchBox" class="search-input" placeholder="Search games..." />
-      </div>
+        <div class="top-nav">
+          <div class="nav-group" id="mainNav">
+            <button type="button" class="nav-btn active" data-view="home">🏠 Home</button>
+            <button type="button" class="nav-btn" data-view="shop">🛒 Shop</button>
+            <button type="button" class="nav-btn" data-view="leaderboard">🏆 Leaderboard</button>
+            <button type="button" class="nav-btn" data-view="profile">🎖️ Trophy Shelf</button>
+            <button type="button" class="nav-btn hidden" id="teacherNavBtn" data-view="teacher">🛠️ Teacher</button>
+          </div>
+          <button type="button" id="logoutBtn" class="btn-ghost">Log Out</button>
+        </div>
 
-      <div class="grid" id="gameGrid"></div>
+        <!-- VIEW: HOME -->
+        <section id="view-home">
+          <div class="spotlights" id="spotlights"></div>
+
+          <div class="controls-stack">
+            <div class="controls-row">
+              <div class="tabs" id="classTabBar"></div>
+              <input type="search" id="searchBox" class="search-input" placeholder="Search games or units..." />
+            </div>
+            <div class="tabs" id="trackTabBar"></div>
+          </div>
+
+          <div class="grid" id="gameGrid"></div>
+
+          <h2 class="section-title pixel-font">COMING SOON ROADMAP</h2>
+          <div class="grid" id="comingSoonGrid"></div>
+        </section>
+
+        <!-- VIEW: SHOP -->
+        <section id="view-shop" class="hidden">
+          <div class="controls-row" style="margin-bottom: 14px;">
+            <div class="tabs" id="shopFilterBar"></div>
+          </div>
+          <div class="grid" id="shopGrid"></div>
+        </section>
+
+        <!-- VIEW: LEADERBOARD -->
+        <section id="view-leaderboard" class="hidden">
+          <div class="battle-card" id="classBattleCard"></div>
+          <div class="two-col" id="leaderboardCols"></div>
+          <div class="panel-box">
+            <h3>My Recent Points History</h3>
+            <div class="rank-list" id="recentScoresList"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: TROPHY SHELF / PROFILE -->
+        <section id="view-profile" class="hidden">
+          <div class="panel-box" style="margin-bottom: 16px;" id="profileSummaryBox"></div>
+          <h2 class="section-title pixel-font">COLLECTIBLE DEX BADGES</h2>
+          <div class="shelf-grid" id="trophyShelfGrid"></div>
+        </section>
+
+        <!-- VIEW: TEACHER ADMIN -->
+        <section id="view-teacher" class="hidden">
+          <div class="two-col" style="margin-bottom: 16px;">
+            <div class="panel-box">
+              <h3>Award / Reset Student Points</h3>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <select id="adminStudentSelect"></select>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <input type="number" id="adminDeltaInput" value="20" min="-1000" max="1000" style="width:110px;" />
+                  <input type="text" id="adminReasonInput" placeholder="Reason (e.g. Class star)" style="flex:1; min-width:140px;" />
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" id="adminAwardBtn" class="btn-green">Award / Deduct</button>
+                  <button type="button" id="adminResetOneBtn" class="btn-ghost">Reset Student to 0</button>
+                  <button type="button" id="adminResetAllBtn" class="btn-red">Reset All Students</button>
+                </div>
+              </div>
+            </div>
+            <div class="panel-box">
+              <h3>Class Filter &amp; Summary</h3>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;" id="adminClassFilterBar">
+                <button type="button" class="tab active" data-admin-class="All">All</button>
+                <button type="button" class="tab" data-admin-class="3">3A</button>
+                <button type="button" class="tab" data-admin-class="4">4A</button>
+              </div>
+              <div id="adminSummaryText" style="color: var(--text-muted); font-size:14px;"></div>
+            </div>
+          </div>
+
+          <div class="panel-box" style="margin-bottom: 16px;">
+            <h3>Pin or Lock Games (Today's Lesson)</h3>
+            <div class="admin-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Game</th>
+                    <th>Class</th>
+                    <th>Track</th>
+                    <th>Pin to Top</th>
+                    <th>Lock for Students</th>
+                  </tr>
+                </thead>
+                <tbody id="adminGamesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <h3>Class Completion &amp; Best Scores</h3>
+            <div class="admin-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Class</th>
+                    <th>No.</th>
+                    <th>Student</th>
+                    <th>Points</th>
+                    <th>Streak</th>
+                    <th>Games Cleared</th>
+                    <th>Top Played Games</th>
+                  </tr>
+                </thead>
+                <tbody id="adminStudentsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 
   <script>
-    const GAMES = [
-      // 3A Games
-      { folder: "p3exam2qwords", title: "P3 Exam 2 Q-Words", desc: "Question words practice", tag: "3A" },
-      { folder: "3aexam1proofreading", title: "3A Exam 1 Proofreading", desc: "Proofreading practice", tag: "3A" },
-      { folder: "3aspacetownu13", title: "3A Space Town U13", desc: "Unit 13 Space Town", tag: "3A" },
-      { folder: "3au2", title: "3A Unit 2", desc: "Unit 2 English practice", tag: "3A" },
-      { folder: "3au6andorbut", title: "3A U6 And / Or / But", desc: "Connectives practice", tag: "3A" },
-      { folder: "3au5days", title: "3A Unit 5 Days", desc: "Days of the week", tag: "3A" },
-
-      // 4A English Games
-      { folder: "p4exam2qwords", title: "P4 Exam 2 Q-Words", desc: "Question words challenge", tag: "4A" },
-      { folder: "4aexam1proofreading", title: "4A Exam 1 Proofreading", desc: "Exam 1 proofreading", tag: "4A" },
-      { folder: "4aexam2proofreading", title: "4A Exam 2 Proofreading", desc: "Exam 2 proofreading", tag: "4A" },
-      { folder: "4au2-3", title: "4A Units 2–3", desc: "Units 2 & 3 revision", tag: "4A" },
-      { folder: "4au2comparatives", title: "4A U2 Comparatives", desc: "Comparative adjectives", tag: "4A" },
-      { folder: "4au3", title: "4A Unit 3", desc: "Unit 3 English practice", tag: "4A" },
-      { folder: "p4presenttense", title: "P4 Present Tense", desc: "Simple present tense", tag: "4A" },
-      { folder: "4au5", title: "4A Unit 5", desc: "Unit 5 English practice", tag: "4A" },
-      { folder: "4au4", title: "4A Unit 4", desc: "Unit 4 English practice", tag: "4A" },
-      { folder: "4aexam2tenses", title: "4A Exam 2 Tenses", desc: "Tenses revision", tag: "4A" },
-      { folder: "4au5-body", title: "4A U5 Body", desc: "Body parts vocabulary", tag: "4A" },
-
-      // 4A Humanities & Science
-      { folder: "HU4AU1", title: "Humanities 4A U1", desc: "Unit 1 revision", tag: "4A Hum & Sci" },
-      { folder: "hu4au4", title: "Humanities 4A U4", desc: "Unit 4 revision", tag: "4A Hum & Sci" },
-      { folder: "hu4au6", title: "Humanities 4A U6", desc: "Unit 6 revision", tag: "4A Hum & Sci" },
-      { folder: "sci4au4", title: "Science 4A U4", desc: "Unit 4 science quiz", tag: "4A Hum & Sci" },
-      { folder: "sci4au4v2", title: "Science 4A U4 (v2)", desc: "Unit 4 science quiz v2", tag: "4A Hum & Sci" },
-      { folder: "sci4au6", title: "Science 4A U6", desc: "Unit 6 science quiz", tag: "4A Hum & Sci" },
-
-      // Tools
-      { folder: "countdown", title: "Countdown", desc: "Classroom timer & challenge", tag: "Tools" }
+    const CLASS_CATEGORIES = ["All", "3A", "4A", "4A Hum & Sci", "Tools"];
+    const TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Humanities & Science", "Tools"];
+    const SHOP_FILTERS = [
+      { id: "all", label: "All Items" },
+      { id: "avatar", label: "Avatars" },
+      { id: "frame", label: "Frames" },
+      { id: "title", label: "Titles" },
+      { id: "badge", label: "Dex Badges" }
     ];
 
-    const CATEGORIES = ["All", "3A", "4A", "4A Hum & Sci", "Tools"];
-    const GAME_TITLES = Object.fromEntries(GAMES.map((g) => [g.folder, g.title]));
-    let activeCategory = "All";
-    let activeBoardTab = "class";
-    let leaderboardData = null;
+    const state = {
+      user: null,
+      games: [],
+      comingSoon: [],
+      shopItems: [],
+      ownedIds: [],
+      dailyQuestFolder: null,
+      activeClass: "All",
+      activeTrack: "All Tracks",
+      activeView: "home",
+      activeShopFilter: "all",
+      adminClassFilter: "All",
+      leaderboard: null,
+      adminOverview: null,
+      muted: localStorage.getItem("arcade_muted") === "1"
+    };
 
-    function renderTabs() {
-      document.getElementById("tabBar").innerHTML = CATEGORIES.map(cat =>
-        `<button class="tab ${cat === activeCategory ? "active" : ""}" onclick="setCategory('${cat}')">${cat}</button>`
-      ).join("");
-    }
-
-    function setCategory(cat) {
-      activeCategory = cat;
-      renderTabs();
-      renderGames();
-    }
-
-    function renderGames() {
-      const q = document.getElementById("searchBox").value.toLowerCase();
-      const filtered = GAMES.filter(g => {
-        const matchCat = activeCategory === "All" || g.tag === activeCategory;
-        const matchText = g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q);
-        return matchCat && matchText;
-      });
-
-      document.getElementById("gameGrid").innerHTML = filtered.map(g => `
-        <a class="card" href="/${g.folder}/">
-          <span class="tag">${g.tag}</span>
-          <h3>${g.title}</h3>
-          <p>${g.desc}</p>
-        </a>
-      `).join("");
-    }
-
-    function renderLeaderboard() {
-      const list = document.getElementById("boardList");
-      list.innerHTML = "";
-      if (!leaderboardData) {
-        const msg = document.createElement("div");
-        msg.className = "board-empty";
-        msg.textContent = "Loading...";
-        list.appendChild(msg);
-        return;
-      }
-
-      if (activeBoardTab === "recent") {
-        const rows = leaderboardData.recentScores || [];
-        if (rows.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "board-empty";
-          empty.textContent = "No recorded game points yet. Play a game to earn points!";
-          list.appendChild(empty);
-          return;
-        }
-        rows.forEach((entry) => {
-          const row = document.createElement("div");
-          row.className = "board-row";
-          const left = document.createElement("span");
-          left.textContent = GAME_TITLES[entry.game] || entry.game;
-          const right = document.createElement("strong");
-          right.style.color = "#4ade80";
-          right.textContent = `+${entry.points_awarded} pts`;
-          row.append(left, right);
-          list.appendChild(row);
-        });
-        return;
-      }
-
-      const entries =
-        activeBoardTab === "class"
-          ? leaderboardData.classLeaderboard || []
-          : leaderboardData.schoolLeaderboard || [];
-
-      if (entries.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "board-empty";
-        empty.textContent = "No student scores recorded yet.";
-        list.appendChild(empty);
-        return;
-      }
-
-      entries.forEach((entry, index) => {
-        const row = document.createElement("div");
-        row.className = `board-row${entry.isSelf ? " self" : ""}`;
-        const left = document.createElement("span");
-        left.textContent = `#${index + 1} ${entry.display_name} (${entry.class})`;
-        const right = document.createElement("strong");
-        right.style.color = "#fbbf24";
-        right.textContent = `${entry.points} pts`;
-        row.append(left, right);
-        list.appendChild(row);
-      });
-    }
-
-    async function loadLeaderboard() {
+    // Lightweight 8-bit Web Audio synthesizer
+    let audioCtx = null;
+    function playSfx(type = "click") {
+      if (state.muted) return;
       try {
-        const res = await fetch("/api/leaderboard", { credentials: "same-origin", cache: "no-store" });
-        const data = await res.json();
-        if (res.ok && data.ok) {
-          leaderboardData = data;
-          if (typeof data.userPoints === "number") {
-            document.getElementById("userPoints").textContent = data.userPoints;
-          }
-          renderLeaderboard();
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return;
+        if (!audioCtx) audioCtx = new AudioCtor();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "square";
+        if (type === "coin") {
+          osc.frequency.setValueAtTime(987.77, now);
+          osc.frequency.setValueAtTime(1318.51, now + 0.07);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else {
+          osc.frequency.setValueAtTime(520, now);
+          gain.gain.setValueAtTime(0.035, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.06);
         }
       } catch {
-        // Ignore transient errors on optional leaderboard load
+        // Ignore audio errors when blocked by autoplay policies
+      }
+    }
+
+    function updateSoundButton() {
+      const btn = document.getElementById("soundToggleBtn");
+      btn.textContent = state.muted ? "🔇 Muted" : "🔊 SFX";
+    }
+
+    function showBanner(msg, autoHide = true) {
+      const el = document.getElementById("hubAlert");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      if (autoHide) {
+        setTimeout(() => el.classList.add("hidden"), 5000);
       }
     }
 
@@ -253,86 +847,779 @@
       }
     }
 
+    function findShopItem(id) {
+      return state.shopItems.find((item) => item.id === id);
+    }
+
+    function renderWelcomeHud() {
+      const u = state.user;
+      if (!u) return;
+      document.getElementById("userName").textContent = u.display_name;
+      document.getElementById("userClass").textContent = u.class;
+      document.getElementById("userPoints").textContent = u.points ?? 0;
+      document.getElementById("userStreak").textContent = u.streak_days ?? 0;
+
+      const isAdmin = (u.role || "").toLowerCase() === "admin";
+      document.getElementById("adminBadge").classList.toggle("hidden", !isAdmin);
+      document.getElementById("teacherNavBtn").classList.toggle("hidden", !isAdmin);
+
+      const avatarItem = findShopItem(u.equipped_avatar);
+      const frameItem = findShopItem(u.equipped_frame);
+      const titleItem = findShopItem(u.equipped_title);
+      const avatarBox = document.getElementById("avatarBox");
+      avatarBox.textContent = avatarItem?.icon || "🕹️";
+      avatarBox.className = `avatar-box ${frameItem?.cssClass || "frame-none"}`;
+      document.getElementById("userTitlePill").textContent = titleItem?.badgeText || "Arcade Explorer";
+    }
+
+    function renderSpotlights() {
+      const wrap = document.getElementById("spotlights");
+      wrap.innerHTML = "";
+      const pinnedGames = state.games.filter((g) => g.pinned && (!g.locked || (state.user?.role || "").toLowerCase() === "admin"));
+      const dailyGame = state.games.find((g) => g.folder === state.dailyQuestFolder);
+
+      if (pinnedGames.length > 0) {
+        const firstPinned = pinnedGames[0];
+        const card = document.createElement("div");
+        card.className = "spotlight-card";
+        const info = document.createElement("div");
+        const kicker = document.createElement("span");
+        kicker.className = "spotlight-kicker";
+        kicker.style.color = "var(--accent-cyan)";
+        kicker.textContent = "📌 TEACHER'S PICK · TODAY'S LESSON";
+        const title = document.createElement("strong");
+        title.textContent = firstPinned.title;
+        const sub = document.createElement("div");
+        sub.style.fontSize = "13px";
+        sub.style.color = "#cbd5e1";
+        sub.textContent = pinnedGames.length > 1
+          ? `${firstPinned.desc} (+${pinnedGames.length - 1} more pinned)`
+          : firstPinned.desc;
+        info.append(kicker, title, sub);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "PLAY LESSON →";
+        btn.addEventListener("click", () => {
+          playSfx("click");
+          window.location.assign(`/${firstPinned.folder}/`);
+        });
+        card.append(info, btn);
+        wrap.appendChild(card);
+      }
+
+      if (dailyGame) {
+        const card = document.createElement("div");
+        card.className = "spotlight-card daily";
+        const info = document.createElement("div");
+        const kicker = document.createElement("span");
+        kicker.className = "spotlight-kicker";
+        kicker.style.color = "var(--accent-gold)";
+        kicker.textContent = "⚡ DAILY QUEST · 2× COINS TODAY";
+        const title = document.createElement("strong");
+        title.textContent = dailyGame.title;
+        const sub = document.createElement("div");
+        sub.style.fontSize = "13px";
+        sub.style.color = "#fde68a";
+        sub.textContent = "First completion today awards double points!";
+        info.append(kicker, title, sub);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-gold";
+        btn.textContent = "PLAY 2× QUEST →";
+        btn.addEventListener("click", () => {
+          playSfx("click");
+          window.location.assign(`/${dailyGame.folder}/`);
+        });
+        card.append(info, btn);
+        wrap.appendChild(card);
+      }
+    }
+
+    function renderHomeFilters() {
+      const classBar = document.getElementById("classTabBar");
+      classBar.innerHTML = "";
+      CLASS_CATEGORIES.forEach((cat) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `tab${cat === state.activeClass ? " active" : ""}`;
+        btn.textContent = cat;
+        btn.addEventListener("click", () => {
+          playSfx("click");
+          state.activeClass = cat;
+          renderHomeFilters();
+          renderGames();
+        });
+        classBar.appendChild(btn);
+      });
+
+      const trackBar = document.getElementById("trackTabBar");
+      trackBar.innerHTML = "";
+      TRACK_CATEGORIES.forEach((track) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `tab track-tab${track === state.activeTrack ? " active" : ""}`;
+        btn.textContent = track;
+        btn.addEventListener("click", () => {
+          playSfx("click");
+          state.activeTrack = track;
+          renderHomeFilters();
+          renderGames();
+        });
+        trackBar.appendChild(btn);
+      });
+    }
+
+    function renderGames() {
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      const isAdmin = (state.user?.role || "").toLowerCase() === "admin";
+      const filtered = state.games
+        .filter((g) => {
+          const matchClass = state.activeClass === "All" || g.tag === state.activeClass;
+          const matchTrack = state.activeTrack === "All Tracks" || g.track === state.activeTrack;
+          const matchText = !q || g.title.toLowerCase().includes(q) || g.desc.toLowerCase().includes(q) || g.track.toLowerCase().includes(q);
+          return matchClass && matchTrack && matchText;
+        })
+        .sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(b.isDailyQuest) - Number(a.isDailyQuest));
+
+      const grid = document.getElementById("gameGrid");
+      grid.innerHTML = "";
+      if (filtered.length === 0) {
+        const msg = document.createElement("div");
+        msg.style.color = "var(--text-muted)";
+        msg.textContent = "No games match that filter yet.";
+        grid.appendChild(msg);
+      } else {
+        filtered.forEach((g) => {
+          const lockedForStudent = g.locked && !isAdmin;
+          const card = document.createElement("a");
+          card.className = `card${g.isDailyQuest ? " daily-card" : ""}${g.pinned ? " pinned-card" : ""}${lockedForStudent ? " locked" : ""}`;
+          card.href = lockedForStudent ? "#" : `/${g.folder}/`;
+          if (lockedForStudent) {
+            card.addEventListener("click", (e) => {
+              e.preventDefault();
+              playSfx("click");
+              showBanner(`🔒 "${g.title}" is currently locked by your teacher.`);
+            });
+          } else {
+            card.addEventListener("click", () => playSfx("click"));
+          }
+
+          const top = document.createElement("div");
+          const badges = document.createElement("div");
+          badges.className = "card-badges";
+
+          const clsTag = document.createElement("span");
+          clsTag.className = "tag";
+          clsTag.textContent = g.tag;
+          badges.appendChild(clsTag);
+
+          const trackTag = document.createElement("span");
+          trackTag.className = "tag track";
+          trackTag.textContent = g.track;
+          badges.appendChild(trackTag);
+
+          if (g.pinned) {
+            const pinTag = document.createElement("span");
+            pinTag.className = "tag pinned";
+            pinTag.textContent = "📌 PINNED";
+            badges.appendChild(pinTag);
+          }
+          if (g.isDailyQuest) {
+            const dqTag = document.createElement("span");
+            dqTag.className = "tag daily";
+            dqTag.textContent = "2× DAILY";
+            badges.appendChild(dqTag);
+          }
+          if (g.locked) {
+            const lockTag = document.createElement("span");
+            lockTag.className = "tag locked";
+            lockTag.textContent = isAdmin ? "🔒 LOCKED (ADMIN)" : "🔒 LOCKED";
+            badges.appendChild(lockTag);
+          }
+
+          const title = document.createElement("h3");
+          title.textContent = g.title;
+          const desc = document.createElement("p");
+          desc.textContent = g.desc;
+          top.append(badges, title, desc);
+
+          const footer = document.createElement("div");
+          footer.className = "card-footer";
+          const status = document.createElement("span");
+          if (g.completed) {
+            status.className = "cleared-badge";
+            status.textContent = `✓ Cleared (${g.plays}×)`;
+          } else {
+            status.textContent = g.plays > 0 ? `Played ${g.plays}×` : "Ready to play";
+          }
+          const best = document.createElement("span");
+          if (g.bestScore > 0) {
+            best.className = "best-badge";
+            best.textContent = `Best: ${g.bestScore.toLocaleString()}`;
+          }
+          footer.append(status, best);
+
+          card.append(top, footer);
+          grid.appendChild(card);
+        });
+      }
+
+      const csGrid = document.getElementById("comingSoonGrid");
+      csGrid.innerHTML = "";
+      state.comingSoon.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "roadmap-card";
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = `${item.tag} · ${item.track}`;
+        const h4 = document.createElement("h4");
+        h4.textContent = item.title;
+        const p = document.createElement("p");
+        p.textContent = item.desc;
+        card.append(tag, h4, p);
+        csGrid.appendChild(card);
+      });
+    }
+
+    function renderShop() {
+      const filterBar = document.getElementById("shopFilterBar");
+      filterBar.innerHTML = "";
+      SHOP_FILTERS.forEach((f) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `tab${f.id === state.activeShopFilter ? " active" : ""}`;
+        btn.textContent = f.label;
+        btn.addEventListener("click", () => {
+          playSfx("click");
+          state.activeShopFilter = f.id;
+          renderShop();
+        });
+        filterBar.appendChild(btn);
+      });
+
+      const grid = document.getElementById("shopGrid");
+      grid.innerHTML = "";
+      const items = state.shopItems.filter((item) => state.activeShopFilter === "all" || item.type === state.activeShopFilter);
+      const userPts = state.user?.points ?? 0;
+
+      items.forEach((item) => {
+        const owned = state.ownedIds.includes(item.id);
+        const equipped =
+          (item.type === "avatar" && state.user?.equipped_avatar === item.id) ||
+          (item.type === "frame" && state.user?.equipped_frame === item.id) ||
+          (item.type === "title" && state.user?.equipped_title === item.id);
+
+        const card = document.createElement("div");
+        card.className = `shop-card${owned ? " owned" : ""}`;
+
+        const top = document.createElement("div");
+        const icon = document.createElement("div");
+        icon.className = "shop-icon";
+        icon.textContent = item.icon;
+        const typeTag = document.createElement("span");
+        typeTag.className = "tag";
+        typeTag.style.marginTop = "8px";
+        typeTag.textContent = item.type.toUpperCase();
+        const name = document.createElement("h3");
+        name.style.margin = "8px 0 4px";
+        name.textContent = item.name;
+        const desc = document.createElement("p");
+        desc.style.margin = "0";
+        desc.style.color = "var(--text-muted)";
+        desc.style.fontSize = "13px";
+        desc.textContent = item.desc;
+        top.append(icon, typeTag, name, desc);
+
+        const actionBtn = document.createElement("button");
+        actionBtn.type = "button";
+        if (!owned) {
+          actionBtn.className = "btn-gold";
+          actionBtn.textContent = `Buy · 🪙 ${item.price}`;
+          actionBtn.disabled = userPts < item.price;
+          actionBtn.addEventListener("click", () => buyItem(item.id));
+        } else if (item.type === "badge") {
+          actionBtn.className = "btn-ghost";
+          actionBtn.disabled = true;
+          actionBtn.textContent = "✓ Collected on Shelf";
+        } else if (equipped) {
+          actionBtn.className = "btn-green";
+          actionBtn.disabled = true;
+          actionBtn.textContent = "✓ Equipped";
+        } else {
+          actionBtn.className = "btn-ghost";
+          actionBtn.textContent = "Equip";
+          actionBtn.addEventListener("click", () => equipItem(item.id));
+        }
+
+        card.append(top, actionBtn);
+        grid.appendChild(card);
+      });
+    }
+
+    async function buyItem(itemId) {
+      playSfx("click");
+      const res = await fetch("/api/shop/buy", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showBanner(data.error || "Could not purchase item.");
+        return;
+      }
+      playSfx("coin");
+      state.user.points = data.points;
+      state.ownedIds = data.ownedIds;
+      Object.assign(state.user, data.equipped);
+      renderWelcomeHud();
+      renderShop();
+      showBanner(`🎉 Unlocked "${data.purchased.name}"!`);
+    }
+
+    async function equipItem(itemId) {
+      playSfx("click");
+      const res = await fetch("/api/shop/equip", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showBanner(data.error || "Could not equip item.");
+        return;
+      }
+      Object.assign(state.user, data.equipped);
+      renderWelcomeHud();
+      renderShop();
+    }
+
+    function renderProfileShelf() {
+      const box = document.getElementById("profileSummaryBox");
+      const clearedCount = state.games.filter((g) => g.completed).length;
+      const badges = state.shopItems.filter((item) => item.type === "badge");
+      const unlockedBadgesCount = badges.filter((b) => state.ownedIds.includes(b.id)).length;
+      box.innerHTML = "";
+
+      const h3 = document.createElement("h3");
+      h3.textContent = "Arcade Progress";
+      const stats = document.createElement("div");
+      stats.style.display = "flex";
+      stats.style.gap = "16px";
+      stats.style.flexWrap = "wrap";
+      stats.style.fontWeight = "800";
+      stats.innerHTML = `
+        <span>🎮 Games Cleared: <strong style="color:var(--accent-green)">${clearedCount} / ${state.games.length}</strong></span>
+        <span>🏅 Dex Badges: <strong style="color:var(--accent-gold)">${unlockedBadgesCount} / ${badges.length}</strong></span>
+        <span>🔥 Login Streak: <strong style="color:#fdba74">${state.user?.streak_days ?? 0} days</strong></span>
+      `;
+      box.append(h3, stats);
+
+      const grid = document.getElementById("trophyShelfGrid");
+      grid.innerHTML = "";
+      badges.forEach((b) => {
+        const unlocked = state.ownedIds.includes(b.id);
+        const card = document.createElement("div");
+        card.className = `shelf-item${unlocked ? " unlocked" : " locked-badge"}`;
+        const icon = document.createElement("div");
+        icon.style.fontSize = "38px";
+        icon.textContent = unlocked ? b.icon : "❔";
+        const name = document.createElement("div");
+        name.style.fontWeight = "800";
+        name.style.marginTop = "8px";
+        name.textContent = unlocked ? b.name : "Locked Badge";
+        const desc = document.createElement("div");
+        desc.style.fontSize = "12px";
+        desc.style.color = "var(--text-muted)";
+        desc.style.marginTop = "4px";
+        desc.textContent = unlocked ? b.desc : `Buy in Shop (${b.price} pts)`;
+        card.append(icon, name, desc);
+        grid.appendChild(card);
+      });
+    }
+
+    async function loadLeaderboard() {
+      const res = await fetch("/api/leaderboard", { credentials: "same-origin", cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.ok) return;
+      state.leaderboard = data;
+      state.user.points = data.userPoints;
+      renderWelcomeHud();
+      renderLeaderboard();
+    }
+
+    function renderLeaderboard() {
+      const data = state.leaderboard;
+      if (!data) return;
+
+      const battleCard = document.getElementById("classBattleCard");
+      const { total3A, count3A, total4A, count4A } = data.classBattle || { total3A: 0, count3A: 0, total4A: 0, count4A: 0 };
+      const sum = total3A + total4A;
+      const pct3 = sum > 0 ? Math.round((total3A / sum) * 100) : 50;
+      const pct4 = 100 - pct3;
+
+      battleCard.innerHTML = "";
+      const bTitle = document.createElement("div");
+      bTitle.className = "pixel-font";
+      bTitle.style.fontSize = "12px";
+      bTitle.style.color = "var(--accent-gold)";
+      bTitle.style.marginBottom = "10px";
+      bTitle.textContent = "⚔️ 3A VS 4A CLASS BATTLE";
+
+      const labels = document.createElement("div");
+      labels.className = "battle-labels";
+      const l3 = document.createElement("span");
+      l3.style.color = "var(--accent-cyan)";
+      l3.textContent = `${total3A > total4A ? "👑 " : ""}3A (${count3A} students): ${total3A.toLocaleString()} pts`;
+      const l4 = document.createElement("span");
+      l4.style.color = "var(--accent-gold)";
+      l4.textContent = `${total4A > total3A ? "👑 " : ""}4A (${count4A} students): ${total4A.toLocaleString()} pts`;
+      labels.append(l3, l4);
+
+      const track = document.createElement("div");
+      track.className = "battle-bar-track";
+      const fill3 = document.createElement("div");
+      fill3.className = "battle-fill-3a";
+      fill3.style.width = `${pct3}%`;
+      const fill4 = document.createElement("div");
+      fill4.className = "battle-fill-4a";
+      fill4.style.width = `${pct4}%`;
+      track.append(fill3, fill4);
+      battleCard.append(bTitle, labels, track);
+
+      const cols = document.getElementById("leaderboardCols");
+      cols.innerHTML = "";
+      const makeTopBox = (title, rows) => {
+        const box = document.createElement("div");
+        box.className = "panel-box";
+        const h3 = document.createElement("h3");
+        h3.textContent = title;
+        const list = document.createElement("div");
+        list.className = "rank-list";
+        if (!rows || rows.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.color = "var(--text-muted)";
+          empty.textContent = "No scores yet.";
+          list.appendChild(empty);
+        } else {
+          rows.forEach((entry, idx) => {
+            const row = document.createElement("div");
+            row.className = `rank-row${entry.isSelf ? " self" : ""}`;
+            const left = document.createElement("span");
+            const av = findShopItem(entry.equipped_avatar)?.icon || "🕹️";
+            left.textContent = `#${idx + 1} ${av} ${entry.display_name} (${entry.class})`;
+            const right = document.createElement("strong");
+            right.style.color = "var(--accent-gold)";
+            right.textContent = `${entry.points} pts`;
+            row.append(left, right);
+            list.appendChild(row);
+          });
+        }
+        box.append(h3, list);
+        return box;
+      };
+      cols.append(makeTopBox("3A Top 10", data.class3ATop), makeTopBox("4A Top 10", data.class4ATop));
+
+      const recent = document.getElementById("recentScoresList");
+      recent.innerHTML = "";
+      if (!data.recentScores || data.recentScores.length === 0) {
+        const empty = document.createElement("div");
+        empty.style.color = "var(--text-muted)";
+        empty.textContent = "Play any game to start earning points!";
+        recent.appendChild(empty);
+      } else {
+        const gameMap = Object.fromEntries(state.games.map((g) => [g.folder, g.title]));
+        data.recentScores.forEach((entry) => {
+          const row = document.createElement("div");
+          row.className = "rank-row";
+          const left = document.createElement("span");
+          left.textContent = `${gameMap[entry.game] || entry.game}${entry.score > 0 ? ` (Score: ${entry.score.toLocaleString()})` : ""}`;
+          const right = document.createElement("strong");
+          right.style.color = entry.points_awarded >= 0 ? "var(--accent-green)" : "var(--accent-red)";
+          right.textContent = `${entry.points_awarded >= 0 ? "+" : ""}${entry.points_awarded} pts`;
+          row.append(left, right);
+          recent.appendChild(row);
+        });
+      }
+    }
+
+    async function loadAdminOverview() {
+      const res = await fetch("/api/admin/overview", { credentials: "same-origin", cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.ok) return;
+      state.adminOverview = data;
+      renderTeacherPanel();
+    }
+
+    function renderTeacherPanel() {
+      const data = state.adminOverview;
+      if (!data) return;
+
+      const select = document.getElementById("adminStudentSelect");
+      const prevVal = select.value;
+      select.innerHTML = "";
+      data.students.forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s.login_id;
+        opt.textContent = `${s.class} #${s.class_number} ${s.display_name} (${s.points} pts)`;
+        select.appendChild(opt);
+      });
+      if (prevVal) select.value = prevVal;
+
+      const gamesBody = document.getElementById("adminGamesBody");
+      gamesBody.innerHTML = "";
+      data.games.forEach((g) => {
+        const tr = document.createElement("tr");
+        const tdTitle = document.createElement("td");
+        tdTitle.textContent = g.title;
+        const tdClass = document.createElement("td");
+        tdClass.textContent = g.tag;
+        const tdTrack = document.createElement("td");
+        tdTrack.textContent = g.track;
+
+        const tdPin = document.createElement("td");
+        const pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = `mini-btn ${g.pinned ? "btn-green" : "btn-ghost"}`;
+        pinBtn.textContent = g.pinned ? "📌 Pinned" : "Pin";
+        pinBtn.addEventListener("click", () => toggleGameSetting(g.folder, { pinned: !g.pinned }));
+        tdPin.appendChild(pinBtn);
+
+        const tdLock = document.createElement("td");
+        const lockBtn = document.createElement("button");
+        lockBtn.type = "button";
+        lockBtn.className = `mini-btn ${g.locked ? "btn-red" : "btn-ghost"}`;
+        lockBtn.textContent = g.locked ? "🔒 Locked" : "Unlocked";
+        lockBtn.addEventListener("click", () => toggleGameSetting(g.folder, { locked: !g.locked }));
+        tdLock.appendChild(lockBtn);
+
+        tr.append(tdTitle, tdClass, tdTrack, tdPin, tdLock);
+        gamesBody.appendChild(tr);
+      });
+
+      const progressByStudent = new Map();
+      data.progress.forEach((p) => {
+        const key = p.login_id.toLowerCase();
+        if (!progressByStudent.has(key)) progressByStudent.set(key, []);
+        progressByStudent.get(key).push(p);
+      });
+
+      const students = data.students.filter((s) => {
+        if (state.adminClassFilter === "All") return true;
+        return (s.class || "").toUpperCase().startsWith(state.adminClassFilter);
+      });
+
+      document.getElementById("adminSummaryText").textContent =
+        `Showing ${students.length} students · ${data.games.filter((g) => g.pinned).length} pinned · ${data.games.filter((g) => g.locked).length} locked.`;
+
+      const gameTitles = Object.fromEntries(data.games.map((g) => [g.folder, g.title]));
+      const tbody = document.getElementById("adminStudentsBody");
+      tbody.innerHTML = "";
+      students.forEach((s) => {
+        const list = progressByStudent.get(s.login_id.toLowerCase()) || [];
+        const cleared = list.filter((p) => p.completed_count > 0).length;
+        const topPlayed = list
+          .slice()
+          .sort((a, b) => b.best_score - a.best_score || b.play_count - a.play_count)
+          .slice(0, 3)
+          .map((p) => `${gameTitles[p.game] || p.game}${p.best_score > 0 ? ` (${p.best_score})` : ""}`)
+          .join(", ");
+
+        const tr = document.createElement("tr");
+        [s.class, s.class_number, s.display_name, `${s.points} pts`, `${s.streak_days}d`, `${cleared} / ${data.games.length}`, topPlayed || "—"].forEach(
+          (val) => {
+            const td = document.createElement("td");
+            td.textContent = String(val);
+            tr.appendChild(td);
+          }
+        );
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function toggleGameSetting(game, patch) {
+      playSfx("click");
+      const res = await fetch("/api/admin/game-setting", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ game, ...patch })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showBanner(data.error || "Could not update game setting.");
+        return;
+      }
+      await Promise.all([loadHubData(), loadAdminOverview()]);
+    }
+
+    async function runAdminPoints(payload) {
+      playSfx("click");
+      const res = await fetch("/api/admin/points", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showBanner(data.error || "Failed to update points.");
+        return;
+      }
+      playSfx("coin");
+      showBanner("Updated student points.");
+      await loadAdminOverview();
+    }
+
+    function switchView(view) {
+      state.activeView = view;
+      document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.view === view);
+      });
+      ["home", "shop", "leaderboard", "profile", "teacher"].forEach((v) => {
+        document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
+      });
+      if (view === "shop") renderShop();
+      if (view === "profile") renderProfileShelf();
+      if (view === "leaderboard") loadLeaderboard();
+      if (view === "teacher") loadAdminOverview();
+    }
+
     function showLogin() {
       document.getElementById("loadingView").classList.add("hidden");
       document.getElementById("hubView").classList.add("hidden");
-      document.getElementById("adminBadge").classList.add("hidden");
       document.getElementById("loginForm").classList.remove("hidden");
+      const lockedGame = new URLSearchParams(window.location.search).get("locked");
+      const notice = document.getElementById("loginNotice");
+      if (lockedGame) {
+        notice.textContent = `🔒 "${lockedGame}" is currently locked by your teacher.`;
+        notice.classList.remove("hidden");
+      }
     }
 
-    function showHub(user) {
-      const cls = (user.class || "").trim();
-      document.getElementById("userName").textContent = user.display_name;
-      document.getElementById("userClass").textContent = cls;
-      document.getElementById("userPoints").textContent = user.points ?? 0;
-      if (user.role === "admin") {
-        document.getElementById("adminBadge").classList.remove("hidden");
-        activeCategory = "All";
-      } else {
-        document.getElementById("adminBadge").classList.add("hidden");
-        if (CATEGORIES.includes(cls)) {
-          activeCategory = cls;
+    async function loadHubData() {
+      const res = await fetch("/api/hub", { credentials: "same-origin", cache: "no-store" });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (!data.ok || !data.user) return false;
+
+      const firstLoad = !state.user;
+      state.user = data.user;
+      state.games = data.games || [];
+      state.comingSoon = data.comingSoon || [];
+      state.shopItems = data.shopItems || [];
+      state.ownedIds = data.ownedIds || [];
+      state.dailyQuestFolder = data.dailyQuestFolder;
+
+      if (firstLoad) {
+        const cls = (state.user.class || "").trim();
+        if ((state.user.role || "").toLowerCase() === "admin") {
+          state.activeClass = "All";
+        } else if (CLASS_CATEGORIES.includes(cls)) {
+          state.activeClass = cls;
         } else if (/^3/i.test(cls)) {
-          activeCategory = "3A";
+          state.activeClass = "3A";
         } else if (/^4/i.test(cls)) {
-          activeCategory = "4A";
+          state.activeClass = "4A";
         }
       }
+
       document.getElementById("loadingView").classList.add("hidden");
       document.getElementById("loginForm").classList.add("hidden");
       document.getElementById("hubView").classList.remove("hidden");
-      renderTabs();
+
+      renderWelcomeHud();
+      renderSpotlights();
+      renderHomeFilters();
       renderGames();
+
+      if (data.streakAwardedToday > 0) {
+        playSfx("coin");
+        showBanner(`🔥 Daily Login Bonus! +${data.streakAwardedToday} pts added (${state.user.streak_days}-day streak)!`);
+      }
+
+      const lockedParam = new URLSearchParams(window.location.search).get("locked");
+      if (lockedParam) {
+        showBanner(`🔒 "${lockedParam}" is currently locked by your teacher.`);
+      }
+      return true;
     }
 
     async function restoreSession() {
       sessionStorage.removeItem("currentUser");
       try {
-        const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
-        const data = await res.json();
-        if (res.ok && data.ok && data.user) {
+        const ok = await loadHubData();
+        if (ok) {
           const nextPath = getSafeNextPath();
           if (nextPath) {
             window.location.replace(nextPath);
             return;
           }
-          showHub(data.user);
           return;
         }
       } catch {
-        // Fall back to login view when session verification cannot complete
+        // Fall back to login form
       }
       showLogin();
     }
 
     document.getElementById("searchBox").addEventListener("input", renderGames);
-    document.getElementById("leaderboardBtn").addEventListener("click", () => {
-      const panel = document.getElementById("boardPanel");
-      const opening = panel.classList.toggle("hidden") === false;
-      if (opening) {
-        renderLeaderboard();
-        loadLeaderboard();
-      }
+    document.getElementById("soundToggleBtn").addEventListener("click", () => {
+      state.muted = !state.muted;
+      localStorage.setItem("arcade_muted", state.muted ? "1" : "0");
+      updateSoundButton();
+      if (!state.muted) playSfx("click");
     });
-    document.getElementById("refreshBoardBtn").addEventListener("click", loadLeaderboard);
-    document.getElementById("boardTabs").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-board]");
+
+    document.getElementById("mainNav").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-view]");
       if (!btn) return;
-      activeBoardTab = btn.dataset.board;
-      document.querySelectorAll("#boardTabs .board-tab").forEach((el) => {
-        el.classList.toggle("active", el.dataset.board === activeBoardTab);
-      });
-      renderLeaderboard();
+      playSfx("click");
+      switchView(btn.dataset.view);
     });
-    restoreSession();
+
+    document.getElementById("adminClassFilterBar").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-admin-class]");
+      if (!btn) return;
+      playSfx("click");
+      state.adminClassFilter = btn.dataset.adminClass;
+      document.querySelectorAll("#adminClassFilterBar .tab").forEach((el) => {
+        el.classList.toggle("active", el.dataset.adminClass === state.adminClassFilter);
+      });
+      renderTeacherPanel();
+    });
+
+    document.getElementById("adminAwardBtn").addEventListener("click", () => {
+      const loginId = document.getElementById("adminStudentSelect").value;
+      const delta = Number(document.getElementById("adminDeltaInput").value);
+      const reason = document.getElementById("adminReasonInput").value;
+      if (!loginId) return;
+      runAdminPoints({ action: "award", loginId, delta, reason });
+    });
+
+    document.getElementById("adminResetOneBtn").addEventListener("click", () => {
+      const loginId = document.getElementById("adminStudentSelect").value;
+      if (!loginId || !confirm(`Reset points for ${loginId} to 0?`)) return;
+      runAdminPoints({ action: "reset_student", loginId });
+    });
+
+    document.getElementById("adminResetAllBtn").addEventListener("click", () => {
+      if (!confirm("Reset ALL student points to 0 for a new term?")) return;
+      runAdminPoints({ action: "reset_all" });
+    });
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      playSfx("click");
       const errorMsg = document.getElementById("errorMsg");
       const loginBtn = document.getElementById("loginBtn");
       errorMsg.textContent = "";
       loginBtn.disabled = true;
-      loginBtn.textContent = "Logging in...";
+      loginBtn.textContent = "CHECKING...";
 
       try {
         const res = await fetch("/api/login", {
@@ -345,27 +1632,26 @@
           })
         });
         const data = await res.json();
-
         if (!res.ok || !data.ok) {
           errorMsg.textContent = data.error || "Invalid Login ID or Password.";
           return;
         }
-
         const nextPath = getSafeNextPath();
         if (nextPath) {
           window.location.assign(nextPath);
           return;
         }
-        showHub(data.user);
+        await loadHubData();
       } catch {
         errorMsg.textContent = "Network error during login. Please try again.";
       } finally {
         loginBtn.disabled = false;
-        loginBtn.textContent = "Log In";
+        loginBtn.textContent = "INSERT COIN · LOG IN";
       }
     });
 
     document.getElementById("logoutBtn").addEventListener("click", async () => {
+      playSfx("click");
       try {
         await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
       } finally {
@@ -373,6 +1659,9 @@
         window.location.replace("/");
       }
     });
+
+    updateSoundButton();
+    restoreSession();
   </script>
 </body>
 </html>

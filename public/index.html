@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=10" />
-  <link rel="stylesheet" href="/hub/showroom.css?v=10" />
+  <link rel="stylesheet" href="/hub/neon.css?v=11" />
+  <link rel="stylesheet" href="/hub/showroom.css?v=11" />
 </head>
 <body>
   <canvas id="neonBgCanvas" aria-hidden="true"></canvas>
@@ -182,6 +182,47 @@
 
         <!-- VIEW: TEACHER ADMIN -->
         <section id="view-teacher" class="hidden">
+          <!-- STUDENT NAME LIST WITH CLASS FILTER, BULK CLASS CONTROLS & PER-STUDENT ACTIONS -->
+          <div class="panel-box" style="margin-bottom: 18px;">
+            <div class="admin-list-top-header">
+              <div>
+                <h3 class="display-font" style="margin:0;">STUDENT NAME LIST · PROGRESS &amp; ACCOUNT CONTROLS</h3>
+                <div id="adminSummaryText" style="color: var(--text-soft); font-size:13.5px; font-weight:700; margin-top:4px;"></div>
+              </div>
+              <div class="admin-bulk-actions" id="adminBulkActionsBar">
+                <button type="button" id="adminBulkTimeoutBtn" class="btn-gold mini-btn" title="Immediately time out and sign out every student in the selected class">⏱️ Timeout All in Class</button>
+                <button type="button" id="adminBulkLockToggleBtn" class="btn-red mini-btn" title="Lock or unlock all student accounts in the selected class">🔒 Lock All in Class</button>
+                <button type="button" id="adminBulkUnlockBtn" class="btn-green mini-btn hidden" title="Unlock all locked student accounts in the selected class">🔓 Unlock All in Class</button>
+              </div>
+            </div>
+
+            <div class="admin-list-controls">
+              <div style="display:flex; gap:8px; flex-wrap:wrap;" id="adminClassFilterBar">
+                <button type="button" class="tab active" data-admin-class="All">All Classes</button>
+                <button type="button" class="tab" data-admin-class="3">Class 3A</button>
+                <button type="button" class="tab" data-admin-class="4">Class 4A</button>
+              </div>
+              <input type="search" id="adminStudentSearch" class="search-input" placeholder="Search student name, number or login ID..." />
+            </div>
+
+            <div class="admin-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Class</th>
+                    <th>No.</th>
+                    <th>Student</th>
+                    <th>Points</th>
+                    <th>Progress</th>
+                    <th>Top Played</th>
+                    <th>Student Controls</th>
+                  </tr>
+                </thead>
+                <tbody id="adminStudentsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="two-col" style="margin-bottom: 18px;">
             <div class="panel-box">
               <h3 class="display-font">AWARD / RESET STUDENT POINTS</h3>
@@ -199,17 +240,17 @@
               </div>
             </div>
             <div class="panel-box">
-              <h3 class="display-font">CLASS FILTER &amp; LIVE SUMMARY</h3>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;" id="adminClassFilterBar">
-                <button type="button" class="tab active" data-admin-class="All">All</button>
-                <button type="button" class="tab" data-admin-class="3">3A</button>
-                <button type="button" class="tab" data-admin-class="4">4A</button>
-              </div>
-              <div id="adminSummaryText" style="color: var(--text-soft); font-size:14px; font-weight:700;"></div>
+              <h3 class="display-font">QUICK CLASSROOM GUIDE</h3>
+              <ul class="admin-guide-list">
+                <li><strong>📋 Activity</strong> — Pop up a student's complete games played, coin log, shop purchases &amp; Arcade City plots.</li>
+                <li><strong>⏱️ Timeout</strong> — Force sign-out on shared iPads immediately (student must log back in).</li>
+                <li><strong>🔒 Lock / 🔓 Unlock</strong> — Block an account from logging in and kick out active sessions until unlocked.</li>
+                <li>Use the <strong>Class Filter</strong> at the top to apply bulk Timeout or Lock/Unlock to just 3A, 4A, or all students.</li>
+              </ul>
             </div>
           </div>
 
-          <div class="panel-box" style="margin-bottom: 18px;">
+          <div class="panel-box">
             <h3 class="display-font">PIN OR LOCK STAGES (TODAY'S LESSON)</h3>
             <div class="admin-table-wrap">
               <table>
@@ -226,31 +267,28 @@
               </table>
             </div>
           </div>
-
-          <div class="panel-box">
-            <h3 class="display-font">CLASS COMPLETION &amp; BEST SCORES</h3>
-            <div class="admin-table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Class</th>
-                    <th>No.</th>
-                    <th>Student</th>
-                    <th>Points</th>
-                    <th>Streak</th>
-                    <th>Games Cleared</th>
-                    <th>Top Played Games</th>
-                  </tr>
-                </thead>
-                <tbody id="adminStudentsBody"></tbody>
-              </table>
-            </div>
-          </div>
         </section>
       </div>
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=10"></script>
+  <!-- TEACHER CONSOLE: STUDENT ACTIVITY POPUP MODAL -->
+  <div id="adminActivityModal" class="admin-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+    <div class="admin-modal-card">
+      <div class="admin-modal-head">
+        <div>
+          <h3 id="adminModalTitle" class="display-font" style="margin:0;">STUDENT ACTIVITY LOG</h3>
+          <div id="adminModalSub" class="admin-modal-sub"></div>
+        </div>
+        <div class="admin-modal-head-actions">
+          <div id="adminModalQuickBtns" class="admin-modal-quick-btns"></div>
+          <button type="button" id="adminModalCloseBtn" class="btn-ghost mini-btn" aria-label="Close activity popup">✕ Close</button>
+        </div>
+      </div>
+      <div id="adminModalBody" class="admin-modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/hub/app.js?v=11"></script>
 </body>
 </html>

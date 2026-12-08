@@ -12,6 +12,8 @@ import {
 } from "./lib/catalog.js";
 import {
   adminAdjustPoints,
+  adminForceLogout,
+  adminSetAccountLock,
   awardGamePoints,
   buildHouseOnPlot,
   bumpUserSessionVersion,
@@ -24,10 +26,11 @@ import {
   getCityState,
   getHubBootstrap,
   getLeaderboardData,
+  getStudentActivityLog,
   getStudentDirectory,
   getStudentShowroomProfile,
+  getUserAuthState,
   getUserProfile,
-  getUserSessionVersion,
   getAdminOverview,
   isGameLockedForUser,
   recordFailedLogin,
@@ -181,8 +184,17 @@ async function requireAuthenticatedUser(request, env, url) {
     };
   }
 
-  const currentSv = await getUserSessionVersion(env.DB, user.login_id);
-  if ((session.sv ?? 1) !== currentSv) {
+  const authState = await getUserAuthState(env.DB, user.login_id);
+  if (authState.accountLocked && (user.role || "").toLowerCase() !== "admin") {
+    return {
+      errorResponse: jsonResponse(
+        { ok: false, accountLocked: true, error: "Your account has been locked by your teacher." },
+        403,
+        { "Set-Cookie": clearCookie }
+      )
+    };
+  }
+  if ((session.sv ?? 1) !== authState.sessionVersion) {
     return {
       errorResponse: jsonResponse({ ok: false, error: "Session signed out. Please log in again." }, 401, {
         "Set-Cookie": clearCookie
@@ -287,7 +299,19 @@ async function handleLogin(request, env, url) {
   }
 
   await clearAccountLoginFailures(env.DB, userRow.login_id);
-  const sessionVersion = await getUserSessionVersion(env.DB, userRow.login_id);
+  const authState = await getUserAuthState(env.DB, userRow.login_id);
+  if (authState.accountLocked && (userRow.role || "").toLowerCase() !== "admin") {
+    console.log(JSON.stringify({ event: "login_account_locked", loginId: userRow.login_id }));
+    return jsonResponse(
+      {
+        ok: false,
+        accountLocked: true,
+        error: "Your account has been locked by your teacher. Please ask your teacher to unlock it."
+      },
+      403
+    );
+  }
+  const sessionVersion = authState.sessionVersion;
   const token = await createSessionToken(userRow.login_id, env.SESSION_SECRET, undefined, sessionVersion);
   const user = {
     login_id: userRow.login_id,
@@ -338,19 +362,64 @@ async function handleAdminForceLogout(request, env, url) {
     return errorResponse;
   }
   const body = await parseJsonBody(request);
-  const targetId = typeof body?.loginId === "string" ? body.loginId.trim() : "";
-  if (!targetId) {
-    return jsonResponse({ ok: false, error: "Student loginId is required." }, 400);
+  const result = await adminForceLogout(env.DB, {
+    loginId: body?.loginId,
+    classPrefix: body?.classPrefix
+  });
+  if (result.body?.ok) {
+    console.log(
+      JSON.stringify({
+        event: "admin_force_logout",
+        scope: result.body.scope,
+        targetLoginId: result.body.loginId || null,
+        classPrefix: result.body.classPrefix || null,
+        affectedCount: result.body.affectedCount
+      })
+    );
   }
-  const target = await env.DB.prepare("SELECT login_id FROM users WHERE LOWER(login_id) = LOWER(?)")
-    .bind(targetId)
-    .first();
-  if (!target) {
-    return jsonResponse({ ok: false, error: "Account not found." }, 404);
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleAdminAccountLock(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
   }
-  const sessionVersion = await bumpUserSessionVersion(env.DB, target.login_id);
-  console.log(JSON.stringify({ event: "admin_force_logout", targetLoginId: target.login_id, sessionVersion }));
-  return jsonResponse({ ok: true, loginId: target.login_id, sessionVersion }, 200);
+  const { errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = await parseJsonBody(request);
+  const result = await adminSetAccountLock(env.DB, {
+    loginId: body?.loginId,
+    classPrefix: body?.classPrefix,
+    locked: body?.locked
+  });
+  if (result.body?.ok) {
+    console.log(
+      JSON.stringify({
+        event: "admin_account_lock",
+        scope: result.body.scope,
+        targetLoginId: result.body.loginId || null,
+        classPrefix: result.body.classPrefix || null,
+        locked: result.body.locked,
+        affectedCount: result.body.affectedCount
+      })
+    );
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleAdminStudentActivity(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const loginId = url.searchParams.get("loginId") || "";
+  const result = await getStudentActivityLog(env.DB, loginId);
+  return jsonResponse(result.body, result.status);
 }
 
 async function handleMe(request, env, url) {
@@ -672,8 +741,32 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       return jsonResponse({ ok: false, error: "Authentication required." }, 401);
     }
 
-    const currentSv = await getUserSessionVersion(env.DB, session.sub);
-    if ((session.sv ?? 1) !== currentSv) {
+    const authState = await getUserAuthState(env.DB, session.sub);
+    if (authState.accountLocked) {
+      const roleRow = await env.DB.prepare("SELECT role FROM users WHERE LOWER(login_id) = LOWER(?)")
+        .bind(session.sub)
+        .first();
+      if ((roleRow?.role || "").toLowerCase() !== "admin") {
+        const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
+        if (isPageNavigation(request, url.pathname)) {
+          const lockedUrl = new URL("/", url.origin);
+          lockedUrl.searchParams.set("account_locked", "1");
+          const headers = new Headers({
+            Location: lockedUrl.toString(),
+            "Cache-Control": "no-store",
+            "Set-Cookie": clearCookie
+          });
+          applySecurityHeaders(headers, url.protocol === "https:");
+          return new Response(null, { status: 302, headers });
+        }
+        return jsonResponse(
+          { ok: false, accountLocked: true, error: "Your account has been locked by your teacher." },
+          403,
+          { "Set-Cookie": clearCookie }
+        );
+      }
+    }
+    if ((session.sv ?? 1) !== authState.sessionVersion) {
       const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
       if (isPageNavigation(request, url.pathname)) {
         return buildLoginRedirect(url, { "Set-Cookie": clearCookie });
@@ -781,7 +874,9 @@ const API_ROUTES = {
   "/api/admin/overview": handleAdminOverview,
   "/api/admin/game-setting": handleAdminGameSetting,
   "/api/admin/points": handleAdminPoints,
-  "/api/admin/force-logout": handleAdminForceLogout
+  "/api/admin/force-logout": handleAdminForceLogout,
+  "/api/admin/account-lock": handleAdminAccountLock,
+  "/api/admin/student-activity": handleAdminStudentActivity
 };
 
 export default {

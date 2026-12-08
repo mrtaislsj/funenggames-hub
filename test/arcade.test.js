@@ -899,4 +899,166 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(alicePlotFromBob.house.status).toBe("complete");
     expect(alicePlotFromBob.house.placedItems).toBeNull();
   });
+
+  it("supports Teacher Console student activity popup, individual lock/unlock, and class bulk timeout/lock", async () => {
+    await env.DB.prepare("UPDATE users SET points = 2000 WHERE login_id = 'slsj23002'").run();
+    const aliceCookie = await loginAs("slsj23002", "20160512"); // Class 4A
+    const bobCookie = await loginAs("slsj23003", "20160601"); // Class 3A
+    const adminCookie = await loginAs("teacher1", "adminpass"); // Admin
+
+    // Alice performs real website activity: plays a game, buys an item, buys a city plot & builds a cottage
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ game: "4au3", points: 30, score: 950, runId: "act-run-1" })
+      })
+    );
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "furn_bed" })
+      })
+    );
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/buy-plot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_01" })
+      })
+    );
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/build-house`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_01", blueprintId: "house_cottage_s" })
+      })
+    );
+
+    // 1. Non-admin cannot view student activity or lock accounts (403)
+    const studentActBlock = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/student-activity?loginId=slsj23002`, { headers: { Cookie: bobCookie } })
+    );
+    expect(studentActBlock.status).toBe(403);
+
+    const studentLockBlock = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/account-lock`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: bobCookie },
+        body: JSON.stringify({ loginId: "slsj23002", locked: true })
+      })
+    );
+    expect(studentLockBlock.status).toBe(403);
+
+    // 2. Admin fetches Alice's full activity popup log
+    const actRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/student-activity?loginId=slsj23002`, { headers: { Cookie: adminCookie } })
+    );
+    expect(actRes.status).toBe(200);
+    const actBody = await actRes.json();
+    expect(actBody.ok).toBe(true);
+    expect(actBody.student.login_id).toBe("slsj23002");
+    expect(actBody.student.account_locked).toBe(false);
+    expect(actBody.gameProgress.some((g) => g.game === "4au3" && g.best_score === 950)).toBe(true);
+    expect(actBody.scoreLogs.length).toBeGreaterThanOrEqual(1);
+    expect(actBody.purchases.some((p) => p.itemId === "furn_bed")).toBe(true);
+    expect(actBody.cityPlots).toHaveLength(1);
+    expect(actBody.cityPlots[0].plotId).toBe("plot_01");
+    expect(actBody.cityPlots[0].house.blueprintId).toBe("house_cottage_s");
+
+    // 3. Admin locks Alice's account individually -> active cookie immediately blocked (403) + fresh login blocked (403)
+    const lockAlice = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/account-lock`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ loginId: "slsj23002", locked: true })
+      })
+    );
+    expect(lockAlice.status).toBe(200);
+    expect((await lockAlice.json()).locked).toBe(true);
+
+    const aliceMeLocked = await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: aliceCookie } }));
+    expect(aliceMeLocked.status).toBe(403);
+    expect((await aliceMeLocked.json()).accountLocked).toBe(true);
+    expect(aliceMeLocked.headers.get("Set-Cookie")).toContain("Max-Age=0");
+
+    const aliceReloginLocked = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+      })
+    );
+    expect(aliceReloginLocked.status).toBe(403);
+    expect((await aliceReloginLocked.json()).accountLocked).toBe(true);
+
+    // Admin overview reflects account_locked = true for Alice and false for Bob
+    const ov1 = await (await exports.default.fetch(new Request(`${ORIGIN}/api/admin/overview`, { headers: { Cookie: adminCookie } }))).json();
+    expect(ov1.students.find((s) => s.login_id === "slsj23002").account_locked).toBe(true);
+    expect(ov1.students.find((s) => s.login_id === "slsj23003").account_locked).toBe(false);
+
+    // Admin cannot accidentally lock teacher admin account
+    const lockAdmin = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/account-lock`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ loginId: "teacher1", locked: true })
+      })
+    );
+    expect(lockAdmin.status).toBe(400);
+
+    // Unlock Alice -> she can log back in cleanly
+    const unlockAlice = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/account-lock`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ loginId: "slsj23002", locked: false })
+      })
+    );
+    expect(unlockAlice.status).toBe(200);
+    const aliceCookie2 = await loginAs("slsj23002", "20160512");
+
+    // 4. Bulk Class 3A Force Timeout -> logs out Bob (3A) while Alice (4A) & teacher stay signed in!
+    const bulkTimeout3A = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/force-logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ classPrefix: "3" })
+      })
+    );
+    expect(bulkTimeout3A.status).toBe(200);
+    expect((await bulkTimeout3A.json()).affectedCount).toBe(1);
+
+    expect((await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: bobCookie } }))).status).toBe(401);
+    expect((await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: aliceCookie2 } }))).status).toBe(200);
+    expect((await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: adminCookie } }))).status).toBe(200);
+
+    // 5. Bulk Class 4A Lock -> locks Alice (4A), leaves Bob (3A) & teacher1 untouched; Bulk 4A Unlock restores Alice!
+    const bulkLock4A = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/account-lock`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ classPrefix: "4", locked: true })
+      })
+    );
+    expect(bulkLock4A.status).toBe(200);
+    expect((await bulkLock4A.json()).affectedCount).toBe(1);
+
+    expect((await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: aliceCookie2 } }))).status).toBe(403);
+    expect((await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: adminCookie } }))).status).toBe(200);
+    // Bob (3A) can still log in cleanly!
+    await loginAs("slsj23003", "20160601");
+
+    // Bulk Class 4A Unlock restores Alice
+    const bulkUnlock4A = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/account-lock`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ classPrefix: "4", locked: false })
+      })
+    );
+    expect(bulkUnlock4A.status).toBe(200);
+    await loginAs("slsj23002", "20160512");
+  });
 });

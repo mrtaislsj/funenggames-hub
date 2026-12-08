@@ -9,7 +9,7 @@ import {
   renderWardrobePreview
 } from "./sprites.js";
 import { createPanoramaCanvas, renderBackgroundThumbnail } from "./showroom-scene.js";
-import { renderHouseExteriorImg } from "./city-renderer.js";
+import { getCityPanoramaUrl, getHouseRoomUrl, renderHouseExteriorImg } from "./city-renderer.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -131,6 +131,7 @@ const state = {
   classmates: null,
   viewingProfile: null,
   adminClassFilter: "All",
+  adminActivityLoginId: null,
   leaderboard: null,
   adminOverview: null
 };
@@ -1711,22 +1712,26 @@ function renderCity() {
     return;
   }
 
-  // City District Header Banner
+  // City District Header Banner with 32-Bit Sunny Harbour Quarter Panoramic Artwork
   const header = document.createElement("div");
-  header.className = "city-banner";
+  header.className = "city-banner has-panorama";
   header.innerHTML = `
-    <div>
-      <div class="pixel-font" style="font-size:11px; color:var(--neon-cyan); margin-bottom:6px;">🏙️ ${city.districtName.toUpperCase()}</div>
-      <h2 class="display-font" style="margin:0; font-size:22px; color:#fff;">ARCADE CITY REAL ESTATE &amp; PLAYER-OWNED HOUSES</h2>
-      <p style="margin:6px 0 0; color:var(--text-soft); font-size:13.5px;">
-        Buy up to <strong>${city.maxPlotsPerStudent} land plots</strong>, build a custom 32-bit house (<strong>takes 1 day</strong>), furnish it with Mega Shop items &amp; furniture, and stroll past classmates' houses!
-      </p>
-    </div>
-    <div class="city-banner-stats">
-      <span class="city-stat-pill ${city.allSoldOut ? "sold-out" : ""}">
-        ${city.allSoldOut ? "🔥 ALL 10 PLOTS SOLD OUT — Expansion Soon!" : `🏡 ${city.remainingPlots} / ${city.totalPlots} Plots Available`}
-      </span>
-      <span class="city-stat-pill own">📜 My Land: ${city.myPlotCount} / ${city.maxPlotsPerStudent} Max</span>
+    <img class="city-banner-bg" src="${getCityPanoramaUrl()}" alt="Sunny Harbour Quarter 32-Bit Panorama" decoding="async" />
+    <div class="city-banner-scrim"></div>
+    <div class="city-banner-content">
+      <div>
+        <div class="pixel-font" style="font-size:11px; color:var(--neon-cyan); margin-bottom:6px; text-shadow:0 2px 8px rgba(0,0,0,0.85);">🏙️ ${city.districtName.toUpperCase()}</div>
+        <h2 class="display-font" style="margin:0; font-size:22px; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,0.9);">ARCADE CITY REAL ESTATE &amp; PLAYER-OWNED HOUSES</h2>
+        <p style="margin:6px 0 0; color:#e2e8f0; font-size:13.5px; text-shadow:0 1px 6px rgba(0,0,0,0.9);">
+          Buy up to <strong>${city.maxPlotsPerStudent} land plots</strong>, build a custom 32-bit house (<strong>takes 1 day</strong>), furnish it with Mega Shop items &amp; furniture, and stroll past classmates' houses!
+        </p>
+      </div>
+      <div class="city-banner-stats">
+        <span class="city-stat-pill ${city.allSoldOut ? "sold-out" : ""}">
+          ${city.allSoldOut ? "🔥 ALL 10 PLOTS SOLD OUT — Expansion Soon!" : `🏡 ${city.remainingPlots} / ${city.totalPlots} Plots Available`}
+        </span>
+        <span class="city-stat-pill own">📜 My Land: ${city.myPlotCount} / ${city.maxPlotsPerStudent} Max</span>
+      </div>
     </div>`;
   root.appendChild(header);
 
@@ -1764,7 +1769,7 @@ function renderCity() {
 
       const artBox = document.createElement("div");
       artBox.className = "city-tile-art";
-      artBox.innerHTML = renderHouseExteriorImg(artStyle, { status: artStatus, alt: plot.address });
+      artBox.innerHTML = renderHouseExteriorImg(artStyle, { status: artStatus, size: plot.size, alt: plot.address });
 
       const sizeBadge = document.createElement("span");
       sizeBadge.className = `plot-size-pill size-${plot.size}`;
@@ -1900,7 +1905,7 @@ function renderCity() {
 
   const extArtStyle = !plot.claimed ? "empty_for_sale" : !plot.house ? "owned_empty" : plot.house.style;
   const extArtStatus = plot.house ? plot.house.status : "complete";
-  extStage.innerHTML = renderHouseExteriorImg(extArtStyle, { status: extArtStatus, alt: plot.address });
+  extStage.innerHTML = renderHouseExteriorImg(extArtStyle, { status: extArtStatus, size: plot.size, alt: plot.address });
 
   // If owned, show the owner's live 32-bit animated sprite standing proudly outside their house!
   if (plot.claimed && plot.owner) {
@@ -2029,9 +2034,10 @@ function renderHouseInteriorDecorator(panel, plot) {
   const placed = Array.isArray(house.placedItems) ? house.placedItems : [];
   const placedBySlot = new Map(placed.map((p) => [p.slotIndex, p.itemId]));
 
-  // Cozy 32-Bit Cutaway Room Grid
+  // Cozy 32-Bit Cutaway Room Grid backed by Real 32-Bit Room PNG
   const roomBox = document.createElement("div");
   roomBox.className = `house-interior-room style-${house.style}`;
+  roomBox.style.backgroundImage = `linear-gradient(180deg, rgba(6, 10, 26, 0.28), rgba(6, 10, 26, 0.22)), url("${getHouseRoomUrl(house.style)}")`;
 
   const roomHead = document.createElement("div");
   roomHead.className = "house-room-header";
@@ -2384,6 +2390,378 @@ async function loadAdminOverview() {
   renderTeacherPanel();
 }
 
+function getAdminClassDisplayLabel(filterVal) {
+  if (filterVal === "3") return "Class 3A";
+  if (filterVal === "4") return "Class 4A";
+  return "All Students";
+}
+
+function formatAdminTimestamp(ts) {
+  if (!ts) return "—";
+  const raw = String(ts).trim();
+  const parsed = Date.parse(raw.includes("T") ? raw : `${raw.replace(" ", "T")}Z`);
+  if (!Number.isFinite(parsed)) return raw;
+  try {
+    return new Date(parsed).toLocaleString("en-HK", {
+      timeZone: "Asia/Hong_Kong",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  } catch {
+    return raw;
+  }
+}
+
+function closeAdminActivityModal() {
+  state.adminActivityLoginId = null;
+  document.getElementById("adminActivityModal")?.classList.add("hidden");
+}
+
+async function openStudentActivityModal(loginId) {
+  const modal = document.getElementById("adminActivityModal");
+  const titleEl = document.getElementById("adminModalTitle");
+  const subEl = document.getElementById("adminModalSub");
+  const quickEl = document.getElementById("adminModalQuickBtns");
+  const bodyEl = document.getElementById("adminModalBody");
+  if (!modal || !bodyEl) return;
+
+  audio.play("click");
+  state.adminActivityLoginId = loginId;
+  modal.classList.remove("hidden");
+  titleEl.textContent = "LOADING STUDENT ACTIVITY...";
+  subEl.textContent = `Fetching website history for ${loginId}...`;
+  quickEl.innerHTML = "";
+  bodyEl.innerHTML = `<div class="loading-msg pixel-font" style="padding:36px 12px;">LOADING ACTIVITY LOG...</div>`;
+
+  try {
+    const res = await fetch(`/api/admin/student-activity?loginId=${encodeURIComponent(loginId)}`, {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      bodyEl.innerHTML = `<div class="error" style="padding:18px;">${data.error || "Could not load student activity."}</div>`;
+      return;
+    }
+
+    const st = data.student;
+    const sum = data.summary;
+    const isLocked = Boolean(st.account_locked);
+    titleEl.textContent = `${st.display_name} (${st.class || "—"} #${st.class_number ?? "—"})`;
+    subEl.innerHTML = "";
+    const infoSpan = document.createElement("span");
+    infoSpan.textContent = `${st.full_name || st.display_name} · ID: ${st.login_id} · Last Login: ${st.last_login_date || "Never"}`;
+    const statusPill = document.createElement("span");
+    statusPill.className = `admin-status-pill ${isLocked ? "locked" : "active"}`;
+    statusPill.textContent = isLocked ? "🔒 ACCOUNT LOCKED" : "✅ ACTIVE";
+    subEl.append(infoSpan, statusPill);
+
+    // Quick Timeout & Lock/Unlock buttons right inside the popup header
+    quickEl.innerHTML = "";
+    const toBtn = document.createElement("button");
+    toBtn.type = "button";
+    toBtn.className = "btn-gold mini-btn";
+    toBtn.textContent = "⏱️ Timeout";
+    toBtn.addEventListener("click", () => runAdminForceLogout({ loginId: st.login_id, label: st.display_name }));
+
+    const lkBtn = document.createElement("button");
+    lkBtn.type = "button";
+    lkBtn.className = `${isLocked ? "btn-green" : "btn-red"} mini-btn`;
+    lkBtn.textContent = isLocked ? "🔓 Unlock" : "🔒 Lock";
+    lkBtn.addEventListener("click", () =>
+      runAdminAccountLock({ loginId: st.login_id, locked: !isLocked, label: st.display_name })
+    );
+    quickEl.append(toBtn, lkBtn);
+
+    bodyEl.innerHTML = "";
+
+    // 1. Top 4 KPI Summary Cards
+    const statsGrid = document.createElement("div");
+    statsGrid.className = "admin-modal-stats";
+    [
+      { label: "Total Coins", value: `🪙 ${(st.points ?? 0).toLocaleString()}`, sub: `🔥 ${st.streak_days ?? 0}-day streak` },
+      {
+        label: "Games Progress",
+        value: `${sum.gamesClearedCount} / ${sum.totalGames} Cleared`,
+        sub: `${sum.totalPlays} total plays · ${sum.totalCompletions} clears`
+      },
+      { label: "Items Owned", value: `${sum.purchasesCount} Purchased`, sub: `Style & Mega Shop` },
+      {
+        label: "Arcade City",
+        value: `${sum.plotsOwnedCount} Plot${sum.plotsOwnedCount === 1 ? "" : "s"}`,
+        sub: `${sum.housesBuiltCount} house${sum.housesBuiltCount === 1 ? "" : "s"} built`
+      }
+    ].forEach((kpi) => {
+      const card = document.createElement("div");
+      card.className = "admin-kpi-card";
+      const lbl = document.createElement("div");
+      lbl.className = "admin-kpi-label";
+      lbl.textContent = kpi.label;
+      const val = document.createElement("div");
+      val.className = "admin-kpi-val display-font";
+      val.textContent = kpi.value;
+      const sub = document.createElement("div");
+      sub.className = "admin-kpi-sub";
+      sub.textContent = kpi.sub;
+      card.append(lbl, val, sub);
+      statsGrid.appendChild(card);
+    });
+    bodyEl.appendChild(statsGrid);
+
+    // 2. Equipped Look & Showroom strip
+    const lookStrip = document.createElement("div");
+    lookStrip.className = "admin-activity-section";
+    const lookH = document.createElement("h4");
+    lookH.className = "display-font";
+    lookH.textContent = "👤 CURRENT EQUIPPED PROFILE & SHOWROOM";
+    const lookTags = document.createElement("div");
+    lookTags.className = "admin-activity-chips";
+    [
+      `💇 ${st.equipped_hair}`,
+      `👕 ${st.equipped_outfit}`,
+      `🎒 ${st.equipped_accessory}`,
+      `🖼️ ${st.equipped_background}`,
+      st.equipped_vehicle ? `🚗 ${st.equipped_vehicle}` : null,
+      st.equipped_pet ? `🐾 ${st.equipped_pet}` : null,
+      st.equipped_gadget ? `🏆 ${st.equipped_gadget}` : null
+    ]
+      .filter(Boolean)
+      .forEach((txt) => {
+        const sp = document.createElement("span");
+        sp.className = "tag";
+        sp.textContent = txt;
+        lookTags.appendChild(sp);
+      });
+    lookStrip.append(lookH, lookTags);
+    bodyEl.appendChild(lookStrip);
+
+    // 3. Games Played & Best Scores
+    const gamesSec = document.createElement("div");
+    gamesSec.className = "admin-activity-section";
+    const gamesH = document.createElement("h4");
+    gamesH.className = "display-font";
+    gamesH.textContent = `🎮 GAMES PLAYED & BEST SCORES (${data.gameProgress.length})`;
+    gamesSec.appendChild(gamesH);
+    if (data.gameProgress.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "admin-activity-empty";
+      empty.textContent = "This student has not played any game stages yet.";
+      gamesSec.appendChild(empty);
+    } else {
+      const wrap = document.createElement("div");
+      wrap.className = "admin-table-wrap";
+      const tbl = document.createElement("table");
+      tbl.innerHTML = `<thead><tr><th>Game</th><th>Track</th><th>Best Score</th><th>Plays</th><th>Clears</th><th>Last Played</th></tr></thead>`;
+      const tb = document.createElement("tbody");
+      data.gameProgress.forEach((g) => {
+        const tr = document.createElement("tr");
+        [
+          `${g.title}${g.tag ? ` (${g.tag})` : ""}`,
+          g.track || "—",
+          g.best_score.toLocaleString(),
+          g.play_count,
+          g.completed_count,
+          formatAdminTimestamp(g.last_played_at)
+        ].forEach((cell) => {
+          const td = document.createElement("td");
+          td.textContent = String(cell);
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb);
+      wrap.appendChild(tbl);
+      gamesSec.appendChild(wrap);
+    }
+    bodyEl.appendChild(gamesSec);
+
+    // 4. Recent Score & Coin Activity Timeline
+    const logsSec = document.createElement("div");
+    logsSec.className = "admin-activity-section";
+    const logsH = document.createElement("h4");
+    logsH.className = "display-font";
+    logsH.textContent = `🪙 RECENT SCORE & COIN LOG (${data.scoreLogs.length})`;
+    logsSec.appendChild(logsH);
+    if (data.scoreLogs.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "admin-activity-empty";
+      empty.textContent = "No coin or score activity recorded yet.";
+      logsSec.appendChild(empty);
+    } else {
+      const list = document.createElement("div");
+      list.className = "admin-activity-feed";
+      data.scoreLogs.forEach((entry) => {
+        const row = document.createElement("div");
+        row.className = "admin-feed-row";
+        const left = document.createElement("div");
+        const main = document.createElement("div");
+        main.style.fontWeight = "800";
+        main.textContent = `${entry.label}${entry.score > 0 ? ` · Score: ${entry.score.toLocaleString()}` : ""}`;
+        const meta = document.createElement("div");
+        meta.className = "admin-feed-time";
+        meta.textContent = formatAdminTimestamp(entry.created_at);
+        left.append(main, meta);
+
+        const pts = document.createElement("strong");
+        pts.style.color = entry.points_awarded >= 0 ? "var(--neon-green)" : "var(--neon-red)";
+        pts.textContent = `${entry.points_awarded >= 0 ? "+" : ""}${entry.points_awarded} coins`;
+        row.append(left, pts);
+        list.appendChild(row);
+      });
+      logsSec.appendChild(list);
+    }
+    bodyEl.appendChild(logsSec);
+
+    // 5. Purchases & Inventory History
+    const shopSec = document.createElement("div");
+    shopSec.className = "admin-activity-section";
+    const shopH = document.createElement("h4");
+    shopH.className = "display-font";
+    shopH.textContent = `🛍️ SHOP, STYLE, BACKGROUND & FURNITURE PURCHASES (${data.purchases.length})`;
+    shopSec.appendChild(shopH);
+    if (data.purchases.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "admin-activity-empty";
+      empty.textContent = "No items purchased yet.";
+      shopSec.appendChild(empty);
+    } else {
+      const list = document.createElement("div");
+      list.className = "admin-activity-feed";
+      data.purchases.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "admin-feed-row";
+        const left = document.createElement("div");
+        const main = document.createElement("div");
+        main.style.fontWeight = "800";
+        main.textContent = `${p.name} `;
+        const cat = document.createElement("span");
+        cat.className = "tag track";
+        cat.textContent = p.category;
+        main.appendChild(cat);
+        const meta = document.createElement("div");
+        meta.className = "admin-feed-time";
+        meta.textContent = `Bought ${formatAdminTimestamp(p.purchased_at)}`;
+        left.append(main, meta);
+
+        const price = document.createElement("strong");
+        price.style.color = "var(--neon-gold)";
+        price.textContent = `🪙 ${(p.price ?? 0).toLocaleString()}`;
+        row.append(left, price);
+        list.appendChild(row);
+      });
+      shopSec.appendChild(list);
+    }
+    bodyEl.appendChild(shopSec);
+
+    // 6. Arcade City Land Plots & Houses
+    const citySec = document.createElement("div");
+    citySec.className = "admin-activity-section";
+    const cityH = document.createElement("h4");
+    cityH.className = "display-font";
+    cityH.textContent = `🏙️ ARCADE CITY LAND PLOTS & HOUSES (${data.cityPlots.length})`;
+    citySec.appendChild(cityH);
+    if (data.cityPlots.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "admin-activity-empty";
+      empty.textContent = "Does not own any Arcade City land plots yet.";
+      citySec.appendChild(empty);
+    } else {
+      const list = document.createElement("div");
+      list.className = "admin-activity-feed";
+      data.cityPlots.forEach((plot) => {
+        const row = document.createElement("div");
+        row.className = "admin-feed-row";
+        const left = document.createElement("div");
+        const main = document.createElement("div");
+        main.style.fontWeight = "800";
+        main.textContent = `🏡 ${plot.address} (${String(plot.size || "").toUpperCase()} · ${plot.dims})`;
+        const meta = document.createElement("div");
+        meta.className = "admin-feed-time";
+        if (plot.house) {
+          const placedNames = (plot.house.placedItems || []).map((i) => i.name).join(", ");
+          meta.textContent = `House: ${plot.house.name} (${plot.house.status === "building" ? `Building · ${formatCountdown(plot.house.remainingMs)}` : "Complete"})${placedNames ? ` · Inside: ${placedNames}` : ""}`;
+        } else {
+          meta.textContent = `Empty plot (ready to build) · Bought ${formatAdminTimestamp(plot.purchased_at)}`;
+        }
+        left.append(main, meta);
+
+        const price = document.createElement("strong");
+        price.style.color = "var(--neon-cyan)";
+        price.textContent = `🪙 ${(plot.price ?? 0).toLocaleString()}`;
+        row.append(left, price);
+        list.appendChild(row);
+      });
+      citySec.appendChild(list);
+    }
+    bodyEl.appendChild(citySec);
+  } catch {
+    bodyEl.innerHTML = `<div class="error" style="padding:18px;">Network error while loading student activity.</div>`;
+  }
+}
+
+async function runAdminForceLogout({ loginId, classPrefix, label }) {
+  const targetDesc = loginId
+    ? `${label || loginId}`
+    : `EVERY student in ${getAdminClassDisplayLabel(classPrefix)}`;
+  if (!confirm(`Force timeout and immediately log out ${targetDesc}?`)) return;
+
+  audio.play("click");
+  const res = await fetch("/api/admin/force-logout", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(loginId ? { loginId } : { classPrefix })
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    audio.play("error");
+    showBanner(data.error || "Could not force timeout.");
+    return;
+  }
+  audio.play("portal");
+  showBanner(
+    loginId
+      ? `⏱️ Timed out and signed out ${label || loginId}.`
+      : `⏱️ Timed out and signed out ${data.affectedCount} student(s) in ${getAdminClassDisplayLabel(classPrefix)}.`
+  );
+  await loadAdminOverview();
+}
+
+async function runAdminAccountLock({ loginId, classPrefix, locked, label }) {
+  const verb = locked ? "LOCK" : "UNLOCK";
+  const targetDesc = loginId
+    ? `${label || loginId}`
+    : `ALL student accounts in ${getAdminClassDisplayLabel(classPrefix)}`;
+  const extra = locked ? " (Active sessions will be logged out immediately.)" : "";
+  if (!confirm(`${verb} ${targetDesc}?${extra}`)) return;
+
+  audio.play("click");
+  const res = await fetch("/api/admin/account-lock", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(loginId ? { loginId, locked } : { classPrefix, locked })
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    audio.play("error");
+    showBanner(data.error || "Could not update account lock.");
+    return;
+  }
+  audio.play("coin");
+  showBanner(
+    loginId
+      ? `${locked ? "🔒 Locked" : "🔓 Unlocked"} account for ${label || loginId}.`
+      : `${locked ? "🔒 Locked" : "🔓 Unlocked"} ${data.affectedCount} account(s) in ${getAdminClassDisplayLabel(classPrefix)}.`
+  );
+  await loadAdminOverview();
+  if (state.adminActivityLoginId && (!loginId || state.adminActivityLoginId.toLowerCase() === loginId.toLowerCase())) {
+    openStudentActivityModal(state.adminActivityLoginId);
+  }
+}
+
 function renderTeacherPanel() {
   const data = state.adminOverview;
   if (!data) return;
@@ -2410,7 +2788,7 @@ function renderTeacherPanel() {
     const opt = document.createElement("option");
     opt.value = s.login_id;
     const numPart = s.class_number != null ? ` #${s.class_number}` : "";
-    opt.textContent = `${s.class || "—"}${numPart} ${s.display_name || s.login_id} (${s.points ?? 0} coins)`;
+    opt.textContent = `${s.class || "—"}${numPart} ${s.display_name || s.login_id} (${s.points ?? 0} coins)${s.account_locked ? " [LOCKED]" : ""}`;
     select.appendChild(opt);
   });
   if (prevVal) select.value = prevVal;
@@ -2453,40 +2831,161 @@ function renderTeacherPanel() {
     progressByStudent.get(key).push(p);
   });
 
-  const students = sortedStudents.filter((s) => {
+  const classStudents = sortedStudents.filter((s) => {
     if (state.adminClassFilter === "All") return true;
     return (s.class || "").toUpperCase().startsWith(state.adminClassFilter);
   });
 
-  document.getElementById("adminSummaryText").textContent = `Showing ${students.length} students · ${data.games.filter((g) => g.pinned).length} pinned · ${data.games.filter((g) => g.locked).length} locked.`;
+  const q = (document.getElementById("adminStudentSearch")?.value || "").trim().toLowerCase();
+  const students = q
+    ? classStudents.filter((s) =>
+        `${s.display_name || ""} ${s.full_name || ""} ${s.login_id || ""} ${s.class || ""} ${s.class_number ?? ""}`
+          .toLowerCase()
+          .includes(q)
+      )
+    : classStudents;
+
+  const classLabel = getAdminClassDisplayLabel(state.adminClassFilter);
+  const lockedInClass = classStudents.filter((s) => s.account_locked).length;
+  const allLockedInClass = classStudents.length > 0 && lockedInClass === classStudents.length;
+
+  // Update top-of-list bulk class action buttons dynamically
+  const bulkTimeoutBtn = document.getElementById("adminBulkTimeoutBtn");
+  const bulkLockToggleBtn = document.getElementById("adminBulkLockToggleBtn");
+  const bulkUnlockBtn = document.getElementById("adminBulkUnlockBtn");
+
+  if (bulkTimeoutBtn) {
+    bulkTimeoutBtn.textContent = `⏱️ Timeout ${classLabel} (${classStudents.length})`;
+    bulkTimeoutBtn.disabled = classStudents.length === 0;
+  }
+  if (bulkLockToggleBtn) {
+    if (allLockedInClass) {
+      bulkLockToggleBtn.className = "btn-green mini-btn";
+      bulkLockToggleBtn.textContent = `🔓 Unlock All ${classLabel} (${lockedInClass})`;
+      bulkLockToggleBtn.dataset.nextLocked = "false";
+    } else {
+      bulkLockToggleBtn.className = "btn-red mini-btn";
+      bulkLockToggleBtn.textContent = `🔒 Lock All ${classLabel}`;
+      bulkLockToggleBtn.dataset.nextLocked = "true";
+    }
+    bulkLockToggleBtn.disabled = classStudents.length === 0;
+  }
+  if (bulkUnlockBtn) {
+    const showPartialUnlock = lockedInClass > 0 && !allLockedInClass;
+    bulkUnlockBtn.classList.toggle("hidden", !showPartialUnlock);
+    bulkUnlockBtn.textContent = `🔓 Unlock All ${classLabel} (${lockedInClass} locked)`;
+  }
+
+  document.getElementById("adminSummaryText").textContent =
+    `Showing ${students.length} of ${classStudents.length} in ${classLabel} · ${lockedInClass} locked · ${data.games.filter((g) => g.pinned).length} stages pinned · ${data.games.filter((g) => g.locked).length} stages locked.`;
 
   const gameTitles = Object.fromEntries(data.games.map((g) => [g.folder, g.title]));
   const tbody = document.getElementById("adminStudentsBody");
   tbody.innerHTML = "";
+
+  if (students.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 7;
+    td.style.textAlign = "center";
+    td.style.color = "var(--text-muted)";
+    td.style.padding = "18px";
+    td.textContent = "No students match this class or search filter.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
   students.forEach((s) => {
     const list = progressByStudent.get(s.login_id.toLowerCase()) || [];
     const cleared = list.filter((p) => p.completed_count > 0).length;
+    const totalPlays = list.reduce((sum, p) => sum + Number(p.play_count ?? 0), 0);
+    const pct = data.games.length > 0 ? Math.round((cleared / data.games.length) * 100) : 0;
     const topPlayed = list
       .slice()
       .sort((a, b) => b.best_score - a.best_score || b.play_count - a.play_count)
-      .slice(0, 3)
+      .slice(0, 2)
       .map((p) => `${gameTitles[p.game] || p.game}${p.best_score > 0 ? ` (${p.best_score})` : ""}`)
       .join(", ");
 
     const tr = document.createElement("tr");
-    [
-      s.class || "—",
-      s.class_number ?? "—",
-      s.display_name || s.login_id,
-      `${s.points ?? 0} coins`,
-      `${s.streak_days ?? 0}d`,
-      `${cleared} / ${data.games.length}`,
-      topPlayed || "—"
-    ].forEach((val) => {
-      const td = document.createElement("td");
-      td.textContent = String(val);
-      tr.appendChild(td);
-    });
+    if (s.account_locked) tr.classList.add("admin-row-locked");
+
+    const tdClass = document.createElement("td");
+    tdClass.textContent = s.class || "—";
+
+    const tdNum = document.createElement("td");
+    tdNum.textContent = s.class_number != null ? String(s.class_number) : "—";
+
+    const tdName = document.createElement("td");
+    const nameMain = document.createElement("div");
+    nameMain.className = "admin-student-name-main";
+    nameMain.textContent = s.display_name || s.login_id;
+    if (s.account_locked) {
+      const lockBadge = document.createElement("span");
+      lockBadge.className = "admin-status-pill locked";
+      lockBadge.textContent = "🔒 LOCKED";
+      nameMain.appendChild(lockBadge);
+    }
+    const nameSub = document.createElement("div");
+    nameSub.className = "admin-student-name-sub";
+    nameSub.textContent = `${s.full_name && s.full_name !== s.display_name ? `${s.full_name} · ` : ""}${s.login_id}`;
+    tdName.append(nameMain, nameSub);
+
+    const tdPoints = document.createElement("td");
+    tdPoints.innerHTML = `<strong style="color:var(--neon-gold);">🪙 ${(s.points ?? 0).toLocaleString()}</strong><div class="admin-student-name-sub">🔥 ${s.streak_days ?? 0}d streak</div>`;
+
+    const tdProgress = document.createElement("td");
+    tdProgress.innerHTML = `
+      <div class="admin-prog-text"><strong>${cleared} / ${data.games.length}</strong> cleared (${pct}%)</div>
+      <div class="admin-prog-bar"><div class="admin-prog-fill" style="width:${pct}%;"></div></div>
+      <div class="admin-student-name-sub">${totalPlays} plays · ${s.owned_count ?? 0} items · ${s.plot_count ?? 0} plots</div>`;
+
+    const tdTop = document.createElement("td");
+    tdTop.style.maxWidth = "220px";
+    tdTop.style.fontSize = "12.5px";
+    tdTop.textContent = topPlayed || "—";
+
+    // Three per-student action buttons: Activity Popup, Force Timeout, Lock/Unlock
+    const tdActions = document.createElement("td");
+    const btnGroup = document.createElement("div");
+    btnGroup.className = "admin-row-actions";
+
+    const actBtn = document.createElement("button");
+    actBtn.type = "button";
+    actBtn.className = "btn-cyan mini-btn";
+    actBtn.textContent = "📋 Activity";
+    actBtn.title = "View everything this student has done on the website";
+    actBtn.addEventListener("click", () => openStudentActivityModal(s.login_id));
+
+    const timeoutBtn = document.createElement("button");
+    timeoutBtn.type = "button";
+    timeoutBtn.className = "btn-gold mini-btn";
+    timeoutBtn.textContent = "⏱️ Timeout";
+    timeoutBtn.title = "Force timeout and immediately log this student out";
+    timeoutBtn.addEventListener("click", () =>
+      runAdminForceLogout({ loginId: s.login_id, label: `${s.display_name} (${s.class} #${s.class_number ?? "—"})` })
+    );
+
+    const lockBtn = document.createElement("button");
+    lockBtn.type = "button";
+    lockBtn.className = `${s.account_locked ? "btn-green" : "btn-red"} mini-btn`;
+    lockBtn.textContent = s.account_locked ? "🔓 Unlock" : "🔒 Lock";
+    lockBtn.title = s.account_locked
+      ? "Unlock this student's account so they can log in again"
+      : "Lock this student's account and immediately sign them out";
+    lockBtn.addEventListener("click", () =>
+      runAdminAccountLock({
+        loginId: s.login_id,
+        locked: !s.account_locked,
+        label: `${s.display_name} (${s.class} #${s.class_number ?? "—"})`
+      })
+    );
+
+    btnGroup.append(actBtn, timeoutBtn, lockBtn);
+    tdActions.appendChild(btnGroup);
+
+    tr.append(tdClass, tdNum, tdName, tdPoints, tdProgress, tdTop, tdActions);
     tbody.appendChild(tr);
   });
 }
@@ -2552,15 +3051,22 @@ function switchView(view, opts = {}) {
   if (view === "teacher") loadAdminOverview();
 }
 
-function showLogin() {
+function showLogin(customNotice = "") {
   document.getElementById("loadingView").classList.add("hidden");
   document.getElementById("hubView").classList.add("hidden");
   document.getElementById("loginForm").classList.remove("hidden");
   const params = new URLSearchParams(window.location.search);
   const lockedGame = params.get("locked");
   const restrictedGame = params.get("restricted");
+  const accountLocked = params.get("account_locked");
   const notice = document.getElementById("loginNotice");
-  if (lockedGame) {
+  if (customNotice) {
+    notice.textContent = customNotice;
+    notice.classList.remove("hidden");
+  } else if (accountLocked) {
+    notice.textContent = "🔒 Your account has been locked by your teacher. Please ask your teacher to unlock it.";
+    notice.classList.remove("hidden");
+  } else if (lockedGame) {
     notice.textContent = `🔒 "${lockedGame}" is currently locked by your teacher.`;
     notice.classList.remove("hidden");
   } else if (restrictedGame) {
@@ -2578,7 +3084,7 @@ async function loadHubData() {
     data = null;
   }
   if (!res.ok || !data?.ok || !data?.user) {
-    return { ok: false, error: data?.error || `Hub error (${res.status})` };
+    return { ok: false, accountLocked: Boolean(data?.accountLocked), error: data?.error || `Hub error (${res.status})` };
   }
 
   const firstLoad = !state.user;
@@ -2636,6 +3142,7 @@ async function loadHubData() {
 }
 
 async function restoreSession() {
+  let lockedNotice = "";
   try {
     const result = await loadHubData();
     if (result.ok) {
@@ -2646,16 +3153,20 @@ async function restoreSession() {
       }
       return;
     }
+    if (result.accountLocked) {
+      lockedNotice = `🔒 ${result.error || "Your account has been locked by your teacher."}`;
+    }
   } catch {
     // Fall back to login form
   }
-  showLogin();
+  showLogin(lockedNotice);
 }
 
 // Event Wiring
 document.getElementById("searchBox").addEventListener("input", renderGames);
 document.getElementById("shopSearchBox").addEventListener("input", renderShop);
 document.getElementById("classmatesSearchBox").addEventListener("input", renderClassmates);
+document.getElementById("adminStudentSearch")?.addEventListener("input", renderTeacherPanel);
 
 document.getElementById("subjectChooser").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-subject]");
@@ -2712,6 +3223,29 @@ document.getElementById("adminClassFilterBar").addEventListener("click", (e) => 
     el.classList.toggle("active", el.dataset.adminClass === state.adminClassFilter);
   });
   renderTeacherPanel();
+});
+
+document.getElementById("adminBulkTimeoutBtn")?.addEventListener("click", () => {
+  runAdminForceLogout({ classPrefix: state.adminClassFilter });
+});
+
+document.getElementById("adminBulkLockToggleBtn")?.addEventListener("click", (e) => {
+  const nextLocked = e.currentTarget.dataset.nextLocked !== "false";
+  runAdminAccountLock({ classPrefix: state.adminClassFilter, locked: nextLocked });
+});
+
+document.getElementById("adminBulkUnlockBtn")?.addEventListener("click", () => {
+  runAdminAccountLock({ classPrefix: state.adminClassFilter, locked: false });
+});
+
+document.getElementById("adminModalCloseBtn")?.addEventListener("click", closeAdminActivityModal);
+document.getElementById("adminActivityModal")?.addEventListener("click", (e) => {
+  if (e.target.id === "adminActivityModal") closeAdminActivityModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.adminActivityLoginId) {
+    closeAdminActivityModal();
+  }
 });
 
 document.getElementById("adminAwardBtn").addEventListener("click", () => {

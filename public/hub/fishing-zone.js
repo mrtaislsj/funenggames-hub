@@ -300,6 +300,14 @@ export function createFishingZoneController(options) {
       body: body ? JSON.stringify(body) : undefined
     });
     const data = await res.json().catch(() => ({ ok: false, error: "Network error" }));
+    if (res.status === 401) {
+      window.location.replace("/?timed_out=1");
+      return { ok: false, status: 401, data };
+    }
+    if (res.status === 403 && data?.accountLocked) {
+      window.location.replace("/?account_locked=1");
+      return { ok: false, status: 403, data };
+    }
     return { ok: res.ok, status: res.status, data };
   }
 

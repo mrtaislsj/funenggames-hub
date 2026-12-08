@@ -207,7 +207,7 @@ async function requireAuthenticatedUser(request, env, url) {
   }
   if ((session.sv ?? 1) !== authState.sessionVersion) {
     return {
-      errorResponse: jsonResponse({ ok: false, error: "Session signed out. Please log in again." }, 401, {
+      errorResponse: jsonResponse({ ok: false, timedOut: true, error: "Session signed out. Please log in again." }, 401, {
         "Set-Cookie": clearCookie
       })
     };

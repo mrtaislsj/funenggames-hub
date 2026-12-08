@@ -117,8 +117,86 @@
         opacity: 1;
         transform: translateY(0);
       }
+      .guard-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(2, 6, 23, 0.88);
+        backdrop-filter: blur(8px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        pointer-events: auto;
+        z-index: 2147483647;
+      }
+      .guard-backdrop.show {
+        display: flex;
+      }
+      .guard-card {
+        width: min(460px, 100%);
+        background: linear-gradient(155deg, #1e1b4b 0%, #0f172a 100%);
+        border: 3px solid #f43f5e;
+        border-radius: 20px;
+        padding: 26px 24px;
+        text-align: center;
+        color: #f8fafc;
+        box-shadow: 0 22px 60px rgba(0, 0, 0, 0.82), 0 0 36px rgba(244, 63, 94, 0.45);
+      }
+      .guard-icon {
+        font-size: 52px;
+        line-height: 1;
+        margin-bottom: 10px;
+      }
+      .guard-title {
+        margin: 0 0 8px;
+        font-size: 24px;
+        font-weight: 900;
+        color: #fda4af;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+      .guard-msg {
+        margin: 0 0 16px;
+        font-size: 15px;
+        line-height: 1.5;
+        color: #e2e8f0;
+        font-weight: 600;
+      }
+      .guard-countdown {
+        display: inline-block;
+        padding: 8px 16px;
+        border-radius: 999px;
+        background: rgba(244, 63, 94, 0.22);
+        border: 1.5px solid #fb7185;
+        color: #fef08a;
+        font-size: 14px;
+        font-weight: 900;
+        margin-bottom: 14px;
+      }
+      .guard-bar {
+        height: 9px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.22);
+        overflow: hidden;
+      }
+      .guard-bar-fill {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(90deg, #f43f5e, #fbbf24);
+        transform-origin: left center;
+        transition: width 0.25s linear;
+      }
     </style>
     <div class="toast" id="toast"></div>
+    <div class="guard-backdrop" id="guardModal" role="alertdialog" aria-modal="true" aria-labelledby="guardTitle">
+      <div class="guard-card">
+        <div class="guard-icon">⚠️</div>
+        <h2 class="guard-title" id="guardTitle">Play the game seriously!</h2>
+        <p class="guard-msg">Blind-guessing answers all the way through is not allowed. Please read each question carefully and try your best!</p>
+        <div class="guard-countdown" id="guardCountdown">Returning to Home Page in 7s...</div>
+        <div class="guard-bar"><div class="guard-bar-fill" id="guardBarFill"></div></div>
+      </div>
+    </div>
     <div class="wrap" id="bar">
       <a class="hub-link" href="/" title="Back to Shek Lei St. John's Catholic Primary School — English Arcade">← Hub</a>
       <span class="meta">
@@ -136,6 +214,9 @@
   const ptsEl = shadow.getElementById("ptsLabel");
   const toastEl = shadow.getElementById("toast");
   const toggleBtn = shadow.getElementById("toggleBtn");
+  const guardModalEl = shadow.getElementById("guardModal");
+  const guardCountdownEl = shadow.getElementById("guardCountdown");
+  const guardBarFillEl = shadow.getElementById("guardBarFill");
 
   let toastTimer = null;
   let completionCount = 0;
@@ -143,10 +224,46 @@
   let activeSeconds = 0;
   let lastInteractionAt = Date.now();
   let practiceAwarded = false;
+  let sessionRedirecting = false;
+  let blindGuessTriggered = false;
+  const pageOpenedAt = Date.now();
   const pageNonce =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? crypto.randomUUID().slice(0, 8)
       : Math.random().toString(36).slice(2, 10);
+
+  function redirectToLoginImmediately(reason = "timed_out") {
+    if (sessionRedirecting) return;
+    sessionRedirecting = true;
+    const param = reason === "account_locked" ? "account_locked=1" : "timed_out=1";
+    window.location.replace(`/?${param}`);
+  }
+
+  function triggerBlindGuessWarning() {
+    if (blindGuessTriggered || sessionRedirecting) return;
+    blindGuessTriggered = true;
+    guardModalEl.classList.add("show");
+    const totalMs = 7000;
+    const startedAt = Date.now();
+
+    const updateTimer = () => {
+      const elapsed = Date.now() - startedAt;
+      const remMs = Math.max(0, totalMs - elapsed);
+      const remSec = Math.ceil(remMs / 1000);
+      guardCountdownEl.textContent = `Returning to Home Page in ${remSec}s...`;
+      guardBarFillEl.style.width = `${Math.max(0, (remMs / totalMs) * 100)}%`;
+      if (remMs <= 0) {
+        clearInterval(intervalId);
+        window.location.replace("/?blind_guess=1");
+      }
+    };
+    updateTimer();
+    const intervalId = setInterval(updateTimer, 200);
+    setTimeout(() => {
+      clearInterval(intervalId);
+      window.location.replace("/?blind_guess=1");
+    }, totalMs + 150);
+  }
 
   function showToast(text, isInfo = false) {
     toastEl.textContent = text;
@@ -168,11 +285,20 @@
   });
 
   async function refreshUser() {
+    if (sessionRedirecting) return;
     try {
       const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
+      if (res.status === 401) {
+        redirectToLoginImmediately("timed_out");
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      if (res.status === 403 && data?.accountLocked) {
+        redirectToLoginImmediately("account_locked");
+        return;
+      }
       if (!res.ok) return;
-      const data = await res.json();
-      if (data.ok && data.user) {
+      if (data?.ok && data.user) {
         avatarEl.textContent = AVATAR_ICONS[data.user.equipped_avatar] || "🕹️";
         userEl.textContent = data.user.display_name;
         updatePointsDisplay(data.user.points);
@@ -183,6 +309,7 @@
   }
 
   async function awardPoints({ points = 15, score = 0, runId, reason, kind = "complete" } = {}) {
+    if (blindGuessTriggered || sessionRedirecting) return null;
     const clampedPoints = Math.max(1, Math.min(100, Math.round(Number(points) || 15)));
     const normalizedScore = Math.max(0, Math.round(Number(score) || 0));
     const finalRunId = runId || `${gameFolder}-${pageNonce}-${Date.now()}`;
@@ -200,7 +327,15 @@
           kind
         })
       });
+      if (res.status === 401) {
+        redirectToLoginImmediately("timed_out");
+        return null;
+      }
       const data = await res.json().catch(() => null);
+      if (res.status === 403 && data?.accountLocked) {
+        redirectToLoginImmediately("account_locked");
+        return null;
+      }
       if (!data) return null;
 
       if (typeof data.points === "number") {
@@ -246,6 +381,15 @@
   }
 
   function recordCompletion(source, score = 0, points, cooldownMs = 5000) {
+    if (blindGuessTriggered || sessionRedirecting) return;
+    // Heuristic 3: Ultra-fast low-accuracy speed-run completion = blind-guessing
+    const text = document.body ? document.body.innerText : "";
+    const pctMatch = text.match(/(\d{1,3})\s*%/);
+    const pct = pctMatch ? Number(pctMatch[1]) : null;
+    if (pct !== null && pct <= 25 && Date.now() - pageOpenedAt < 25000) {
+      triggerBlindGuessWarning();
+      return;
+    }
     const now = Date.now();
     if (now - lastCompletionAt < cooldownMs) return;
     lastCompletionAt = now;
@@ -255,10 +399,77 @@
     awardPoints({ points: reward, score, runId, reason: source || "Completed", kind: "complete" });
   }
 
+  // =========================================================
+  // ANTI-BLIND-GUESSING DETECTOR (Works across all 24 games)
+  // =========================================================
+  let wrongStreak = 0;
+  let fastWrongCount = 0;
+  let lastWrongAt = 0;
+  let lastCorrectAt = 0;
+  let lastOptionClickAt = 0;
+  const recentOptionClicks = [];
+
+  const IGNORE_CTRL_RE =
+    /\b(mute|sound|audio|music|sfx|volume|start|play|next|continue|retry|again|restart|close|back|hub|menu|pause|help|hint|reel|cast|fish|bag|dex|shop|skip)\b|開始|下一題|再玩|聲音|音樂/i;
+  const WRONG_CLASS_RE = /(?:^|[\s_-])(wrong|incorrect|bad|error|miss|shake)(?:$|[\s_-])/i;
+  const CORRECT_CLASS_RE = /(?:^|[\s_-])(correct|right|success|good)(?:$|[\s_-])/i;
+  const WRONG_TEXT_RE = /\b(wrong|incorrect|try again|not quite|oops)\b|❌|✘|答錯/i;
+  const CORRECT_TEXT_RE = /\b(correct|well done|great job|awesome|perfect)\b|✅|✔|答對/i;
+
+  function reportAnswer(isCorrect) {
+    if (blindGuessTriggered || sessionRedirecting) return;
+    const now = Date.now();
+    if (isCorrect) {
+      if (now - lastCorrectAt < 350) return;
+      lastCorrectAt = now;
+      wrongStreak = 0;
+      fastWrongCount = 0;
+      return;
+    }
+    if (now - lastWrongAt < 450) return;
+    const sinceClick = now - lastOptionClickAt;
+    lastWrongAt = now;
+    wrongStreak += 1;
+    if (sinceClick <= 2600) {
+      fastWrongCount += 1;
+    }
+    if ((wrongStreak >= 5 && fastWrongCount >= 3) || wrongStreak >= 7) {
+      triggerBlindGuessWarning();
+    }
+  }
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (blindGuessTriggered || sessionRedirecting) return;
+      if (host.contains(e.target)) return;
+      const btn = e.target?.closest?.(
+        'button, [role="button"], .option, .choice, .opt-btn, .answer-btn, .ans-btn, .choice-btn, .word-btn, .quiz-opt, .tile, input[type="radio"]'
+      );
+      if (!btn) return;
+      const metaText = `${btn.id || ""} ${btn.className || ""} ${(btn.textContent || "").slice(0, 60)}`;
+      if (IGNORE_CTRL_RE.test(metaText)) return;
+
+      const now = Date.now();
+      lastOptionClickAt = now;
+      recentOptionClicks.push(now);
+      while (recentOptionClicks.length > 0 && now - recentOptionClicks[0] > 7500) {
+        recentOptionClicks.shift();
+      }
+      // 8+ rapid answer-option clicks inside 7.5 seconds = blind-guessing button mashing
+      if (recentOptionClicks.length >= 8) {
+        triggerBlindGuessWarning();
+      }
+    },
+    true
+  );
+
   window.FunEngHub = {
     game: gameFolder,
     awardPoints,
-    recordCompletion
+    recordCompletion,
+    reportAnswer,
+    triggerBlindGuessWarning
   };
 
   window.addEventListener("funeng:complete", (e) => {
@@ -365,7 +576,35 @@
   window.addEventListener("load", wrapCompletionFunctions);
 
   let modalScanScheduled = false;
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver((mutations) => {
+    if (!blindGuessTriggered && !sessionRedirecting) {
+      for (const m of mutations) {
+        const target = m.target;
+        if (!target || host.contains(target)) continue;
+        if (m.type === "attributes" && m.attributeName === "class" && target instanceof Element) {
+          const cls = String(target.className || "");
+          if (WRONG_CLASS_RE.test(cls)) {
+            reportAnswer(false);
+          } else if (CORRECT_CLASS_RE.test(cls)) {
+            reportAnswer(true);
+          }
+        } else if (m.type === "childList" && m.addedNodes && m.addedNodes.length > 0) {
+          for (const node of m.addedNodes) {
+            if (!node || host.contains(node)) continue;
+            const txt = (node.textContent || "").trim();
+            if (!txt || txt.length > 140) continue;
+            if (WRONG_TEXT_RE.test(txt)) {
+              reportAnswer(false);
+              break;
+            }
+            if (CORRECT_TEXT_RE.test(txt)) {
+              reportAnswer(true);
+              break;
+            }
+          }
+        }
+      }
+    }
     if (modalScanScheduled) return;
     modalScanScheduled = true;
     requestAnimationFrame(() => {
@@ -378,6 +617,21 @@
     childList: true,
     subtree: true,
     attributeFilter: ["class", "style", "hidden"]
+  });
+
+  // Immediate session-timeout heartbeat (polls every 3s while visible & on focus)
+  setInterval(() => {
+    if (!sessionRedirecting && document.visibilityState === "visible") {
+      refreshUser();
+    }
+  }, 3000);
+  window.addEventListener("focus", () => {
+    if (!sessionRedirecting) refreshUser();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!sessionRedirecting && document.visibilityState === "visible") {
+      refreshUser();
+    }
   });
 
   refreshUser();

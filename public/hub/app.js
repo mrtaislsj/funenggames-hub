@@ -9,7 +9,12 @@ import {
   renderWardrobePreview
 } from "./sprites.js";
 import { createPanoramaCanvas, renderBackgroundThumbnail } from "./showroom-scene.js";
-import { getCityPanoramaUrl, getHouseRoomUrl, renderHouseExteriorImg } from "./city-renderer.js";
+import {
+  getCityPanoramaUrl,
+  getHouseItemScaleProfile,
+  getHouseRoomUrl,
+  renderHouseExteriorImg
+} from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
@@ -2340,10 +2345,11 @@ function renderHouseInteriorDecorator(panel, plot) {
     const itemId = placedBySlot.get(i);
     const item = itemId ? findHousePlaceableItem(itemId) : null;
     const isSelected = state.selectedInteriorSlot === i;
+    const scale = item ? getHouseItemScaleProfile(item.id, item.slot) : null;
 
     const slotBtn = document.createElement("button");
     slotBtn.type = "button";
-    slotBtn.className = `house-slot-cell${isSelected ? " selected" : ""}${item ? " filled" : ""}`;
+    slotBtn.className = `house-slot-cell${isSelected ? " selected" : ""}${item ? ` filled size-${scale.sizeClass}${scale.span2 ? " span-wide" : ""}` : ""}`;
     slotBtn.addEventListener("click", () => {
       audio.play("click");
       state.selectedInteriorSlot = i;
@@ -2355,10 +2361,12 @@ function renderHouseInteriorDecorator(panel, plot) {
         ? getFurnitureDataUrl(item.id)
         : RASTER_ITEMS[item.id]?.src || "";
       slotBtn.innerHTML = `
-        <img class="house-placed-img" src="${imgSrc}" alt="${item.name.replace(/"/g, "&quot;")}" />
-        <span class="house-slot-label">${item.name}</span>`;
+        <div class="house-placed-stage">
+          <img class="house-placed-img" style="--item-w:${scale.widthPx}px; --item-h:${scale.heightPx}px;" src="${imgSrc}" alt="${item.name.replace(/"/g, "&quot;")}" />
+        </div>
+        <span class="house-slot-label">${item.name} <em class="house-size-pill">${scale.badge}</em></span>`;
     } else {
-      slotBtn.innerHTML = `<span class="house-slot-plus">+</span><span class="house-slot-label">Empty Slot #${i + 1}</span>`;
+      slotBtn.innerHTML = `<div class="house-placed-stage"><span class="house-slot-plus">+</span></div><span class="house-slot-label">Empty Slot #${i + 1}</span>`;
     }
     slotsGrid.appendChild(slotBtn);
   }
@@ -2426,7 +2434,8 @@ function renderHouseInteriorDecorator(panel, plot) {
       const imgSrc = String(item.id).startsWith("furn_")
         ? getFurnitureDataUrl(item.id)
         : RASTER_ITEMS[item.id]?.src || "";
-      btn.innerHTML = `<img src="${imgSrc}" alt="" /><span>${item.name}</span>`;
+      const scale = getHouseItemScaleProfile(item.id, item.slot);
+      btn.innerHTML = `<img src="${imgSrc}" alt="" /><span>${item.name} <em class="house-size-pill">${scale.badge}</em></span>`;
       btn.addEventListener("click", () => {
         const next = placed.filter((entry) => entry.slotIndex !== activeSlot);
         next.push({ slotIndex: activeSlot, itemId: item.id });
@@ -3373,7 +3382,69 @@ function switchView(view, opts = {}) {
   if (view === "teacher") loadAdminOverview();
 }
 
+let sessionHeartbeatTimer = null;
+let sessionRedirecting = false;
+
+function stopSessionHeartbeat() {
+  if (sessionHeartbeatTimer) {
+    clearInterval(sessionHeartbeatTimer);
+    sessionHeartbeatTimer = null;
+  }
+}
+
+function redirectToLoginNow(reason = "timed_out") {
+  if (sessionRedirecting) return;
+  sessionRedirecting = true;
+  stopSessionHeartbeat();
+  try {
+    fishingCtrl.unmount();
+  } catch {
+    // ignore
+  }
+  state.user = null;
+  const param = reason === "account_locked" ? "account_locked=1" : "timed_out=1";
+  window.location.replace(`/?${param}`);
+}
+
+async function checkActiveSessionHeartbeat() {
+  if (!state.user || sessionRedirecting) return;
+  try {
+    const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
+    if (res.status === 401) {
+      redirectToLoginNow("timed_out");
+      return;
+    }
+    if (res.status === 403) {
+      const data = await res.json().catch(() => null);
+      if (data?.accountLocked) {
+        redirectToLoginNow("account_locked");
+      }
+    }
+  } catch {
+    // Ignore transient offline hiccup
+  }
+}
+
+function startSessionHeartbeat() {
+  stopSessionHeartbeat();
+  sessionHeartbeatTimer = setInterval(() => {
+    if (document.visibilityState === "visible") {
+      checkActiveSessionHeartbeat();
+    }
+  }, 3000);
+}
+
+window.addEventListener("focus", () => {
+  if (state.user && !sessionRedirecting) checkActiveSessionHeartbeat();
+});
+document.addEventListener("visibilitychange", () => {
+  if (state.user && !sessionRedirecting && document.visibilityState === "visible") {
+    checkActiveSessionHeartbeat();
+  }
+});
+
 function showLogin(customNotice = "") {
+  stopSessionHeartbeat();
   document.getElementById("loadingView").classList.add("hidden");
   document.getElementById("hubView").classList.add("hidden");
   document.getElementById("loginForm").classList.remove("hidden");
@@ -3381,12 +3452,16 @@ function showLogin(customNotice = "") {
   const lockedGame = params.get("locked");
   const restrictedGame = params.get("restricted");
   const accountLocked = params.get("account_locked");
+  const timedOut = params.get("timed_out");
   const notice = document.getElementById("loginNotice");
   if (customNotice) {
     notice.textContent = customNotice;
     notice.classList.remove("hidden");
   } else if (accountLocked) {
     notice.textContent = "🔒 Your account has been locked by your teacher. Please ask your teacher to unlock it.";
+    notice.classList.remove("hidden");
+  } else if (timedOut) {
+    notice.textContent = "⏱️ You were timed out and signed out by your teacher. Please log in again.";
     notice.classList.remove("hidden");
   } else if (lockedGame) {
     notice.textContent = `🔒 "${lockedGame}" is currently locked by your teacher.`;
@@ -3452,6 +3527,7 @@ async function loadHubData() {
   renderSpotlights();
   renderHomeFilters();
   renderGames();
+  startSessionHeartbeat();
 
   if (data.streakAwardedToday > 0) {
     audio.play("coin");
@@ -3461,7 +3537,11 @@ async function loadHubData() {
   const params = new URLSearchParams(window.location.search);
   const lockedParam = params.get("locked");
   const restrictedParam = params.get("restricted");
-  if (lockedParam) {
+  const blindGuessParam = params.get("blind_guess");
+  if (blindGuessParam) {
+    showBanner("⚠️ Play the game seriously! Read each question carefully instead of blind-guessing.", false);
+    window.history.replaceState({}, "", window.location.pathname);
+  } else if (lockedParam) {
     showBanner(`🔒 "${lockedParam}" is currently locked by your teacher.`);
   } else if (restrictedParam) {
     showBanner(`🔒 "${restrictedParam}" is only available for Class 4A.`);

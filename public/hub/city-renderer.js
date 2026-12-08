@@ -3,7 +3,7 @@
 // Interior Room Backdrops, and Household Furniture Sprites. (Zero SVG.)
 
 const CITY_ASSET_VER = "11";
-const FURN_VER = "12";
+const FURN_VER = "13";
 
 const VALID_PLOT_SIZES = new Set(["small", "medium", "large", "mansion"]);
 const VALID_HOUSE_STYLES = new Set(["cottage", "tonglau", "zen", "modern", "cyber", "manor", "castle"]);
@@ -49,6 +49,79 @@ export function renderHouseExteriorImg(style, { status = "complete", size = "sma
 export function getFurnitureDataUrl(itemId) {
   const safeId = String(itemId || "").replace(/[^a-z0-9_]/gi, "");
   return `/hub/assets/furniture/${safeId}.png?v=${FURN_VER}`;
+}
+
+const HOUSE_XL_ITEMS = new Set([
+  "furn_piano",
+  "furn_home_theater",
+  "furn_pool_table",
+  "furn_jacuzzi",
+  "furn_koi_bridge",
+  "furn_canopy_bed",
+  "furn_bunkbed",
+  "furn_hologram_table",
+  "furn_kitchen",
+  "furn_double_fridge"
+]);
+
+const HOUSE_LG_ITEMS = new Set([
+  "furn_sofa",
+  "furn_bed",
+  "furn_tv",
+  "furn_aquarium",
+  "furn_bathtub",
+  "furn_table",
+  "furn_wardrobe",
+  "furn_bookshelf",
+  "furn_fireplace",
+  "furn_arcade",
+  "furn_vending",
+  "furn_jukebox",
+  "furn_jellyfish_tank",
+  "furn_boba_bar",
+  "furn_foosball",
+  "furn_lego_city",
+  "furn_cat_tree",
+  "furn_chandelier",
+  "furn_popcorn_cart"
+]);
+
+const HOUSE_MD_ITEMS = new Set([
+  "furn_desk",
+  "furn_coffee_table",
+  "furn_fridge",
+  "furn_washing_machine",
+  "furn_dishwasher",
+  "furn_mirror",
+  "furn_gaming_chair",
+  "furn_massage_chair",
+  "furn_beanbag",
+  "furn_telescope",
+  "furn_gachapon",
+  "furn_shoe_rack",
+  "furn_record_player",
+  "furn_lamp"
+]);
+
+/**
+ * Returns realistic physical scale & grid footprint for an item placed inside a player-owned house.
+ * Statement pieces (Grand Concert Piano, Home Theater, Pool Table, Kitchen) render substantially
+ * larger than compact tabletop/floor accents (Potted Plant, Clock, Robot Vacuum).
+ */
+export function getHouseItemScaleProfile(itemId, slot = "furniture") {
+  if (itemId === "furn_rug") {
+    return { sizeClass: "rug", widthPx: 146, heightPx: 68, span2: false, badge: "RUG" };
+  }
+  if (HOUSE_XL_ITEMS.has(itemId) || slot === "vehicle") {
+    return { sizeClass: "xl", widthPx: 172, heightPx: 136, span2: true, badge: "XL" };
+  }
+  if (HOUSE_LG_ITEMS.has(itemId)) {
+    return { sizeClass: "lg", widthPx: 132, heightPx: 108, span2: false, badge: "L" };
+  }
+  if (HOUSE_MD_ITEMS.has(itemId) || slot === "pet") {
+    return { sizeClass: "md", widthPx: 96, heightPx: 88, span2: false, badge: "M" };
+  }
+  return { sizeClass: "sm", widthPx: 64, heightPx: 64, span2: false, badge: "S" };
 }
 
 export function renderFurnitureSprite(itemId, name = "") {

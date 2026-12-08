@@ -1,6 +1,13 @@
 import { initNeonBackground } from "./bg-canvas.js";
 import { createArcadeAudio } from "./audio-fx.js";
-import { renderItemSprite, renderMiniAvatar, renderStudentModel } from "./sprites.js";
+import {
+  createAnimatedStudentCanvas,
+  RASTER_ITEMS,
+  renderItemSprite,
+  renderMiniAvatar,
+  renderWardrobePreview
+} from "./sprites.js";
+import { createPanoramaCanvas, SCENE_THEME_LIST } from "./showroom-scene.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -16,8 +23,18 @@ const SHOP_SLOT_FILTERS = [
 const SLOT_LABELS = {
   vehicle: "🚗 GARAGE / BASE",
   pet: "🐾 COMPANION",
-  gadget: "🏆 DISPLAY CASE"
+  gadget: "🏆 DISPLAY CASE",
+  hair: "💇 HAIRSTYLE",
+  outfit: "👕 OUTFIT",
+  accessory: "🎒 ACCESSORY"
 };
+
+const WARDROBE_SLOT_FILTERS = [
+  { id: "all", label: "✨ All Styles" },
+  { id: "hair", label: "💇 Hairstyles" },
+  { id: "outfit", label: "👕 Clothes & Outfits" },
+  { id: "accessory", label: "🎒 Accessories" }
+];
 
 const TRACK_NEON_CLASSES = {
   "Exam Revision": "neon-exam",
@@ -39,6 +56,7 @@ const state = {
   comingSoon: [],
   shopItems: [],
   shopTiers: [],
+  wardrobeItems: [],
   ownedIds: [],
   dailyQuestFolder: null,
   activeSubject: null,
@@ -48,6 +66,16 @@ const state = {
   activeView: "home",
   activeShopTier: "all",
   activeShopSlot: "all",
+  profileTab: "wardrobe",
+  activeWardrobeSlot: "all",
+  previewLook: null,
+  sceneTheme: (() => {
+    try {
+      return localStorage.getItem("slsj_scene_theme") || "harbour";
+    } catch {
+      return "harbour";
+    }
+  })(),
   classmatesFilter: "All",
   classmates: null,
   viewingProfile: null,
@@ -122,7 +150,11 @@ function renderWelcomeHud() {
   document.getElementById("teacherNavBtn").classList.toggle("hidden", !isAdmin);
 
   const avatarBox = document.getElementById("avatarBox");
-  avatarBox.innerHTML = renderMiniAvatar(u.gender || "girl", Boolean(u.hasEmperorCrown));
+  avatarBox.innerHTML = renderMiniAvatar(u.gender || "girl", Boolean(u.hasEmperorCrown), {
+    hair: u.equipped_hair,
+    outfit: u.equipped_outfit,
+    accessory: u.equipped_accessory
+  });
   avatarBox.className = `avatar-box ${u.hasEmperorCrown ? "frame-gold" : "frame-neon"}`;
 
   const equippedCount = [u.equipped_vehicle, u.equipped_pet, u.equipped_gadget].filter(Boolean).length;
@@ -684,9 +716,14 @@ async function buyItem(itemId) {
   state.user.points = data.points;
   state.ownedIds = data.ownedIds;
   Object.assign(state.user, data.equipped);
+  state.previewLook = null;
   renderWelcomeHud();
-  renderShop();
-  showBanner(`🎉 Purchased & displayed "${data.purchased.name}" on your Profile Showroom!`);
+  if (state.activeView === "shop") renderShop();
+  if (state.activeView === "profile") {
+    state.viewingProfile = buildOwnProfileView();
+    renderProfileShowroom({ triggerSparkle: true });
+  }
+  showBanner(`🎉 Purchased & equipped "${data.purchased.name}"!`);
 }
 
 async function equipItem({ itemId = null, slot = null }) {
@@ -704,16 +741,17 @@ async function equipItem({ itemId = null, slot = null }) {
     return;
   }
   Object.assign(state.user, data.equipped);
+  state.previewLook = null;
   renderWelcomeHud();
   if (state.activeView === "shop") renderShop();
   if (state.activeView === "profile") {
     state.viewingProfile = buildOwnProfileView();
-    renderProfileShowroom();
+    renderProfileShowroom({ triggerSparkle: true });
   }
 }
 
 /* =========================================================
-   STUDENT PROFILE SHOWROOM & GARAGE (OWN & READ-ONLY VISITS)
+   STUDENT PROFILE BIG WIDE PANORAMA & STYLE STUDIO
    ========================================================= */
 function buildOwnProfileView() {
   const u = state.user;
@@ -725,11 +763,57 @@ function buildOwnProfileView() {
     equipped_vehicle: u.equipped_vehicle || null,
     equipped_pet: u.equipped_pet || null,
     equipped_gadget: u.equipped_gadget || null,
+    equipped_hair: u.equipped_hair || "hair_classic",
+    equipped_outfit: u.equipped_outfit || "outfit_uniform",
+    equipped_accessory: u.equipped_accessory || "acc_none",
     ownedIds: state.ownedIds || [],
     hasEmperorCrown: Boolean(u.hasEmperorCrown),
     isSelf: true,
     readOnly: false
   };
+}
+
+function findWardrobeItem(id) {
+  return state.wardrobeItems.find((item) => item.id === id) || null;
+}
+
+function spawnFloatingHeart(parentEl, emoji = "✨") {
+  const pop = document.createElement("span");
+  pop.className = "scene-float-pop";
+  pop.textContent = emoji;
+  parentEl.appendChild(pop);
+  setTimeout(() => pop.remove(), 900);
+}
+
+function makeSceneEntitySprite(item, emptyIcon, emptyLabel, onEmptyClick) {
+  const wrap = document.createElement("div");
+  wrap.className = "scene-sprite-inner";
+
+  if (item) {
+    const entry = RASTER_ITEMS[item.id];
+    if (entry) {
+      const img = document.createElement("img");
+      img.src = entry.src;
+      img.alt = item.name;
+      img.className = entry.kind === "sprite-anim" ? "scene-img-anim" : "scene-img-pixel";
+      img.decoding = "async";
+      wrap.appendChild(img);
+    }
+    const tip = document.createElement("div");
+    tip.className = "scene-entity-tooltip";
+    tip.innerHTML = `<strong>${item.name.replace(/</g, "&lt;")}</strong><span>${item.desc.replace(/</g, "&lt;")}</span>`;
+    wrap.appendChild(tip);
+  } else {
+    const empty = document.createElement("div");
+    empty.className = "scene-empty-pad";
+    empty.innerHTML = `<span class="scene-empty-icon">${emptyIcon}</span><span class="scene-empty-text">${emptyLabel}</span>`;
+    if (onEmptyClick) {
+      empty.classList.add("clickable");
+      empty.addEventListener("click", onEmptyClick);
+    }
+    wrap.appendChild(empty);
+  }
+  return wrap;
 }
 
 async function openStudentProfile(targetClass, targetNumber) {
@@ -742,11 +826,12 @@ async function openStudentProfile(targetClass, targetNumber) {
     showBanner(data?.error || "Could not load student profile.");
     return;
   }
+  state.previewLook = null;
   state.viewingProfile = data.profile;
   switchView("profile", { keepViewingProfile: true });
 }
 
-function renderProfileShowroom() {
+function renderProfileShowroom(opts = {}) {
   const root = document.getElementById("profileShowroomRoot");
   root.innerHTML = "";
   const p = state.viewingProfile || buildOwnProfileView();
@@ -754,6 +839,10 @@ function renderProfileShowroom() {
   const vehicleItem = findShopItem(p.equipped_vehicle);
   const petItem = findShopItem(p.equipped_pet);
   const gadgetItem = findShopItem(p.equipped_gadget);
+
+  const activeHair = (!p.readOnly && state.previewLook?.hair) || p.equipped_hair || "hair_classic";
+  const activeOutfit = (!p.readOnly && state.previewLook?.outfit) || p.equipped_outfit || "outfit_uniform";
+  const activeAccessory = (!p.readOnly && state.previewLook?.accessory) || p.equipped_accessory || "acc_none";
 
   // Privacy-safe header: strictly display_name, class, class_number only!
   const topBar = document.createElement("div");
@@ -787,6 +876,7 @@ function renderProfileShowroom() {
     backBtn.textContent = "← Back to My Profile";
     backBtn.addEventListener("click", () => {
       audio.play("click");
+      state.previewLook = null;
       state.viewingProfile = buildOwnProfileView();
       renderProfileShowroom();
     });
@@ -816,158 +906,256 @@ function renderProfileShowroom() {
   topBar.append(idCard, actions);
   root.appendChild(topBar);
 
-  // Grand Showroom & Garage Stage
-  const stage = document.createElement("div");
-  stage.className = `showroom-stage${p.hasEmperorCrown ? " emperor-mode" : ""}`;
+  // =========================================================================
+  // BIG WIDE 16-BIT PANORAMIC SHOWROOM PICTURE (Student + Car + Pet + Display)
+  // =========================================================================
+  const frame = document.createElement("div");
+  frame.className = `wide-showroom-frame${p.hasEmperorCrown ? " emperor-mode" : ""}`;
 
-  const grid = document.createElement("div");
-  grid.className = "showroom-grid";
+  // 16-bit animated panoramic canvas backdrop
+  const panoramaCanvas = createPanoramaCanvas({
+    themeId: state.sceneTheme,
+    hasEmperorCrown: p.hasEmperorCrown
+  });
+  frame.appendChild(panoramaCanvas);
 
-  // Zone 1: Garage Bay (Vehicle / UFO / Base)
-  const garageZone = document.createElement("div");
-  garageZone.className = "showroom-zone garage-bay";
-  const gLabel = document.createElement("span");
-  gLabel.className = "zone-label display-font";
-  gLabel.textContent = "🚗 NEON GARAGE BAY";
-  garageZone.appendChild(gLabel);
+  // Top floating HUD inside the wide picture
+  const hudTop = document.createElement("div");
+  hudTop.className = "panorama-hud-top";
 
+  const bannerTag = document.createElement("div");
+  bannerTag.className = "panorama-sign pixel-font";
+  bannerTag.textContent = p.hasEmperorCrown
+    ? `👑 ${p.display_name.toUpperCase()}'S EMPEROR SHOWROOM`
+    : `✦ ${p.display_name.toUpperCase()}'S SHOWROOM`;
+
+  const themeControls = document.createElement("div");
+  themeControls.className = "panorama-controls";
+  SCENE_THEME_LIST.forEach((t) => {
+    const tBtn = document.createElement("button");
+    tBtn.type = "button";
+    tBtn.className = `scene-chip-btn${state.sceneTheme === t.id ? " active" : ""}`;
+    tBtn.textContent = t.label;
+    tBtn.addEventListener("click", () => {
+      audio.play("click");
+      state.sceneTheme = t.id;
+      try {
+        localStorage.setItem("slsj_scene_theme", t.id);
+      } catch {
+        // ignore
+      }
+      panoramaCanvas._sceneCtrl.setTheme(t.id);
+      themeControls.querySelectorAll(".scene-chip-btn[data-theme]").forEach((el) => {
+        el.classList.toggle("active", el.dataset.theme === t.id);
+      });
+    });
+    tBtn.dataset.theme = t.id;
+    themeControls.appendChild(tBtn);
+  });
+
+  const poseBtn = document.createElement("button");
+  poseBtn.type = "button";
+  poseBtn.className = "scene-chip-btn pose-btn";
+  poseBtn.textContent = "⚡ Jump!";
+  themeControls.appendChild(poseBtn);
+
+  hudTop.append(bannerTag, themeControls);
+  frame.appendChild(hudTop);
+
+  // Interactive Entities Standing Inside the Wide Picture
+  const stageLayer = document.createElement("div");
+  stageLayer.className = "panorama-entities-layer";
+
+  // 1. Left: Car / Vehicle / Base on Neon Turntable
+  const vehicleEnt = document.createElement("div");
+  vehicleEnt.className = "scene-entity entity-vehicle";
+  vehicleEnt.appendChild(
+    makeSceneEntitySprite(
+      vehicleItem,
+      "🚗",
+      p.readOnly ? "No Ride Parked" : "Park a Ride",
+      !p.readOnly ? () => { audio.play("click"); switchView("shop"); } : null
+    )
+  );
   if (vehicleItem) {
-    const spr = document.createElement("div");
-    spr.className = "zone-sprite-box";
-    spr.innerHTML = renderItemSprite(vehicleItem.id, { name: vehicleItem.name, tier: vehicleItem.tier });
-    spr.addEventListener("click", () => audio.play("portal"));
-    const nm = document.createElement("div");
-    nm.className = "zone-item-name";
-    nm.textContent = vehicleItem.name;
-    const ds = document.createElement("div");
-    ds.className = "zone-item-desc";
-    ds.textContent = vehicleItem.desc;
-    garageZone.append(spr, nm, ds);
-  } else {
-    const empty = document.createElement("div");
-    empty.className = "zone-empty";
-    empty.textContent = "Garage Bay Empty — Buy a Car, Minibus, UFO or Base in the Shop!";
-    garageZone.appendChild(empty);
-  }
-
-  // Zone 2: Center Student Character Model
-  const modelZone = document.createElement("div");
-  modelZone.className = "showroom-zone model-stage";
-  const mLabel = document.createElement("span");
-  mLabel.className = "zone-label display-font";
-  mLabel.style.borderColor = "var(--neon-pink)";
-  mLabel.style.color = "#fbcfe8";
-  mLabel.textContent = `${p.class || "Staff"}${p.class_number != null && String(p.class_number).trim() !== "" ? ` · #${p.class_number}` : ""}`;
-
-  const modelWrap = document.createElement("div");
-  modelWrap.style.width = "100%";
-  modelWrap.innerHTML = renderStudentModel(p.gender, p.hasEmperorCrown);
-
-  const mName = document.createElement("div");
-  mName.className = "zone-item-name display-font";
-  mName.style.fontSize = "18px";
-  mName.textContent = p.display_name;
-
-  modelZone.append(mLabel, modelWrap, mName);
-
-  // Zone 3: Holographic Glass Display Case (Gadget / Plushie / Trophy)
-  const caseZone = document.createElement("div");
-  caseZone.className = "showroom-zone display-case";
-  const cLabel = document.createElement("span");
-  cLabel.className = "zone-label display-font";
-  cLabel.style.borderColor = "var(--neon-purple)";
-  cLabel.style.color = "#e9d5ff";
-  cLabel.textContent = "🏆 HOLOGRAPHIC DISPLAY CASE";
-  caseZone.appendChild(cLabel);
-
-  if (gadgetItem) {
-    const glass = document.createElement("div");
-    glass.className = "glass-case-frame";
-    glass.innerHTML = renderItemSprite(gadgetItem.id, { name: gadgetItem.name, tier: gadgetItem.tier });
-    glass.addEventListener("click", () => {
-      audio.play(SILLY_SOUND_ITEMS.has(gadgetItem.id) ? "squawk" : "coin");
+    vehicleEnt.addEventListener("click", () => {
+      audio.play("portal");
+      spawnFloatingHeart(vehicleEnt, "💨");
     });
-    const nm = document.createElement("div");
-    nm.className = "zone-item-name";
-    nm.textContent = gadgetItem.name;
-    const ds = document.createElement("div");
-    ds.className = "zone-item-desc";
-    ds.textContent = gadgetItem.desc;
-    caseZone.append(glass, nm, ds);
-  } else {
-    const empty = document.createElement("div");
-    empty.className = "zone-empty";
-    empty.textContent = "Display Case Empty — Buy a Plushie, Apple Device, or Trophy!";
-    caseZone.appendChild(empty);
   }
 
-  grid.append(garageZone, modelZone, caseZone);
-  stage.appendChild(grid);
+  // 2. Center: Live 16-Bit Animated Student Sprite
+  const studentEnt = document.createElement("div");
+  studentEnt.className = "scene-entity entity-student";
+  const studentCanvas = createAnimatedStudentCanvas({
+    gender: p.gender || "girl",
+    hair: activeHair,
+    outfit: activeOutfit,
+    accessory: activeAccessory,
+    hasEmperorCrown: p.hasEmperorCrown,
+    scale: 4
+  });
+  if (opts.triggerSparkle) {
+    studentCanvas._studentCtrl.triggerAction("sparkle");
+  }
+  studentEnt.appendChild(studentCanvas);
 
-  // Companion Pet Dock Strip inside the Showroom
-  const petDock = document.createElement("div");
-  petDock.className = "pet-dock-strip";
-  const petLeft = document.createElement("div");
-  petLeft.className = "pet-dock-left";
+  const studentPlaque = document.createElement("div");
+  studentPlaque.className = "student-floor-plaque display-font";
+  studentPlaque.textContent = `${p.display_name} · ${p.class || "Staff"}${p.class_number != null && String(p.class_number).trim() !== "" ? ` #${p.class_number}` : ""}`;
+  studentEnt.appendChild(studentPlaque);
 
+  const doJump = () => {
+    audio.play("coin");
+    studentCanvas._studentCtrl.triggerAction("jump");
+    spawnFloatingHeart(studentEnt, "⭐");
+  };
+  studentEnt.addEventListener("click", doJump);
+  poseBtn.addEventListener("click", doJump);
+
+  // 3. Right-Center: Companion Pet standing beside the student
+  const petEnt = document.createElement("div");
+  petEnt.className = "scene-entity entity-pet";
+  petEnt.appendChild(
+    makeSceneEntitySprite(
+      petItem,
+      "🐾",
+      p.readOnly ? "No Pet Yet" : "Adopt a Pet",
+      !p.readOnly ? () => { audio.play("click"); switchView("shop"); } : null
+    )
+  );
   if (petItem) {
-    const pSpr = document.createElement("div");
-    pSpr.className = "pet-dock-sprite";
-    pSpr.innerHTML = renderItemSprite(petItem.id, { name: petItem.name, tier: petItem.tier });
-    pSpr.addEventListener("click", () => {
+    petEnt.addEventListener("click", () => {
       audio.play(SILLY_SOUND_ITEMS.has(petItem.id) ? "squawk" : "coin");
+      spawnFloatingHeart(petEnt, "❤️");
     });
-    const pInfo = document.createElement("div");
-    const pKicker = document.createElement("div");
-    pKicker.className = "zone-label display-font";
-    pKicker.style.display = "inline-block";
-    pKicker.style.borderColor = "var(--neon-emerald)";
-    pKicker.style.color = "#a7f3d0";
-    pKicker.textContent = "🐾 ACTIVE COMPANION / PET";
-    const pTitle = document.createElement("div");
-    pTitle.className = "zone-item-name";
-    pTitle.textContent = petItem.name;
-    const pDesc = document.createElement("div");
-    pDesc.className = "zone-item-desc";
-    pDesc.textContent = petItem.desc;
-    pInfo.append(pKicker, pTitle, pDesc);
-    petLeft.append(pSpr, pInfo);
-  } else {
-    const pEmpty = document.createElement("div");
-    pEmpty.className = "zone-item-desc";
-    pEmpty.style.fontSize = "13.5px";
-    pEmpty.textContent = "🐾 Companion Pad Empty — Adopt a Fish, Pokémon, Shark, or Alien in the Shop!";
-    petLeft.appendChild(pEmpty);
   }
-  petDock.appendChild(petLeft);
 
-  if (!p.readOnly && petItem) {
-    const unequipPetBtn = document.createElement("button");
-    unequipPetBtn.type = "button";
-    unequipPetBtn.className = "btn-ghost mini-btn";
-    unequipPetBtn.textContent = "Store Pet";
-    unequipPetBtn.addEventListener("click", () => equipItem({ slot: "pet", itemId: null }));
-    petDock.appendChild(unequipPetBtn);
+  // 4. Far Right: Display Case Item inside the glass pedestal
+  const displayEnt = document.createElement("div");
+  displayEnt.className = "scene-entity entity-display";
+  displayEnt.appendChild(
+    makeSceneEntitySprite(
+      gadgetItem,
+      "🏆",
+      p.readOnly ? "Display Empty" : "Add Display",
+      !p.readOnly ? () => { audio.play("click"); switchView("shop"); } : null
+    )
+  );
+  if (gadgetItem) {
+    displayEnt.addEventListener("click", () => {
+      audio.play(SILLY_SOUND_ITEMS.has(gadgetItem.id) ? "squawk" : "coin");
+      spawnFloatingHeart(displayEnt, "✨");
+    });
   }
-  stage.appendChild(petDock);
-  root.appendChild(stage);
 
-  // Owned Collection Shelf (interactive selector for own profile, read-only showcase for classmates)
-  const ownedItems = (p.ownedIds || []).map((id) => findShopItem(id)).filter(Boolean);
+  stageLayer.append(vehicleEnt, studentEnt, petEnt, displayEnt);
+  frame.appendChild(stageLayer);
+
+  // Bottom Legend Bar inside the Wide Picture
+  const hudBottom = document.createElement("div");
+  hudBottom.className = "panorama-hud-bottom";
+
+  const legendItems = [
+    `🚗 ${vehicleItem ? vehicleItem.name : "Empty Garage"}`,
+    `🐾 ${petItem ? petItem.name : "No Companion"}`,
+    `🏆 ${gadgetItem ? gadgetItem.name : "Empty Display"}`
+  ];
+  const legendSpan = document.createElement("div");
+  legendSpan.className = "panorama-legend-pills";
+  legendItems.forEach((txt) => {
+    const pill = document.createElement("span");
+    pill.className = "panorama-legend-pill";
+    pill.textContent = txt;
+    legendSpan.appendChild(pill);
+  });
+  hudBottom.appendChild(legendSpan);
+
+  // If user is trying on an unowned wardrobe item, show a live preview banner!
+  if (!p.readOnly && state.previewLook) {
+    const previewBar = document.createElement("div");
+    previewBar.className = "preview-tryon-bar";
+    const previewItem = findWardrobeItem(state.previewLook.itemId);
+    const label = document.createElement("span");
+    label.textContent = `👁️ Trying on: ${previewItem ? previewItem.name : "Style"}`;
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "mini-btn btn-ghost";
+    cancelBtn.textContent = "Reset Look";
+    cancelBtn.addEventListener("click", () => {
+      audio.play("click");
+      state.previewLook = null;
+      renderProfileShowroom();
+    });
+    previewBar.append(label, cancelBtn);
+    if (previewItem && !previewItem.isDefault && !state.ownedIds.includes(previewItem.id)) {
+      const buyNowBtn = document.createElement("button");
+      buyNowBtn.type = "button";
+      buyNowBtn.className = "mini-btn btn-gold";
+      buyNowBtn.textContent = `Buy · 🪙 ${previewItem.price}`;
+      buyNowBtn.disabled = (state.user?.points ?? 0) < previewItem.price;
+      buyNowBtn.addEventListener("click", () => buyItem(previewItem.id));
+      previewBar.appendChild(buyNowBtn);
+    }
+    hudBottom.appendChild(previewBar);
+  }
+
+  frame.appendChild(hudBottom);
+  root.appendChild(frame);
+
+  // =========================================================================
+  // BELOW THE WIDE PICTURE: STYLE STUDIO (WARDROBE) & SHOWROOM COLLECTION
+  // =========================================================================
+  const ownedShopItems = (p.ownedIds || []).map((id) => findShopItem(id)).filter(Boolean);
+
+  if (!p.readOnly) {
+    const tabRow = document.createElement("div");
+    tabRow.className = "profile-section-tabs";
+
+    const btnWardrobe = document.createElement("button");
+    btnWardrobe.type = "button";
+    btnWardrobe.className = `tab${state.profileTab === "wardrobe" ? " active" : ""}`;
+    btnWardrobe.textContent = `👕 Style Studio — Hair, Clothes & Accessories (${state.wardrobeItems.length})`;
+    btnWardrobe.addEventListener("click", () => {
+      audio.play("click");
+      state.profileTab = "wardrobe";
+      renderProfileShowroom();
+    });
+
+    const btnCollection = document.createElement("button");
+    btnCollection.type = "button";
+    btnCollection.className = `tab${state.profileTab === "collection" ? " active" : ""}`;
+    btnCollection.textContent = `📦 My Showroom Collection — Cars, Pets & Displays (${ownedShopItems.length}/${state.shopItems.length})`;
+    btnCollection.addEventListener("click", () => {
+      audio.play("click");
+      state.profileTab = "collection";
+      renderProfileShowroom();
+    });
+
+    tabRow.append(btnWardrobe, btnCollection);
+    root.appendChild(tabRow);
+  }
+
+  if (!p.readOnly && state.profileTab === "wardrobe") {
+    renderWardrobeStudio(root, p, { hair: activeHair, outfit: activeOutfit, accessory: activeAccessory });
+    return;
+  }
+
+  // Showroom Collection Shelf (own collection tab or read-only classmate view)
   const shelfHeading = document.createElement("h2");
   shelfHeading.className = "section-title pixel-font";
   shelfHeading.textContent = p.readOnly
-    ? `📦 ${p.display_name.toUpperCase()}'S COLLECTION (${ownedItems.length} / ${state.shopItems.length})`
-    : `📦 MY SHOWROOM STORAGE — PICK ITEMS TO DISPLAY (${ownedItems.length} / ${state.shopItems.length})`;
+    ? `📦 ${p.display_name.toUpperCase()}'S COLLECTION (${ownedShopItems.length} / ${state.shopItems.length})`
+    : `📦 MY SHOWROOM STORAGE — PICK ITEMS FOR YOUR WIDE PICTURE (${ownedShopItems.length} / ${state.shopItems.length})`;
   root.appendChild(shelfHeading);
 
-  if (ownedItems.length === 0) {
+  if (ownedShopItems.length === 0) {
     const emptyBox = document.createElement("div");
     emptyBox.className = "panel-box";
     emptyBox.style.color = "var(--text-soft)";
     emptyBox.textContent = p.readOnly
       ? "This classmate hasn't bought any collectibles yet."
-      : "Finish a game to earn 15–30 coins, then visit the Mega Shop to buy your first item!";
+      : "Finish a game to earn 15–30 coins, then visit the Mega Shop to buy your first Car, Pet, or Display!";
     root.appendChild(emptyBox);
     return;
   }
@@ -975,7 +1163,7 @@ function renderProfileShowroom() {
   const ownedGrid = document.createElement("div");
   ownedGrid.className = "owned-grid";
 
-  ownedItems.forEach((item) => {
+  ownedShopItems.forEach((item) => {
     const isEquipped =
       (item.slot === "vehicle" && p.equipped_vehicle === item.id) ||
       (item.slot === "pet" && p.equipped_pet === item.id) ||
@@ -1004,7 +1192,7 @@ function renderProfileShowroom() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = isEquipped ? "btn-green mini-btn" : "btn-ghost mini-btn";
-      btn.textContent = isEquipped ? "✓ On Display (Remove)" : "Put on Display";
+      btn.textContent = isEquipped ? "✓ In Picture (Remove)" : "Place in Picture";
       btn.addEventListener("click", () => {
         if (isEquipped) {
           equipItem({ slot: item.slot, itemId: null });
@@ -1018,7 +1206,7 @@ function renderProfileShowroom() {
       shown.className = "cleared-badge";
       shown.style.fontSize = "12px";
       shown.style.fontWeight = "900";
-      shown.textContent = "✓ Currently On Display";
+      shown.textContent = "✓ Currently In Picture";
       card.appendChild(shown);
     }
 
@@ -1026,6 +1214,119 @@ function renderProfileShowroom() {
   });
 
   root.appendChild(ownedGrid);
+}
+
+function renderWardrobeStudio(root, profile, currentLook) {
+  const filterBar = document.createElement("div");
+  filterBar.className = "tabs";
+  filterBar.style.marginBottom = "14px";
+
+  WARDROBE_SLOT_FILTERS.forEach((f) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `tab track-tab${state.activeWardrobeSlot === f.id ? " active" : ""}`;
+    btn.textContent = f.label;
+    btn.addEventListener("click", () => {
+      audio.play("click");
+      state.activeWardrobeSlot = f.id;
+      renderProfileShowroom();
+    });
+    filterBar.appendChild(btn);
+  });
+  root.appendChild(filterBar);
+
+  const filtered = state.wardrobeItems.filter(
+    (item) => state.activeWardrobeSlot === "all" || item.slot === state.activeWardrobeSlot
+  );
+
+  const grid = document.createElement("div");
+  grid.className = "wardrobe-grid";
+  const userPts = state.user?.points ?? 0;
+
+  filtered.forEach((item) => {
+    const owned = Boolean(item.isDefault) || state.ownedIds.includes(item.id);
+    const wearing =
+      (item.slot === "hair" && profile.equipped_hair === item.id) ||
+      (item.slot === "outfit" && profile.equipped_outfit === item.id) ||
+      (item.slot === "accessory" && profile.equipped_accessory === item.id);
+    const tryingOn = state.previewLook?.itemId === item.id;
+
+    const card = document.createElement("div");
+    card.className = `wardrobe-card${wearing ? " equipped" : ""}${tryingOn ? " trying-on" : ""}`;
+
+    const preview = document.createElement("div");
+    preview.className = "wardrobe-preview-box";
+    preview.innerHTML = renderWardrobePreview(item, {
+      gender: profile.gender || "girl",
+      hair: profile.equipped_hair || "hair_classic",
+      outfit: profile.equipped_outfit || "outfit_uniform",
+      accessory: profile.equipped_accessory || "acc_none"
+    });
+    preview.title = "Click to preview in your wide showroom picture!";
+    preview.addEventListener("click", () => {
+      audio.play("hover");
+      state.previewLook = {
+        itemId: item.id,
+        hair: item.slot === "hair" ? item.id : currentLook.hair,
+        outfit: item.slot === "outfit" ? item.id : currentLook.outfit,
+        accessory: item.slot === "accessory" ? item.id : currentLook.accessory
+      };
+      renderProfileShowroom({ triggerSparkle: true });
+    });
+
+    const slotBadge = document.createElement("span");
+    slotBadge.className = "tag track";
+    slotBadge.textContent = SLOT_LABELS[item.slot] || item.slot;
+
+    const name = document.createElement("div");
+    name.className = "wardrobe-item-name";
+    name.textContent = item.name;
+
+    const desc = document.createElement("div");
+    desc.className = "wardrobe-item-desc";
+    desc.textContent = item.desc;
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "wardrobe-btn-row";
+
+    if (owned) {
+      const wearBtn = document.createElement("button");
+      wearBtn.type = "button";
+      wearBtn.className = wearing ? "btn-green mini-btn" : "btn-ghost mini-btn";
+      wearBtn.textContent = wearing ? "✓ Wearing" : "Wear Now";
+      wearBtn.disabled = wearing;
+      wearBtn.addEventListener("click", () => equipItem({ itemId: item.id }));
+      btnRow.appendChild(wearBtn);
+    } else {
+      const tryBtn = document.createElement("button");
+      tryBtn.type = "button";
+      tryBtn.className = "btn-ghost mini-btn";
+      tryBtn.textContent = tryingOn ? "👁️ Previewing" : "👁️ Try On";
+      tryBtn.addEventListener("click", () => {
+        audio.play("click");
+        state.previewLook = {
+          itemId: item.id,
+          hair: item.slot === "hair" ? item.id : currentLook.hair,
+          outfit: item.slot === "outfit" ? item.id : currentLook.outfit,
+          accessory: item.slot === "accessory" ? item.id : currentLook.accessory
+        };
+        renderProfileShowroom({ triggerSparkle: true });
+      });
+
+      const buyBtn = document.createElement("button");
+      buyBtn.type = "button";
+      buyBtn.className = "btn-gold mini-btn";
+      buyBtn.textContent = `🪙 ${item.price}`;
+      buyBtn.disabled = userPts < item.price;
+      buyBtn.addEventListener("click", () => buyItem(item.id));
+      btnRow.append(tryBtn, buyBtn);
+    }
+
+    card.append(preview, slotBadge, name, desc, btnRow);
+    grid.appendChild(card);
+  });
+
+  root.appendChild(grid);
 }
 
 /* =========================================================
@@ -1076,7 +1377,11 @@ function renderClassmates() {
 
     const av = document.createElement("div");
     av.className = "classmate-mini-avatar";
-    av.innerHTML = renderMiniAvatar(s.gender, s.hasEmperorCrown);
+    av.innerHTML = renderMiniAvatar(s.gender, s.hasEmperorCrown, {
+      hair: s.equipped_hair,
+      outfit: s.equipped_outfit,
+      accessory: s.equipped_accessory
+    });
 
     const meta = document.createElement("div");
     const nameEl = document.createElement("div");
@@ -1463,6 +1768,7 @@ async function loadHubData() {
   state.comingSoon = data.comingSoon || [];
   state.shopItems = data.shopItems || [];
   state.shopTiers = data.shopTiers || [];
+  state.wardrobeItems = data.wardrobeItems || [];
   state.ownedIds = data.ownedIds || [];
   state.dailyQuestFolder = data.dailyQuestFolder;
 

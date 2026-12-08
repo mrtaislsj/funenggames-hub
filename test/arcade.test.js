@@ -47,7 +47,8 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       env.DB.prepare("DROP TABLE IF EXISTS user_profiles"),
       env.DB.prepare("DROP TABLE IF EXISTS user_inventory"),
       env.DB.prepare("DROP TABLE IF EXISTS game_progress"),
-      env.DB.prepare("DROP TABLE IF EXISTS game_settings")
+      env.DB.prepare("DROP TABLE IF EXISTS game_settings"),
+      env.DB.prepare("DROP TABLE IF EXISTS login_attempts")
     ]);
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
@@ -596,5 +597,79 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(overviewRes.status).toBe(200);
     const overview = await overviewRes.json();
     expect(overview.students.map((s) => s.class_number)).toEqual(["1", "2", "3", "10", "11", "20"]);
+  });
+
+  it("supports buying, equipping, resetting, and viewing 16-bit student wardrobe customization (hair, clothes, accessories)", async () => {
+    const aliceCookie = await loginAs("slsj23002", "20160512"); // 4A #2, starts with 120 coins
+    const bobCookie = await loginAs("slsj23003", "20160601");
+
+    const hubRes = await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: aliceCookie } }));
+    expect(hubRes.status).toBe(200);
+    const hub = await hubRes.json();
+    expect(hub.wardrobeItems).toHaveLength(36);
+    expect(hub.user).toMatchObject({
+      equipped_hair: "hair_classic",
+      equipped_outfit: "outfit_uniform",
+      equipped_accessory: "acc_none"
+    });
+    // Alice now has 125 coins (120 + 5 daily check-in)
+
+    // Cannot equip unowned hairstyle
+    const unownedHair = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/equip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "hair_spiky" })
+      })
+    );
+    expect(unownedHair.status).toBe(403);
+
+    // Buy hairstyle (30), outfit (40), accessory (45) = 115 coins total -> 10 coins remaining
+    for (const id of ["hair_spiky", "outfit_hoodie", "acc_cat_ears"]) {
+      const res = await exports.default.fetch(
+        new Request(`${ORIGIN}/api/shop/buy`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+          body: JSON.stringify({ itemId: id })
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+
+    // Classmate Bob visits Alice's profile and sees her customized 16-bit look
+    const visitRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/profile?class=4A&num=2`, { headers: { Cookie: bobCookie } })
+    );
+    expect(visitRes.status).toBe(200);
+    const visit = await visitRes.json();
+    expect(visit.profile).toMatchObject({
+      equipped_hair: "hair_spiky",
+      equipped_outfit: "outfit_hoodie",
+      equipped_accessory: "acc_cat_ears",
+      readOnly: true
+    });
+    expect(visit.profile.points).toBeUndefined();
+
+    // Resetting accessory slot restores default 'acc_none'
+    const resetAcc = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/equip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ slot: "accessory", itemId: null })
+      })
+    );
+    expect(resetAcc.status).toBe(200);
+    expect((await resetAcc.json()).equipped.equipped_accessory).toBe("acc_none");
+
+    // Equipping free default outfit works anytime
+    const equipUniform = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/equip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "outfit_uniform" })
+      })
+    );
+    expect(equipUniform.status).toBe(200);
+    expect((await equipUniform.json()).equipped.equipped_outfit).toBe("outfit_uniform");
   });
 });

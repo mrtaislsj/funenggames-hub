@@ -711,3 +711,500 @@
     order: -1;
   }
 }
+
+/* =========================================================
+   16-BIT STUDENT SPRITES & BIG WIDE PANORAMIC SHOWROOM
+   ========================================================= */
+.student-pixel-canvas,
+.mini-avatar-pixel,
+.wardrobe-preview-img,
+.panorama-bg-canvas,
+.scene-img-pixel,
+.scene-img-anim {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.mini-avatar-pixel {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.wide-showroom-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 320 / 150;
+  min-height: 360px;
+  max-height: 540px;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 2.5px solid rgba(0, 240, 255, 0.65);
+  background: #060a1c;
+  box-shadow:
+    0 14px 40px rgba(0, 0, 0, 0.65),
+    0 0 38px rgba(0, 240, 255, 0.24),
+    inset 0 0 32px rgba(0, 240, 255, 0.12);
+  margin-bottom: 22px;
+}
+
+.wide-showroom-frame.emperor-mode {
+  border-color: #fde047;
+  box-shadow:
+    0 16px 46px rgba(0, 0, 0, 0.7),
+    0 0 44px rgba(251, 191, 36, 0.45),
+    0 0 85px rgba(255, 42, 133, 0.22);
+}
+
+.panorama-bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  z-index: 1;
+}
+
+/* Top & Bottom Floating HUD inside the Wide Picture */
+.panorama-hud-top {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.panorama-hud-top > * {
+  pointer-events: auto;
+}
+
+.panorama-sign {
+  padding: 7px 13px;
+  border-radius: 10px;
+  background: rgba(6, 10, 26, 0.84);
+  border: 1.5px solid rgba(0, 240, 255, 0.6);
+  color: #e0f2fe;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.wide-showroom-frame.emperor-mode .panorama-sign {
+  border-color: #fde047;
+  color: #fef08a;
+  text-shadow: 0 0 12px rgba(251, 191, 36, 0.75);
+}
+
+.panorama-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.scene-chip-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(6, 10, 26, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.scene-chip-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--neon-cyan);
+  color: #fff;
+}
+
+.scene-chip-btn.active {
+  background: rgba(0, 240, 255, 0.22);
+  border-color: var(--neon-cyan);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+
+.scene-chip-btn.pose-btn {
+  background: linear-gradient(135deg, rgba(255, 42, 133, 0.85), rgba(168, 85, 247, 0.85));
+  border-color: #fbcfe8;
+  color: #fff;
+}
+
+/* Interactive Entities Standing Together Inside the Wide Picture */
+.panorama-entities-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.scene-entity {
+  position: absolute;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: pointer;
+  transition: transform 0.18s ease;
+}
+
+.scene-entity:hover {
+  z-index: 8;
+}
+
+/* Left: Car / Vehicle / Base on Neon Turntable */
+.entity-vehicle {
+  left: 20.5%;
+  bottom: 14%;
+  width: 28%;
+  height: 44%;
+  transform: translateX(-50%);
+}
+
+.entity-vehicle:hover {
+  transform: translateX(-50%) scale(1.05);
+}
+
+/* Center: 16-Bit Animated Student Standing Front & Center */
+.entity-student {
+  left: 49%;
+  bottom: 11%;
+  width: 22%;
+  height: 58%;
+  transform: translateX(-50%);
+  z-index: 5;
+}
+
+.entity-student .student-pixel-canvas {
+  max-height: 100%;
+  max-width: 100%;
+  width: auto !important;
+  height: 88% !important;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.65));
+}
+
+.student-floor-plaque {
+  margin-top: 2px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(6, 10, 26, 0.88);
+  border: 1.5px solid rgba(255, 42, 133, 0.75);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* Right-Center: Companion Pet Standing Right Next to Student */
+.entity-pet {
+  left: 66.5%;
+  bottom: 14%;
+  width: 16%;
+  height: 36%;
+  transform: translateX(-50%);
+  z-index: 5;
+}
+
+.entity-pet:hover {
+  transform: translateX(-50%) scale(1.08);
+}
+
+/* Far Right: Display Case Item Inside the Glass Pedestal */
+.entity-display {
+  left: 84.5%;
+  bottom: 20%;
+  width: 15%;
+  height: 34%;
+  transform: translateX(-50%);
+}
+
+.entity-display:hover {
+  transform: translateX(-50%) scale(1.08);
+}
+
+.scene-sprite-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.scene-img-pixel {
+  max-width: 96%;
+  max-height: 94%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.72));
+  animation: sprBob 3.1s ease-in-out infinite;
+}
+
+.scene-img-anim {
+  max-width: 96%;
+  max-height: 94%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.72));
+}
+
+.scene-empty-pad {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(6, 12, 30, 0.72);
+  border: 1.5px dashed rgba(0, 240, 255, 0.45);
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  backdrop-filter: blur(4px);
+}
+
+.scene-empty-pad.clickable:hover {
+  border-color: var(--neon-gold);
+  color: #fef08a;
+  background: rgba(15, 23, 54, 0.88);
+}
+
+.scene-empty-icon {
+  font-size: 20px;
+}
+
+.scene-empty-text {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Hover Tooltip Inside the Wide Picture */
+.scene-entity-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  min-width: 150px;
+  max-width: 220px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(6, 10, 26, 0.94);
+  border: 1.5px solid var(--neon-cyan);
+  color: #fff;
+  font-size: 11.5px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7);
+  z-index: 20;
+}
+
+.scene-entity-tooltip strong {
+  display: block;
+  color: #fef08a;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.scene-entity-tooltip span {
+  display: block;
+  color: #cbd5e1;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.scene-entity:hover .scene-entity-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Floating Click Reaction Pop */
+@keyframes scenePopFloat {
+  0% { transform: translate(-50%, 0) scale(0.7); opacity: 1; }
+  100% { transform: translate(-50%, -44px) scale(1.35); opacity: 0; }
+}
+
+.scene-float-pop {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  font-size: 24px;
+  pointer-events: none;
+  z-index: 25;
+  animation: scenePopFloat 0.85s ease-out forwards;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.7));
+}
+
+/* Bottom Legend & Try-On Bar Inside the Wide Picture */
+.panorama-hud-bottom {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.panorama-legend-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.panorama-legend-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 10, 26, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.preview-tryon-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: rgba(30, 18, 62, 0.94);
+  border: 1.5px solid #fde047;
+  color: #fef08a;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+}
+
+/* Style Studio (Wardrobe) Tabs & Cards */
+.profile-section-tabs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.wardrobe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 14px;
+}
+
+.wardrobe-card {
+  background: linear-gradient(165deg, rgba(16, 26, 58, 0.94), rgba(8, 13, 32, 0.97));
+  border: 1.5px solid rgba(56, 189, 248, 0.32);
+  border-radius: 16px;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.wardrobe-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--neon-cyan);
+  box-shadow: 0 6px 20px rgba(0, 240, 255, 0.2);
+}
+
+.wardrobe-card.equipped {
+  border-color: var(--neon-green);
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.28);
+}
+
+.wardrobe-card.trying-on {
+  border-color: #fde047;
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.35);
+}
+
+.wardrobe-preview-box {
+  width: 100%;
+  height: 146px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 62%, rgba(0, 240, 255, 0.16), rgba(4, 7, 20, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.wardrobe-preview-img {
+  height: 128px;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.65));
+  transition: transform 0.15s ease;
+}
+
+.wardrobe-preview-box:hover .wardrobe-preview-img {
+  transform: scale(1.08);
+}
+
+.wardrobe-item-name {
+  font-weight: 900;
+  font-size: 14.5px;
+  color: #fff;
+}
+
+.wardrobe-item-desc {
+  font-size: 12px;
+  color: var(--text-soft);
+  line-height: 1.35;
+}
+
+.wardrobe-btn-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.wardrobe-btn-row button {
+  flex: 1;
+}
+
+@media (max-width: 720px) {
+  .wide-showroom-frame {
+    aspect-ratio: 16 / 10;
+    min-height: 300px;
+  }
+  .panorama-legend-pills {
+    display: none;
+  }
+  .panorama-sign {
+    font-size: 9px;
+    padding: 5px 9px;
+  }
+  .scene-chip-btn {
+    font-size: 10.5px;
+    padding: 4px 8px;
+  }
+  .student-floor-plaque {
+    font-size: 9.5px;
+    padding: 2px 7px;
+  }
+}

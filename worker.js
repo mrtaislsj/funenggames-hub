@@ -1,8 +1,11 @@
-import { canUserAccessGame, COMING_SOON_GAMES, GAMES_BY_FOLDER, SHOP_ITEMS, SHOP_TIERS } from "./lib/catalog.js";
+import { canUserAccessGame, COMING_SOON_GAMES, GAMES_BY_FOLDER, SHOP_ITEMS, SHOP_TIERS, WARDROBE_ITEMS } from "./lib/catalog.js";
 import {
   adminAdjustPoints,
   awardGamePoints,
+  bumpUserSessionVersion,
   buyShopItem,
+  checkLoginLockout,
+  clearAccountLoginFailures,
   ensureHubTables,
   equipShopItem,
   getHubBootstrap,
@@ -10,21 +13,25 @@ import {
   getStudentDirectory,
   getStudentShowroomProfile,
   getUserProfile,
+  getUserSessionVersion,
   getAdminOverview,
   isGameLockedForUser,
+  recordFailedLogin,
   setGameSetting
 } from "./lib/db.js";
 import {
   buildSessionCookie,
   createSessionToken,
   getCookieValue,
+  hashPassword,
   hasSessionSecret,
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
+  verifyPassword,
   verifySessionToken
 } from "./lib/session.js";
 
-export { createSessionToken, verifySessionToken };
+export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
 const PUBLIC_ASSET_PATHS = new Set(["/", "/index.html", "/favicon.ico"]);
 
@@ -35,12 +42,53 @@ function isPublicAssetPath(pathname) {
 const USER_SELECT_SQL =
   "SELECT login_id, display_name, full_name, class, class_number, role, points FROM users";
 
-function jsonResponse(body, status = 200, extraHeaders = {}) {
+function applySecurityHeaders(headers, isHttps = true) {
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  if (isHttps) {
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  return headers;
+}
+
+function jsonResponse(body, status = 200, extraHeaders = {}, isHttps = true) {
   const headers = new Headers({
     "Cache-Control": "no-store",
     ...extraHeaders
   });
+  applySecurityHeaders(headers, isHttps);
   return Response.json(body, { status, headers });
+}
+
+function isAllowedSameOriginPost(request, url) {
+  if (request.method !== "POST") return true;
+  const fetchSite = (request.headers.get("Sec-Fetch-Site") || "").trim().toLowerCase();
+  if (fetchSite === "cross-site") {
+    return false;
+  }
+  const origin = request.headers.get("Origin");
+  if (origin) {
+    return origin === url.origin;
+  }
+  const referer = request.headers.get("Referer");
+  if (referer) {
+    try {
+      return new URL(referer).origin === url.origin;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+function getClientIp(request) {
+  const cfIp = request.headers.get("CF-Connecting-IP");
+  if (cfIp && cfIp.trim()) return cfIp.trim();
+  const xff = request.headers.get("X-Forwarded-For");
+  if (xff && xff.trim()) return xff.split(",")[0].trim();
+  return "";
 }
 
 async function parseJsonBody(request) {
@@ -70,19 +118,19 @@ function isPageNavigation(request, pathname) {
   return !lastSegment.includes(".");
 }
 
-function buildLoginRedirect(url) {
+function buildLoginRedirect(url, extraHeaders = {}) {
   const target = `${url.pathname}${url.search}`;
   const loginUrl = new URL("/", url.origin);
   if (target && target !== "/" && target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\")) {
     loginUrl.searchParams.set("next", target);
   }
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: loginUrl.toString(),
-      "Cache-Control": "no-store"
-    }
+  const headers = new Headers({
+    Location: loginUrl.toString(),
+    "Cache-Control": "no-store",
+    ...extraHeaders
   });
+  applySecurityHeaders(headers, url.protocol === "https:");
+  return new Response(null, { status: 302, headers });
 }
 
 async function requireAuthenticatedUser(request, env, url) {
@@ -113,6 +161,15 @@ async function requireAuthenticatedUser(request, env, url) {
   if (!user) {
     return {
       errorResponse: jsonResponse({ ok: false, error: "Account not found." }, 401, {
+        "Set-Cookie": clearCookie
+      })
+    };
+  }
+
+  const currentSv = await getUserSessionVersion(env.DB, user.login_id);
+  if ((session.sv ?? 1) !== currentSv) {
+    return {
+      errorResponse: jsonResponse({ ok: false, error: "Session signed out. Please log in again." }, 401, {
         "Set-Cookie": clearCookie
       })
     };
@@ -152,16 +209,80 @@ async function handleLogin(request, env, url) {
     return jsonResponse({ ok: false, error: "Please enter Login ID and Password." }, 400);
   }
 
-  const user = await env.DB.prepare(`${USER_SELECT_SQL} WHERE LOWER(login_id) = LOWER(?) AND password = ?`)
-    .bind(loginId, password)
+  const clientIp = getClientIp(request);
+  const lockout = await checkLoginLockout(env.DB, loginId, clientIp);
+  if (lockout.locked) {
+    const mins = Math.max(1, Math.ceil(lockout.retryAfterSeconds / 60));
+    console.log(JSON.stringify({ event: "login_locked", loginId, scope: lockout.scope }));
+    return jsonResponse(
+      {
+        ok: false,
+        locked: true,
+        retryAfterSeconds: lockout.retryAfterSeconds,
+        error:
+          lockout.scope === "ip"
+            ? `Too many failed logins from this network. Please wait ${mins} minute(s) and try again.`
+            : `Too many wrong password attempts. Account locked for ${mins} minute(s).`
+      },
+      429,
+      { "Retry-After": String(lockout.retryAfterSeconds) }
+    );
+  }
+
+  const userRow = await env.DB.prepare(
+    "SELECT login_id, password, display_name, full_name, class, class_number, role, points FROM users WHERE LOWER(login_id) = LOWER(?)"
+  )
+    .bind(loginId)
     .first();
 
-  if (!user) {
-    console.log(JSON.stringify({ event: "login_failed", loginId }));
+  const check = userRow ? await verifyPassword(password, userRow.password) : { valid: false, needsRehash: false };
+
+  if (!userRow || !check.valid) {
+    const failStatus = await recordFailedLogin(env.DB, loginId, clientIp);
+    console.log(JSON.stringify({ event: "login_failed", loginId, locked: failStatus.locked }));
+    if (failStatus.locked) {
+      const mins = Math.max(1, Math.ceil(failStatus.retryAfterSeconds / 60));
+      return jsonResponse(
+        {
+          ok: false,
+          locked: true,
+          retryAfterSeconds: failStatus.retryAfterSeconds,
+          error:
+            failStatus.scope === "ip"
+              ? `Too many failed logins from this network. Please wait ${mins} minute(s) and try again.`
+              : `Too many wrong password attempts. Account locked for ${mins} minute(s).`
+        },
+        429,
+        { "Retry-After": String(failStatus.retryAfterSeconds) }
+      );
+    }
     return jsonResponse({ ok: false, error: "Invalid Login ID or Password." }, 401);
   }
 
-  const token = await createSessionToken(user.login_id, env.SESSION_SECRET);
+  // Automatically upgrade legacy plaintext passwords in D1 to PBKDF2-SHA256
+  if (check.needsRehash) {
+    try {
+      const hashed = await hashPassword(password);
+      await env.DB.prepare("UPDATE users SET password = ? WHERE LOWER(login_id) = LOWER(?)")
+        .bind(hashed, userRow.login_id)
+        .run();
+    } catch (err) {
+      console.error(JSON.stringify({ event: "password_rehash_error", loginId: userRow.login_id, error: String(err) }));
+    }
+  }
+
+  await clearAccountLoginFailures(env.DB, userRow.login_id);
+  const sessionVersion = await getUserSessionVersion(env.DB, userRow.login_id);
+  const token = await createSessionToken(userRow.login_id, env.SESSION_SECRET, undefined, sessionVersion);
+  const user = {
+    login_id: userRow.login_id,
+    display_name: userRow.display_name,
+    full_name: userRow.full_name,
+    class: userRow.class,
+    class_number: userRow.class_number,
+    role: userRow.role,
+    points: userRow.points
+  };
   console.log(JSON.stringify({ event: "login_success", loginId: user.login_id, role: user.role }));
 
   return jsonResponse({ ok: true, user }, 200, {
@@ -176,6 +297,45 @@ function handleLogout(request, url) {
   return jsonResponse({ ok: true }, 200, {
     "Set-Cookie": buildSessionCookie("", 0, url.protocol === "https:")
   });
+}
+
+async function handleLogoutAll(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const sessionVersion = await bumpUserSessionVersion(env.DB, user.login_id);
+  console.log(JSON.stringify({ event: "logout_all", loginId: user.login_id, sessionVersion }));
+  return jsonResponse({ ok: true, signedOutAll: true, sessionVersion }, 200, {
+    "Set-Cookie": buildSessionCookie("", 0, url.protocol === "https:")
+  });
+}
+
+async function handleAdminForceLogout(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = await parseJsonBody(request);
+  const targetId = typeof body?.loginId === "string" ? body.loginId.trim() : "";
+  if (!targetId) {
+    return jsonResponse({ ok: false, error: "Student loginId is required." }, 400);
+  }
+  const target = await env.DB.prepare("SELECT login_id FROM users WHERE LOWER(login_id) = LOWER(?)")
+    .bind(targetId)
+    .first();
+  if (!target) {
+    return jsonResponse({ ok: false, error: "Account not found." }, 404);
+  }
+  const sessionVersion = await bumpUserSessionVersion(env.DB, target.login_id);
+  console.log(JSON.stringify({ event: "admin_force_logout", targetLoginId: target.login_id, sessionVersion }));
+  return jsonResponse({ ok: true, loginId: target.login_id, sessionVersion }, 200);
 }
 
 async function handleMe(request, env, url) {
@@ -217,7 +377,8 @@ async function handleHub(request, env, url) {
     ...bootstrap,
     comingSoon: COMING_SOON_GAMES,
     shopItems: SHOP_ITEMS,
-    shopTiers: SHOP_TIERS
+    shopTiers: SHOP_TIERS,
+    wardrobeItems: WARDROBE_ITEMS
   });
 }
 
@@ -428,6 +589,15 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       return jsonResponse({ ok: false, error: "Authentication required." }, 401);
     }
 
+    const currentSv = await getUserSessionVersion(env.DB, session.sub);
+    if ((session.sv ?? 1) !== currentSv) {
+      const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
+      if (isPageNavigation(request, url.pathname)) {
+        return buildLoginRedirect(url, { "Set-Cookie": clearCookie });
+      }
+      return jsonResponse({ ok: false, error: "Session signed out." }, 401, { "Set-Cookie": clearCookie });
+    }
+
     const firstSegment = url.pathname.split("/").filter(Boolean)[0];
     const targetGame = firstSegment ? GAMES_BY_FOLDER[firstSegment] : null;
     if (targetGame) {
@@ -473,6 +643,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
 
   const assetResponse = await env.ASSETS.fetch(request);
   const headers = new Headers(assetResponse.headers);
+  applySecurityHeaders(headers, url.protocol === "https:");
   const contentType = headers.get("Content-Type") || "";
   const isGameHtml =
     !isPublic && assetResponse.status === 200 && request.method === "GET" && contentType.includes("text/html");
@@ -511,6 +682,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
+  "/api/logout-all": handleLogoutAll,
   "/api/me": handleMe,
   "/api/hub": handleHub,
   "/api/points": handlePoints,
@@ -521,7 +693,8 @@ const API_ROUTES = {
   "/api/shop/equip": handleShopEquip,
   "/api/admin/overview": handleAdminOverview,
   "/api/admin/game-setting": handleAdminGameSetting,
-  "/api/admin/points": handleAdminPoints
+  "/api/admin/points": handleAdminPoints,
+  "/api/admin/force-logout": handleAdminForceLogout
 };
 
 export default {
@@ -530,6 +703,9 @@ export default {
     try {
       const apiHandler = API_ROUTES[url.pathname];
       if (apiHandler) {
+        if (!isAllowedSameOriginPost(request, url)) {
+          return jsonResponse({ ok: false, error: "Cross-site request blocked." }, 403);
+        }
         return await apiHandler(request, env, url);
       }
       if (url.pathname.startsWith("/api/")) {

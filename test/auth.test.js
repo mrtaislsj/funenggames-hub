@@ -54,7 +54,8 @@ describe("worker auth and route protection", () => {
       env.DB.prepare("DROP TABLE IF EXISTS user_profiles"),
       env.DB.prepare("DROP TABLE IF EXISTS user_inventory"),
       env.DB.prepare("DROP TABLE IF EXISTS game_progress"),
-      env.DB.prepare("DROP TABLE IF EXISTS game_settings")
+      env.DB.prepare("DROP TABLE IF EXISTS game_settings"),
+      env.DB.prepare("DROP TABLE IF EXISTS login_attempts")
     ]);
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
@@ -394,5 +395,194 @@ describe("worker auth and route protection", () => {
     expect(board.classLeaderboard[0].password).toBeUndefined();
     expect(board.recentScores).toHaveLength(1);
     expect(board.recentScores[0]).toMatchObject({ game: "3au2", score: 1000, points_awarded: expectedAward });
+  });
+
+  it("auto-upgrades plaintext passwords to PBKDF2-SHA256 on login and verifies hashed passwords", async () => {
+    const login1 = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+      })
+    );
+    expect(login1.status).toBe(200);
+
+    const stored = await env.DB.prepare("SELECT password FROM users WHERE login_id = 'slsj23002'").first();
+    expect(stored.password).toMatch(/^pbkdf2_sha256\$100000\$/);
+
+    // Subsequent login verifies against PBKDF2 hash
+    const login2 = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+      })
+    );
+    expect(login2.status).toBe(200);
+
+    // Wrong password still fails against PBKDF2 hash
+    const bad = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "wrongpassword" })
+      })
+    );
+    expect(bad.status).toBe(401);
+  });
+
+  it("locks an account for 15 minutes after 5 wrong password attempts and throttles an IP after 25 wrong attempts", async () => {
+    for (let i = 1; i <= 4; i += 1) {
+      const res = await exports.default.fetch(
+        new Request(`${ORIGIN}/api/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.10" },
+          body: JSON.stringify({ loginId: "slsj23002", password: `wrong-${i}` })
+        })
+      );
+      expect(res.status).toBe(401);
+    }
+
+    // 5th wrong attempt triggers 429 lockout
+    const fifth = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.10" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "wrong-5" })
+      })
+    );
+    expect(fifth.status).toBe(429);
+    expect(Number(fifth.headers.get("Retry-After"))).toBeGreaterThan(800);
+
+    // Even the correct password is blocked while locked
+    const duringLock = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.10" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+      })
+    );
+    expect(duringLock.status).toBe(429);
+
+    // 25 failed attempts across different accounts from one IP triggers IP cooldown
+    for (let i = 1; i <= 24; i += 1) {
+      const res = await exports.default.fetch(
+        new Request(`${ORIGIN}/api/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.99" },
+          body: JSON.stringify({ loginId: `ghost_${i}`, password: "nope" })
+        })
+      );
+      expect(res.status).toBe(401);
+    }
+    const ipLock = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.99" },
+        body: JSON.stringify({ loginId: "ghost_25", password: "nope" })
+      })
+    );
+    expect(ipLock.status).toBe(429);
+    expect(Number(ipLock.headers.get("Retry-After"))).toBeGreaterThan(500);
+  });
+
+  it("supports remote sign-out via /api/logout-all and teacher /api/admin/force-logout", async () => {
+    await env.DB.prepare(
+      "INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+      .bind("teacher1", "adminpass", "Mr Tai", "Michael Tai", "4A", 0, "admin", 500)
+      .run();
+
+    // Two separate logins for Alice (e.g., two school iPads)
+    const ipad1 = extractCookiePair(
+      (
+        await exports.default.fetch(
+          new Request(`${ORIGIN}/api/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+          })
+        )
+      ).headers.get("Set-Cookie")
+    );
+    const ipad2 = extractCookiePair(
+      (
+        await exports.default.fetch(
+          new Request(`${ORIGIN}/api/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+          })
+        )
+      ).headers.get("Set-Cookie")
+    );
+
+    // Alice signs out all devices from iPad 1
+    const logoutAllRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/logout-all`, { method: "POST", headers: { Cookie: ipad1 } })
+    );
+    expect(logoutAllRes.status).toBe(200);
+
+    // iPad 2 is now immediately rejected on both API and protected game pages
+    const ipad2Me = await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: ipad2 } }));
+    expect(ipad2Me.status).toBe(401);
+    const ipad2Game = await exports.default.fetch(
+      new Request(`${ORIGIN}/3au2/`, { redirect: "manual", headers: { Cookie: ipad2 } })
+    );
+    expect(ipad2Game.status).toBe(302);
+
+    // Alice logs back in, then teacher uses /api/admin/force-logout
+    const ipad3 = extractCookiePair(
+      (
+        await exports.default.fetch(
+          new Request(`${ORIGIN}/api/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+          })
+        )
+      ).headers.get("Set-Cookie")
+    );
+    const adminCookie = extractCookiePair(
+      (
+        await exports.default.fetch(
+          new Request(`${ORIGIN}/api/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ loginId: "teacher1", password: "adminpass" })
+          })
+        )
+      ).headers.get("Set-Cookie")
+    );
+
+    const forceRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/force-logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ loginId: "slsj23002" })
+      })
+    );
+    expect(forceRes.status).toBe(200);
+
+    const ipad3Me = await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: ipad3 } }));
+    expect(ipad3Me.status).toBe(401);
+  });
+
+  it("attaches security headers and blocks cross-site POST API requests", async () => {
+    const res = await exports.default.fetch(new Request(`${ORIGIN}/`));
+    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(res.headers.get("Permissions-Policy")).toContain("camera=()");
+    expect(res.headers.get("Strict-Transport-Security")).toContain("max-age=31536000");
+
+    const csrfRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
+        body: JSON.stringify({ loginId: "slsj23002", password: "20160512" })
+      })
+    );
+    expect(csrfRes.status).toBe(403);
   });
 });

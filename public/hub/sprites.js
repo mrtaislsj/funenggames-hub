@@ -1,7 +1,18 @@
-import { renderStudentModel, renderMiniAvatar } from "./sprites-student.js";
+import {
+  createAnimatedStudentCanvas,
+  renderMiniAvatar,
+  renderStudentModel,
+  renderWardrobePreview
+} from "./sprites-student.js";
 import { RASTER_ITEMS } from "./item-manifest.js";
 
-export { renderStudentModel, renderMiniAvatar, RASTER_ITEMS };
+export {
+  createAnimatedStudentCanvas,
+  renderMiniAvatar,
+  renderStudentModel,
+  renderWardrobePreview,
+  RASTER_ITEMS
+};
 
 function escapeAttr(str) {
   return String(str || "")

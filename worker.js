@@ -1,4 +1,13 @@
-import { canUserAccessGame, COMING_SOON_GAMES, GAMES_BY_FOLDER, SHOP_ITEMS, SHOP_TIERS, WARDROBE_ITEMS } from "./lib/catalog.js";
+import {
+  BACKGROUND_ITEMS,
+  BACKGROUND_TIERS,
+  canUserAccessGame,
+  COMING_SOON_GAMES,
+  GAMES_BY_FOLDER,
+  SHOP_ITEMS,
+  SHOP_TIERS,
+  WARDROBE_ITEMS
+} from "./lib/catalog.js";
 import {
   adminAdjustPoints,
   awardGamePoints,
@@ -378,7 +387,9 @@ async function handleHub(request, env, url) {
     comingSoon: COMING_SOON_GAMES,
     shopItems: SHOP_ITEMS,
     shopTiers: SHOP_TIERS,
-    wardrobeItems: WARDROBE_ITEMS
+    wardrobeItems: WARDROBE_ITEMS,
+    backgroundItems: BACKGROUND_ITEMS,
+    backgroundTiers: BACKGROUND_TIERS
   });
 }
 

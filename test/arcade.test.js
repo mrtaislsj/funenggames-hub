@@ -48,7 +48,8 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       env.DB.prepare("DROP TABLE IF EXISTS user_inventory"),
       env.DB.prepare("DROP TABLE IF EXISTS game_progress"),
       env.DB.prepare("DROP TABLE IF EXISTS game_settings"),
-      env.DB.prepare("DROP TABLE IF EXISTS login_attempts")
+      env.DB.prepare("DROP TABLE IF EXISTS login_attempts"),
+      env.DB.prepare("DROP TABLE IF EXISTS item_stock")
     ]);
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
@@ -671,5 +672,90 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     );
     expect(equipUniform.status).toBe(200);
     expect((await equipUniform.json()).equipped.equipped_outfit).toBe("outfit_uniform");
+  });
+
+  it("supports 3 free default 32-bit backgrounds, tiered background purchases, and enforces strict 15-piece stock limit on Christmas background", async () => {
+    const aliceCookie = await loginAs("slsj23002", "20160512");
+
+    // Hub returns all 24 backgrounds, default bg_slsj_school, and 15/15 Christmas stock
+    const hubRes = await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: aliceCookie } }));
+    expect(hubRes.status).toBe(200);
+    const hub = await hubRes.json();
+    expect(hub.backgroundItems).toHaveLength(24);
+    expect(hub.user.equipped_background).toBe("bg_slsj_school");
+    expect(hub.limitedStock.bg_christmas_limited).toEqual({ total: 15, remaining: 15, soldOut: false });
+
+    // Free defaults (meadow, classroom, SLSJ school) can be equipped without buying
+    for (const freeBg of ["bg_meadow", "bg_classroom", "bg_slsj_school"]) {
+      const res = await exports.default.fetch(
+        new Request(`${ORIGIN}/api/shop/equip`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+          body: JSON.stringify({ itemId: freeBg })
+        })
+      );
+      expect(res.status).toBe(200);
+      expect((await res.json()).equipped.equipped_background).toBe(freeBg);
+    }
+
+    // Buy cheap generic sunset background (40 coins)
+    const buySunset = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "bg_sunset_hill" })
+      })
+    );
+    expect(buySunset.status).toBe(200);
+    expect((await buySunset.json()).equipped.equipped_background).toBe("bg_sunset_hill");
+
+    // Failed Christmas purchase due to insufficient coins must NOT consume limited stock
+    const brokeXmas = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "bg_christmas_limited" })
+      })
+    );
+    expect(brokeXmas.status).toBe(400);
+    const stockAfterFail = await env.DB.prepare("SELECT remaining FROM item_stock WHERE item_id = 'bg_christmas_limited'").first();
+    expect(stockAfterFail.remaining).toBe(15);
+
+    // 15 different students buy all 15 limited Christmas backgrounds
+    for (let i = 1; i <= 16; i += 1) {
+      await env.DB.prepare(
+        "INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points) VALUES (?, 'pw', ?, ?, '4A', ?, 'student', 1000)"
+      )
+        .bind(`xmas_${i}`, `Kid ${i}`, `Kid ${i}`, 30 + i)
+        .run();
+    }
+
+    for (let i = 1; i <= 15; i += 1) {
+      const c = await loginAs(`xmas_${i}`, "pw");
+      const buyRes = await exports.default.fetch(
+        new Request(`${ORIGIN}/api/shop/buy`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: c },
+          body: JSON.stringify({ itemId: "bg_christmas_limited" })
+        })
+      );
+      expect(buyRes.status).toBe(200);
+      const body = await buyRes.json();
+      expect(body.limitedStock.bg_christmas_limited.remaining).toBe(15 - i);
+    }
+
+    // 16th student is blocked with 410 Sold Out!
+    const sixteenthCookie = await loginAs("xmas_16", "pw");
+    const soldOutRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: sixteenthCookie },
+        body: JSON.stringify({ itemId: "bg_christmas_limited" })
+      })
+    );
+    expect(soldOutRes.status).toBe(410);
+    const soldOutBody = await soldOutRes.json();
+    expect(soldOutBody.soldOut).toBe(true);
+    expect(soldOutBody.limitedStock.bg_christmas_limited).toEqual({ total: 15, remaining: 0, soldOut: true });
   });
 });

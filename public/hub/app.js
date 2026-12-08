@@ -7,7 +7,7 @@ import {
   renderMiniAvatar,
   renderWardrobePreview
 } from "./sprites.js";
-import { createPanoramaCanvas, SCENE_THEME_LIST } from "./showroom-scene.js";
+import { createPanoramaCanvas, renderBackgroundThumbnail } from "./showroom-scene.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -26,7 +26,8 @@ const SLOT_LABELS = {
   gadget: "🏆 DISPLAY CASE",
   hair: "💇 HAIRSTYLE",
   outfit: "👕 OUTFIT",
-  accessory: "🎒 ACCESSORY"
+  accessory: "🎒 ACCESSORY",
+  background: "🖼️ BACKGROUND"
 };
 
 const WARDROBE_SLOT_FILTERS = [
@@ -57,6 +58,9 @@ const state = {
   shopItems: [],
   shopTiers: [],
   wardrobeItems: [],
+  backgroundItems: [],
+  backgroundTiers: [],
+  limitedStock: {},
   ownedIds: [],
   dailyQuestFolder: null,
   activeSubject: null,
@@ -68,14 +72,9 @@ const state = {
   activeShopSlot: "all",
   profileTab: "wardrobe",
   activeWardrobeSlot: "all",
+  activeBgTier: "all",
   previewLook: null,
-  sceneTheme: (() => {
-    try {
-      return localStorage.getItem("slsj_scene_theme") || "harbour";
-    } catch {
-      return "harbour";
-    }
-  })(),
+  previewBackground: null,
   classmatesFilter: "All",
   classmates: null,
   viewingProfile: null,
@@ -709,14 +708,20 @@ async function buyItem(itemId) {
   const data = await res.json();
   if (!res.ok || !data.ok) {
     audio.play("error");
+    if (data?.limitedStock) {
+      state.limitedStock = data.limitedStock;
+      if (state.activeView === "profile") renderProfileShowroom();
+    }
     showBanner(data.error || "Could not purchase item.");
     return;
   }
   audio.play("coin");
   state.user.points = data.points;
   state.ownedIds = data.ownedIds;
+  if (data.limitedStock) state.limitedStock = data.limitedStock;
   Object.assign(state.user, data.equipped);
   state.previewLook = null;
+  state.previewBackground = null;
   renderWelcomeHud();
   if (state.activeView === "shop") renderShop();
   if (state.activeView === "profile") {
@@ -742,6 +747,7 @@ async function equipItem({ itemId = null, slot = null }) {
   }
   Object.assign(state.user, data.equipped);
   state.previewLook = null;
+  state.previewBackground = null;
   renderWelcomeHud();
   if (state.activeView === "shop") renderShop();
   if (state.activeView === "profile") {
@@ -751,7 +757,7 @@ async function equipItem({ itemId = null, slot = null }) {
 }
 
 /* =========================================================
-   STUDENT PROFILE BIG WIDE PANORAMA & STYLE STUDIO
+   STUDENT PROFILE BIG WIDE PANORAMA, STYLE STUDIO & BACKGROUNDS
    ========================================================= */
 function buildOwnProfileView() {
   const u = state.user;
@@ -766,6 +772,7 @@ function buildOwnProfileView() {
     equipped_hair: u.equipped_hair || "hair_classic",
     equipped_outfit: u.equipped_outfit || "outfit_uniform",
     equipped_accessory: u.equipped_accessory || "acc_none",
+    equipped_background: u.equipped_background || "bg_slsj_school",
     ownedIds: state.ownedIds || [],
     hasEmperorCrown: Boolean(u.hasEmperorCrown),
     isSelf: true,
@@ -775,6 +782,10 @@ function buildOwnProfileView() {
 
 function findWardrobeItem(id) {
   return state.wardrobeItems.find((item) => item.id === id) || null;
+}
+
+function findBackgroundItem(id) {
+  return state.backgroundItems.find((item) => item.id === id) || null;
 }
 
 function spawnFloatingHeart(parentEl, emoji = "✨") {
@@ -827,6 +838,7 @@ async function openStudentProfile(targetClass, targetNumber) {
     return;
   }
   state.previewLook = null;
+  state.previewBackground = null;
   state.viewingProfile = data.profile;
   switchView("profile", { keepViewingProfile: true });
 }
@@ -843,6 +855,8 @@ function renderProfileShowroom(opts = {}) {
   const activeHair = (!p.readOnly && state.previewLook?.hair) || p.equipped_hair || "hair_classic";
   const activeOutfit = (!p.readOnly && state.previewLook?.outfit) || p.equipped_outfit || "outfit_uniform";
   const activeAccessory = (!p.readOnly && state.previewLook?.accessory) || p.equipped_accessory || "acc_none";
+  const activeBackground = (!p.readOnly && state.previewBackground) || p.equipped_background || "bg_slsj_school";
+  const activeBgObj = findBackgroundItem(activeBackground);
 
   // Privacy-safe header: strictly display_name, class, class_number only!
   const topBar = document.createElement("div");
@@ -907,14 +921,14 @@ function renderProfileShowroom(opts = {}) {
   root.appendChild(topBar);
 
   // =========================================================================
-  // BIG WIDE 16-BIT PANORAMIC SHOWROOM PICTURE (Student + Car + Pet + Display)
+  // BIG WIDE 32-BIT PANORAMIC SHOWROOM PICTURE (Student + Car + Pet + Display)
   // =========================================================================
   const frame = document.createElement("div");
   frame.className = `wide-showroom-frame${p.hasEmperorCrown ? " emperor-mode" : ""}`;
 
-  // 16-bit animated panoramic canvas backdrop
+  // 32-bit animated panoramic canvas backdrop
   const panoramaCanvas = createPanoramaCanvas({
-    themeId: state.sceneTheme,
+    backgroundId: activeBackground,
     hasEmperorCrown: p.hasEmperorCrown
   });
   frame.appendChild(panoramaCanvas);
@@ -931,27 +945,20 @@ function renderProfileShowroom(opts = {}) {
 
   const themeControls = document.createElement("div");
   themeControls.className = "panorama-controls";
-  SCENE_THEME_LIST.forEach((t) => {
-    const tBtn = document.createElement("button");
-    tBtn.type = "button";
-    tBtn.className = `scene-chip-btn${state.sceneTheme === t.id ? " active" : ""}`;
-    tBtn.textContent = t.label;
-    tBtn.addEventListener("click", () => {
+
+  const bgBadge = document.createElement("span");
+  bgBadge.className = "scene-chip-btn active";
+  bgBadge.style.cursor = p.readOnly ? "default" : "pointer";
+  bgBadge.textContent = `🖼️ ${activeBgObj ? activeBgObj.name : "SLSJ School"}`;
+  if (!p.readOnly) {
+    bgBadge.title = "Click to switch or buy 32-bit backgrounds";
+    bgBadge.addEventListener("click", () => {
       audio.play("click");
-      state.sceneTheme = t.id;
-      try {
-        localStorage.setItem("slsj_scene_theme", t.id);
-      } catch {
-        // ignore
-      }
-      panoramaCanvas._sceneCtrl.setTheme(t.id);
-      themeControls.querySelectorAll(".scene-chip-btn[data-theme]").forEach((el) => {
-        el.classList.toggle("active", el.dataset.theme === t.id);
-      });
+      state.profileTab = "backgrounds";
+      renderProfileShowroom();
     });
-    tBtn.dataset.theme = t.id;
-    themeControls.appendChild(tBtn);
-  });
+  }
+  themeControls.appendChild(bgBadge);
 
   const poseBtn = document.createElement("button");
   poseBtn.type = "button";
@@ -984,7 +991,7 @@ function renderProfileShowroom(opts = {}) {
     });
   }
 
-  // 2. Center: Live 16-Bit Animated Student Sprite
+  // 2. Center: Live 32-Bit Animated Student Sprite
   const studentEnt = document.createElement("div");
   studentEnt.className = "scene-entity entity-student";
   const studentCanvas = createAnimatedStudentCanvas({
@@ -993,7 +1000,7 @@ function renderProfileShowroom(opts = {}) {
     outfit: activeOutfit,
     accessory: activeAccessory,
     hasEmperorCrown: p.hasEmperorCrown,
-    scale: 4
+    scale: 2
   });
   if (opts.triggerSparkle) {
     studentCanvas._studentCtrl.triggerAction("sparkle");
@@ -1071,29 +1078,34 @@ function renderProfileShowroom(opts = {}) {
   });
   hudBottom.appendChild(legendSpan);
 
-  // If user is trying on an unowned wardrobe item, show a live preview banner!
-  if (!p.readOnly && state.previewLook) {
+  // If user is trying on an unowned wardrobe item or background, show live preview bar!
+  if (!p.readOnly && (state.previewLook || state.previewBackground)) {
     const previewBar = document.createElement("div");
     previewBar.className = "preview-tryon-bar";
-    const previewItem = findWardrobeItem(state.previewLook.itemId);
+    const previewItem = state.previewBackground
+      ? findBackgroundItem(state.previewBackground)
+      : findWardrobeItem(state.previewLook?.itemId);
+    const stockInfo = previewItem?.limitedStock ? state.limitedStock[previewItem.id] : null;
+    const isSoldOut = Boolean(stockInfo && stockInfo.remaining <= 0);
     const label = document.createElement("span");
-    label.textContent = `👁️ Trying on: ${previewItem ? previewItem.name : "Style"}`;
+    label.textContent = `👁️ Previewing: ${previewItem ? previewItem.name : "Style"}`;
     const cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
     cancelBtn.className = "mini-btn btn-ghost";
-    cancelBtn.textContent = "Reset Look";
+    cancelBtn.textContent = "Reset";
     cancelBtn.addEventListener("click", () => {
       audio.play("click");
       state.previewLook = null;
+      state.previewBackground = null;
       renderProfileShowroom();
     });
     previewBar.append(label, cancelBtn);
     if (previewItem && !previewItem.isDefault && !state.ownedIds.includes(previewItem.id)) {
       const buyNowBtn = document.createElement("button");
       buyNowBtn.type = "button";
-      buyNowBtn.className = "mini-btn btn-gold";
-      buyNowBtn.textContent = `Buy · 🪙 ${previewItem.price}`;
-      buyNowBtn.disabled = (state.user?.points ?? 0) < previewItem.price;
+      buyNowBtn.className = isSoldOut ? "mini-btn btn-red" : "mini-btn btn-gold";
+      buyNowBtn.textContent = isSoldOut ? "SOLD OUT" : `Buy · 🪙 ${previewItem.price.toLocaleString()}`;
+      buyNowBtn.disabled = isSoldOut || (state.user?.points ?? 0) < previewItem.price;
       buyNowBtn.addEventListener("click", () => buyItem(previewItem.id));
       previewBar.appendChild(buyNowBtn);
     }
@@ -1104,7 +1116,7 @@ function renderProfileShowroom(opts = {}) {
   root.appendChild(frame);
 
   // =========================================================================
-  // BELOW THE WIDE PICTURE: STYLE STUDIO (WARDROBE) & SHOWROOM COLLECTION
+  // BELOW THE WIDE PICTURE: STYLE STUDIO, 32-BIT BACKGROUNDS & COLLECTION
   // =========================================================================
   const ownedShopItems = (p.ownedIds || []).map((id) => findShopItem(id)).filter(Boolean);
 
@@ -1115,29 +1127,50 @@ function renderProfileShowroom(opts = {}) {
     const btnWardrobe = document.createElement("button");
     btnWardrobe.type = "button";
     btnWardrobe.className = `tab${state.profileTab === "wardrobe" ? " active" : ""}`;
-    btnWardrobe.textContent = `👕 Style Studio — Hair, Clothes & Accessories (${state.wardrobeItems.length})`;
+    btnWardrobe.textContent = `👕 Style Studio (${state.wardrobeItems.length})`;
     btnWardrobe.addEventListener("click", () => {
       audio.play("click");
       state.profileTab = "wardrobe";
       renderProfileShowroom();
     });
 
+    const xmasStock = state.limitedStock.bg_christmas_limited;
+    const xmasTag = xmasStock
+      ? xmasStock.remaining > 0
+        ? ` · 🎄 ${xmasStock.remaining}/15 LEFT`
+        : " · 🎄 SOLD OUT"
+      : "";
+    const btnBackgrounds = document.createElement("button");
+    btnBackgrounds.type = "button";
+    btnBackgrounds.className = `tab${state.profileTab === "backgrounds" ? " active" : ""}`;
+    btnBackgrounds.textContent = `🖼️ 32-Bit Backgrounds (${state.backgroundItems.length})${xmasTag}`;
+    btnBackgrounds.addEventListener("click", () => {
+      audio.play("click");
+      state.profileTab = "backgrounds";
+      renderProfileShowroom();
+    });
+
     const btnCollection = document.createElement("button");
     btnCollection.type = "button";
     btnCollection.className = `tab${state.profileTab === "collection" ? " active" : ""}`;
-    btnCollection.textContent = `📦 My Showroom Collection — Cars, Pets & Displays (${ownedShopItems.length}/${state.shopItems.length})`;
+    btnCollection.textContent = `📦 My Collection (${ownedShopItems.length}/${state.shopItems.length})`;
     btnCollection.addEventListener("click", () => {
       audio.play("click");
       state.profileTab = "collection";
       renderProfileShowroom();
     });
 
-    tabRow.append(btnWardrobe, btnCollection);
+    tabRow.append(btnWardrobe, btnBackgrounds, btnCollection);
     root.appendChild(tabRow);
   }
 
   if (!p.readOnly && state.profileTab === "wardrobe") {
     renderWardrobeStudio(root, p, { hair: activeHair, outfit: activeOutfit, accessory: activeAccessory });
+    return;
+  }
+
+  if (!p.readOnly && state.profileTab === "backgrounds") {
+    renderBackgroundsStudio(root, p);
     return;
   }
 
@@ -1327,6 +1360,149 @@ function renderWardrobeStudio(root, profile, currentLook) {
   });
 
   root.appendChild(grid);
+}
+
+function renderBackgroundsStudio(root, profile) {
+  const tierBar = document.createElement("div");
+  tierBar.className = "tabs";
+  tierBar.style.marginBottom = "16px";
+
+  const tierOpts = [
+    { id: "all", name: `All (${state.backgroundItems.length})` },
+    ...state.backgroundTiers
+  ];
+  tierOpts.forEach((t) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `tab track-tab${state.activeBgTier === t.id ? " active" : ""}`;
+    btn.textContent = t.name;
+    btn.addEventListener("click", () => {
+      audio.play("click");
+      state.activeBgTier = t.id;
+      renderProfileShowroom();
+    });
+    tierBar.appendChild(btn);
+  });
+  root.appendChild(tierBar);
+
+  const tierMetaMap = Object.fromEntries(state.backgroundTiers.map((t) => [t.id, t]));
+  const filtered = state.backgroundItems.filter(
+    (bg) => state.activeBgTier === "all" || bg.tierId === state.activeBgTier
+  );
+
+  const tierOrder = state.backgroundTiers.map((t) => t.id).filter((id) => filtered.some((b) => b.tierId === id));
+  const wrap = document.createElement("div");
+  wrap.className = "shop-sections-wrap";
+  const userPts = state.user?.points ?? 0;
+
+  tierOrder.forEach((tierId) => {
+    const meta = tierMetaMap[tierId] || { name: tierId, color: "#38bdf8" };
+    const items = filtered.filter((b) => b.tierId === tierId);
+
+    const section = document.createElement("div");
+    section.className = "shop-tier-section";
+
+    const header = document.createElement("div");
+    header.className = "shop-tier-header";
+    header.style.borderColor = meta.color;
+    const h3 = document.createElement("h3");
+    h3.className = "display-font";
+    h3.style.color = meta.color;
+    h3.textContent = meta.name;
+    const countChip = document.createElement("span");
+    countChip.className = "tier-range-chip";
+    countChip.style.color = meta.color;
+    countChip.textContent = `${items.length} background${items.length === 1 ? "" : "s"}`;
+    header.append(h3, countChip);
+    section.appendChild(header);
+
+    const grid = document.createElement("div");
+    grid.className = "bg-shop-grid";
+
+    items.forEach((bg) => {
+      const owned = Boolean(bg.isDefault) || state.ownedIds.includes(bg.id);
+      const active = (profile.equipped_background || "bg_slsj_school") === bg.id;
+      const previewing = state.previewBackground === bg.id;
+      const stock = bg.limitedStock ? state.limitedStock[bg.id] || { total: bg.limitedStock, remaining: bg.limitedStock } : null;
+      const soldOut = Boolean(stock && stock.remaining <= 0);
+
+      const card = document.createElement("div");
+      card.className = `bg-shop-card${active ? " equipped" : ""}${previewing ? " trying-on" : ""}${bg.limitedStock ? " limited-drop" : ""}${soldOut && !owned ? " sold-out-card" : ""}`;
+
+      const thumb = document.createElement("div");
+      thumb.className = "bg-thumb-box";
+      thumb.innerHTML = renderBackgroundThumbnail(bg.id, bg.name);
+      thumb.title = "Click to preview in your big wide showroom picture!";
+      thumb.addEventListener("click", () => {
+        audio.play("hover");
+        state.previewBackground = bg.id;
+        renderProfileShowroom();
+      });
+
+      if (stock) {
+        const stockBadge = document.createElement("span");
+        stockBadge.className = `limited-stock-badge${soldOut ? " sold-out" : ""}`;
+        stockBadge.textContent = soldOut
+          ? "SOLD OUT · 0 / 15 LEFT"
+          : `🎄 LIMITED · ${stock.remaining} / ${stock.total} LEFT`;
+        thumb.appendChild(stockBadge);
+      }
+
+      const name = document.createElement("div");
+      name.className = "wardrobe-item-name";
+      name.textContent = bg.name;
+
+      const desc = document.createElement("div");
+      desc.className = "wardrobe-item-desc";
+      desc.textContent = bg.desc;
+
+      const btnRow = document.createElement("div");
+      btnRow.className = "wardrobe-btn-row";
+
+      if (owned) {
+        const useBtn = document.createElement("button");
+        useBtn.type = "button";
+        useBtn.className = active ? "btn-green mini-btn" : "btn-ghost mini-btn";
+        useBtn.textContent = active ? "✓ Active Background" : "Set Background";
+        useBtn.disabled = active;
+        useBtn.addEventListener("click", () => equipItem({ itemId: bg.id }));
+        btnRow.appendChild(useBtn);
+      } else if (soldOut) {
+        const goneBtn = document.createElement("button");
+        goneBtn.type = "button";
+        goneBtn.className = "btn-red mini-btn";
+        goneBtn.disabled = true;
+        goneBtn.textContent = "SOLD OUT (Gone Forever)";
+        btnRow.appendChild(goneBtn);
+      } else {
+        const prevBtn = document.createElement("button");
+        prevBtn.type = "button";
+        prevBtn.className = "btn-ghost mini-btn";
+        prevBtn.textContent = previewing ? "👁️ Previewing" : "👁️ Preview";
+        prevBtn.addEventListener("click", () => {
+          audio.play("click");
+          state.previewBackground = bg.id;
+          renderProfileShowroom();
+        });
+
+        const buyBtn = document.createElement("button");
+        buyBtn.type = "button";
+        buyBtn.className = "btn-gold mini-btn";
+        buyBtn.textContent = `🪙 ${bg.price.toLocaleString()}`;
+        buyBtn.disabled = userPts < bg.price;
+        buyBtn.addEventListener("click", () => buyItem(bg.id));
+        btnRow.append(prevBtn, buyBtn);
+      }
+
+      card.append(thumb, name, desc, btnRow);
+      grid.appendChild(card);
+    });
+
+    section.appendChild(grid);
+    wrap.appendChild(section);
+  });
+
+  root.appendChild(wrap);
 }
 
 /* =========================================================
@@ -1769,6 +1945,9 @@ async function loadHubData() {
   state.shopItems = data.shopItems || [];
   state.shopTiers = data.shopTiers || [];
   state.wardrobeItems = data.wardrobeItems || [];
+  state.backgroundItems = data.backgroundItems || [];
+  state.backgroundTiers = data.backgroundTiers || [];
+  state.limitedStock = data.limitedStock || {};
   state.ownedIds = data.ownedIds || [];
   state.dailyQuestFolder = data.dailyQuestFolder;
 

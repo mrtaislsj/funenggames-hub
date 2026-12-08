@@ -3,7 +3,7 @@
 // Interior Room Backdrops, and Household Furniture Sprites. (Zero SVG.)
 
 const CITY_ASSET_VER = "11";
-const FURN_VER = "10";
+const FURN_VER = "12";
 
 const VALID_PLOT_SIZES = new Set(["small", "medium", "large", "mansion"]);
 const VALID_HOUSE_STYLES = new Set(["cottage", "tonglau", "zen", "modern", "cyber", "manor", "castle"]);

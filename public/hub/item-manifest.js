@@ -1,4 +1,4 @@
-// All 104 Mega Shop 16-bit transparent sprites (23 animated Pokemon GIFs + 81 16-bit SNES pixel-art PNGs)
+// All 132 Mega Shop 32-bit/16-bit transparent sprites (23 animated Pokemon GIFs + 109 pixel-art PNGs)
 export const RASTER_ITEMS = {
   "siumai": {
     "src": "/hub/assets/items/siumai.png?v=5",
@@ -414,6 +414,118 @@ export const RASTER_ITEMS = {
   },
   "emperor_crown": {
     "src": "/hub/assets/items/emperor_crown.png?v=5",
+    "kind": "pixel-16bit"
+  },
+  "lucky_cat": {
+    "src": "/hub/assets/items/lucky_cat.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "egg_waffle": {
+    "src": "/hub/assets/items/egg_waffle.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "ship_in_bottle": {
+    "src": "/hub/assets/items/ship_in_bottle.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "moss_ball": {
+    "src": "/hub/assets/items/moss_ball.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "axolotl_pink": {
+    "src": "/hub/assets/items/axolotl_pink.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "hong_kong_tram": {
+    "src": "/hub/assets/items/hong_kong_tram.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "polaroid_cam": {
+    "src": "/hub/assets/items/polaroid_cam.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "mechanical_keeb": {
+    "src": "/hub/assets/items/mechanical_keeb.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "boba_plush": {
+    "src": "/hub/assets/items/boba_plush.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "shiba_inu": {
+    "src": "/hub/assets/items/shiba_inu.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "vespa_mint": {
+    "src": "/hub/assets/items/vespa_mint.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "steam_deck_oled": {
+    "src": "/hub/assets/items/steam_deck_oled.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "fennec_fox": {
+    "src": "/hub/assets/items/fennec_fox.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "delorean_dmc": {
+    "src": "/hub/assets/items/delorean_dmc.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "faberge_egg": {
+    "src": "/hub/assets/items/faberge_egg.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "red_panda": {
+    "src": "/hub/assets/items/red_panda.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "koenigsegg_jesko": {
+    "src": "/hub/assets/items/koenigsegg_jesko.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "shinkansen_dr": {
+    "src": "/hub/assets/items/shinkansen_dr.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "clockwork_automaton": {
+    "src": "/hub/assets/items/clockwork_automaton.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "white_tiger_myth": {
+    "src": "/hub/assets/items/white_tiger_myth.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "kitsune_nine": {
+    "src": "/hub/assets/items/kitsune_nine.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "phoenix_solar": {
+    "src": "/hub/assets/items/phoenix_solar.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "golden_galleon": {
+    "src": "/hub/assets/items/golden_galleon.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "excalibur_stone": {
+    "src": "/hub/assets/items/excalibur_stone.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "jade_dragon": {
+    "src": "/hub/assets/items/jade_dragon.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "chronos_orrery": {
+    "src": "/hub/assets/items/chronos_orrery.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "pegasus_chariot": {
+    "src": "/hub/assets/items/pegasus_chariot.png?v=12",
+    "kind": "pixel-16bit"
+  },
+  "philosopher_gem": {
+    "src": "/hub/assets/items/philosopher_gem.png?v=12",
     "kind": "pixel-16bit"
   }
 };

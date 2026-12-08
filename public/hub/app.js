@@ -25,7 +25,8 @@ const PLUSHIE_IDS = new Set([
   "lotso_bear",
   "baymax_plush",
   "rubber_chicken",
-  "fidget_spinner"
+  "fidget_spinner",
+  "boba_plush"
 ]);
 
 const TECH_IDS = new Set([
@@ -40,7 +41,10 @@ const TECH_IDS = new Set([
   "ipad_pro_13",
   "macbook_air",
   "macbook_pro_m4",
-  "vision_pro"
+  "vision_pro",
+  "polaroid_cam",
+  "mechanical_keeb",
+  "steam_deck_oled"
 ]);
 
 const HOUSE_SIZE_RANK = { small: 1, medium: 2, large: 3, mansion: 4 };
@@ -684,9 +688,11 @@ function renderShop() {
   groupKeys.forEach((groupKey) => {
     const isFurnGroup = groupKey === "furniture";
     const tierNum = isFurnGroup ? 2 : groupKey;
-    const tierItems = isFurnGroup ? items : items.filter((i) => i.tier === tierNum);
+    const tierItems = (isFurnGroup ? items : items.filter((i) => i.tier === tierNum))
+      .slice()
+      .sort((a, b) => a.price - b.price || (a.num || 0) - (b.num || 0));
     const meta = isFurnGroup
-      ? { name: "🛋️ House & Furniture (Place Inside Your Player-Owned House!)", range: "25 – 380 Coins", color: "#34d399" }
+      ? { name: "🛋️ House, Furniture & Smart Appliances (Place Inside Your House!)", range: "25 – 650 Coins", color: "#34d399" }
       : tierMetaMap[tierNum] || { name: `Tier ${tierNum}`, range: "", color: "#38bdf8" };
 
     const section = document.createElement("div");
@@ -711,11 +717,13 @@ function renderShop() {
 
     const tierGrid = document.createElement("div");
     tierGrid.className =
-      !isFurnGroup && tierNum === 6
-        ? "shop-tier-grid shop-grid-tier-6"
-        : !isFurnGroup && tierNum === 5
-          ? "shop-tier-grid shop-grid-tier-5"
-          : "shop-tier-grid shop-grid-standard";
+      !isFurnGroup && tierNum >= 7
+        ? "shop-tier-grid shop-grid-tier-7"
+        : !isFurnGroup && tierNum === 6
+          ? "shop-tier-grid shop-grid-tier-6"
+          : !isFurnGroup && tierNum === 5
+            ? "shop-tier-grid shop-grid-tier-5"
+            : "shop-tier-grid shop-grid-standard";
 
     tierItems.forEach((item) => {
       const owned = state.ownedIds.includes(item.id);
@@ -745,7 +753,11 @@ function renderShop() {
       const tierTag = document.createElement("span");
       tierTag.className = "tier-pill";
       tierTag.style.color = isFurniture ? "#34d399" : tierColors[item.tier] || "#38bdf8";
-      tierTag.textContent = isFurniture ? "🛋️ HOUSE ITEM" : `#${item.num} · TIER ${item.tier}`;
+      tierTag.textContent = isFurniture
+        ? "🛋️ HOUSE ITEM"
+        : item.tier >= 7
+          ? `#${item.num} · MYTHICAL TIER 7`
+          : `#${item.num} · TIER ${item.tier}`;
 
       const catTag = document.createElement("span");
       catTag.className = "tag track";

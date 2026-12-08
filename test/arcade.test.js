@@ -173,12 +173,12 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(MAX_DAILY_POINTS_PER_GAME).toBe(120);
   });
 
-  it("handles 104-item reward shop purchases, 3-slot showroom equip/unequip, read-only classmate profiles, and gender rules", async () => {
+  it("handles 132-item reward shop purchases, 3-slot showroom equip/unequip, read-only classmate profiles, and gender rules", async () => {
     const aliceCookie = await loginAs("slsj23002", "20160512"); // 4A #2 -> girl
     const bobCookie = await loginAs("slsj23003", "20160601"); // 3A #5 -> girl
 
-    // Verify exact 104-item catalog & boy/girl gender mapping
-    expect(SHOP_ITEMS).toHaveLength(104);
+    // Verify exact 132-item catalog (niche -> expensive -> mythical Tier 7) & boy/girl gender mapping
+    expect(SHOP_ITEMS).toHaveLength(132);
     expect(getStudentGender("3A", 2)).toBe("boy");
     expect(getStudentGender("3A", 5)).toBe("girl");
     expect(getStudentGender("3A", 23)).toBe("boy");
@@ -692,7 +692,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(hubRes.status).toBe(200);
     const hub = await hubRes.json();
     expect(hub.backgroundItems).toHaveLength(24);
-    expect(hub.furnitureItems).toHaveLength(32);
+    expect(hub.furnitureItems).toHaveLength(56);
     expect(hub.user.equipped_background).toBe("bg_slsj_school");
     expect(hub.limitedStock.bg_christmas_limited).toEqual({ total: 15, remaining: 15, soldOut: false });
 
@@ -1060,5 +1060,69 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     );
     expect(bulkUnlock4A.status).toBe(200);
     await loginAs("slsj23002", "20160512");
+  });
+
+  it("supports expanded niche, luxury, Tier 7 mythical collectibles, and new appliances placed inside houses", async () => {
+    await env.DB.prepare("UPDATE users SET points = 2500000 WHERE login_id = 'slsj23002'").run();
+    const aliceCookie = await loginAs("slsj23002", "20160512");
+
+    // Buy niche item (lucky_cat = 16), luxury item (delorean_dmc = 4400), mythical Tier 7 (kitsune_nine = 300000, philosopher_gem = 1000000),
+    // and new smart appliances/furniture (furn_robot_vacuum = 98, furn_boba_bar = 230, furn_hologram_table = 650)
+    for (const itemId of [
+      "lucky_cat",
+      "delorean_dmc",
+      "kitsune_nine",
+      "philosopher_gem",
+      "furn_robot_vacuum",
+      "furn_boba_bar",
+      "furn_hologram_table"
+    ]) {
+      const res = await exports.default.fetch(
+        new Request(`${ORIGIN}/api/shop/buy`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+          body: JSON.stringify({ itemId })
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+
+    // Buy plot_01, build & fast-forward 24h completion, and place both new appliances + mythical relic inside!
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/buy-plot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_01" })
+      })
+    );
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/build-house`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_01", blueprintId: "house_cottage_s" })
+      })
+    );
+    await env.DB.prepare("UPDATE city_plots SET build_complete_ms = ? WHERE plot_id = 'plot_01'")
+      .bind(Date.now() - 1000)
+      .run();
+
+    const furnishNew = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/furnish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({
+          plotId: "plot_01",
+          placedItems: [
+            { slotIndex: 0, itemId: "furn_robot_vacuum" },
+            { slotIndex: 1, itemId: "furn_boba_bar" },
+            { slotIndex: 2, itemId: "furn_hologram_table" },
+            { slotIndex: 3, itemId: "philosopher_gem" }
+          ]
+        })
+      })
+    );
+    expect(furnishNew.status).toBe(200);
+    const body = await furnishNew.json();
+    expect(body.placedItems).toHaveLength(4);
   });
 });

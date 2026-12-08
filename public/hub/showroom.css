@@ -384,6 +384,10 @@
   background: radial-gradient(circle, rgba(251, 191, 36, 0.46) 0%, rgba(255, 42, 133, 0.22) 55%, transparent 78%);
 }
 
+.holo-tier-7 .stage-aura {
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.5) 0%, rgba(255, 42, 133, 0.28) 45%, rgba(251, 191, 36, 0.22) 72%, transparent 86%);
+}
+
 .sprite-img-anim {
   position: relative;
   z-index: 2;
@@ -436,13 +440,19 @@
 
 .sprite-stage:hover .stage-sheen,
 .holo-tier-5 .stage-sheen,
-.holo-tier-6 .stage-sheen {
+.holo-tier-6 .stage-sheen,
+.holo-tier-7 .stage-sheen {
   animation: holoSweep 3.4s ease-in-out infinite;
 }
 
 .holo-tier-6 .stage-sheen {
   background: linear-gradient(90deg, transparent, rgba(254, 240, 138, 0.34), rgba(0, 240, 255, 0.22), transparent);
   animation-duration: 2.6s;
+}
+
+.holo-tier-7 .stage-sheen {
+  background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.38), rgba(255, 42, 133, 0.3), rgba(254, 240, 138, 0.36), transparent);
+  animation-duration: 2.1s;
 }
 
 .photo-fx-badge {
@@ -521,6 +531,12 @@
   gap: 24px;
 }
 
+/* Tier 7: Mythical & Divine Relics — Celestial Flagship Showcases, 2 per row */
+.shop-grid-tier-7 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px;
+}
+
 .shop-item-name {
   margin: 8px 0 5px;
   font-size: 15.5px;
@@ -591,6 +607,36 @@
   max-height: 92%;
 }
 
+/* Tier 7 Mythical & Divine Relic Celestial Frame */
+.shop-card.tier-7 {
+  padding: 26px;
+  border-width: 2.5px;
+  border-color: rgba(0, 240, 255, 0.9);
+  background: linear-gradient(155deg, rgba(16, 40, 74, 0.96), rgba(38, 14, 68, 0.97), rgba(8, 12, 32, 0.99));
+  box-shadow: 0 9px 0 #03050e, 0 0 42px rgba(0, 240, 255, 0.34), 0 0 24px rgba(255, 42, 133, 0.22), inset 0 0 26px rgba(0, 240, 255, 0.12);
+}
+
+.shop-card.tier-7 .sprite-preview-box {
+  height: 290px;
+  border-color: rgba(0, 240, 255, 0.58);
+}
+
+.shop-card.tier-7 .shop-item-name {
+  font-size: 22px;
+  color: #a5f3fc;
+  text-shadow: 0 0 16px rgba(0, 240, 255, 0.55);
+}
+
+.shop-card.tier-7 .shop-item-desc {
+  font-size: 14.5px;
+}
+
+.shop-card.tier-7 .sprite-img-pixel,
+.shop-card.tier-7 .sprite-img-anim {
+  max-width: 94%;
+  max-height: 94%;
+}
+
 .shop-card {
   overflow: hidden;
 }
@@ -613,7 +659,8 @@
   .shop-grid-tier-5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .shop-grid-tier-6 {
+  .shop-grid-tier-6,
+  .shop-grid-tier-7 {
     grid-template-columns: 1fr;
   }
 }

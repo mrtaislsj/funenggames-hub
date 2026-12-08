@@ -29,7 +29,16 @@ export function renderItemSprite(itemId, { name = "", tier = 1 } = {}) {
   if (String(itemId || "").startsWith("furn_")) {
     return renderFurnitureSprite(itemId, name);
   }
-  const tierClass = tier >= 6 ? "holo-tier-6" : tier === 5 ? "holo-tier-5" : tier === 4 ? "holo-tier-4" : "";
+  const tierClass =
+    tier >= 7
+      ? "holo-tier-7"
+      : tier === 6
+        ? "holo-tier-6"
+        : tier === 5
+          ? "holo-tier-5"
+          : tier === 4
+            ? "holo-tier-4"
+            : "";
   const entry = RASTER_ITEMS[itemId];
   const safeAlt = escapeAttr(name || itemId);
 

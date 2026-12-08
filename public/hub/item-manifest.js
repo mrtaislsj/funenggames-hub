@@ -527,5 +527,17 @@ export const RASTER_ITEMS = {
   "philosopher_gem": {
     "src": "/hub/assets/items/philosopher_gem.png?v=12",
     "kind": "pixel-16bit"
+  },
+  "rod_bamboo": {
+    "src": "/hub/assets/fishing/rod_bamboo.png?v=1",
+    "kind": "pixel-16bit"
+  },
+  "rod_carbon": {
+    "src": "/hub/assets/fishing/rod_carbon.png?v=1",
+    "kind": "pixel-16bit"
+  },
+  "rod_moonlight": {
+    "src": "/hub/assets/fishing/rod_moonlight.png?v=1",
+    "kind": "pixel-16bit"
   }
 };

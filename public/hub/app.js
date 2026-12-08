@@ -10,6 +10,7 @@ import {
 } from "./sprites.js";
 import { createPanoramaCanvas, renderBackgroundThumbnail } from "./showroom-scene.js";
 import { getCityPanoramaUrl, getHouseRoomUrl, renderHouseExteriorImg } from "./city-renderer.js";
+import { createFishingZoneController } from "./fishing-zone.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -55,6 +56,7 @@ const CATEGORY_LABELS = {
   plushies: "🧸 PLUSHIES & TOYS",
   tech: "📱 TECH & GADGETS",
   trophies: "🏆 TROPHIES & FUN",
+  fishing: "🎣 FISHING RODS (3 TIERS)",
   furniture: "🛋️ HOUSE & FURNITURE"
 };
 
@@ -118,6 +120,14 @@ const state = {
   selectedPlotId: null,
   cityPanelMode: "exterior", // "exterior" | "interior"
   selectedInteriorSlot: null,
+  fishingConfig: null,
+  fishingRods: [],
+  fishingLocations: [],
+  fishingRarities: {},
+  fishingFish: [],
+  fishDisplay: null,
+  activeFishLocFilter: "all",
+  showUncaughtFish: false,
   dailyQuestFolder: null,
   activeSubject: null,
   activeClass: "All",
@@ -597,7 +607,8 @@ function renderGames() {
 function renderShop() {
   const allCatalogItems = [
     ...state.shopItems.map((i) => ({ ...i, category: getItemCategory(i) })),
-    ...state.furnitureItems.map((i) => ({ ...i, category: "furniture" }))
+    ...state.furnitureItems.map((i) => ({ ...i, category: "furniture" })),
+    ...state.fishingRods.map((r) => ({ ...r, category: "fishing", slot: "fishing_rod", tier: r.rodTier }))
   ];
 
   const catBar = document.getElementById("shopSlotBar");
@@ -728,8 +739,10 @@ function renderShop() {
     tierItems.forEach((item) => {
       const owned = state.ownedIds.includes(item.id);
       const isFurniture = item.slot === "furniture";
+      const isFishingRod = item.slot === "fishing_rod";
       const equipped =
         !isFurniture &&
+        !isFishingRod &&
         ((item.slot === "vehicle" && state.user?.equipped_vehicle === item.id) ||
           (item.slot === "pet" && state.user?.equipped_pet === item.id) ||
           (item.slot === "gadget" && state.user?.equipped_gadget === item.id));
@@ -752,12 +765,14 @@ function renderShop() {
 
       const tierTag = document.createElement("span");
       tierTag.className = "tier-pill";
-      tierTag.style.color = isFurniture ? "#34d399" : tierColors[item.tier] || "#38bdf8";
+      tierTag.style.color = isFurniture ? "#34d399" : isFishingRod ? "#38bdf8" : tierColors[item.tier] || "#38bdf8";
       tierTag.textContent = isFurniture
         ? "🛋️ HOUSE ITEM"
-        : item.tier >= 7
-          ? `#${item.num} · MYTHICAL TIER 7`
-          : `#${item.num} · TIER ${item.tier}`;
+        : isFishingRod
+          ? `🎣 ROD · TIER ${item.rodTier}`
+          : item.tier >= 7
+            ? `#${item.num} · MYTHICAL TIER 7`
+            : `#${item.num} · TIER ${item.tier}`;
 
       const catTag = document.createElement("span");
       catTag.className = "tag track";
@@ -788,6 +803,13 @@ function renderShop() {
         actionBtn.addEventListener("click", () => {
           audio.play("click");
           switchView("city");
+        });
+      } else if (isFishingRod) {
+        actionBtn.className = "btn-green";
+        actionBtn.textContent = "✓ Owned · Fish in Fishing Zone ▸";
+        actionBtn.addEventListener("click", () => {
+          audio.play("click");
+          switchView("fishing");
         });
       } else if (equipped) {
         actionBtn.className = "btn-green";
@@ -886,6 +908,16 @@ function buildOwnProfileView() {
     equipped_background: u.equipped_background || "bg_slsj_school",
     ownedIds: state.ownedIds || [],
     hasEmperorCrown: Boolean(u.hasEmperorCrown),
+    fishDisplay: state.fishDisplay || {
+      totalSpecies: 70,
+      uniqueCount: 0,
+      totalCaught: 0,
+      trophyScore: 0,
+      byLocation: {},
+      rarityCounts: {},
+      trophies: [],
+      catches: []
+    },
     isSelf: true,
     readOnly: false
   };
@@ -1230,6 +1262,14 @@ function renderProfileShowroom(opts = {}) {
   // BELOW THE WIDE PICTURE: STYLE STUDIO, 32-BIT BACKGROUNDS & COLLECTION
   // =========================================================================
   const ownedShopItems = (p.ownedIds || []).map((id) => findShopItem(id)).filter(Boolean);
+  const fishDisp = p.fishDisplay || {
+    totalSpecies: 70,
+    uniqueCount: 0,
+    totalCaught: 0,
+    trophyScore: 0,
+    byLocation: {},
+    catches: []
+  };
 
   if (!p.readOnly) {
     const tabRow = document.createElement("div");
@@ -1271,18 +1311,39 @@ function renderProfileShowroom(opts = {}) {
       renderProfileShowroom();
     });
 
-    tabRow.append(btnWardrobe, btnBackgrounds, btnCollection);
+    const btnFish = document.createElement("button");
+    btnFish.type = "button";
+    btnFish.className = `tab${state.profileTab === "fish" ? " active" : ""}`;
+    btnFish.textContent = `🐟 Fish Display (${fishDisp.uniqueCount}/70)`;
+    btnFish.addEventListener("click", () => {
+      audio.play("click");
+      state.profileTab = "fish";
+      renderProfileShowroom();
+    });
+
+    tabRow.append(btnWardrobe, btnBackgrounds, btnCollection, btnFish);
     root.appendChild(tabRow);
   }
 
   if (!p.readOnly && state.profileTab === "wardrobe") {
     renderWardrobeStudio(root, p, { hair: activeHair, outfit: activeOutfit, accessory: activeAccessory });
+    renderProfileFishDisplay(root, p, { compactPreview: true });
     return;
   }
 
   if (!p.readOnly && state.profileTab === "backgrounds") {
     renderBackgroundsStudio(root, p);
     return;
+  }
+
+  if (!p.readOnly && state.profileTab === "fish") {
+    renderProfileFishDisplay(root, p, { compactPreview: false });
+    return;
+  }
+
+  // On read-only classmate profiles, display their full Fish Display Aquarium right above/with their collection!
+  if (p.readOnly) {
+    renderProfileFishDisplay(root, p, { compactPreview: false });
   }
 
   // Showroom Collection Shelf (own collection tab or read-only classmate view)
@@ -1358,6 +1419,220 @@ function renderProfileShowroom(opts = {}) {
   });
 
   root.appendChild(ownedGrid);
+}
+
+function renderProfileFishDisplay(root, profile, { compactPreview = false } = {}) {
+  const fishDisp = profile.fishDisplay || {
+    totalSpecies: 70,
+    uniqueCount: 0,
+    totalCaught: 0,
+    trophyScore: 0,
+    byLocation: {},
+    catches: []
+  };
+  const catches = fishDisp.catches || [];
+
+  const section = document.createElement("section");
+  section.id = "profileFishDisplay";
+  section.className = "fish-display-panel";
+
+  const head = document.createElement("div");
+  head.className = "fish-display-head";
+  const titleWrap = document.createElement("div");
+  const h2 = document.createElement("h2");
+  h2.className = "section-title pixel-font";
+  h2.style.margin = "0";
+  h2.textContent = profile.readOnly
+    ? `🐟 ${profile.display_name.toUpperCase()}'S FISH DISPLAY (${fishDisp.uniqueCount} / 70 SPECIES)`
+    : `🐟 MY FISH DISPLAY TROPHY GALLERY (${fishDisp.uniqueCount} / 70 SPECIES)`;
+
+  const statsRow = document.createElement("div");
+  statsRow.className = "fish-display-stats";
+  statsRow.innerHTML = `
+    <span class="tag">🐟 Unique Species: <strong>${fishDisp.uniqueCount} / 70</strong></span>
+    <span class="tag">🪣 Total Reeled: <strong>${fishDisp.totalCaught || 0}</strong></span>
+    <span class="tag">🏆 Trophy Points: <strong>${(fishDisp.trophyScore || 0).toLocaleString()}</strong></span>
+  `;
+  titleWrap.append(h2, statsRow);
+
+  const headBtns = document.createElement("div");
+  headBtns.style.display = "flex";
+  headBtns.style.gap = "8px";
+  headBtns.style.flexWrap = "wrap";
+
+  if (compactPreview) {
+    const viewAllBtn = document.createElement("button");
+    viewAllBtn.type = "button";
+    viewAllBtn.className = "btn-ghost mini-btn";
+    viewAllBtn.textContent = "📚 Full 70-Species Display ▸";
+    viewAllBtn.addEventListener("click", () => {
+      audio.play("click");
+      state.profileTab = "fish";
+      renderProfileShowroom();
+    });
+    headBtns.appendChild(viewAllBtn);
+  }
+  if (!profile.readOnly) {
+    const goFishBtn = document.createElement("button");
+    goFishBtn.type = "button";
+    goFishBtn.className = "btn-gold mini-btn";
+    goFishBtn.textContent = "🎣 Fish Now (🪙 150 · 3 Min)";
+    goFishBtn.addEventListener("click", () => {
+      audio.play("portal");
+      switchView("fishing");
+    });
+    headBtns.appendChild(goFishBtn);
+  }
+  head.append(titleWrap, headBtns);
+  section.appendChild(head);
+
+  if (compactPreview) {
+    if (catches.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "fish-display-empty";
+      empty.textContent = "No fish caught yet! Buy a Fishing Rod in Mega Shop and enter the Fishing Zone (150 coins / 3 min) to fill your Fish Display!";
+      section.appendChild(empty);
+    } else {
+      const strip = document.createElement("div");
+      strip.className = "fish-display-grid";
+      catches.slice(0, 6).forEach((entry) => strip.appendChild(makeFishDisplayCard(entry, false)));
+      section.appendChild(strip);
+    }
+    root.appendChild(section);
+    return;
+  }
+
+  // Location filters + Caught / All 70 toggle
+  const filterRow = document.createElement("div");
+  filterRow.className = "fish-filter-bar";
+
+  const locTabs = document.createElement("div");
+  locTabs.className = "tabs";
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.className = `tab track-tab${state.activeFishLocFilter === "all" ? " active" : ""}`;
+  allBtn.textContent = `All 5 Locations (${fishDisp.uniqueCount}/70)`;
+  allBtn.addEventListener("click", () => {
+    audio.play("click");
+    state.activeFishLocFilter = "all";
+    renderProfileShowroom();
+  });
+  locTabs.appendChild(allBtn);
+
+  state.fishingLocations.forEach((loc) => {
+    const cnt = fishDisp.byLocation?.[loc.id]?.caughtUnique || 0;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `tab track-tab${state.activeFishLocFilter === loc.id ? " active" : ""}`;
+    btn.textContent = `${loc.name} (${cnt}/14)`;
+    btn.addEventListener("click", () => {
+      audio.play("click");
+      state.activeFishLocFilter = loc.id;
+      renderProfileShowroom();
+    });
+    locTabs.appendChild(btn);
+  });
+
+  const toggleBtn = document.createElement("button");
+  toggleBtn.type = "button";
+  toggleBtn.className = `tab${state.showUncaughtFish ? " active" : ""}`;
+  toggleBtn.textContent = state.showUncaughtFish ? "👁️ Showing All 70 (Incl. Locked)" : "🐟 Caught Only";
+  toggleBtn.addEventListener("click", () => {
+    audio.play("click");
+    state.showUncaughtFish = !state.showUncaughtFish;
+    renderProfileShowroom();
+  });
+
+  filterRow.append(locTabs, toggleBtn);
+  section.appendChild(filterRow);
+
+  const caughtById = new Map(catches.map((c) => [c.fishId, c]));
+  let displayList;
+  if (state.showUncaughtFish && state.fishingFish.length > 0) {
+    displayList = state.fishingFish
+      .filter((f) => state.activeFishLocFilter === "all" || f.locationId === state.activeFishLocFilter)
+      .map((f) => {
+        const hit = caughtById.get(f.id);
+        if (hit) return { ...hit, locked: false };
+        const rMeta = state.fishingRarities?.[f.rarity] || {};
+        const locMeta = state.fishingLocations.find((l) => l.id === f.locationId);
+        return {
+          fishId: f.id,
+          name: f.name,
+          rarity: f.rarity,
+          rarityLabel: rMeta.label || f.rarity,
+          rarityOrder: rMeta.order || 1,
+          rarityColor: rMeta.color || "#94a3b8",
+          locationId: f.locationId,
+          locationName: locMeta?.name || f.locationId,
+          image: f.image,
+          fact: `Exclusive to ${locMeta?.name || "its secret waters"}.`,
+          catchCount: 0,
+          bestCm: 0,
+          locked: true
+        };
+      });
+  } else {
+    displayList = catches
+      .filter((c) => state.activeFishLocFilter === "all" || c.locationId === state.activeFishLocFilter)
+      .map((c) => ({ ...c, locked: false }));
+  }
+
+  if (displayList.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "fish-display-empty";
+    empty.textContent = profile.readOnly
+      ? `${profile.display_name} hasn't caught any fish here yet.`
+      : "No fish caught in this filter yet — grab your rod and head to the Fishing Zone!";
+    section.appendChild(empty);
+  } else {
+    const grid = document.createElement("div");
+    grid.className = "fish-display-grid";
+    displayList.forEach((entry) => grid.appendChild(makeFishDisplayCard(entry, entry.locked)));
+    section.appendChild(grid);
+  }
+
+  root.appendChild(section);
+}
+
+function makeFishDisplayCard(entry, locked = false) {
+  const card = document.createElement("div");
+  card.className = `fish-trophy-card rarity-${entry.rarity}${locked ? " locked" : ""}`;
+  card.style.borderColor = locked ? "rgba(148,163,184,0.22)" : entry.rarityColor;
+
+  const badge = document.createElement("span");
+  badge.className = "fish-rarity-pill";
+  badge.style.color = entry.rarityColor;
+  badge.textContent = String(entry.rarityLabel || entry.rarity).toUpperCase();
+
+  const imgWrap = document.createElement("div");
+  imgWrap.className = "fish-trophy-img-wrap";
+  const img = document.createElement("img");
+  img.src = entry.image;
+  img.alt = locked ? "Uncaught Fish" : entry.name;
+  img.className = `fish-trophy-img${locked ? " silhouette" : ""}`;
+  imgWrap.appendChild(img);
+
+  const nm = document.createElement("div");
+  nm.className = "fish-trophy-name";
+  nm.textContent = locked ? "???" : entry.name;
+
+  const locTag = document.createElement("div");
+  locTag.className = "fish-trophy-loc";
+  locTag.textContent = `📍 ${entry.locationName}`;
+
+  const metrics = document.createElement("div");
+  metrics.className = "fish-trophy-metrics";
+  metrics.textContent = locked ? "Not Caught Yet" : `📏 Best: ${entry.bestCm} cm · ×${entry.catchCount}`;
+
+  card.append(badge, imgWrap, nm, locTag, metrics);
+  if (!locked && entry.fact) {
+    const tip = document.createElement("p");
+    tip.className = "fish-trophy-fact";
+    tip.textContent = entry.fact;
+    card.appendChild(tip);
+  }
+  return card;
 }
 
 function renderWardrobeStudio(root, profile, currentLook) {
@@ -3038,7 +3313,39 @@ async function runAdminPoints(payload) {
   await loadAdminOverview();
 }
 
+const fishingCtrl = createFishingZoneController({
+  container: document.getElementById("fishingRoot"),
+  getHudPoints: () => state.user?.points ?? 0,
+  onPointsChanged: (pts) => {
+    if (state.user) state.user.points = pts;
+    renderWelcomeHud();
+  },
+  onInventoryChanged: (ownedIds, equipped) => {
+    if (ownedIds) state.ownedIds = ownedIds;
+    if (equipped && state.user) Object.assign(state.user, equipped);
+    renderWelcomeHud();
+  },
+  onOpenMegaShopFishingRods: () => {
+    state.activeShopCategory = "fishing";
+    state.activeShopTier = "all";
+    switchView("shop");
+  },
+  onRedirectToProfileFishDisplay: (finalDisplay) => {
+    if (finalDisplay) state.fishDisplay = finalDisplay;
+    state.profileTab = "fish";
+    switchView("profile");
+    showBanner("⏰ 3-minute Fishing Zone pass ended! Welcome back to your Profile Fish Display!");
+    requestAnimationFrame(() => {
+      document.getElementById("profileFishDisplay")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  },
+  onNotify: (msg) => showBanner(msg)
+});
+
 function switchView(view, opts = {}) {
+  if (state.activeView === "fishing" && view !== "fishing") {
+    fishingCtrl.unmount();
+  }
   if (view === "home" && state.activeView === "home" && state.activeSubject) {
     state.activeSubject = null;
     renderSubjectChooser();
@@ -3047,13 +3354,16 @@ function switchView(view, opts = {}) {
   document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
-  ["home", "shop", "city", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
+  ["home", "shop", "city", "fishing", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
   });
   if (view === "shop") renderShop();
   if (view === "city") loadCity();
+  if (view === "fishing") fishingCtrl.mount();
   if (view === "profile") {
     if (!opts.keepViewingProfile) {
+      const latestDisplay = fishingCtrl.getFishDisplay();
+      if (latestDisplay) state.fishDisplay = latestDisplay;
       state.viewingProfile = buildOwnProfileView();
     }
     renderProfileShowroom();
@@ -3112,6 +3422,12 @@ async function loadHubData() {
   state.backgroundTiers = data.backgroundTiers || [];
   state.limitedStock = data.limitedStock || {};
   state.ownedIds = data.ownedIds || [];
+  state.fishingConfig = data.fishingConfig || null;
+  state.fishingRods = data.fishingRods || [];
+  state.fishingLocations = data.fishingLocations || [];
+  state.fishingRarities = data.fishingRarities || {};
+  state.fishingFish = data.fishingFish || [];
+  state.fishDisplay = data.fishDisplay || null;
   state.dailyQuestFolder = data.dailyQuestFolder;
 
   if (firstLoad) {

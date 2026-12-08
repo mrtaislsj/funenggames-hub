@@ -3,6 +3,11 @@ import {
   BACKGROUND_TIERS,
   canUserAccessGame,
   COMING_SOON_GAMES,
+  FISHING_CONFIG,
+  FISHING_FISH,
+  FISHING_LOCATIONS,
+  FISHING_RARITIES,
+  FISHING_RODS,
   FURNITURE_ITEMS,
   GAMES_BY_FOLDER,
   SHOP_CATEGORIES,
@@ -19,11 +24,14 @@ import {
   bumpUserSessionVersion,
   buyCityPlot,
   buyShopItem,
+  catchFishingBite,
   checkLoginLockout,
   clearAccountLoginFailures,
   ensureHubTables,
   equipShopItem,
+  finishFishingSession,
   getCityState,
+  getFishingState,
   getHubBootstrap,
   getLeaderboardData,
   getStudentActivityLog,
@@ -34,7 +42,10 @@ import {
   getAdminOverview,
   isGameLockedForUser,
   recordFailedLogin,
+  rollFishingBite,
+  selectFishingLoadout,
   setGameSetting,
+  startFishingAdmission,
   updateHouseInterior
 } from "./lib/db.js";
 import {
@@ -466,7 +477,12 @@ async function handleHub(request, env, url) {
     furnitureItems: FURNITURE_ITEMS,
     wardrobeItems: WARDROBE_ITEMS,
     backgroundItems: BACKGROUND_ITEMS,
-    backgroundTiers: BACKGROUND_TIERS
+    backgroundTiers: BACKGROUND_TIERS,
+    fishingConfig: FISHING_CONFIG,
+    fishingRods: FISHING_RODS,
+    fishingLocations: FISHING_LOCATIONS,
+    fishingRarities: FISHING_RARITIES,
+    fishingFish: FISHING_FISH
   });
 }
 
@@ -659,6 +675,85 @@ async function handleCityFurnish(request, env, url) {
     return jsonResponse({ ok: false, error: "plotId and placedItems array are required." }, 400);
   }
   const result = await updateHouseInterior(env.DB, user, { plotId, placedItems: body.placedItems });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleFishingState(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const data = await getFishingState(env.DB, user);
+  return jsonResponse(data, 200);
+}
+
+async function handleFishingEnter(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = (await parseJsonBody(request)) || {};
+  const locationId = typeof body.locationId === "string" ? body.locationId.trim() : undefined;
+  const rodId = typeof body.rodId === "string" ? body.rodId.trim() : undefined;
+  const result = await startFishingAdmission(env.DB, user, { locationId, rodId });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleFishingLoadout(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = (await parseJsonBody(request)) || {};
+  const locationId = typeof body.locationId === "string" ? body.locationId.trim() : undefined;
+  const rodId = typeof body.rodId === "string" ? body.rodId.trim() : undefined;
+  const result = await selectFishingLoadout(env.DB, user, { locationId, rodId });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleFishingBite(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const result = await rollFishingBite(env.DB, user);
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleFishingCatch(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = (await parseJsonBody(request)) || {};
+  const result = await catchFishingBite(env.DB, user, { escaped: Boolean(body.escaped) });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleFishingFinish(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const result = await finishFishingSession(env.DB, user);
   return jsonResponse(result.body, result.status);
 }
 
@@ -871,6 +966,12 @@ const API_ROUTES = {
   "/api/city/buy-plot": handleCityBuyPlot,
   "/api/city/build-house": handleCityBuildHouse,
   "/api/city/furnish": handleCityFurnish,
+  "/api/fishing": handleFishingState,
+  "/api/fishing/enter": handleFishingEnter,
+  "/api/fishing/loadout": handleFishingLoadout,
+  "/api/fishing/bite": handleFishingBite,
+  "/api/fishing/catch": handleFishingCatch,
+  "/api/fishing/finish": handleFishingFinish,
   "/api/admin/overview": handleAdminOverview,
   "/api/admin/game-setting": handleAdminGameSetting,
   "/api/admin/points": handleAdminPoints,

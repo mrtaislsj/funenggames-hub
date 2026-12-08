@@ -1,6 +1,15 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { getStudentGender, pickDailyQuestFolder, SHOP_ITEMS } from "../lib/catalog.js";
+import {
+  FISHING_CONFIG,
+  FISHING_FISH,
+  FISHING_FISH_BY_LOCATION,
+  FISHING_LOCATIONS,
+  FISHING_RODS,
+  getStudentGender,
+  pickDailyQuestFolder,
+  SHOP_ITEMS
+} from "../lib/catalog.js";
 import {
   awardGamePoints,
   DAILY_CHECKIN_POINTS,
@@ -50,7 +59,9 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       env.DB.prepare("DROP TABLE IF EXISTS game_settings"),
       env.DB.prepare("DROP TABLE IF EXISTS login_attempts"),
       env.DB.prepare("DROP TABLE IF EXISTS item_stock"),
-      env.DB.prepare("DROP TABLE IF EXISTS city_plots")
+      env.DB.prepare("DROP TABLE IF EXISTS city_plots"),
+      env.DB.prepare("DROP TABLE IF EXISTS fishing_sessions"),
+      env.DB.prepare("DROP TABLE IF EXISTS fishing_catches")
     ]);
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
@@ -1124,5 +1135,137 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(furnishNew.status).toBe(200);
     const body = await furnishNew.json();
     expect(body.placedItems).toHaveLength(4);
+  });
+
+  it("supports Fishing Zone: 3 Mega Store Rod Tiers, 150-coin 3-minute admission, 5 locations / 70 exclusive fish, and public Profile Fish Display", async () => {
+    expect(FISHING_LOCATIONS).toHaveLength(5);
+    expect(FISHING_RODS).toHaveLength(3);
+    expect(FISHING_RODS.map((r) => r.rodTier)).toEqual([1, 2, 3]);
+    expect(FISHING_FISH).toHaveLength(70);
+    for (const loc of FISHING_LOCATIONS) {
+      expect(FISHING_FISH_BY_LOCATION[loc.id]).toHaveLength(14);
+    }
+
+    await env.DB.prepare("UPDATE users SET points = 1200 WHERE login_id = 'slsj23002'").run();
+    const aliceCookie = await loginAs("slsj23002", "20160512");
+    const bobCookie = await loginAs("slsj23003", "20160601");
+
+    // 1. Entering Fishing Zone without owning any Mega Store rod returns 403
+    const noRodRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/fishing/enter`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ locationId: "loc_emerald_creek" })
+      })
+    );
+    expect(noRodRes.status).toBe(403);
+
+    // 2. Buy Tier 1 Bamboo Rod (40 coins) and Tier 2 Iso Carbon Rod (220 coins) from Mega Store (/api/shop/buy)
+    const buyT1 = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "rod_bamboo" })
+      })
+    );
+    expect(buyT1.status).toBe(200);
+
+    // Selecting unowned Tier 2 rod during entry returns 403
+    const tryT2 = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/fishing/enter`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ locationId: "loc_emerald_creek", rodId: "rod_carbon" })
+      })
+    );
+    expect(tryT2.status).toBe(403);
+
+    const buyT2 = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "rod_carbon" })
+      })
+    );
+    expect(buyT2.status).toBe(200);
+
+    // 3. Pay 150 coins for 3-minute admission with Tier 2 rod at Sakura Lantern Sanctuary
+    const enterRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/fishing/enter`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ locationId: "loc_sakura_koipond", rodId: "rod_carbon" })
+      })
+    );
+    expect(enterRes.status).toBe(200);
+    const enterBody = await enterRes.json();
+    expect(enterBody.chargedCoins).toBe(150);
+    expect(enterBody.activeSession.locationId).toBe("loc_sakura_koipond");
+    expect(enterBody.activeSession.expiresMs - enterBody.activeSession.startedMs).toBe(FISHING_CONFIG.durationMs);
+
+    // Re-entering while active does NOT double-charge
+    const resumeRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/fishing/enter`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ locationId: "loc_moonlit_breakwater", rodId: "rod_carbon" })
+      })
+    );
+    const resumeBody = await resumeRes.json();
+    expect(resumeBody.resumed).toBe(true);
+    expect(resumeBody.chargedCoins).toBe(0);
+    expect(resumeBody.activeSession.locationId).toBe("loc_moonlit_breakwater");
+
+    // 4. Roll bite -> exclusively returns a Sai Kung Night Breakwater fish; catch it into Fish Display!
+    const biteRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/fishing/bite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({})
+      })
+    );
+    expect(biteRes.status).toBe(200);
+    const biteBody = await biteRes.json();
+    expect(biteBody.bite.fish.locationId).toBe("loc_moonlit_breakwater");
+
+    const catchRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/fishing/catch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ escaped: false })
+      })
+    );
+    expect(catchRes.status).toBe(200);
+    const catchBody = await catchRes.json();
+    expect(catchBody.caught.id).toBe(biteBody.bite.fish.id);
+    expect(catchBody.isNewSpecies).toBe(true);
+    expect(catchBody.fishDisplay.uniqueCount).toBe(1);
+    expect(catchBody.fishDisplay.totalCaught).toBe(1);
+
+    // 5. Simulate 3 minutes elapsed -> biting fails with 409 expired, and classmate read-only profile displays caught fish with zero PII
+    await env.DB.prepare("UPDATE fishing_sessions SET expires_ms = ? WHERE login_id = 'slsj23002'")
+      .bind(Date.now() - 5000)
+      .run();
+
+    const expiredBite = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/fishing/bite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({})
+      })
+    );
+    expect(expiredBite.status).toBe(409);
+    expect((await expiredBite.json()).expired).toBe(true);
+
+    const bobVisitsAlice = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/profile?class=4A&num=2`, { headers: { Cookie: bobCookie } })
+    );
+    expect(bobVisitsAlice.status).toBe(200);
+    const aliceProfile = (await bobVisitsAlice.json()).profile;
+    expect(aliceProfile.readOnly).toBe(true);
+    expect(aliceProfile.fishDisplay.uniqueCount).toBe(1);
+    expect(aliceProfile.fishDisplay.catches[0].fishId).toBe(catchBody.caught.id);
+    expect(aliceProfile.login_id).toBeUndefined();
+    expect(aliceProfile.points).toBeUndefined();
   });
 });

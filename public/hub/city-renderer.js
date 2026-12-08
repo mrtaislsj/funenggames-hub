@@ -3,11 +3,8 @@
 
 const HOUSE_W = 220;
 const HOUSE_H = 156;
-const FURN_W = 80;
-const FURN_H = 80;
 
 const _houseCache = new Map();
-const _furnCache = new Map();
 
 function drawLawnBase(ctx, skyColors = ["#1e3a8a", "#38bdf8", "#bae6fd"], isNight = false) {
   const sg = ctx.createLinearGradient(0, 0, 0, 108);
@@ -324,175 +321,22 @@ export function renderHouseExteriorImg(style, { status = "complete", alt = "Hous
 }
 
 // =========================================================================
-// 32-BIT HOUSEHOLD FURNITURE SPRITES (80x80)
+// 32-BIT HOUSEHOLD FURNITURE SPRITES (Real Static Transparent 128x128 PNGs)
 // =========================================================================
-function drawFurnitureItem(ctx, id) {
-  ctx.clearRect(0, 0, FURN_W, FURN_H);
-  // Subtle contact shadow
-  ctx.fillStyle = "rgba(4, 8, 24, 0.38)";
-  ctx.beginPath(); ctx.ellipse(40, 68, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
+const FURN_VER = "10";
 
-  if (id === "furn_plant") {
-    ctx.fillStyle = "#c2410c"; ctx.beginPath(); ctx.moveTo(28, 46); ctx.lineTo(52, 46); ctx.lineTo(48, 66); ctx.lineTo(32, 66); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#ea580c"; ctx.fillRect(26, 43, 28, 5);
-    ctx.fillStyle = "#15803d";
-    ctx.beginPath(); ctx.ellipse(26, 32, 13, 8, -0.5, 0, Math.PI * 2); ctx.ellipse(54, 32, 13, 8, 0.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#22c55e";
-    ctx.beginPath(); ctx.ellipse(40, 24, 11, 15, 0, 0, Math.PI * 2); ctx.fill();
-    return;
-  }
-
-  if (id === "furn_rug") {
-    ctx.fillStyle = "#6b21a8"; ctx.beginPath(); ctx.ellipse(40, 52, 32, 15, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#fde047"; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = "#00f0ff"; ctx.beginPath(); ctx.ellipse(40, 52, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fde047"; ctx.fillRect(36, 49, 8, 6);
-    return;
-  }
-
-  if (id === "furn_bed") {
-    ctx.fillStyle = "#78350f"; ctx.fillRect(14, 28, 8, 38); ctx.fillRect(58, 42, 8, 24);
-    ctx.fillStyle = "#f8fafc"; ctx.fillRect(22, 40, 38, 18);
-    ctx.fillStyle = "#38bdf8"; ctx.fillRect(34, 40, 26, 18); // cozy quilt
-    ctx.fillStyle = "#fde047"; ctx.fillRect(43, 45, 8, 8); // star
-    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect(23, 35, 12, 8, 3); ctx.fill(); // pillow
-    ctx.fillStyle = "#92400e"; ctx.fillRect(14, 56, 52, 6);
-    return;
-  }
-
-  if (id === "furn_desk") {
-    ctx.fillStyle = "#92400e"; ctx.fillRect(14, 38, 52, 6);
-    ctx.fillStyle = "#78350f"; ctx.fillRect(18, 44, 6, 22); ctx.fillRect(56, 44, 6, 22);
-    ctx.fillStyle = "#b45309"; ctx.fillRect(44, 44, 14, 16);
-    // Glowing golden reading lamp
-    ctx.fillStyle = "#334155"; ctx.fillRect(24, 24, 3, 14);
-    ctx.fillStyle = "#fbbf24"; ctx.beginPath(); ctx.moveTo(18, 26); ctx.lineTo(32, 26); ctx.lineTo(29, 16); ctx.lineTo(21, 16); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#38bdf8"; ctx.fillRect(38, 31, 16, 7); // open textbook
-    return;
-  }
-
-  if (id === "furn_table") {
-    ctx.fillStyle = "#b45309"; ctx.beginPath(); ctx.ellipse(40, 42, 28, 10, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#78350f"; ctx.fillRect(36, 48, 8, 18); ctx.fillRect(26, 63, 28, 4);
-    ctx.fillStyle = "#f8fafc"; ctx.fillRect(26, 36, 10, 5); ctx.fillRect(45, 36, 10, 5);
-    ctx.fillStyle = "#ff2a85"; ctx.beginPath(); ctx.arc(40, 36, 4, 0, Math.PI * 2); ctx.fill();
-    return;
-  }
-
-  if (id === "furn_bookshelf") {
-    ctx.fillStyle = "#78350f"; ctx.fillRect(18, 14, 44, 54);
-    ctx.fillStyle = "#451a03"; ctx.fillRect(22, 18, 36, 46);
-    const cols = ["#ef4444", "#38bdf8", "#fde047", "#34d399", "#c084fc", "#f97316"];
-    for (let shelf = 0; shelf < 3; shelf += 1) {
-      const sy = 20 + shelf * 15;
-      ctx.fillStyle = "#92400e"; ctx.fillRect(22, sy + 11, 36, 3);
-      for (let b = 0; b < 6; b += 1) {
-        ctx.fillStyle = cols[(shelf * 2 + b) % cols.length];
-        ctx.fillRect(24 + b * 5.5, sy + (b % 2), 4, 11 - (b % 2));
-      }
-    }
-    return;
-  }
-
-  if (id === "furn_sofa") {
-    ctx.fillStyle = "#be185d"; ctx.beginPath(); ctx.roundRect(14, 30, 52, 24, 7); ctx.fill();
-    ctx.fillStyle = "#ec4899"; ctx.beginPath(); ctx.roundRect(18, 42, 44, 16, 5); ctx.fill();
-    ctx.fillStyle = "#9d174d"; ctx.beginPath(); ctx.roundRect(10, 38, 10, 22, 4); ctx.roundRect(60, 38, 10, 22, 4); ctx.fill();
-    ctx.fillStyle = "#fde047"; ctx.fillRect(22, 38, 9, 8); ctx.fillRect(49, 38, 9, 8);
-    ctx.fillStyle = "#451a03"; ctx.fillRect(16, 60, 5, 6); ctx.fillRect(59, 60, 5, 6);
-    return;
-  }
-
-  if (id === "furn_fridge") {
-    ctx.fillStyle = "#bae6fd"; ctx.beginPath(); ctx.roundRect(22, 16, 36, 50, 5); ctx.fill();
-    ctx.fillStyle = "#7dd3fc"; ctx.fillRect(22, 36, 36, 2);
-    ctx.fillStyle = "#0284c7"; ctx.fillRect(50, 23, 3, 9); ctx.fillRect(50, 42, 3, 12);
-    ctx.fillStyle = "#ff2a85"; ctx.fillRect(28, 22, 6, 6); // cute fridge magnet
-    return;
-  }
-
-  if (id === "furn_wardrobe") {
-    ctx.fillStyle = "#92400e"; ctx.fillRect(18, 14, 44, 54);
-    ctx.fillStyle = "#b45309"; ctx.fillRect(22, 18, 17, 44); ctx.fillRect(41, 18, 17, 44);
-    ctx.fillStyle = "#fde047"; ctx.fillRect(36, 38, 2, 5); ctx.fillRect(42, 38, 2, 5);
-    return;
-  }
-
-  if (id === "furn_tv") {
-    ctx.fillStyle = "#0f172a"; ctx.fillRect(12, 18, 56, 34);
-    const sg = ctx.createLinearGradient(15, 21, 65, 49);
-    sg.addColorStop(0, "#00f0ff"); sg.addColorStop(0.5, "#6366f1"); sg.addColorStop(1, "#ff2a85");
-    ctx.fillStyle = sg; ctx.fillRect(15, 21, 50, 28);
-    ctx.fillStyle = "#334155"; ctx.fillRect(35, 52, 10, 6); ctx.fillRect(24, 58, 32, 6);
-    return;
-  }
-
-  if (id === "furn_aquarium") {
-    ctx.fillStyle = "#1e293b"; ctx.fillRect(14, 46, 52, 20);
-    ctx.fillStyle = "#0284c7"; ctx.fillRect(16, 18, 48, 28);
-    ctx.fillStyle = "#38bdf8"; ctx.fillRect(18, 20, 44, 22);
-    ctx.fillStyle = "#22c55e"; ctx.fillRect(22, 32, 4, 12); ctx.fillRect(52, 30, 4, 14);
-    ctx.fillStyle = "#f97316"; ctx.fillRect(32, 27, 8, 5); // clownfish!
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(35, 27, 2, 5);
-    return;
-  }
-
-  if (id === "furn_arcade") {
-    ctx.fillStyle = "#312e81"; ctx.fillRect(22, 14, 36, 54);
-    ctx.fillStyle = "#ff2a85"; ctx.fillRect(24, 16, 32, 8);
-    ctx.fillStyle = "#00f0ff"; ctx.fillRect(26, 27, 28, 16);
-    ctx.fillStyle = "#fde047"; ctx.fillRect(28, 46, 6, 4); ctx.fillRect(46, 46, 4, 4);
-    ctx.fillStyle = "#0f172a"; ctx.fillRect(34, 54, 12, 8);
-    return;
-  }
-
-  if (id === "furn_piano") {
-    ctx.fillStyle = "#0f172a";
-    ctx.beginPath(); ctx.roundRect(14, 22, 52, 30, [6, 18, 4, 4]); ctx.fill();
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(18, 42, 44, 8);
-    ctx.fillStyle = "#0f172a";
-    for (let kx = 21; kx <= 57; kx += 6) ctx.fillRect(kx, 42, 3, 5);
-    ctx.fillRect(18, 52, 5, 14); ctx.fillRect(57, 52, 5, 14);
-    return;
-  }
-
-  // furn_chandelier
-  ctx.fillStyle = "#f59e0b"; ctx.fillRect(38, 10, 4, 16);
-  ctx.fillStyle = "#fbbf24"; ctx.beginPath(); ctx.ellipse(40, 32, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
-  for (const cx of [20, 30, 40, 50, 60]) {
-    ctx.fillStyle = "#fef9c3"; ctx.beginPath(); ctx.arc(cx, 25, 4, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#bae6fd"; ctx.fillRect(cx - 1, 36, 3, 10);
-  }
+export function getFurnitureDataUrl(itemId) {
+  const safeId = String(itemId || "").replace(/[^a-z0-9_]/gi, "");
+  return `/hub/assets/furniture/${safeId}.png?v=${FURN_VER}`;
 }
 
 export function renderFurnitureSprite(itemId, name = "") {
-  if (!_furnCache.has(itemId)) {
-    const c = document.createElement("canvas");
-    c.width = FURN_W;
-    c.height = FURN_H;
-    const ctx = c.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    drawFurnitureItem(ctx, itemId);
-    _furnCache.set(itemId, c.toDataURL("image/png"));
-  }
   const safeAlt = String(name || itemId).replace(/"/g, "&quot;");
+  const src = getFurnitureDataUrl(itemId);
   return `
     <div class="sprite-stage">
       <div class="stage-aura"></div>
-      <img class="sprite-img-pixel" src="${_furnCache.get(itemId)}" alt="${safeAlt}" loading="lazy" />
+      <img class="sprite-img-pixel" src="${src}" alt="${safeAlt}" loading="lazy" decoding="async" />
       <div class="stage-sheen"></div>
     </div>`;
-}
-
-export function getFurnitureDataUrl(itemId) {
-  if (!_furnCache.has(itemId)) {
-    const c = document.createElement("canvas");
-    c.width = FURN_W;
-    c.height = FURN_H;
-    const ctx = c.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    drawFurnitureItem(ctx, itemId);
-    _furnCache.set(itemId, c.toDataURL("image/png"));
-  }
-  return _furnCache.get(itemId);
 }

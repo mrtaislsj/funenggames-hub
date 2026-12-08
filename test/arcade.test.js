@@ -692,6 +692,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(hubRes.status).toBe(200);
     const hub = await hubRes.json();
     expect(hub.backgroundItems).toHaveLength(24);
+    expect(hub.furnitureItems).toHaveLength(32);
     expect(hub.user.equipped_background).toBe("bg_slsj_school");
     expect(hub.limitedStock.bg_christmas_limited).toEqual({ total: 15, remaining: 15, soldOut: false });
 

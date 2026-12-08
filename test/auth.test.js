@@ -56,7 +56,8 @@ describe("worker auth and route protection", () => {
       env.DB.prepare("DROP TABLE IF EXISTS game_progress"),
       env.DB.prepare("DROP TABLE IF EXISTS game_settings"),
       env.DB.prepare("DROP TABLE IF EXISTS login_attempts"),
-      env.DB.prepare("DROP TABLE IF EXISTS item_stock")
+      env.DB.prepare("DROP TABLE IF EXISTS item_stock"),
+      env.DB.prepare("DROP TABLE IF EXISTS city_plots")
     ]);
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(

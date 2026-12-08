@@ -1303,3 +1303,383 @@
   border-color: #94a3b8;
   color: #cbd5e1;
 }
+
+/* =========================================================
+   MEGA SHOP PROFILE NOTE & ARCADE CITY REAL ESTATE UI
+   ========================================================= */
+.shop-profile-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, rgba(16, 26, 58, 0.92), rgba(40, 18, 68, 0.88));
+  border: 1.5px solid rgba(192, 132, 252, 0.45);
+  color: #e2e8f0;
+  font-size: 13px;
+}
+
+.city-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(8, 22, 54, 0.95), rgba(24, 14, 52, 0.95));
+  border: 2px solid rgba(0, 240, 255, 0.45);
+  box-shadow: 0 0 28px rgba(0, 240, 255, 0.16);
+}
+
+.city-banner-stats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.city-stat-pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(6, 12, 30, 0.9);
+  border: 1.5px solid var(--neon-cyan);
+  color: #e0f2fe;
+  font-size: 12.5px;
+  font-weight: 900;
+}
+
+.city-stat-pill.own {
+  border-color: var(--neon-green);
+  color: #bbf7d0;
+}
+
+.city-stat-pill.sold-out {
+  border-color: #ef4444;
+  color: #fecaca;
+}
+
+/* 10-Plot Street District Map */
+.city-street-map {
+  border-radius: 18px;
+  padding: 16px;
+  background: linear-gradient(180deg, rgba(8, 20, 40, 0.94), rgba(5, 11, 26, 0.97));
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  margin-bottom: 20px;
+}
+
+.city-plots-row-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.city-boulevard-strip {
+  margin: 14px 0;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: repeating-linear-gradient(90deg, #1e293b 0 26px, #0f172a 26px 52px);
+  border-top: 2px dashed rgba(253, 224, 71, 0.55);
+  border-bottom: 2px dashed rgba(253, 224, 71, 0.55);
+  color: #fef08a;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.city-plot-tile {
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(10, 18, 42, 0.94);
+  border: 1.5px solid rgba(56, 189, 248, 0.3);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.city-plot-tile:hover {
+  transform: translateY(-3px);
+  border-color: var(--neon-cyan);
+  box-shadow: 0 6px 20px rgba(0, 240, 255, 0.24);
+}
+
+.city-plot-tile.mine {
+  border-color: rgba(34, 197, 94, 0.72);
+}
+
+.city-plot-tile.selected {
+  border-color: #fde047;
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.42);
+}
+
+.city-tile-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 220 / 156;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #060a1c;
+}
+
+.city-house-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.plot-size-pill {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(6, 10, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #e2e8f0;
+}
+
+.plot-size-pill.size-mansion { border-color: #fde047; color: #fef08a; }
+.plot-size-pill.size-large { border-color: #ff2a85; color: #fbcfe8; }
+.plot-size-pill.size-medium { border-color: #38bdf8; color: #bae6fd; }
+
+.plot-build-badge {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #fde047;
+  color: #fde047;
+  font-size: 9.5px;
+  font-weight: 900;
+}
+
+.city-tile-addr {
+  font-weight: 900;
+  font-size: 12.5px;
+  color: #fff;
+}
+
+.city-tile-sub {
+  font-size: 11px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+/* Plot Detail Inspector, Exterior Showcase & Blueprint Picker */
+.city-detail-panel {
+  border-radius: 20px;
+  padding: 20px;
+  background: linear-gradient(165deg, rgba(12, 20, 48, 0.95), rgba(6, 10, 26, 0.98));
+  border: 2px solid rgba(0, 240, 255, 0.42);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+}
+
+.city-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.city-exterior-showcase {
+  position: relative;
+  width: 100%;
+  max-height: 360px;
+  aspect-ratio: 220 / 115;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: #040714;
+}
+
+.city-exterior-owner {
+  position: absolute;
+  left: 16%;
+  bottom: 6%;
+  z-index: 4;
+  cursor: pointer;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7));
+}
+
+.city-action-bar {
+  margin-top: 14px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: rgba(6, 12, 30, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.blueprint-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.blueprint-card {
+  background: rgba(12, 20, 46, 0.94);
+  border: 1.5px solid rgba(56, 189, 248, 0.32);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.blueprint-card.too-big {
+  opacity: 0.58;
+}
+
+.blueprint-card.current {
+  border-color: var(--neon-green);
+}
+
+.blueprint-art {
+  width: 100%;
+  aspect-ratio: 220 / 156;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+/* Inside My House: 32-Bit Room Decorator */
+.house-interior-room {
+  border-radius: 16px;
+  padding: 18px;
+  background:
+    linear-gradient(180deg, rgba(46, 30, 74, 0.92) 0%, rgba(30, 22, 54, 0.94) 32%, rgba(92, 54, 24, 0.92) 32%, rgba(62, 36, 16, 0.96) 100%);
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.45);
+}
+
+.house-room-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.house-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.house-slot-cell {
+  min-height: 128px;
+  border-radius: 14px;
+  padding: 10px 8px;
+  background: rgba(8, 12, 28, 0.52);
+  border: 2px dashed rgba(253, 224, 71, 0.45);
+  color: #fef08a;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.house-slot-cell:hover,
+.house-slot-cell.selected {
+  border-style: solid;
+  border-color: var(--neon-cyan);
+  background: rgba(0, 240, 255, 0.14);
+  transform: translateY(-2px);
+}
+
+.house-slot-cell.filled {
+  border-style: solid;
+  border-color: rgba(52, 211, 153, 0.7);
+  background: rgba(8, 16, 36, 0.72);
+}
+
+.house-placed-img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.65));
+}
+
+.house-slot-plus {
+  font-size: 28px;
+  font-weight: 900;
+  opacity: 0.7;
+}
+
+.house-slot-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #e2e8f0;
+  text-align: center;
+}
+
+.house-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.house-inv-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(12, 20, 46, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.3);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.house-inv-chip:hover {
+  border-color: var(--neon-cyan);
+}
+
+.house-inv-chip.active {
+  border-color: var(--neon-green);
+  background: rgba(34, 197, 94, 0.18);
+}
+
+.house-inv-chip img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+@media (max-width: 960px) {
+  .city-plots-row-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

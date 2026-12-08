@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=7" />
-  <link rel="stylesheet" href="/hub/showroom.css?v=7" />
+  <link rel="stylesheet" href="/hub/neon.css?v=9" />
+  <link rel="stylesheet" href="/hub/showroom.css?v=9" />
 </head>
 <body>
   <canvas id="neonBgCanvas" aria-hidden="true"></canvas>
@@ -67,7 +67,8 @@
         <nav class="top-nav" aria-label="Arcade Navigation">
           <div class="nav-group" id="mainNav">
             <button type="button" class="nav-btn active" data-view="home">🏠 Arcade Floor</button>
-            <button type="button" class="nav-btn" data-view="shop">🛒 Mega Shop (104)</button>
+            <button type="button" class="nav-btn" data-view="shop">🛒 Mega Shop</button>
+            <button type="button" class="nav-btn" data-view="city">🏙️ Arcade City</button>
             <button type="button" class="nav-btn" data-view="profile">👤 My Profile</button>
             <button type="button" class="nav-btn" data-view="classmates">👥 Classmates</button>
             <button type="button" class="nav-btn" data-view="leaderboard">🏆 Leaderboard</button>
@@ -128,16 +129,25 @@
           <div class="grid" id="comingSoonGrid"></div>
         </section>
 
-        <!-- VIEW: MEGA SHOP (104 ITEMS) -->
+        <!-- VIEW: MEGA SHOP (CATEGORIZED ITEMS + FURNITURE FOR HOUSES; COSMETICS & BACKGROUNDS ARE IN PROFILE) -->
         <section id="view-shop" class="hidden">
+          <div class="shop-profile-note">
+            <span>🛋️ Mega Shop items &amp; furniture can be placed inside your Player-Owned House! Looking for <strong>Hairstyles, Outfits, Accessories &amp; 32-Bit Backgrounds</strong>? Buy them on your Profile page.</span>
+            <button type="button" id="shopGoProfileBtn" class="mini-btn btn-ghost">👤 Open Profile Style &amp; Backgrounds</button>
+          </div>
           <div class="controls-stack">
             <div class="controls-row">
-              <div class="tabs" id="shopTierBar"></div>
-              <input type="search" id="shopSearchBox" class="search-input" placeholder="Search 104 items (e.g. Pikachu, Minibus, iPad)..." />
+              <div class="tabs" id="shopSlotBar"></div>
+              <input type="search" id="shopSearchBox" class="search-input" placeholder="Search cars, pets, plushies, tech, furniture..." />
             </div>
-            <div class="tabs" id="shopSlotBar"></div>
+            <div class="tabs" id="shopTierBar"></div>
           </div>
           <div class="shop-sections-wrap" id="shopGrid"></div>
+        </section>
+
+        <!-- VIEW: ARCADE CITY (10 LIMITED LAND PLOTS & PLAYER-OWNED HOUSES) -->
+        <section id="view-city" class="hidden">
+          <div id="cityRoot"></div>
         </section>
 
         <!-- VIEW: STUDENT PROFILE SHOWROOM & GARAGE (OWN OR READ-ONLY CLASSMATE) -->
@@ -241,6 +251,6 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=7"></script>
+  <script type="module" src="/hub/app.js?v=9"></script>
 </body>
 </html>

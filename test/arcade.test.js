@@ -49,7 +49,8 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       env.DB.prepare("DROP TABLE IF EXISTS game_progress"),
       env.DB.prepare("DROP TABLE IF EXISTS game_settings"),
       env.DB.prepare("DROP TABLE IF EXISTS login_attempts"),
-      env.DB.prepare("DROP TABLE IF EXISTS item_stock")
+      env.DB.prepare("DROP TABLE IF EXISTS item_stock"),
+      env.DB.prepare("DROP TABLE IF EXISTS city_plots")
     ]);
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
@@ -607,7 +608,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     const hubRes = await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: aliceCookie } }));
     expect(hubRes.status).toBe(200);
     const hub = await hubRes.json();
-    expect(hub.wardrobeItems).toHaveLength(36);
+    expect(hub.wardrobeItems).toHaveLength(41);
     expect(hub.user).toMatchObject({
       equipped_hair: "hair_classic",
       equipped_outfit: "outfit_uniform",
@@ -662,16 +663,25 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(resetAcc.status).toBe(200);
     expect((await resetAcc.json()).equipped.equipped_accessory).toBe("acc_none");
 
-    // Equipping free default outfit works anytime
-    const equipUniform = await exports.default.fetch(
-      new Request(`${ORIGIN}/api/shop/equip`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
-        body: JSON.stringify({ itemId: "outfit_uniform" })
-      })
-    );
-    expect(equipUniform.status).toBe(200);
-    expect((await equipUniform.json()).equipped.equipped_outfit).toBe("outfit_uniform");
+    // Equipping all free SLSJ uniforms (Summer, Winter, and all 4 House PE uniforms) works anytime at 0 coins
+    for (const freeUniform of [
+      "outfit_winter",
+      "outfit_pe_green",
+      "outfit_pe_yellow",
+      "outfit_pe_red",
+      "outfit_pe_blue",
+      "outfit_uniform"
+    ]) {
+      const equipRes = await exports.default.fetch(
+        new Request(`${ORIGIN}/api/shop/equip`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+          body: JSON.stringify({ itemId: freeUniform })
+        })
+      );
+      expect(equipRes.status).toBe(200);
+      expect((await equipRes.json()).equipped.equipped_outfit).toBe(freeUniform);
+    }
   });
 
   it("supports 3 free default 32-bit backgrounds, tiered background purchases, and enforces strict 15-piece stock limit on Christmas background", async () => {
@@ -757,5 +767,135 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     const soldOutBody = await soldOutRes.json();
     expect(soldOutBody.soldOut).toBe(true);
     expect(soldOutBody.limitedStock.bg_christmas_limited).toEqual({ total: 15, remaining: 0, soldOut: true });
+  });
+
+  it("supports Arcade City 10 limited land plots, 2-plot max per student, 24h house building, furnishing, and read-only outside visits", async () => {
+    // Give Alice and Bob enough coins to buy land, houses, and furniture
+    await env.DB.prepare("UPDATE users SET points = 5000 WHERE login_id IN ('slsj23002', 'slsj23003')").run();
+    const aliceCookie = await loginAs("slsj23002", "20160512");
+    const bobCookie = await loginAs("slsj23003", "20160601");
+
+    // 1. Initial city state has 10 available plots
+    const city0 = await (await exports.default.fetch(new Request(`${ORIGIN}/api/city`, { headers: { Cookie: aliceCookie } }))).json();
+    expect(city0.totalPlots).toBe(10);
+    expect(city0.remainingPlots).toBe(10);
+    expect(city0.allSoldOut).toBe(false);
+
+    // 2. Alice buys 2 plots (max allowed)
+    const buy1 = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/buy-plot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_01" })
+      })
+    );
+    expect(buy1.status).toBe(200);
+
+    const buy2 = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/buy-plot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_05" })
+      })
+    );
+    expect(buy2.status).toBe(200);
+
+    // 3rd plot for Alice must be rejected (2 plots maximum!)
+    const buy3 = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/buy-plot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_02" })
+      })
+    );
+    expect(buy3.status).toBe(400);
+
+    // Bob cannot buy Alice's already-sold plot_01 (409)
+    const bobSteal = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/buy-plot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: bobCookie },
+        body: JSON.stringify({ plotId: "plot_01" })
+      })
+    );
+    expect(bobSteal.status).toBe(409);
+
+    // 3. Oversized house (mansion castle) rejected on small plot_01
+    const tooBigHouse = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/build-house`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_01", blueprintId: "house_castle_xl" })
+      })
+    );
+    expect(tooBigHouse.status).toBe(400);
+
+    // 4. Alice builds Cozy Cottage on plot_01 (takes 1 full day / 24h)
+    const buildRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/build-house`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_01", blueprintId: "house_cottage_s" })
+      })
+    );
+    expect(buildRes.status).toBe(200);
+    const buildBody = await buildRes.json();
+    expect(buildBody.buildCompleteMs - buildBody.buildStartedMs).toBe(24 * 60 * 60 * 1000);
+    expect(buildBody.city.plots[0].house.status).toBe("building");
+
+    // Cannot furnish while construction is still in progress (409)
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "furn_bed" })
+      })
+    );
+    await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "siumai" })
+      })
+    );
+    const earlyFurnish = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/furnish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ plotId: "plot_01", placedItems: [{ slotIndex: 0, itemId: "furn_bed" }] })
+      })
+    );
+    expect(earlyFurnish.status).toBe(409);
+
+    // Simulate 24 hours elapsed -> house completes and Alice places both furniture & shop collectible inside!
+    await env.DB.prepare("UPDATE city_plots SET build_complete_ms = ? WHERE plot_id = 'plot_01'")
+      .bind(Date.now() - 1000)
+      .run();
+
+    const furnishOk = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/city/furnish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({
+          plotId: "plot_01",
+          placedItems: [
+            { slotIndex: 0, itemId: "furn_bed" },
+            { slotIndex: 1, itemId: "siumai" }
+          ]
+        })
+      })
+    );
+    expect(furnishOk.status).toBe(200);
+    const furnishBody = await furnishOk.json();
+    expect(furnishBody.placedItems).toHaveLength(2);
+
+    // 5. Bob views Arcade City: sees Alice's house from outside (read-only), interior placedItems hidden (null) & no login_id
+    const bobCity = await (await exports.default.fetch(new Request(`${ORIGIN}/api/city`, { headers: { Cookie: bobCookie } }))).json();
+    const alicePlotFromBob = bobCity.plots.find((p) => p.id === "plot_01");
+    expect(alicePlotFromBob.claimed).toBe(true);
+    expect(alicePlotFromBob.owner.display_name).toBe("Alice");
+    expect(alicePlotFromBob.owner.login_id).toBeUndefined();
+    expect(alicePlotFromBob.house.status).toBe("complete");
+    expect(alicePlotFromBob.house.placedItems).toBeNull();
   });
 });

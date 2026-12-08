@@ -2,28 +2,74 @@ import { initNeonBackground } from "./bg-canvas.js";
 import { createArcadeAudio } from "./audio-fx.js";
 import {
   createAnimatedStudentCanvas,
+  getFurnitureDataUrl,
   RASTER_ITEMS,
   renderItemSprite,
   renderMiniAvatar,
   renderWardrobePreview
 } from "./sprites.js";
 import { createPanoramaCanvas, renderBackgroundThumbnail } from "./showroom-scene.js";
+import { renderHouseExteriorImg } from "./city-renderer.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
 const SCIHUM_CATEGORIES = ["全部", "人文", "科學"];
 
-const SHOP_SLOT_FILTERS = [
-  { id: "all", label: "All Slots" },
-  { id: "vehicle", label: "🚗 Garage & Rides" },
-  { id: "pet", label: "🐾 Pets & Pokémon" },
-  { id: "gadget", label: "🏆 Display Case & Gear" }
-];
+const PLUSHIE_IDS = new Set([
+  "tsum_tsum",
+  "pooh_plush",
+  "stitch_plush",
+  "alien_plush",
+  "linabell_plush",
+  "duffy_duo",
+  "lotso_bear",
+  "baymax_plush",
+  "rubber_chicken",
+  "fidget_spinner"
+]);
+
+const TECH_IDS = new Set([
+  "nokia_3310",
+  "tamagotchi",
+  "airpods",
+  "switch_lite",
+  "ipad_mini",
+  "ipad_air",
+  "iphone_16",
+  "iphone_16_pro_max",
+  "ipad_pro_13",
+  "macbook_air",
+  "macbook_pro_m4",
+  "vision_pro"
+]);
+
+const HOUSE_SIZE_RANK = { small: 1, medium: 2, large: 3, mansion: 4 };
+
+const CATEGORY_LABELS = {
+  vehicles: "🚗 VEHICLES & RIDES",
+  pets: "🐾 PETS & POKÉMON",
+  plushies: "🧸 PLUSHIES & TOYS",
+  tech: "📱 TECH & GADGETS",
+  trophies: "🏆 TROPHIES & FUN",
+  furniture: "🛋️ HOUSE & FURNITURE"
+};
+
+function getItemCategory(item) {
+  if (!item) return "trophies";
+  if (item.category) return item.category;
+  if (item.slot === "furniture") return "furniture";
+  if (item.slot === "vehicle") return "vehicles";
+  if (item.slot === "pet") return "pets";
+  if (PLUSHIE_IDS.has(item.id)) return "plushies";
+  if (TECH_IDS.has(item.id)) return "tech";
+  return "trophies";
+}
 
 const SLOT_LABELS = {
   vehicle: "🚗 GARAGE / BASE",
   pet: "🐾 COMPANION",
   gadget: "🏆 DISPLAY CASE",
+  furniture: "🛋️ HOUSE FURNITURE",
   hair: "💇 HAIRSTYLE",
   outfit: "👕 OUTFIT",
   accessory: "🎒 ACCESSORY",
@@ -57,11 +103,17 @@ const state = {
   comingSoon: [],
   shopItems: [],
   shopTiers: [],
+  shopCategories: [],
+  furnitureItems: [],
   wardrobeItems: [],
   backgroundItems: [],
   backgroundTiers: [],
   limitedStock: {},
   ownedIds: [],
+  city: null,
+  selectedPlotId: null,
+  cityPanelMode: "exterior", // "exterior" | "interior"
+  selectedInteriorSlot: null,
   dailyQuestFolder: null,
   activeSubject: null,
   activeClass: "All",
@@ -69,7 +121,7 @@ const state = {
   activeSciHumFilter: "全部",
   activeView: "home",
   activeShopTier: "all",
-  activeShopSlot: "all",
+  activeShopCategory: "all",
   profileTab: "wardrobe",
   activeWardrobeSlot: "all",
   activeBgTier: "all",
@@ -123,6 +175,10 @@ function getSafeNextPath() {
 
 function findShopItem(id) {
   return state.shopItems.find((item) => item.id === id) || null;
+}
+
+function findHousePlaceableItem(id) {
+  return state.shopItems.find((item) => item.id === id) || state.furnitureItems.find((item) => item.id === id) || null;
 }
 
 function isAdminUser() {
@@ -530,19 +586,55 @@ function renderGames() {
 }
 
 /* =========================================================
-   MEGA SHOP (104 ITEMS ACROSS 6 TIERS & 3 SHOWROOM SLOTS)
+   CATEGORIZED MEGA SHOP (COLLECTIBLES + HOUSE FURNITURE)
+   (Cosmetics & 32-Bit Backgrounds are exclusively in Profile!)
    ========================================================= */
 function renderShop() {
+  const allCatalogItems = [
+    ...state.shopItems.map((i) => ({ ...i, category: getItemCategory(i) })),
+    ...state.furnitureItems.map((i) => ({ ...i, category: "furniture" }))
+  ];
+
+  const catBar = document.getElementById("shopSlotBar");
+  catBar.innerHTML = "";
+  const categories = state.shopCategories.length
+    ? state.shopCategories
+    : [
+        { id: "all", label: "✨ All Items" },
+        { id: "vehicles", label: "🚗 Vehicles & Rides" },
+        { id: "pets", label: "🐾 Pets & Pokémon" },
+        { id: "plushies", label: "🧸 Plushies & Toys" },
+        { id: "tech", label: "📱 Tech & Gadgets" },
+        { id: "trophies", label: "🏆 Trophies & Fun" },
+        { id: "furniture", label: "🛋️ House & Furniture" }
+      ];
+  categories.forEach((cat) => {
+    const count =
+      cat.id === "all"
+        ? allCatalogItems.length
+        : allCatalogItems.filter((it) => it.category === cat.id).length;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `tab${state.activeShopCategory === cat.id ? " active" : ""}`;
+    btn.textContent = `${cat.label} (${count})`;
+    btn.addEventListener("click", () => {
+      audio.play("click");
+      state.activeShopCategory = cat.id;
+      renderShop();
+    });
+    catBar.appendChild(btn);
+  });
+
   const tierBar = document.getElementById("shopTierBar");
   tierBar.innerHTML = "";
   const tierOpts = [
-    { id: "all", label: `All (${state.shopItems.length})` },
+    { id: "all", label: "All Price Tiers" },
     ...state.shopTiers.map((t) => ({ id: String(t.tier), label: `Tier ${t.tier} (${t.range})` }))
   ];
   tierOpts.forEach((opt) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `tab${String(state.activeShopTier) === opt.id ? " active" : ""}`;
+    btn.className = `tab track-tab${String(state.activeShopTier) === opt.id ? " active" : ""}`;
     btn.textContent = opt.label;
     btn.addEventListener("click", () => {
       audio.play("click");
@@ -552,26 +644,16 @@ function renderShop() {
     tierBar.appendChild(btn);
   });
 
-  const slotBar = document.getElementById("shopSlotBar");
-  slotBar.innerHTML = "";
-  SHOP_SLOT_FILTERS.forEach((f) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `tab track-tab${state.activeShopSlot === f.id ? " active" : ""}`;
-    btn.textContent = f.label;
-    btn.addEventListener("click", () => {
-      audio.play("click");
-      state.activeShopSlot = f.id;
-      renderShop();
-    });
-    slotBar.appendChild(btn);
-  });
-
   const q = document.getElementById("shopSearchBox").value.trim().toLowerCase();
-  const items = state.shopItems.filter((item) => {
+  const items = allCatalogItems.filter((item) => {
+    if (state.activeShopCategory !== "all" && item.category !== state.activeShopCategory) return false;
     if (state.activeShopTier !== "all" && String(item.tier) !== String(state.activeShopTier)) return false;
-    if (state.activeShopSlot !== "all" && item.slot !== state.activeShopSlot) return false;
-    if (q && !item.name.toLowerCase().includes(q) && !item.desc.toLowerCase().includes(q) && !String(item.num).includes(q)) {
+    if (
+      q &&
+      !item.name.toLowerCase().includes(q) &&
+      !item.desc.toLowerCase().includes(q) &&
+      !(item.num && String(item.num).includes(q))
+    ) {
       return false;
     }
     return true;
@@ -592,12 +674,19 @@ function renderShop() {
   const tierColors = Object.fromEntries(state.shopTiers.map((t) => [t.tier, t.color]));
   const tierMetaMap = Object.fromEntries(state.shopTiers.map((t) => [t.tier, t]));
 
-  // Group filtered items by tier so Tier 1-4 render 4/row, Tier 5 renders bigger at 3/row, and Tier 6 renders flagship showcase cards at 2/row
-  const tiersPresent = [...new Set(items.map((i) => i.tier))].sort((a, b) => a - b);
+  // Group filtered items by category when viewing "all" or by tier when filtering a specific category
+  const groupKeys =
+    state.activeShopCategory === "furniture"
+      ? ["furniture"]
+      : [...new Set(items.map((i) => i.tier))].sort((a, b) => a - b);
 
-  tiersPresent.forEach((tierNum) => {
-    const tierItems = items.filter((i) => i.tier === tierNum);
-    const meta = tierMetaMap[tierNum] || { name: `Tier ${tierNum}`, range: "", color: "#38bdf8" };
+  groupKeys.forEach((groupKey) => {
+    const isFurnGroup = groupKey === "furniture";
+    const tierNum = isFurnGroup ? 2 : groupKey;
+    const tierItems = isFurnGroup ? items : items.filter((i) => i.tier === tierNum);
+    const meta = isFurnGroup
+      ? { name: "🛋️ House & Furniture (Place Inside Your Player-Owned House!)", range: "25 – 380 Coins", color: "#34d399" }
+      : tierMetaMap[tierNum] || { name: `Tier ${tierNum}`, range: "", color: "#38bdf8" };
 
     const section = document.createElement("div");
     section.className = `shop-tier-section tier-section-${tierNum}`;
@@ -621,27 +710,29 @@ function renderShop() {
 
     const tierGrid = document.createElement("div");
     tierGrid.className =
-      tierNum === 6
+      !isFurnGroup && tierNum === 6
         ? "shop-tier-grid shop-grid-tier-6"
-        : tierNum === 5
+        : !isFurnGroup && tierNum === 5
           ? "shop-tier-grid shop-grid-tier-5"
           : "shop-tier-grid shop-grid-standard";
 
     tierItems.forEach((item) => {
       const owned = state.ownedIds.includes(item.id);
+      const isFurniture = item.slot === "furniture";
       const equipped =
-        (item.slot === "vehicle" && state.user?.equipped_vehicle === item.id) ||
-        (item.slot === "pet" && state.user?.equipped_pet === item.id) ||
-        (item.slot === "gadget" && state.user?.equipped_gadget === item.id);
+        !isFurniture &&
+        ((item.slot === "vehicle" && state.user?.equipped_vehicle === item.id) ||
+          (item.slot === "pet" && state.user?.equipped_pet === item.id) ||
+          (item.slot === "gadget" && state.user?.equipped_gadget === item.id));
 
       const card = document.createElement("div");
-      card.className = `shop-card tier-${item.tier}${owned ? " owned" : ""}`;
+      card.className = `shop-card tier-${item.tier || 1}${owned ? " owned" : ""}`;
 
       const top = document.createElement("div");
 
       const preview = document.createElement("div");
       preview.className = "sprite-preview-box";
-      preview.innerHTML = renderItemSprite(item.id, { name: item.name, tier: item.tier });
+      preview.innerHTML = renderItemSprite(item.id, { name: item.name, tier: item.tier || 1 });
       preview.addEventListener("click", () => {
         audio.play(SILLY_SOUND_ITEMS.has(item.id) ? "squawk" : "hover");
       });
@@ -652,14 +743,14 @@ function renderShop() {
 
       const tierTag = document.createElement("span");
       tierTag.className = "tier-pill";
-      tierTag.style.color = tierColors[item.tier] || "#38bdf8";
-      tierTag.textContent = `#${item.num} · TIER ${item.tier}`;
+      tierTag.style.color = isFurniture ? "#34d399" : tierColors[item.tier] || "#38bdf8";
+      tierTag.textContent = isFurniture ? "🛋️ HOUSE ITEM" : `#${item.num} · TIER ${item.tier}`;
 
-      const slotTag = document.createElement("span");
-      slotTag.className = "tag track";
-      slotTag.textContent = SLOT_LABELS[item.slot] || item.slot.toUpperCase();
+      const catTag = document.createElement("span");
+      catTag.className = "tag track";
+      catTag.textContent = CATEGORY_LABELS[item.category] || SLOT_LABELS[item.slot] || item.slot.toUpperCase();
 
-      badgeRow.append(tierTag, slotTag);
+      badgeRow.append(tierTag, catTag);
 
       const name = document.createElement("h3");
       name.className = "shop-item-name";
@@ -678,6 +769,13 @@ function renderShop() {
         actionBtn.textContent = `Buy · 🪙 ${item.price.toLocaleString()}`;
         actionBtn.disabled = userPts < item.price;
         actionBtn.addEventListener("click", () => buyItem(item.id));
+      } else if (isFurniture) {
+        actionBtn.className = "btn-green";
+        actionBtn.textContent = "✓ Owned · Place in City House ▸";
+        actionBtn.addEventListener("click", () => {
+          audio.play("click");
+          switchView("city");
+        });
       } else if (equipped) {
         actionBtn.className = "btn-green";
         actionBtn.textContent = "✓ On Profile (Remove)";
@@ -1307,9 +1405,18 @@ function renderWardrobeStudio(root, profile, currentLook) {
       renderProfileShowroom({ triggerSparkle: true });
     });
 
+    const badgeWrap = document.createElement("div");
+    badgeWrap.className = "card-badges";
     const slotBadge = document.createElement("span");
     slotBadge.className = "tag track";
     slotBadge.textContent = SLOT_LABELS[item.slot] || item.slot;
+    badgeWrap.appendChild(slotBadge);
+    if (item.isDefault || item.price === 0) {
+      const freeBadge = document.createElement("span");
+      freeBadge.className = "tag pinned";
+      freeBadge.textContent = "FREE";
+      badgeWrap.appendChild(freeBadge);
+    }
 
     const name = document.createElement("div");
     name.className = "wardrobe-item-name";
@@ -1326,7 +1433,7 @@ function renderWardrobeStudio(root, profile, currentLook) {
       const wearBtn = document.createElement("button");
       wearBtn.type = "button";
       wearBtn.className = wearing ? "btn-green mini-btn" : "btn-ghost mini-btn";
-      wearBtn.textContent = wearing ? "✓ Wearing" : "Wear Now";
+      wearBtn.textContent = wearing ? "✓ Wearing" : item.price === 0 ? "Wear (Free)" : "Wear Now";
       wearBtn.disabled = wearing;
       wearBtn.addEventListener("click", () => equipItem({ itemId: item.id }));
       btnRow.appendChild(wearBtn);
@@ -1355,7 +1462,7 @@ function renderWardrobeStudio(root, profile, currentLook) {
       btnRow.append(tryBtn, buyBtn);
     }
 
-    card.append(preview, slotBadge, name, desc, btnRow);
+    card.append(preview, badgeWrap, name, desc, btnRow);
     grid.appendChild(card);
   });
 
@@ -1503,6 +1610,541 @@ function renderBackgroundsStudio(root, profile) {
   });
 
   root.appendChild(wrap);
+}
+
+/* =========================================================
+   ARCADE CITY: 10 LIMITED LAND PLOTS & PLAYER-OWNED HOUSES
+   ========================================================= */
+function formatCountdown(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  if (hrs > 0) return `${hrs}h ${mins}m left`;
+  return `${Math.max(1, mins)}m left`;
+}
+
+async function loadCity() {
+  const res = await fetch("/api/city", { credentials: "same-origin", cache: "no-store" });
+  const data = await res.json();
+  if (!res.ok || !data.ok) return;
+  state.city = data;
+  if (!state.selectedPlotId && data.plots?.length) {
+    const myPlot = data.plots.find((p) => p.owner?.isSelf);
+    state.selectedPlotId = (myPlot || data.plots[0]).id;
+  }
+  renderCity();
+}
+
+async function buyPlot(plotId) {
+  audio.play("click");
+  const res = await fetch("/api/city/buy-plot", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plotId })
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    audio.play("error");
+    showBanner(data.error || "Could not purchase land plot.");
+    return;
+  }
+  audio.play("coin");
+  state.user.points = data.points;
+  state.city = data.city;
+  state.selectedPlotId = plotId;
+  state.cityPanelMode = "exterior";
+  renderWelcomeHud();
+  renderCity();
+  showBanner(`🏡 Congratulations! You bought ${data.plot.address}! Now pick a house style to build!`);
+}
+
+async function buildHouse(plotId, blueprintId) {
+  audio.play("click");
+  const res = await fetch("/api/city/build-house", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plotId, blueprintId })
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    audio.play("error");
+    showBanner(data.error || "Could not start house construction.");
+    return;
+  }
+  audio.play("portal");
+  state.user.points = data.points;
+  state.city = data.city;
+  state.cityPanelMode = "exterior";
+  renderWelcomeHud();
+  renderCity();
+  showBanner(`🏗️ Started building "${data.blueprint.name}"! Construction takes 1 full day (24 hours).`);
+}
+
+async function saveHouseInterior(plotId, nextPlacedItems) {
+  audio.play("click");
+  const res = await fetch("/api/city/furnish", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plotId, placedItems: nextPlacedItems })
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    audio.play("error");
+    showBanner(data.error || "Could not update room items.");
+    return;
+  }
+  audio.play("coin");
+  state.city = data.city;
+  renderCity();
+}
+
+function renderCity() {
+  const root = document.getElementById("cityRoot");
+  if (!root) return;
+  root.innerHTML = "";
+  const city = state.city;
+  if (!city) {
+    root.innerHTML = `<div class="loading-msg pixel-font">LOADING ARCADE CITY...</div>`;
+    return;
+  }
+
+  // City District Header Banner
+  const header = document.createElement("div");
+  header.className = "city-banner";
+  header.innerHTML = `
+    <div>
+      <div class="pixel-font" style="font-size:11px; color:var(--neon-cyan); margin-bottom:6px;">🏙️ ${city.districtName.toUpperCase()}</div>
+      <h2 class="display-font" style="margin:0; font-size:22px; color:#fff;">ARCADE CITY REAL ESTATE &amp; PLAYER-OWNED HOUSES</h2>
+      <p style="margin:6px 0 0; color:var(--text-soft); font-size:13.5px;">
+        Buy up to <strong>${city.maxPlotsPerStudent} land plots</strong>, build a custom 32-bit house (<strong>takes 1 day</strong>), furnish it with Mega Shop items &amp; furniture, and stroll past classmates' houses!
+      </p>
+    </div>
+    <div class="city-banner-stats">
+      <span class="city-stat-pill ${city.allSoldOut ? "sold-out" : ""}">
+        ${city.allSoldOut ? "🔥 ALL 10 PLOTS SOLD OUT — Expansion Soon!" : `🏡 ${city.remainingPlots} / ${city.totalPlots} Plots Available`}
+      </span>
+      <span class="city-stat-pill own">📜 My Land: ${city.myPlotCount} / ${city.maxPlotsPerStudent} Max</span>
+    </div>`;
+  root.appendChild(header);
+
+  // 10-Plot Interactive 32-Bit Neighborhood Street Grid (2 rows × 5 plots with street boulevard in between)
+  const mapWrap = document.createElement("div");
+  mapWrap.className = "city-street-map";
+
+  const makeRow = (rowPlots, label) => {
+    const rowBlock = document.createElement("div");
+    rowBlock.className = "city-street-row";
+    const rowGrid = document.createElement("div");
+    rowGrid.className = "city-plots-row-grid";
+
+    rowPlots.forEach((plot) => {
+      const selected = state.selectedPlotId === plot.id;
+      const isMine = Boolean(plot.owner?.isSelf);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `city-plot-tile${selected ? " selected" : ""}${isMine ? " mine" : ""}${!plot.claimed ? " for-sale" : ""}`;
+      card.addEventListener("pointerenter", () => audio.play("hover"));
+      card.addEventListener("click", () => {
+        audio.play("click");
+        state.selectedPlotId = plot.id;
+        state.cityPanelMode = "exterior";
+        state.selectedInteriorSlot = null;
+        renderCity();
+      });
+
+      const artStyle = !plot.claimed
+        ? "empty_for_sale"
+        : !plot.house
+          ? "owned_empty"
+          : plot.house.style;
+      const artStatus = plot.house ? plot.house.status : "complete";
+
+      const artBox = document.createElement("div");
+      artBox.className = "city-tile-art";
+      artBox.innerHTML = renderHouseExteriorImg(artStyle, { status: artStatus, alt: plot.address });
+
+      const sizeBadge = document.createElement("span");
+      sizeBadge.className = `plot-size-pill size-${plot.size}`;
+      sizeBadge.textContent = `${plot.size.toUpperCase()} · ${plot.dims}`;
+      artBox.appendChild(sizeBadge);
+
+      if (plot.house?.status === "building") {
+        const timerBadge = document.createElement("span");
+        timerBadge.className = "plot-build-badge";
+        timerBadge.textContent = `🏗️ ${formatCountdown(plot.house.remainingMs)}`;
+        artBox.appendChild(timerBadge);
+      }
+
+      const info = document.createElement("div");
+      info.className = "city-tile-info";
+      const addr = document.createElement("div");
+      addr.className = "city-tile-addr";
+      addr.textContent = `#${plot.number} · ${plot.address}`;
+
+      const sub = document.createElement("div");
+      sub.className = "city-tile-sub";
+      if (!plot.claimed) {
+        sub.style.color = "#fde047";
+        sub.textContent = `FOR SALE · 🪙 ${plot.price.toLocaleString()}`;
+      } else {
+        const who = `${plot.owner.hasEmperorCrown ? "👑 " : ""}${plot.owner.display_name} (${plot.owner.class} #${plot.owner.class_number ?? "—"})${isMine ? " · YOU" : ""}`;
+        sub.style.color = isMine ? "#4ade80" : "#7dd3fc";
+        sub.textContent = who;
+      }
+
+      info.append(addr, sub);
+      card.append(artBox, info);
+      rowGrid.appendChild(card);
+    });
+
+    rowBlock.appendChild(rowGrid);
+    if (label) {
+      const road = document.createElement("div");
+      road.className = "city-boulevard-strip display-font";
+      road.textContent = label;
+      rowBlock.appendChild(road);
+    }
+    return rowBlock;
+  };
+
+  mapWrap.append(
+    makeRow(city.plots.slice(0, 5), "🛣️  SUNSHINE HARBOUR BOULEVARD  ·  CLICK ANY PLOT TO INSPECT OR BUILD  🛣️"),
+    makeRow(city.plots.slice(5, 10), null)
+  );
+  root.appendChild(mapWrap);
+
+  // Selected Plot Inspector / Builder / Exterior Visitor / Owner Room Decorator
+  const plot = city.plots.find((p) => p.id === state.selectedPlotId) || city.plots[0];
+  if (!plot) return;
+
+  const panel = document.createElement("div");
+  panel.className = "city-detail-panel";
+  const userPts = state.user?.points ?? 0;
+  const isMine = Boolean(plot.owner?.isSelf);
+
+  const head = document.createElement("div");
+  head.className = "city-detail-head";
+  const titleWrap = document.createElement("div");
+  const title = document.createElement("h3");
+  title.className = "display-font";
+  title.style.margin = "0";
+  title.textContent = `${plot.address} (${plot.size.toUpperCase()} PLOT · ${plot.dims})`;
+  const subtitle = document.createElement("div");
+  subtitle.style.color = "var(--text-soft)";
+  subtitle.style.fontSize = "13.5px";
+  subtitle.style.marginTop = "4px";
+  if (!plot.claimed) {
+    subtitle.textContent = `Available Land · Fits up to ${plot.size.toUpperCase()} houses · Price: 🪙 ${plot.price.toLocaleString()} coins`;
+  } else if (isMine) {
+    subtitle.textContent = plot.house
+      ? `Your Plot · ${plot.house.name} (${plot.house.status === "building" ? `Under Construction — ${formatCountdown(plot.house.remainingMs)}` : `Complete · ${plot.house.slots} Interior Slots`})`
+      : "Your Land Plot — Choose a House Blueprint below to start building (takes 1 day)!";
+  } else {
+    subtitle.textContent = `Owned by ${plot.owner.display_name} (${plot.owner.class} #${plot.owner.class_number ?? "—"}) · Read-Only Exterior View`;
+  }
+  titleWrap.append(title, subtitle);
+
+  const headActions = document.createElement("div");
+  headActions.style.display = "flex";
+  headActions.style.gap = "8px";
+  headActions.style.flexWrap = "wrap";
+
+  if (!isMine && plot.claimed) {
+    const roBadge = document.createElement("span");
+    roBadge.className = "readonly-pill display-font";
+    roBadge.textContent = "👁️ OUTSIDE VIEW ONLY";
+    const visitProfBtn = document.createElement("button");
+    visitProfBtn.type = "button";
+    visitProfBtn.className = "btn-ghost mini-btn";
+    visitProfBtn.textContent = `👤 Visit ${plot.owner.display_name}'s Profile`;
+    visitProfBtn.addEventListener("click", () => openStudentProfile(plot.owner.class, plot.owner.class_number));
+    headActions.append(roBadge, visitProfBtn);
+  } else if (isMine && plot.house?.status === "complete") {
+    const extBtn = document.createElement("button");
+    extBtn.type = "button";
+    extBtn.className = `tab${state.cityPanelMode === "exterior" ? " active" : ""}`;
+    extBtn.textContent = "🏡 House Exterior";
+    extBtn.addEventListener("click", () => {
+      audio.play("click");
+      state.cityPanelMode = "exterior";
+      renderCity();
+    });
+    const intBtn = document.createElement("button");
+    intBtn.type = "button";
+    intBtn.className = `tab${state.cityPanelMode === "interior" ? " active" : ""}`;
+    intBtn.textContent = `🛋️ Inside My House (${plot.house.placedItems?.length || 0}/${plot.house.slots})`;
+    intBtn.addEventListener("click", () => {
+      audio.play("click");
+      state.cityPanelMode = "interior";
+      renderCity();
+    });
+    headActions.append(extBtn, intBtn);
+  }
+
+  head.append(titleWrap, headActions);
+  panel.appendChild(head);
+
+  // ---- MODE 1: OWNER INSIDE HOUSE ROOM DECORATOR ----
+  if (isMine && plot.house?.status === "complete" && state.cityPanelMode === "interior") {
+    renderHouseInteriorDecorator(panel, plot);
+    root.appendChild(panel);
+    return;
+  }
+
+  // ---- MODE 2: BIG 32-BIT EXTERIOR SHOWCASE ----
+  const extStage = document.createElement("div");
+  extStage.className = "city-exterior-showcase";
+
+  const extArtStyle = !plot.claimed ? "empty_for_sale" : !plot.house ? "owned_empty" : plot.house.style;
+  const extArtStatus = plot.house ? plot.house.status : "complete";
+  extStage.innerHTML = renderHouseExteriorImg(extArtStyle, { status: extArtStatus, alt: plot.address });
+
+  // If owned, show the owner's live 32-bit animated sprite standing proudly outside their house!
+  if (plot.claimed && plot.owner) {
+    const ownerWrap = document.createElement("div");
+    ownerWrap.className = "city-exterior-owner";
+    const ownerCanvas = createAnimatedStudentCanvas({
+      gender: plot.owner.gender,
+      hair: plot.owner.equipped_hair,
+      outfit: plot.owner.equipped_outfit,
+      accessory: plot.owner.equipped_accessory,
+      hasEmperorCrown: plot.owner.hasEmperorCrown,
+      scale: 1.4
+    });
+    ownerWrap.appendChild(ownerCanvas);
+    ownerWrap.addEventListener("click", () => {
+      audio.play("coin");
+      ownerCanvas._studentCtrl.triggerAction("wave");
+    });
+    extStage.appendChild(ownerWrap);
+  }
+
+  panel.appendChild(extStage);
+
+  // Case A: Buy Land CTA
+  if (!plot.claimed) {
+    const buyBar = document.createElement("div");
+    buyBar.className = "city-action-bar";
+    const atLimit = city.myPlotCount >= city.maxPlotsPerStudent;
+    const msg = document.createElement("div");
+    msg.style.fontSize = "14px";
+    msg.style.color = "var(--text-soft)";
+    msg.textContent = atLimit
+      ? `You already own ${city.maxPlotsPerStudent} plots (maximum allowed per student).`
+      : `Buy ${plot.address} (${plot.dims}) to unlock building a ${plot.size.toUpperCase()} Player-Owned House!`;
+
+    const buyLandBtn = document.createElement("button");
+    buyLandBtn.type = "button";
+    buyLandBtn.className = "btn-gold";
+    buyLandBtn.textContent = atLimit ? "Max 2 Plots Owned" : `Buy Land · 🪙 ${plot.price.toLocaleString()}`;
+    buyLandBtn.disabled = atLimit || userPts < plot.price;
+    buyLandBtn.addEventListener("click", () => buyPlot(plot.id));
+    buyBar.append(msg, buyLandBtn);
+    panel.appendChild(buyBar);
+  }
+
+  // Case B: Under Construction Countdown Banner
+  if (isMine && plot.house?.status === "building") {
+    const buildBanner = document.createElement("div");
+    buildBanner.className = "city-action-bar";
+    buildBanner.innerHTML = `
+      <div>
+        <strong style="color:#fde047;">🏗️ Constructing ${plot.house.name} (${plot.house.size.toUpperCase()})</strong>
+        <div style="font-size:13px; color:var(--text-soft); margin-top:3px;">
+          Building a house takes 1 full day (24 hours). Remaining time: <strong>${formatCountdown(plot.house.remainingMs)}</strong>. Once finished, you can decorate inside!
+        </div>
+      </div>`;
+    panel.appendChild(buildBanner);
+  }
+
+  // Case C: Owner Blueprint Picker (build first house OR rebuild/upgrade style when not currently building)
+  if (isMine && (!plot.house || plot.house.status === "complete")) {
+    const bpHeading = document.createElement("h4");
+    bpHeading.className = "display-font";
+    bpHeading.style.margin = "18px 0 10px";
+    bpHeading.style.color = "var(--neon-cyan)";
+    bpHeading.textContent = plot.house
+      ? "🏗️ REMODEL / BUILD A DIFFERENT HOUSE STYLE (TAKES 1 DAY)"
+      : "🏗️ CHOOSE A HOUSE BLUEPRINT TO BUILD ON YOUR LAND (TAKES 1 DAY / 24 HOURS)";
+    panel.appendChild(bpHeading);
+
+    const bpGrid = document.createElement("div");
+    bpGrid.className = "blueprint-grid";
+
+    (city.blueprints || []).forEach((bp) => {
+      const fits = HOUSE_SIZE_RANK[bp.size] <= HOUSE_SIZE_RANK[plot.size];
+      const isCurrent = plot.house?.blueprintId === bp.id;
+      const card = document.createElement("div");
+      card.className = `blueprint-card${!fits ? " too-big" : ""}${isCurrent ? " current" : ""}`;
+
+      const art = document.createElement("div");
+      art.className = "blueprint-art";
+      art.innerHTML = renderHouseExteriorImg(bp.style, { status: "complete", alt: bp.name });
+
+      const nm = document.createElement("div");
+      nm.className = "wardrobe-item-name";
+      nm.textContent = bp.name;
+
+      const meta = document.createElement("div");
+      meta.style.fontSize = "12px";
+      meta.style.color = "#7dd3fc";
+      meta.style.fontWeight = "800";
+      meta.textContent = `${bp.size.toUpperCase()} · ${bp.slots} Room Slots · 24h Build`;
+
+      const desc = document.createElement("div");
+      desc.className = "wardrobe-item-desc";
+      desc.textContent = bp.desc;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      if (!fits) {
+        btn.className = "btn-ghost mini-btn";
+        btn.disabled = true;
+        btn.textContent = `Needs ${bp.size.toUpperCase()} Plot`;
+      } else if (isCurrent) {
+        btn.className = "btn-green mini-btn";
+        btn.disabled = true;
+        btn.textContent = "✓ Built on This Plot";
+      } else {
+        btn.className = "btn-gold mini-btn";
+        btn.textContent = `Build (1 Day) · 🪙 ${bp.price.toLocaleString()}`;
+        btn.disabled = userPts < bp.price;
+        btn.addEventListener("click", () => buildHouse(plot.id, bp.id));
+      }
+
+      card.append(art, nm, meta, desc, btn);
+      bpGrid.appendChild(card);
+    });
+    panel.appendChild(bpGrid);
+  }
+
+  root.appendChild(panel);
+}
+
+function renderHouseInteriorDecorator(panel, plot) {
+  const house = plot.house;
+  const placed = Array.isArray(house.placedItems) ? house.placedItems : [];
+  const placedBySlot = new Map(placed.map((p) => [p.slotIndex, p.itemId]));
+
+  // Cozy 32-Bit Cutaway Room Grid
+  const roomBox = document.createElement("div");
+  roomBox.className = `house-interior-room style-${house.style}`;
+
+  const roomHead = document.createElement("div");
+  roomHead.className = "house-room-header";
+  roomHead.innerHTML = `
+    <span class="pixel-font" style="font-size:10px; color:#fef08a;">🛋️ INSIDE ${house.name.toUpperCase()}</span>
+    <span style="font-size:12.5px; color:#e2e8f0; font-weight:800;">Click any glowing floor slot to place Furniture or Mega Shop items!</span>`;
+  roomBox.appendChild(roomHead);
+
+  const slotsGrid = document.createElement("div");
+  slotsGrid.className = "house-slots-grid";
+
+  for (let i = 0; i < house.slots; i += 1) {
+    const itemId = placedBySlot.get(i);
+    const item = itemId ? findHousePlaceableItem(itemId) : null;
+    const isSelected = state.selectedInteriorSlot === i;
+
+    const slotBtn = document.createElement("button");
+    slotBtn.type = "button";
+    slotBtn.className = `house-slot-cell${isSelected ? " selected" : ""}${item ? " filled" : ""}`;
+    slotBtn.addEventListener("click", () => {
+      audio.play("click");
+      state.selectedInteriorSlot = i;
+      renderCity();
+    });
+
+    if (item) {
+      const imgSrc = String(item.id).startsWith("furn_")
+        ? getFurnitureDataUrl(item.id)
+        : RASTER_ITEMS[item.id]?.src || "";
+      slotBtn.innerHTML = `
+        <img class="house-placed-img" src="${imgSrc}" alt="${item.name.replace(/"/g, "&quot;")}" />
+        <span class="house-slot-label">${item.name}</span>`;
+    } else {
+      slotBtn.innerHTML = `<span class="house-slot-plus">+</span><span class="house-slot-label">Empty Slot #${i + 1}</span>`;
+    }
+    slotsGrid.appendChild(slotBtn);
+  }
+  roomBox.appendChild(slotsGrid);
+  panel.appendChild(roomBox);
+
+  // Owned Placeable Inventory Picker (Furniture + Mega Shop items!)
+  const pickerWrap = document.createElement("div");
+  pickerWrap.className = "house-inventory-picker";
+
+  const activeSlot = state.selectedInteriorSlot != null ? state.selectedInteriorSlot : 0;
+  const currentInSlot = placedBySlot.get(activeSlot);
+
+  const pickerHead = document.createElement("div");
+  pickerHead.className = "city-action-bar";
+  pickerHead.style.marginTop = "14px";
+  const pTitle = document.createElement("div");
+  pTitle.innerHTML = `<strong>Editing Room Slot #${activeSlot + 1}</strong> — Pick any owned Furniture or Mega Shop collectible to place inside:`;
+  pickerHead.appendChild(pTitle);
+
+  const pBtns = document.createElement("div");
+  pBtns.style.display = "flex";
+  pBtns.style.gap = "8px";
+  if (currentInSlot) {
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "btn-red mini-btn";
+    clearBtn.textContent = "Remove Item from Slot";
+    clearBtn.addEventListener("click", () => {
+      const next = placed.filter((entry) => entry.slotIndex !== activeSlot);
+      saveHouseInterior(plot.id, next);
+    });
+    pBtns.appendChild(clearBtn);
+  }
+  const goShopBtn = document.createElement("button");
+  goShopBtn.type = "button";
+  goShopBtn.className = "btn-gold mini-btn";
+  goShopBtn.textContent = "🛋️ Buy Furniture & Items";
+  goShopBtn.addEventListener("click", () => {
+    audio.play("click");
+    state.activeShopCategory = "furniture";
+    switchView("shop");
+  });
+  pBtns.appendChild(goShopBtn);
+  pickerHead.appendChild(pBtns);
+  pickerWrap.appendChild(pickerHead);
+
+  const ownedPlaceables = (state.ownedIds || [])
+    .map((id) => findHousePlaceableItem(id))
+    .filter(Boolean);
+
+  if (ownedPlaceables.length === 0) {
+    const empty = document.createElement("div");
+    empty.style.color = "var(--text-soft)";
+    empty.style.padding = "12px 4px";
+    empty.textContent = "You don't own any Furniture or Mega Shop items yet! Visit the Mega Shop to buy beds, desks, sofas, plushies, pets, or gadgets.";
+    pickerWrap.appendChild(empty);
+  } else {
+    const invGrid = document.createElement("div");
+    invGrid.className = "house-inv-grid";
+    ownedPlaceables.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `house-inv-chip${currentInSlot === item.id ? " active" : ""}`;
+      const imgSrc = String(item.id).startsWith("furn_")
+        ? getFurnitureDataUrl(item.id)
+        : RASTER_ITEMS[item.id]?.src || "";
+      btn.innerHTML = `<img src="${imgSrc}" alt="" /><span>${item.name}</span>`;
+      btn.addEventListener("click", () => {
+        const next = placed.filter((entry) => entry.slotIndex !== activeSlot);
+        next.push({ slotIndex: activeSlot, itemId: item.id });
+        saveHouseInterior(plot.id, next);
+      });
+      invGrid.appendChild(btn);
+    });
+    pickerWrap.appendChild(invGrid);
+  }
+
+  panel.appendChild(pickerWrap);
 }
 
 /* =========================================================
@@ -1894,10 +2536,11 @@ function switchView(view, opts = {}) {
   document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
-  ["home", "shop", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
+  ["home", "shop", "city", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
   });
   if (view === "shop") renderShop();
+  if (view === "city") loadCity();
   if (view === "profile") {
     if (!opts.keepViewingProfile) {
       state.viewingProfile = buildOwnProfileView();
@@ -1944,6 +2587,8 @@ async function loadHubData() {
   state.comingSoon = data.comingSoon || [];
   state.shopItems = data.shopItems || [];
   state.shopTiers = data.shopTiers || [];
+  state.shopCategories = data.shopCategories || [];
+  state.furnitureItems = data.furnitureItems || [];
   state.wardrobeItems = data.wardrobeItems || [];
   state.backgroundItems = data.backgroundItems || [];
   state.backgroundTiers = data.backgroundTiers || [];
@@ -2039,6 +2684,12 @@ document.getElementById("mainNav").addEventListener("click", (e) => {
   if (!btn) return;
   audio.play("click");
   switchView(btn.dataset.view);
+});
+
+document.getElementById("shopGoProfileBtn")?.addEventListener("click", () => {
+  audio.play("click");
+  state.profileTab = "wardrobe";
+  switchView("profile");
 });
 
 document.getElementById("classmatesFilterBar").addEventListener("click", (e) => {

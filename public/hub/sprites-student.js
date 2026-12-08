@@ -458,18 +458,105 @@ function drawBackHair(ctx, { hair, gender, headY, tick }) {
 }
 
 // =========================================================================
-// 3. SCULPTED LEGS, SOCKS & DETAILED 32-BIT SNEAKERS
+// SLSJ OFFICIAL UNIFORM HELPERS (Shield Badge, Tartan Plaid & PE House Palettes)
+// =========================================================================
+const PE_HOUSE_STYLES = {
+  outfit_pe_green: { hi: "#178a52", base: "#0f6b3e", shd: "#094a29", collar: "#073b20", cuff: "#084526" },
+  outfit_pe_yellow: { hi: "#fde047", base: "#eab308", shd: "#ca8a04", collar: "#d97706", cuff: "#ca8a04" },
+  outfit_pe_red: { hi: "#ef2323", base: "#cc1414", shd: "#990f0f", collar: "#7f0d0d", cuff: "#8f1010" },
+  outfit_pe_blue: { hi: "#7ba7d1", base: "#5b89b5", shd: "#446c94", collar: "#173573", cuff: "#173573" }
+};
+
+function drawSlsjShieldBadge(ctx, cx, cy) {
+  // Purple-bordered white shield with SLSJ cross (matches Pic 2 & Pic 3)
+  ctx.fillStyle = "#4c1d95";
+  ctx.beginPath();
+  ctx.roundRect(cx - 3.5, cy - 3.5, 7, 7.5, [1, 1, 3.5, 3.5]);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.roundRect(cx - 2.3, cy - 2.3, 4.6, 5.2, [0.5, 0.5, 2.3, 2.3]);
+  ctx.fill();
+  ctx.fillStyle = "#b91c1c";
+  ctx.fillRect(cx - 0.6, cy - 1.6, 1.2, 3.6);
+  ctx.fillRect(cx - 1.6, cy - 0.6, 3.2, 1.1);
+}
+
+function drawTartanRect(ctx, x, y, w, h, withBurgundy = false) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+
+  // Deep green-navy tartan base
+  ctx.fillStyle = "#1a3830";
+  ctx.fillRect(x, y, w, h);
+
+  // Navy & optional burgundy woven checks
+  for (let gx = x; gx < x + w; gx += 6) {
+    ctx.fillStyle = "rgba(18, 30, 58, 0.65)";
+    ctx.fillRect(gx, y, 3, h);
+    if (withBurgundy) {
+      ctx.fillStyle = "rgba(122, 28, 46, 0.55)";
+      ctx.fillRect(gx + 3, y, 1.5, h);
+    }
+  }
+  for (let gy = y; gy < y + h; gy += 6) {
+    ctx.fillStyle = "rgba(18, 30, 58, 0.55)";
+    ctx.fillRect(x, gy, w, 3);
+    if (withBurgundy) {
+      ctx.fillStyle = "rgba(122, 28, 46, 0.5)";
+      ctx.fillRect(x, gy + 3, w, 1.5);
+    }
+  }
+  // Crisp fine cream tartan overcheck lines
+  ctx.fillStyle = "rgba(245, 240, 215, 0.36)";
+  for (let gx = x + 2; gx < x + w; gx += 6) ctx.fillRect(gx, y, 1, h);
+  for (let gy = y + 2; gy < y + h; gy += 6) ctx.fillRect(x, gy, w, 1);
+
+  ctx.restore();
+}
+
+// =========================================================================
+// 3. SCULPTED LEGS, SOCKS / TIGHTS / TROUSERS & AUTHENTIC SCHOOL SHOES
 // =========================================================================
 function drawLegsAndShoes(ctx, { outfit, gender, bodyY, isJumping }) {
   const isBoy = gender === "boy";
   const lift = isJumping ? -5 : 0;
   const baseY = bodyY + 94 + lift;
+  const isPe = Boolean(PE_HOUSE_STYLES[outfit]);
+  const isSummerUniform = outfit === "outfit_uniform";
+  const isWinterUniform = outfit === "outfit_winter";
 
   let legBase = "#ffd7bc", legShd = "#dfa182";
-  let sockMain = "#f8fafc", sockStripe = isBoy ? "#38bdf8" : "#ff2a85";
+  let sockMain = "#f8fafc", sockStripe = null;
   let shoeMain = "#1e293b", shoeAccent = isBoy ? "#00f0ff" : "#ff2a85", shoeSole = "#e2e8f0";
+  let isMaryJane = false;
+  let isBlackLeather = false;
+  let isWhitePeShoe = false;
+  let isLongTrousers = false;
 
-  if (outfit === "outfit_astronaut") {
+  if (isPe) {
+    // Pic 1: Bare legs, crisp plain white crew socks, all-white velcro PE sneakers
+    sockMain = "#f8fafc";
+    isWhitePeShoe = true;
+  } else if (isSummerUniform) {
+    // Pic 3: Bare legs, crisp plain white crew socks, black Mary Janes (girl) / black leather shoes (boy)
+    sockMain = "#f8fafc";
+    if (!isBoy) isMaryJane = true;
+    else isBlackLeather = true;
+  } else if (isWinterUniform) {
+    // Pic 2: Charcoal-grey winter tights + Mary Janes (girl) / Long charcoal-grey winter trousers + black leather shoes (boy)
+    if (!isBoy) {
+      legBase = "#636773";
+      legShd = "#484b54";
+      sockMain = "#5a5e69";
+      isMaryJane = true;
+    } else {
+      isLongTrousers = true;
+      isBlackLeather = true;
+    }
+  } else if (outfit === "outfit_astronaut") {
     legBase = "#f1f5f9"; legShd = "#94a3b8"; sockMain = "#f97316"; shoeMain = "#cbd5e1"; shoeAccent = "#f97316";
   } else if (outfit === "outfit_dino") {
     legBase = "#22c55e"; legShd = "#15803d"; sockMain = "#16a34a"; shoeMain = "#14532d"; shoeAccent = "#fde047";
@@ -483,46 +570,103 @@ function drawLegsAndShoes(ctx, { outfit, gender, bodyY, isJumping }) {
     legBase = "#2563eb"; legShd = "#1d4ed8"; sockMain = "#fef08a"; shoeMain = "#b45309"; shoeAccent = "#fde047";
   } else if (outfit === "outfit_royal") {
     legBase = "#312e81"; legShd = "#1e1b4b"; sockMain = "#fbbf24"; shoeMain = "#4c1d95"; shoeAccent = "#fde047";
+  } else {
+    sockStripe = isBoy ? "#38bdf8" : "#ff2a85";
   }
 
   for (const [idx, lx] of [38, 52].entries()) {
     const legShift = isJumping ? (idx === 0 ? -2 : 2) : 0;
     const x = lx + legShift;
 
-    // Tapered leg with 3D cylindrical shading
-    const lg = ctx.createLinearGradient(x, 0, x + 9, 0);
-    lg.addColorStop(0, legShd);
-    lg.addColorStop(0.55, legBase);
-    lg.addColorStop(1, legShd);
-    ctx.fillStyle = lg;
-    ctx.beginPath();
-    ctx.roundRect(x, baseY, 9, 17, 3);
-    ctx.fill();
-    // Subtle knee highlight
-    ctx.fillStyle = "rgba(255,255,255,0.28)";
-    ctx.fillRect(x + 3, baseY + 3, 3, 2);
+    if (isLongTrousers) {
+      // Boy Winter full-length charcoal-grey dress trousers (Pic 2)
+      const pg = ctx.createLinearGradient(x - 1, 0, x + 10, 0);
+      pg.addColorStop(0, "#383b42");
+      pg.addColorStop(0.5, "#525661");
+      pg.addColorStop(1, "#32353b");
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.roundRect(x - 1, baseY - 2, 11, 19, 2);
+      ctx.fill();
+      // Subtle trouser crease
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(x + 4, baseY, 1.5, 15);
+    } else {
+      // Tapered leg (bare skin or grey winter tights)
+      const lg = ctx.createLinearGradient(x, 0, x + 9, 0);
+      lg.addColorStop(0, legShd);
+      lg.addColorStop(0.55, legBase);
+      lg.addColorStop(1, legShd);
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.roundRect(x, baseY, 9, 17, 3);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(x + 3, baseY + 3, 3, 2);
 
-    // Ribbed crew socks
-    ctx.fillStyle = sockMain;
-    ctx.fillRect(x, baseY + 8, 9, 9);
-    ctx.fillStyle = sockStripe;
-    ctx.fillRect(x, baseY + 9, 9, 2);
+      // Crew socks (or lower tights)
+      ctx.fillStyle = sockMain;
+      ctx.fillRect(x, baseY + 8, 9, 9);
+      if (sockStripe) {
+        ctx.fillStyle = sockStripe;
+        ctx.fillRect(x, baseY + 9, 9, 2);
+      }
+    }
 
-    // Sculpted 32-bit sneaker with toe cap, laces & sole
-    const sx = idx === 0 ? x - 3 : x - 1;
-    ctx.fillStyle = shoeMain;
-    ctx.beginPath();
-    ctx.roundRect(sx, baseY + 15, 13, 8, [4, 4, 2, 2]);
-    ctx.fill();
-    // Accent stripe
-    ctx.fillStyle = shoeAccent;
-    ctx.fillRect(sx + 2, baseY + 18, 9, 2);
-    // White rubber sole
-    ctx.fillStyle = shoeSole;
-    ctx.fillRect(sx, baseY + 21, 13, 2);
-    // Glossy toe highlight
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(sx + (idx === 0 ? 2 : 8), baseY + 16, 3, 1);
+    // Footwear rendering
+    const sx = idx === 0 ? x - 2 : x - 1;
+    if (isMaryJane) {
+      // Girl Black Mary Jane Strap Leather School Shoes (Pic 2 & Pic 3)
+      ctx.fillStyle = "#14171f";
+      ctx.beginPath();
+      ctx.roundRect(sx, baseY + 15, 12, 8, [4, 4, 2, 2]);
+      ctx.fill();
+      // Open instep cutout showing white sock (Summer) or grey tights (Winter)
+      ctx.fillStyle = sockMain;
+      ctx.fillRect(sx + 3, baseY + 15, 6, 3);
+      // Mary Jane ankle strap across instep
+      ctx.fillStyle = "#14171f";
+      ctx.fillRect(sx + 2, baseY + 16, 8, 1.8);
+      // Glossy black leather toe highlight
+      ctx.fillStyle = "rgba(255,255,255,0.45)";
+      ctx.fillRect(sx + (idx === 0 ? 2 : 7), baseY + 19, 3, 1.5);
+    } else if (isBlackLeather) {
+      // Boy Polished Black Leather School Shoes (Pic 2 & Pic 3)
+      ctx.fillStyle = "#14171f";
+      ctx.beginPath();
+      ctx.roundRect(sx, baseY + 15, 13, 8, [4, 4, 2, 2]);
+      ctx.fill();
+      ctx.fillStyle = "#262b38";
+      ctx.fillRect(sx + 2, baseY + 16, 9, 2);
+      ctx.fillStyle = "#090b10";
+      ctx.fillRect(sx, baseY + 21, 13, 2);
+      ctx.fillStyle = "rgba(255,255,255,0.4)";
+      ctx.fillRect(sx + (idx === 0 ? 2 : 8), baseY + 18, 3, 1.5);
+    } else if (isWhitePeShoe) {
+      // All-White Velcro PE Sneakers (Pic 1)
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.roundRect(sx, baseY + 15, 13, 8, [4, 4, 2, 2]);
+      ctx.fill();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(sx + 2, baseY + 17, 9, 2); // velcro strap shading
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillRect(sx, baseY + 21, 13, 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx + 2, baseY + 16, 8, 1.5);
+    } else {
+      // Custom Outfit Sneakers
+      ctx.fillStyle = shoeMain;
+      ctx.beginPath();
+      ctx.roundRect(sx, baseY + 15, 13, 8, [4, 4, 2, 2]);
+      ctx.fill();
+      ctx.fillStyle = shoeAccent;
+      ctx.fillRect(sx + 2, baseY + 18, 9, 2);
+      ctx.fillStyle = shoeSole;
+      ctx.fillRect(sx, baseY + 21, 13, 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx + (idx === 0 ? 2 : 8), baseY + 16, 3, 1);
+    }
   }
 }
 
@@ -532,22 +676,44 @@ function drawLegsAndShoes(ctx, { outfit, gender, bodyY, isJumping }) {
 function drawOutfitAndArms(ctx, { outfit, gender, bodyY, isJumping, isWaving, tick }) {
   const isBoy = gender === "boy";
   const armSway = Math.sin(tick * 0.2) * 2.2;
+  const peHouse = PE_HOUSE_STYLES[outfit] || null;
+  const isSummerUniform = outfit === "outfit_uniform";
+  const isWinterUniform = outfit === "outfit_winter";
 
   let topHi = "#ffffff", topBase = "#f1f5f9", topShd = "#cbd5e1";
   let botBase = "#1e3a8a", botShd = "#172554", botHi = "#3b82f6";
+  let shortSleeve = false;
+  let sleeveCuffColor = null;
 
-  if (outfit === "outfit_hoodie") {
+  if (peHouse) {
+    // Pic 1: Colored House Polo Shirt + Dark Navy Double-Stripe PE Shorts
+    topHi = peHouse.hi; topBase = peHouse.base; topShd = peHouse.shd;
+    botBase = "#0f172a"; botShd = "#080d1a"; botHi = "#1e293b";
+    shortSleeve = true;
+    sleeveCuffColor = peHouse.cuff;
+  } else if (isSummerUniform) {
+    // Pic 3: Soft Cream / Pale-Buttercup Summer Blouse/Shirt
+    topHi = "#fcf9e3"; topBase = "#f3ecc4"; topShd = "#dcd3a2";
+    botBase = "#1c2636"; botShd = "#111824"; botHi = "#2c3a52";
+    shortSleeve = true;
+  } else if (isWinterUniform) {
+    // Pic 2: Long-Sleeved Deep Navy Cardigan Sleeves
+    topHi = "#293866"; topBase = "#1c2747"; topShd = "#121930";
+    botBase = "#4b4e57"; botShd = "#353840"; botHi = "#636773";
+  } else if (outfit === "outfit_hoodie") {
     topHi = "#334155"; topBase = "#1e293b"; topShd = "#0f172a";
     botBase = "#334155"; botShd = "#1e293b"; botHi = "#64748b";
   } else if (outfit === "outfit_soccer") {
     topHi = "#f87171"; topBase = "#ef4444"; topShd = "#b91c1c";
     botBase = "#1e293b"; botShd = "#0f172a"; botHi = "#ef4444";
+    shortSleeve = true;
   } else if (outfit === "outfit_cat_sweater") {
     topHi = "#fffbeb"; topBase = "#fef3c7"; topShd = "#fde68a";
     botBase = "#be185d"; botShd = "#831843"; botHi = "#f472b6";
   } else if (outfit === "outfit_overalls") {
     topHi = "#fef08a"; topBase = "#facc15"; topShd = "#eab308";
     botBase = "#2563eb"; botShd = "#1d4ed8"; botHi = "#60a5fa";
+    shortSleeve = true;
   } else if (outfit === "outfit_dino") {
     topHi = "#4ade80"; topBase = "#22c55e"; topShd = "#15803d";
     botBase = "#16a34a"; botShd = "#14532d"; botHi = "#4ade80";
@@ -571,9 +737,9 @@ function drawOutfitAndArms(ctx, { outfit, gender, bodyY, isJumping, isWaving, ti
     botBase = "#581c87"; botShd = "#3b0764"; botHi = "#fbbf24";
   }
 
-  // ---- SCULPTED ARMS ----
+  // ---- SCULPTED ARMS (Supports Short Sleeves w/ Bare Forearms & Winter Sleeve Stripes!) ----
   const drawArm = (side) => {
-    const isLeft = side === -1;
+    const isLeft = side === -1; // viewer's left = character's right arm!
     const raised = isJumping || (!isLeft && isWaving);
     const waveRot = !isLeft && isWaving ? Math.sin(tick * 0.9) * 0.25 : 0;
 
@@ -585,17 +751,49 @@ function drawOutfitAndArms(ctx, { outfit, gender, bodyY, isJumping, isWaving, ti
       ctx.rotate((isLeft ? 0.22 : -0.22) + (isLeft ? armSway : -armSway) * 0.03);
     }
 
-    // Sleeve
-    const sg = ctx.createLinearGradient(-4, 0, 5, 0);
-    sg.addColorStop(0, topShd);
-    sg.addColorStop(0.5, topBase);
-    sg.addColorStop(1, topHi);
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.roundRect(-4.5, -1, 9, 18, 4);
-    ctx.fill();
+    if (shortSleeve) {
+      // Bare skin forearm underneath short sleeve
+      ctx.fillStyle = "#ffd7bc";
+      ctx.beginPath();
+      ctx.roundRect(-3.6, 5, 7.2, 13, 3);
+      ctx.fill();
+      ctx.fillStyle = "#dfa182";
+      ctx.fillRect(isLeft ? -3.6 : 1.6, 6, 2, 11);
 
-    // Forearm & cute rounded 32-bit hand
+      // Short shirt/polo sleeve cap
+      const sg = ctx.createLinearGradient(-4.5, 0, 4.5, 0);
+      sg.addColorStop(0, topShd);
+      sg.addColorStop(0.5, topBase);
+      sg.addColorStop(1, topHi);
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.roundRect(-4.6, -1, 9.2, 10, [4, 4, 2, 2]);
+      ctx.fill();
+
+      if (sleeveCuffColor) {
+        ctx.fillStyle = sleeveCuffColor;
+        ctx.fillRect(-4.6, 6.8, 9.2, 2.2);
+      }
+    } else {
+      // Full-length long sleeve
+      const sg = ctx.createLinearGradient(-4.5, 0, 4.5, 0);
+      sg.addColorStop(0, topShd);
+      sg.addColorStop(0.5, topBase);
+      sg.addColorStop(1, topHi);
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.roundRect(-4.6, -1, 9.2, 18, 4);
+      ctx.fill();
+
+      // Pic 2 signature detail: Two sky-blue horizontal stripes on the right cardigan sleeve!
+      if (isWinterUniform && isLeft) {
+        ctx.fillStyle = "#93c5fd";
+        ctx.fillRect(-4.6, 7.5, 9.2, 2);
+        ctx.fillRect(-4.6, 11, 9.2, 2);
+      }
+    }
+
+    // Rounded 32-bit hand
     ctx.fillStyle = "#ffd7bc";
     ctx.beginPath();
     ctx.arc(0, 19, 4.2, 0, Math.PI * 2);
@@ -610,7 +808,282 @@ function drawOutfitAndArms(ctx, { outfit, gender, bodyY, isJumping, isWaving, ti
   drawArm(-1);
   drawArm(1);
 
-  // ---- SCULPTED TORSO ----
+  // =========================================================================
+  // AUTHENTIC SLSJ UNIFORMS (PIC 1: PE, PIC 2: WINTER, PIC 3: SUMMER)
+  // =========================================================================
+
+  // ---- PIC 1: SLSJ PE UNIFORM (4 HOUSE POLOS + DOUBLE-STRIPE NAVY PE SHORTS) ----
+  if (peHouse) {
+    // House Polo Torso
+    const tg = ctx.createLinearGradient(32, bodyY + 58, 64, bodyY + 84);
+    tg.addColorStop(0, peHouse.hi);
+    tg.addColorStop(0.55, peHouse.base);
+    tg.addColorStop(1, peHouse.shd);
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.moveTo(35, bodyY + 58);
+    ctx.quadraticCurveTo(48, bodyY + 55, 61, bodyY + 58);
+    ctx.lineTo(63, bodyY + 83);
+    ctx.lineTo(33, bodyY + 83);
+    ctx.closePath();
+    ctx.fill();
+
+    // Polo shirt placket + 2 crisp white buttons
+    ctx.fillStyle = peHouse.shd;
+    ctx.fillRect(46.5, bodyY + 59, 3, 11);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(47.2, bodyY + 62, 1.6, 1.6);
+    ctx.fillRect(47.2, bodyY + 66, 1.6, 1.6);
+
+    // Folded Polo Collar Wings
+    ctx.fillStyle = peHouse.collar;
+    ctx.beginPath();
+    ctx.moveTo(40, bodyY + 56); ctx.lineTo(48, bodyY + 61); ctx.lineTo(43, bodyY + 63); ctx.lineTo(38, bodyY + 59);
+    ctx.closePath();
+    ctx.moveTo(56, bodyY + 56); ctx.lineTo(48, bodyY + 61); ctx.lineTo(53, bodyY + 63); ctx.lineTo(58, bodyY + 59);
+    ctx.closePath();
+    ctx.fill();
+
+    // Embroidered SLSJ Cross Emblem on Left Chest
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(54.5, bodyY + 65, 1.6, 5.5);
+    ctx.fillRect(53, bodyY + 66.5, 4.6, 1.5);
+    ctx.fillStyle = "#fde047";
+    ctx.fillRect(55, bodyY + 66.5, 1, 1.5);
+
+    // Dark Navy Athletic PE Shorts with Twin Light-Blue/White Vertical Side Stripes!
+    ctx.fillStyle = "#0d1526";
+    ctx.beginPath();
+    ctx.moveTo(33, bodyY + 82);
+    ctx.lineTo(63, bodyY + 82);
+    ctx.lineTo(65, bodyY + 98);
+    ctx.lineTo(50, bodyY + 98);
+    ctx.lineTo(48, bodyY + 91);
+    ctx.lineTo(46, bodyY + 98);
+    ctx.lineTo(31, bodyY + 98);
+    ctx.closePath();
+    ctx.fill();
+
+    // Twin vertical athletic stripes down both outer sides of the shorts
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(32.5, bodyY + 82, 1.5, 15.5);
+    ctx.fillRect(35, bodyY + 82, 1.2, 15.5);
+    ctx.fillRect(62, bodyY + 82, 1.5, 15.5);
+    ctx.fillRect(59.8, bodyY + 82, 1.2, 15.5);
+    return;
+  }
+
+  // ---- PIC 3: SLSJ SUMMER UNIFORM ----
+  if (isSummerUniform) {
+    if (!isBoy) {
+      // GIRL SUMMER: Cream blouse top + rounded Peter Pan collar + throat shield badge + V-neck tartan pinafore dress!
+      ctx.fillStyle = "#f5efc8";
+      ctx.beginPath();
+      ctx.moveTo(35, bodyY + 57);
+      ctx.lineTo(61, bodyY + 57);
+      ctx.lineTo(60, bodyY + 72);
+      ctx.lineTo(36, bodyY + 72);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tartan V-neck Pinafore Bodice + Pleated Tartan Skirt (green, navy & burgundy plaid)
+      ctx.save();
+      ctx.beginPath();
+      // Bodice with deep V-neck revealing cream blouse & SLSJ badge
+      ctx.moveTo(35, bodyY + 58);
+      ctx.lineTo(41, bodyY + 58);
+      ctx.lineTo(48, bodyY + 69);
+      ctx.lineTo(55, bodyY + 58);
+      ctx.lineTo(61, bodyY + 58);
+      ctx.lineTo(63, bodyY + 82);
+      ctx.lineTo(69, bodyY + 99);
+      ctx.quadraticCurveTo(48, bodyY + 102, 27, bodyY + 99);
+      ctx.lineTo(33, bodyY + 82);
+      ctx.closePath();
+      ctx.clip();
+      drawTartanRect(ctx, 26, bodyY + 57, 44, 46, true);
+      ctx.restore();
+
+      // Tartan waist sash/belt + subtle skirt pleat shadows
+      ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
+      ctx.fillRect(33, bodyY + 80, 30, 3);
+      for (const px of [39, 46, 52, 58]) {
+        ctx.fillRect(px, bodyY + 84, 1.5, 15);
+      }
+
+      // Rounded Cream Peter Pan Collar + SLSJ Shield Badge at throat
+      ctx.fillStyle = "#fcf9e3";
+      ctx.beginPath();
+      ctx.ellipse(43, bodyY + 58, 5.5, 3, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(53, bodyY + 58, 5.5, 3, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      drawSlsjShieldBadge(ctx, 48, bodyY + 62);
+    } else {
+      // BOY SUMMER: Dark charcoal-navy shorts + untucked soft cream open-collar shirt with SLSJ badge pocket!
+      ctx.fillStyle = "#1c2636";
+      ctx.beginPath();
+      ctx.moveTo(33, bodyY + 83);
+      ctx.lineTo(63, bodyY + 83);
+      ctx.lineTo(65, bodyY + 98);
+      ctx.lineTo(50, bodyY + 98);
+      ctx.lineTo(48, bodyY + 91);
+      ctx.lineTo(46, bodyY + 98);
+      ctx.lineTo(31, bodyY + 98);
+      ctx.closePath();
+      ctx.fill();
+
+      // Untucked boxy pale-cream short-sleeved school shirt
+      const sg = ctx.createLinearGradient(32, bodyY + 57, 64, bodyY + 86);
+      sg.addColorStop(0, "#fcf9e3");
+      sg.addColorStop(0.6, "#f2ebc2");
+      sg.addColorStop(1, "#dcd3a2");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(35, bodyY + 58);
+      ctx.quadraticCurveTo(48, bodyY + 55, 61, bodyY + 58);
+      ctx.lineTo(64, bodyY + 86);
+      ctx.lineTo(32, bodyY + 86);
+      ctx.closePath();
+      ctx.fill();
+
+      // Open summer camp collar (showing V-neck skin) & button placket
+      ctx.fillStyle = "#f4b898";
+      ctx.beginPath();
+      ctx.moveTo(44, bodyY + 56); ctx.lineTo(52, bodyY + 56); ctx.lineTo(48, bodyY + 63);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fcf9e3";
+      ctx.beginPath();
+      ctx.moveTo(39, bodyY + 57); ctx.lineTo(44, bodyY + 56); ctx.lineTo(47, bodyY + 63); ctx.lineTo(41, bodyY + 63);
+      ctx.closePath();
+      ctx.moveTo(57, bodyY + 57); ctx.lineTo(52, bodyY + 56); ctx.lineTo(49, bodyY + 63); ctx.lineTo(55, bodyY + 63);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#d4ca96";
+      ctx.fillRect(47.5, bodyY + 63, 1.5, 22);
+      // Left chest pocket with SLSJ Shield Badge
+      ctx.fillStyle = "#ebe3b7";
+      ctx.fillRect(52, bodyY + 66, 8, 9);
+      drawSlsjShieldBadge(ctx, 56, bodyY + 70.5);
+    }
+    return;
+  }
+
+  // ---- PIC 2: SLSJ WINTER UNIFORM (OPEN NAVY CARDIGAN + TARTAN DRESS / STRIPED TIE & GREY TROUSERS) ----
+  if (isWinterUniform) {
+    if (!isBoy) {
+      // GIRL WINTER: Green/navy tartan dress underneath + rounded cream collar + SLSJ badge + open navy cardigan!
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(35, bodyY + 58);
+      ctx.lineTo(61, bodyY + 58);
+      ctx.lineTo(69, bodyY + 99);
+      ctx.quadraticCurveTo(48, bodyY + 102, 27, bodyY + 99);
+      ctx.closePath();
+      ctx.clip();
+      drawTartanRect(ctx, 26, bodyY + 57, 44, 46, false);
+      ctx.restore();
+
+      // Front dress placket buttons
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(47, bodyY + 68, 2, 2);
+      ctx.fillRect(47, bodyY + 75, 2, 2);
+
+      // Open-front Deep Navy Knit Cardigan draping on left & right sides
+      ctx.fillStyle = "#1c2747";
+      ctx.beginPath();
+      ctx.moveTo(34, bodyY + 58);
+      ctx.lineTo(43, bodyY + 58);
+      ctx.lineTo(42, bodyY + 90);
+      ctx.lineTo(31, bodyY + 89);
+      ctx.closePath();
+      ctx.moveTo(62, bodyY + 58);
+      ctx.lineTo(53, bodyY + 58);
+      ctx.lineTo(54, bodyY + 90);
+      ctx.lineTo(65, bodyY + 89);
+      ctx.closePath();
+      ctx.fill();
+      // Ribbed navy cardigan lapels
+      ctx.fillStyle = "#121930";
+      ctx.fillRect(41, bodyY + 58, 2, 32);
+      ctx.fillRect(53, bodyY + 58, 2, 32);
+
+      // Rounded Cream Peter Pan Collar + SLSJ Shield Badge at throat
+      ctx.fillStyle = "#fcf9e3";
+      ctx.beginPath();
+      ctx.ellipse(43, bodyY + 58, 5.5, 3.2, 0.22, 0, Math.PI * 2);
+      ctx.ellipse(53, bodyY + 58, 5.5, 3.2, -0.22, 0, Math.PI * 2);
+      ctx.fill();
+      drawSlsjShieldBadge(ctx, 48, bodyY + 62);
+    } else {
+      // BOY WINTER: Charcoal-grey trousers waist + cream dress shirt + diagonal grey-blue striped tie + open navy cardigan!
+      ctx.fillStyle = "#484c56";
+      ctx.beginPath();
+      ctx.moveTo(33, bodyY + 81);
+      ctx.lineTo(63, bodyY + 81);
+      ctx.lineTo(64, bodyY + 96);
+      ctx.lineTo(50, bodyY + 96);
+      ctx.lineTo(48, bodyY + 90);
+      ctx.lineTo(46, bodyY + 96);
+      ctx.lineTo(32, bodyY + 96);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cream dress shirt center panel
+      ctx.fillStyle = "#f7f3df";
+      ctx.fillRect(38, bodyY + 57, 20, 25);
+
+      // Pointed cream shirt collar
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(41, bodyY + 56); ctx.lineTo(48, bodyY + 61); ctx.lineTo(44, bodyY + 63);
+      ctx.closePath();
+      ctx.moveTo(55, bodyY + 56); ctx.lineTo(48, bodyY + 61); ctx.lineTo(52, bodyY + 63);
+      ctx.closePath();
+      ctx.fill();
+
+      // Grey-blue & silver diagonal-striped winter tie (Pic 2)
+      ctx.fillStyle = "#5b7388";
+      ctx.beginPath();
+      ctx.moveTo(46.5, bodyY + 60);
+      ctx.lineTo(49.5, bodyY + 60);
+      ctx.lineTo(51, bodyY + 78);
+      ctx.lineTo(48, bodyY + 82);
+      ctx.lineTo(45, bodyY + 78);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#bae6fd";
+      ctx.lineWidth = 1.3;
+      for (const ty of [65, 70, 75]) {
+        ctx.beginPath();
+        ctx.moveTo(46, bodyY + ty);
+        ctx.lineTo(50.5, bodyY + ty - 2.5);
+        ctx.stroke();
+      }
+
+      // Open-front Deep Navy Knit Cardigan panels draping over shirt & waist
+      ctx.fillStyle = "#1c2747";
+      ctx.beginPath();
+      ctx.moveTo(34, bodyY + 58);
+      ctx.lineTo(42, bodyY + 58);
+      ctx.lineTo(41, bodyY + 88);
+      ctx.lineTo(31, bodyY + 87);
+      ctx.closePath();
+      ctx.moveTo(62, bodyY + 58);
+      ctx.lineTo(54, bodyY + 58);
+      ctx.lineTo(55, bodyY + 88);
+      ctx.lineTo(65, bodyY + 87);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#121930";
+      ctx.fillRect(40, bodyY + 58, 2, 30);
+      ctx.fillRect(54, bodyY + 58, 2, 30);
+    }
+    return;
+  }
+
+  // ---- SCULPTED TORSO FOR EXTRA / COSTUME OUTFITS ----
   const tg = ctx.createLinearGradient(32, bodyY + 58, 64, bodyY + 88);
   tg.addColorStop(0, topHi);
   tg.addColorStop(0.55, topBase);
@@ -625,59 +1098,7 @@ function drawOutfitAndArms(ctx, { outfit, gender, bodyY, isJumping, isWaving, ti
   ctx.fill();
 
   // ---- OUTFIT-SPECIFIC 32-BIT DETAILS ----
-  if (outfit === "outfit_uniform") {
-    // Crisp sailor/school shirt collar lapels
-    ctx.fillStyle = "#1e3a8a";
-    ctx.beginPath();
-    ctx.moveTo(39, bodyY + 57);
-    ctx.lineTo(48, bodyY + 67);
-    ctx.lineTo(57, bodyY + 57);
-    ctx.lineTo(54, bodyY + 56);
-    ctx.lineTo(48, bodyY + 63);
-    ctx.lineTo(42, bodyY + 56);
-    ctx.closePath();
-    ctx.fill();
-
-    if (isBoy) {
-      // Tailored striped school tie
-      ctx.fillStyle = "#0284c7";
-      ctx.beginPath();
-      ctx.moveTo(46, bodyY + 62);
-      ctx.lineTo(50, bodyY + 62);
-      ctx.lineTo(51, bodyY + 76);
-      ctx.lineTo(48, bodyY + 80);
-      ctx.lineTo(45, bodyY + 76);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#7dd3fc";
-      ctx.fillRect(46, bodyY + 66, 4, 2);
-      ctx.fillRect(46, bodyY + 72, 4, 2);
-    } else {
-      // Layered satin pink ribbon bow + golden brooch
-      ctx.fillStyle = "#ff2a85";
-      ctx.beginPath();
-      ctx.moveTo(48, bodyY + 64);
-      ctx.lineTo(40, bodyY + 60);
-      ctx.lineTo(41, bodyY + 69);
-      ctx.closePath();
-      ctx.moveTo(48, bodyY + 64);
-      ctx.lineTo(56, bodyY + 60);
-      ctx.lineTo(55, bodyY + 69);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#fde047";
-      ctx.beginPath();
-      ctx.arc(48, bodyY + 64, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Embroidered SLSJ Gold Crest Pocket
-    ctx.fillStyle = "#1e3a8a";
-    ctx.beginPath();
-    ctx.roundRect(53, bodyY + 68, 7, 8, [1, 1, 3, 3]);
-    ctx.fill();
-    ctx.fillStyle = "#fbbf24";
-    ctx.fillRect(55, bodyY + 70, 3, 4);
-  } else if (outfit === "outfit_hoodie") {
+  if (outfit === "outfit_hoodie") {
     // Hood collar + glowing cyan stripes & pocket
     ctx.fillStyle = "#0f172a";
     ctx.beginPath();

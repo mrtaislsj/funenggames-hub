@@ -3,7 +3,9 @@ import {
   BACKGROUND_TIERS,
   canUserAccessGame,
   COMING_SOON_GAMES,
+  FURNITURE_ITEMS,
   GAMES_BY_FOLDER,
+  SHOP_CATEGORIES,
   SHOP_ITEMS,
   SHOP_TIERS,
   WARDROBE_ITEMS
@@ -11,12 +13,15 @@ import {
 import {
   adminAdjustPoints,
   awardGamePoints,
+  buildHouseOnPlot,
   bumpUserSessionVersion,
+  buyCityPlot,
   buyShopItem,
   checkLoginLockout,
   clearAccountLoginFailures,
   ensureHubTables,
   equipShopItem,
+  getCityState,
   getHubBootstrap,
   getLeaderboardData,
   getStudentDirectory,
@@ -26,7 +31,8 @@ import {
   getAdminOverview,
   isGameLockedForUser,
   recordFailedLogin,
-  setGameSetting
+  setGameSetting,
+  updateHouseInterior
 } from "./lib/db.js";
 import {
   buildSessionCookie,
@@ -387,6 +393,8 @@ async function handleHub(request, env, url) {
     comingSoon: COMING_SOON_GAMES,
     shopItems: SHOP_ITEMS,
     shopTiers: SHOP_TIERS,
+    shopCategories: SHOP_CATEGORIES,
+    furnitureItems: FURNITURE_ITEMS,
     wardrobeItems: WARDROBE_ITEMS,
     backgroundItems: BACKGROUND_ITEMS,
     backgroundTiers: BACKGROUND_TIERS
@@ -518,6 +526,70 @@ async function handleProfileShowroom(request, env, url) {
   const targetClass = url.searchParams.get("class") || "";
   const targetNum = url.searchParams.get("num") || "";
   const result = await getStudentShowroomProfile(env.DB, user, targetClass, targetNum);
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleCityState(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const data = await getCityState(env.DB, user);
+  return jsonResponse(data, 200);
+}
+
+async function handleCityBuyPlot(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = await parseJsonBody(request);
+  const plotId = typeof body?.plotId === "string" ? body.plotId.trim() : "";
+  if (!plotId) {
+    return jsonResponse({ ok: false, error: "Missing plotId." }, 400);
+  }
+  const result = await buyCityPlot(env.DB, user, plotId);
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleCityBuildHouse(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = await parseJsonBody(request);
+  const plotId = typeof body?.plotId === "string" ? body.plotId.trim() : "";
+  const blueprintId = typeof body?.blueprintId === "string" ? body.blueprintId.trim() : "";
+  if (!plotId || !blueprintId) {
+    return jsonResponse({ ok: false, error: "plotId and blueprintId are required." }, 400);
+  }
+  const result = await buildHouseOnPlot(env.DB, user, { plotId, blueprintId });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleCityFurnish(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = await parseJsonBody(request);
+  const plotId = typeof body?.plotId === "string" ? body.plotId.trim() : "";
+  if (!plotId || !Array.isArray(body?.placedItems)) {
+    return jsonResponse({ ok: false, error: "plotId and placedItems array are required." }, 400);
+  }
+  const result = await updateHouseInterior(env.DB, user, { plotId, placedItems: body.placedItems });
   return jsonResponse(result.body, result.status);
 }
 
@@ -702,6 +774,10 @@ const API_ROUTES = {
   "/api/profile": handleProfileShowroom,
   "/api/shop/buy": handleShopBuy,
   "/api/shop/equip": handleShopEquip,
+  "/api/city": handleCityState,
+  "/api/city/buy-plot": handleCityBuyPlot,
+  "/api/city/build-house": handleCityBuildHouse,
+  "/api/city/furnish": handleCityFurnish,
   "/api/admin/overview": handleAdminOverview,
   "/api/admin/game-setting": handleAdminGameSetting,
   "/api/admin/points": handleAdminPoints,

@@ -18,7 +18,7 @@ import {
 import { createFishingZoneController } from "./fishing-zone.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
-const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
+const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
 const SCIHUM_CATEGORIES = ["全部", "人文", "科學"];
 
 const PLUSHIE_IDS = new Set([
@@ -95,6 +95,7 @@ const WARDROBE_SLOT_FILTERS = [
 ];
 
 const TRACK_NEON_CLASSES = {
+  Reading: "neon-vocab",
   "Exam Revision": "neon-exam",
   "Grammar & Tenses": "neon-grammar",
   Vocabulary: "neon-vocab",

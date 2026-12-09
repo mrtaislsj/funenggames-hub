@@ -6,6 +6,7 @@ import {
 } from "./sprites-student.js";
 import { RASTER_ITEMS } from "./item-manifest.js";
 import { getFurnitureDataUrl, renderFurnitureSprite } from "./city-renderer.js";
+import { ShopSprites } from "../shop-sprites.js?v=1";
 
 export {
   createAnimatedStudentCanvas,
@@ -14,7 +15,8 @@ export {
   renderMiniAvatar,
   renderStudentModel,
   renderWardrobePreview,
-  RASTER_ITEMS
+  RASTER_ITEMS,
+  ShopSprites
 };
 
 function escapeAttr(str) {
@@ -41,11 +43,14 @@ export function renderItemSprite(itemId, { name = "", tier = 1 } = {}) {
             : "";
   const entry = RASTER_ITEMS[itemId];
   const safeAlt = escapeAttr(name || itemId);
+  const useCanvas32 = ShopSprites.shouldUseCanvasSprite(itemId);
+  const resolvedSrc = useCanvas32 ? ShopSprites.getDataUrl(itemId) : entry?.src || ShopSprites.getDataUrl(itemId);
 
   const isMegaBig = tier >= 6 || itemId === "cosmic_kirby";
-  if (entry) {
-    const safeSrc = escapeAttr(entry.src);
-    const imgClass = (entry.kind === "sprite-anim" ? "sprite-img-anim" : "sprite-img-pixel") + (isMegaBig ? " sprite-mega-big" : "");
+  if (resolvedSrc) {
+    const safeSrc = escapeAttr(resolvedSrc);
+    const isAnimGif = !useCanvas32 && entry?.kind === "sprite-anim";
+    const imgClass = (isAnimGif ? "sprite-img-anim" : "sprite-img-pixel") + (isMegaBig ? " sprite-mega-big" : "");
     return `
       <div class="sprite-stage ${tierClass}${isMegaBig ? " stage-mega-big" : ""}">
         <div class="stage-aura"></div>

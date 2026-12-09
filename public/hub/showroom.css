@@ -3848,3 +3848,69 @@
   image-rendering: pixelated;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
 }
+
+/* Mega Shop Live Animated 32-Bit Inspection Stage Modal */
+.sprite-preview-box {
+  cursor: pointer;
+}
+.shop-inspect-card {
+  width: min(460px, 94vw);
+  background: linear-gradient(165deg, rgba(13, 21, 44, 0.98), rgba(7, 11, 26, 0.98));
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(56, 189, 248, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.shop-inspect-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shop-inspect-meta {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  margin-top: 4px;
+  font-weight: 700;
+}
+.shop-inspect-stage {
+  position: relative;
+  height: 256px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: radial-gradient(circle at 50% 62%, rgba(30, 58, 138, 0.45), rgba(8, 13, 28, 0.94) 72%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+#shopInspectCanvas {
+  width: 240px;
+  height: 240px;
+  image-rendering: pixelated;
+}
+.shop-inspect-gif {
+  max-width: 196px;
+  max-height: 196px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.6));
+}
+.shop-inspect-desc {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.shop-inspect-actions {
+  display: flex;
+  justify-content: center;
+}
+.shop-inspect-actions button {
+  min-width: 220px;
+  padding: 11px 18px;
+}

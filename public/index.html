@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/hub/neon.css?v=22" />
-  <link rel="stylesheet" href="/hub/showroom.css?v=22" />
+  <link rel="stylesheet" href="/hub/showroom.css?v=23" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
 </head>
 <body>
@@ -398,7 +398,28 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=29"></script>
+  <!-- MEGA SHOP: LIVE ANIMATED 32-BIT INSPECTION STAGE MODAL -->
+  <div id="shopInspectModal" class="admin-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shopInspectTitle">
+    <div class="shop-inspect-card">
+      <div class="shop-inspect-head">
+        <div>
+          <h3 id="shopInspectTitle" class="display-font" style="margin:0;">ITEM INSPECTION</h3>
+          <div id="shopInspectMeta" class="shop-inspect-meta"></div>
+        </div>
+        <button type="button" id="shopInspectCloseBtn" class="btn-ghost mini-btn" aria-label="Close inspection stage">✕ Close</button>
+      </div>
+      <div class="shop-inspect-stage">
+        <canvas id="shopInspectCanvas" width="240" height="240"></canvas>
+        <img id="shopInspectGif" class="shop-inspect-gif hidden" alt="" />
+      </div>
+      <p id="shopInspectDesc" class="shop-inspect-desc"></p>
+      <div class="shop-inspect-actions">
+        <button type="button" id="shopInspectActionBtn" class="btn-gold">Inspect</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/hub/app.js?v=30"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

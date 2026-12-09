@@ -6,7 +6,8 @@ import {
   RASTER_ITEMS,
   renderItemSprite,
   renderMiniAvatar,
-  renderWardrobePreview
+  renderWardrobePreview,
+  ShopSprites
 } from "./sprites.js";
 import { createPanoramaCanvas, renderBackgroundThumbnail } from "./showroom-scene.js";
 import {
@@ -320,7 +321,7 @@ function renderHomeChangelog() {
 
     const meta = document.createElement("span");
     meta.className = "changelog-date";
-    meta.textContent = `${entry.date} (${entry.hash})`;
+    meta.textContent = entry.time ? `${entry.date} ${entry.time} (${entry.hash})` : `${entry.date} (${entry.hash})`;
 
     const summary = document.createElement("span");
     summary.className = "changelog-summary";
@@ -852,9 +853,11 @@ function renderShop() {
 
       const preview = document.createElement("div");
       preview.className = "sprite-preview-box";
+      preview.title = "Click to inspect 32-bit live animation";
       preview.innerHTML = renderItemSprite(item.id, { name: item.name, tier: item.tier || 1 });
       preview.addEventListener("click", () => {
         audio.play(SILLY_SOUND_ITEMS.has(item.id) ? "squawk" : "hover");
+        openShopInspectModal(item);
       });
 
       const badgeRow = document.createElement("div");
@@ -946,6 +949,128 @@ function renderShop() {
     grid.appendChild(section);
   });
 }
+
+let _inspectAnimHandle = null;
+
+function closeShopInspectModal() {
+  if (_inspectAnimHandle) {
+    _inspectAnimHandle.stop();
+    _inspectAnimHandle = null;
+  }
+  const modal = document.getElementById("shopInspectModal");
+  if (modal) modal.classList.add("hidden");
+}
+
+function openShopInspectModal(item) {
+  const modal = document.getElementById("shopInspectModal");
+  const titleEl = document.getElementById("shopInspectTitle");
+  const metaEl = document.getElementById("shopInspectMeta");
+  const descEl = document.getElementById("shopInspectDesc");
+  const canvasEl = document.getElementById("shopInspectCanvas");
+  const gifEl = document.getElementById("shopInspectGif");
+  const actionBtn = document.getElementById("shopInspectActionBtn");
+  if (!modal || !canvasEl || !item) return;
+
+  if (_inspectAnimHandle) {
+    _inspectAnimHandle.stop();
+    _inspectAnimHandle = null;
+  }
+
+  titleEl.textContent = item.name;
+  const catLabel = CATEGORY_LABELS[item.category] || SLOT_LABELS[item.slot] || String(item.slot || "").toUpperCase();
+  const stockInfo = item.limitedStock
+    ? state.limitedStock[item.id] || { total: item.limitedStock, remaining: item.limitedStock, soldOut: false }
+    : null;
+  const stockText = stockInfo
+    ? stockInfo.soldOut
+      ? " · SOLD OUT"
+      : ` · ${stockInfo.remaining}/${stockInfo.total} Left`
+    : "";
+  metaEl.textContent = `Tier ${item.tier || 1} · ${catLabel} · ${Number(item.price || 0).toLocaleString()} Coins${stockText}`;
+  descEl.textContent = item.desc || "";
+
+  const isFurn = item.slot === "furniture" || String(item.id).startsWith("furn_");
+  const isPoke = ShopSprites.isPokemon(item.id);
+  if (isPoke && RASTER_ITEMS[item.id]?.src) {
+    canvasEl.classList.add("hidden");
+    gifEl.classList.remove("hidden");
+    gifEl.src = RASTER_ITEMS[item.id].src;
+    gifEl.alt = item.name;
+  } else if (isFurn) {
+    canvasEl.classList.add("hidden");
+    gifEl.classList.remove("hidden");
+    gifEl.src = getFurnitureDataUrl(item.id, 180);
+    gifEl.alt = item.name;
+  } else {
+    gifEl.classList.add("hidden");
+    canvasEl.classList.remove("hidden");
+    _inspectAnimHandle = ShopSprites.renderToCanvas(item.id, canvasEl, true, { tier: item.tier || 1 });
+  }
+
+  const owned = state.ownedIds.includes(item.id);
+  const isFishingRod = item.slot === "fishing_rod";
+  const equipped =
+    !isFurn &&
+    !isFishingRod &&
+    ((item.slot === "vehicle" && state.user?.equipped_vehicle === item.id) ||
+      (item.slot === "pet" && state.user?.equipped_pet === item.id) ||
+      (item.slot === "gadget" && state.user?.equipped_gadget === item.id));
+  const userPts = state.user?.points ?? 0;
+
+  const newBtn = actionBtn.cloneNode(true);
+  actionBtn.parentNode.replaceChild(newBtn, actionBtn);
+  newBtn.disabled = false;
+  if (!owned) {
+    if (stockInfo && stockInfo.soldOut) {
+      newBtn.className = "btn-red";
+      newBtn.textContent = "SOLD OUT";
+      newBtn.disabled = true;
+    } else {
+      newBtn.className = "btn-gold";
+      newBtn.textContent = `Buy · ${item.price.toLocaleString()} Coins`;
+      newBtn.disabled = userPts < item.price;
+      newBtn.addEventListener("click", async () => {
+        await buyItem(item.id);
+        closeShopInspectModal();
+      });
+    }
+  } else if (isFurn) {
+    newBtn.className = "btn-green";
+    newBtn.textContent = "Owned · Open 2.5D POH";
+    newBtn.addEventListener("click", () => {
+      closeShopInspectModal();
+      switchView("poh");
+    });
+  } else if (isFishingRod) {
+    newBtn.className = "btn-green";
+    newBtn.textContent = "Owned · Open Fishing Zone";
+    newBtn.addEventListener("click", () => {
+      closeShopInspectModal();
+      switchView("fishing");
+    });
+  } else if (equipped) {
+    newBtn.className = "btn-green";
+    newBtn.textContent = "On Profile (Remove)";
+    newBtn.addEventListener("click", async () => {
+      await equipItem({ slot: item.slot, itemId: null });
+      closeShopInspectModal();
+    });
+  } else {
+    newBtn.className = "btn-ghost";
+    newBtn.textContent = "Display on Profile";
+    newBtn.addEventListener("click", async () => {
+      await equipItem({ itemId: item.id });
+      closeShopInspectModal();
+    });
+  }
+
+  modal.classList.remove("hidden");
+}
+
+document.getElementById("shopInspectCloseBtn")?.addEventListener("click", closeShopInspectModal);
+document.getElementById("shopInspectModal")?.addEventListener("click", (e) => {
+  if (e.target.id === "shopInspectModal") closeShopInspectModal();
+});
 
 async function buyItem(itemId) {
   audio.play("click");
@@ -1072,11 +1197,16 @@ function makeSceneEntitySprite(item, emptyIcon, emptyLabel, onEmptyClick) {
 
   if (item) {
     const entry = RASTER_ITEMS[item.id];
-    if (entry) {
+    const resolvedSrc = ShopSprites.shouldUseCanvasSprite(item.id)
+      ? ShopSprites.getDataUrl(item.id)
+      : entry?.src || ShopSprites.getDataUrl(item.id);
+    if (resolvedSrc) {
       const img = document.createElement("img");
-      img.src = entry.src;
+      img.src = resolvedSrc;
       img.alt = item.name;
-      img.className = entry.kind === "sprite-anim" ? "scene-img-anim" : "scene-img-pixel";
+      img.className = !ShopSprites.shouldUseCanvasSprite(item.id) && entry?.kind === "sprite-anim"
+        ? "scene-img-anim"
+        : "scene-img-pixel";
       img.decoding = "async";
       wrap.appendChild(img);
     }

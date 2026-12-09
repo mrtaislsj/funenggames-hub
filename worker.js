@@ -82,7 +82,9 @@ const PUBLIC_ASSET_PATHS = new Set(["/", "/index.html", "/favicon.ico"]);
 function isPublicAssetPath(pathname) {
   if (PUBLIC_ASSET_PATHS.has(pathname)) return true;
   if (pathname.includes("..")) return false;
+  if (pathname === "/shop-sprites.js") return true;
   if (pathname.startsWith("/hub/")) return true;
+  if (pathname.startsWith("/sprites/") && pathname.endsWith(".js")) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
 const USER_SELECT_SQL =
@@ -1098,7 +1100,13 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     headers.set("Cache-Control", contentType.includes("text/html") ? "private, no-store" : "private, no-cache");
   } else if (url.pathname.startsWith("/hub/assets/")) {
     headers.set("Cache-Control", "public, max-age=604800");
-  } else if (contentType.includes("text/html") || url.pathname.startsWith("/hub/") || url.pathname.startsWith("/poh/")) {
+  } else if (
+    contentType.includes("text/html") ||
+    url.pathname.startsWith("/hub/") ||
+    url.pathname.startsWith("/poh/") ||
+    url.pathname.startsWith("/sprites/") ||
+    url.pathname === "/shop-sprites.js"
+  ) {
     headers.set("Cache-Control", "no-cache");
   }
 

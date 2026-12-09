@@ -1,6 +1,7 @@
 // High-Production 16-Bit / 32-Bit Isometric Pixel-Art Sprite & Room Diorama Renderer (ZERO SVG)
 import { getFurnitureDataUrl } from "../hub/city-renderer.js";
 import { RASTER_ITEMS } from "../hub/item-manifest.js";
+import { ShopSprites } from "../shop-sprites.js?v=1";
 import { POH_FLOORS, POH_WALLPAPERS } from "./poh-catalog.js";
 
 export const ISO_TILE_W = 92;
@@ -14,7 +15,9 @@ const _imgCache = new Map();
 function getSpriteImg(id) {
   if (!id) return null;
   if (_imgCache.has(id)) return _imgCache.get(id);
-  const src = String(id).startsWith("furn_") ? getFurnitureDataUrl(id) : RASTER_ITEMS[id]?.src || null;
+  const src = String(id).startsWith("furn_")
+    ? getFurnitureDataUrl(id)
+    : ShopSprites.getDataUrl(id) || RASTER_ITEMS[id]?.src || null;
   if (!src) return null;
   const img = new Image();
   img.decoding = "async";

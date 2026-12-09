@@ -1,6 +1,7 @@
 // OSRS / Sims-Inspired 2.5D Isometric POH UI Controller (ZERO SVG, iPad & Desktop Responsive)
 import { getFurnitureDataUrl } from "../hub/city-renderer.js";
 import { RASTER_ITEMS } from "../hub/item-manifest.js";
+import { ShopSprites } from "../shop-sprites.js?v=1";
 import { createPohAudio } from "./poh-audio.js";
 import {
   computeLuxuryScore,
@@ -91,7 +92,9 @@ function buildItemThumbEl(item) {
     return box;
   }
 
-  const src = String(id).startsWith("furn_") ? getFurnitureDataUrl(id, 44) : RASTER_ITEMS[id]?.src || "";
+  const src = String(id).startsWith("furn_")
+    ? getFurnitureDataUrl(id, 44)
+    : ShopSprites.getDataUrl(id) || RASTER_ITEMS[id]?.src || "";
   if (src) {
     const img = document.createElement("img");
     img.src = src;

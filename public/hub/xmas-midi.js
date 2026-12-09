@@ -1,14 +1,14 @@
 /**
- * Site-wide Christmas Theme MIDI Player (Dec 18 – Dec 31)
+ * Site-wide Christmas Theme MIDI Player (Dec 18 – Jan 1)
  * --------------------------------------------------------
  * Plays & loops /hub/assets/xmas/scape_santa.mid at 20% volume (0.20)
- * powered by the shared RuneScape MIDI Player Suite (/hub/rs-midi-player.js).
+ * strictly using the OSRS MIDI Player engine (Old School RuneScape HQ SoundFont).
  */
 
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
 
 export const XMAS_MIDI_URL = "/hub/assets/xmas/scape_santa.mid?v=1";
-export const XMAS_BGM_VOLUME = 0.2; // 20% volume as requested
+export const XMAS_BGM_VOLUME = 0.2; // 20% volume
 
 export function startSiteWideChristmasBgm({ volume = XMAS_BGM_VOLUME } = {}) {
   if (typeof window === "undefined") return null;
@@ -23,27 +23,64 @@ export function startSiteWideChristmasBgm({ volume = XMAS_BGM_VOLUME } = {}) {
     muted = false;
   }
 
-  player?.registerTrackOption({
-    label: "Christmas Theme (Scape Santa)",
-    url: XMAS_MIDI_URL,
-    volume: targetVol,
-    loop: true,
-    sourceTag: "xmas-hud"
-  });
-
-  // Start site-wide Christmas BGM via the shared RuneScape SoundFont synthesizer.
-  // Priority guard inside playUrl prevents overwriting a game's own active BGM if already started.
+  // Strictly enforce the OSRS MIDI engine (osrs-hq SoundFont)
   if (player) {
-    if (muted) player.setMuted(true, { persist: false });
+    if (typeof player.setSoundFont === "function" && player.selectedSoundFont !== "osrs-hq") {
+      void player.setSoundFont("osrs-hq");
+    }
+    player.registerTrackOption({
+      label: "Christmas Theme (Scape Santa)",
+      url: XMAS_MIDI_URL,
+      volume: targetVol,
+      loop: true,
+      sourceTag: "xmas-hud"
+    });
+  }
+
+  const triggerPlay = (force = false) => {
+    if (!player || muted) return;
+    if (typeof player.setSoundFont === "function" && player.selectedSoundFont !== "osrs-hq") {
+      void player.setSoundFont("osrs-hq");
+    }
     void player.playUrl(XMAS_MIDI_URL, {
       volume: targetVol,
       loop: true,
-      muted,
+      muted: false,
       sourceTag: "xmas-hud",
       label: "Christmas Theme (Scape Santa)",
       fileName: "scape_santa.mid",
-      autoplay: true
+      autoplay: true,
+      force
     });
+  };
+
+  // Start immediately on site load
+  if (player) {
+    if (muted) {
+      player.setMuted(true, { persist: false });
+    } else {
+      triggerPlay(true);
+    }
+
+    // If the browser blocks autoplay until first user gesture, resume immediately on first interaction
+    const unlockOnce = () => {
+      if (muted) return;
+      if (player.status === "waiting-gesture" || player.status === "idle" || player.status === "paused") {
+        if (typeof player.resume === "function" && player.currentUrl === XMAS_MIDI_URL) {
+          void player.resume();
+        } else {
+          triggerPlay(true);
+        }
+      }
+      if (player.status === "playing") {
+        window.removeEventListener("pointerdown", unlockOnce, true);
+        window.removeEventListener("keydown", unlockOnce, true);
+        window.removeEventListener("touchstart", unlockOnce, true);
+      }
+    };
+    window.addEventListener("pointerdown", unlockOnce, true);
+    window.addEventListener("keydown", unlockOnce, true);
+    window.addEventListener("touchstart", unlockOnce, true);
   }
 
   const ctrl = {
@@ -60,16 +97,7 @@ export function startSiteWideChristmasBgm({ volume = XMAS_BGM_VOLUME } = {}) {
       if (player) {
         player.setMuted(muted, { persist: false });
         if (!muted) {
-          void player.playUrl(XMAS_MIDI_URL, {
-            volume: targetVol,
-            loop: true,
-            muted: false,
-            sourceTag: "xmas-hud",
-            label: "Christmas Theme (Scape Santa)",
-            fileName: "scape_santa.mid",
-            autoplay: true,
-            force: true
-          });
+          triggerPlay(true);
         }
       }
     }

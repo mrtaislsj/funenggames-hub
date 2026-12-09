@@ -1,4 +1,4 @@
-import { startSiteWideChristmasBgm } from "./xmas-midi.js?v=3";
+import { startSiteWideChristmasBgm } from "./xmas-midi.js?v=4";
 
 /**
  * AAA-Grade Seasonal Festival Side-HUD Decorations (Zero SVG)

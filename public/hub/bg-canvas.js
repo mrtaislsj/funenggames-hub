@@ -317,41 +317,53 @@ export function initNeonBackground(canvasId = "neonBgCanvas") {
   }
 
   function drawArchitecturalNeonTubes(colors, intensities) {
+    const cab = document.querySelector(".arcade-cabinet");
+    const rect = cab ? cab.getBoundingClientRect() : null;
     const compact = width < 900;
-    const outerX = compact ? 10 : 20;
-    const innerX = compact ? 22 : 38;
-    const topY = 14;
-    const botY = height - 18;
-    const tubeThick = compact ? 5.5 : 8.2;
-    const innerThick = compact ? 3.8 : 5.6;
+    const tubeThick = compact ? 6.0 : 9.0;
+    const innerThick = compact ? 3.8 : 5.4;
 
-    // Mounting brackets on the outer rails
-    if (!compact) {
-      for (let y = 110; y < height - 80; y += 160) {
-        drawBracket(outerX, y, true);
-        drawBracket(width - outerX, y, true);
-      }
+    // Anchor directly to the left & right sides of the middle panel window (.arcade-cabinet)
+    let leftX = compact ? 10 : 20;
+    let rightX = width - leftX;
+    let topY = 16;
+    let botY = height - 18;
+
+    if (rect && rect.width > 200) {
+      leftX = Math.max(8, rect.left - (compact ? 2 : 6));
+      rightX = Math.min(width - 8, rect.right + (compact ? 2 : 6));
+      topY = Math.max(10, Math.min(height - 80, rect.top + 8));
+      botY = Math.min(height - 10, Math.max(topY + 120, rect.bottom - 8));
     }
 
-    // Left outer massive neon rail (bent at top and bottom)
+    const bendLen = compact ? 28 : 64;
+    const outerOffset = compact ? 0 : 14;
+
+    // Metallic mounting brackets clamped to the middle panel sides
+    for (let y = topY + 64; y < botY - 50; y += 140) {
+      drawBracket(leftX, y, true);
+      drawBracket(rightX, y, true);
+    }
+
+    // Left massive glass neon tube hugging the left side of the middle panel
     drawGlassNeonTube(
       [
-        [outerX + (compact ? 26 : 56), topY],
-        [outerX, topY],
-        [outerX, botY],
-        [outerX + (compact ? 26 : 56), botY]
+        [leftX + bendLen, topY],
+        [leftX, topY],
+        [leftX, botY],
+        [leftX + bendLen, botY]
       ],
       colors.a,
       intensities[0],
       tubeThick
     );
 
-    // Left inner secondary neon rail
-    if (!compact) {
+    // Left outer parallel accent tube (on wider screens)
+    if (!compact && leftX > 24) {
       drawGlassNeonTube(
         [
-          [innerX, 74],
-          [innerX, height - 74]
+          [leftX - outerOffset, topY + 46],
+          [leftX - outerOffset, botY - 46]
         ],
         colors.b,
         intensities[1],
@@ -359,25 +371,25 @@ export function initNeonBackground(canvasId = "neonBgCanvas") {
       );
     }
 
-    // Right outer massive neon rail (bent at top and bottom)
+    // Right massive glass neon tube hugging the right side of the middle panel
     drawGlassNeonTube(
       [
-        [width - outerX - (compact ? 26 : 56), topY],
-        [width - outerX, topY],
-        [width - outerX, botY],
-        [width - outerX - (compact ? 26 : 56), botY]
+        [rightX - bendLen, topY],
+        [rightX, topY],
+        [rightX, botY],
+        [rightX - bendLen, botY]
       ],
       colors.b,
       intensities[2],
       tubeThick
     );
 
-    // Right inner secondary neon rail
-    if (!compact) {
+    // Right outer parallel accent tube (on wider screens)
+    if (!compact && width - rightX > 24) {
       drawGlassNeonTube(
         [
-          [width - innerX, 74],
-          [width - innerX, height - 74]
+          [rightX + outerOffset, topY + 46],
+          [rightX + outerOffset, botY - 46]
         ],
         colors.a,
         intensities[3],
@@ -385,13 +397,14 @@ export function initNeonBackground(canvasId = "neonBgCanvas") {
       );
     }
 
-    // Top accent marquee neon bars (left & right of center)
-    const span = Math.min(260, width * 0.22);
-    if (width >= 680) {
+    // Top marquee accent neon bars along the top edge of the middle panel
+    const panelW = rightX - leftX;
+    const span = Math.min(220, panelW * 0.22);
+    if (panelW >= 540) {
       drawGlassNeonTube(
         [
-          [outerX + 76, topY],
-          [outerX + 76 + span, topY]
+          [leftX + bendLen + 18, topY],
+          [leftX + bendLen + 18 + span, topY]
         ],
         colors.c,
         intensities[4],
@@ -399,8 +412,8 @@ export function initNeonBackground(canvasId = "neonBgCanvas") {
       );
       drawGlassNeonTube(
         [
-          [width - outerX - 76, topY],
-          [width - outerX - 76 - span, topY]
+          [rightX - bendLen - 18, topY],
+          [rightX - bendLen - 18 - span, topY]
         ],
         colors.c,
         intensities[5],

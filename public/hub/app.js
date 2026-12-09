@@ -16,7 +16,7 @@ import {
   renderHouseExteriorImg
 } from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
-import { createClassPetController } from "./class-pet.js";
+import { createClassPetController } from "./class-pet.js?v=2";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { initChristmasSideHud } from "./xmas-hud.js?v=3";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";

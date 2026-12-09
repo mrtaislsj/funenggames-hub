@@ -21,6 +21,7 @@ import {
 import {
   adminAdjustPoints,
   adminForceLogout,
+  adminManageClassPet,
   adminSetAccountLock,
   awardGamePoints,
   buildHouseOnPlot,
@@ -31,7 +32,9 @@ import {
   catchFishingBite,
   checkLoginLockout,
   clearAccountLoginFailures,
+  donateToClassPetPiggyBank,
   ensureHubTables,
+  equipClassPetCosmetic,
   equipShopItem,
   finishFishingSession,
   getCityState,
@@ -799,6 +802,53 @@ async function handleClassPetCare(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+async function handleClassPetDonate(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await donateToClassPetPiggyBank(env.DB, user, {
+    amount: body.amount,
+    className: typeof body.className === "string" ? body.className.trim() : undefined
+  });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleClassPetEquip(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await equipClassPetCosmetic(env.DB, user, {
+    habitatId: typeof body.habitatId === "string" ? body.habitatId.trim() : undefined,
+    costumeId: typeof body.costumeId === "string" ? body.costumeId.trim() : undefined,
+    className: typeof body.className === "string" ? body.className.trim() : undefined
+  });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleClassPetAdmin(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await adminManageClassPet(env.DB, user, {
+    action: typeof body.action === "string" ? body.action.trim() : "",
+    className: typeof body.className === "string" ? body.className.trim() : undefined,
+    amount: body.amount,
+    petName: body.petName,
+    habitatId: typeof body.habitatId === "string" ? body.habitatId.trim() : undefined,
+    costumeId: typeof body.costumeId === "string" ? body.costumeId.trim() : undefined
+  });
+  return jsonResponse(result.body, result.status);
+}
+
 async function handleAdminPetRename(request, env, url) {
   if (request.method !== "POST") {
     return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
@@ -1091,6 +1141,9 @@ const API_ROUTES = {
   "/api/fishing/finish": handleFishingFinish,
   "/api/pet": handleClassPetState,
   "/api/pet/care": handleClassPetCare,
+  "/api/pet/donate": handleClassPetDonate,
+  "/api/pet/equip": handleClassPetEquip,
+  "/api/pet/admin": handleClassPetAdmin,
   "/api/admin/pet-rename": handleAdminPetRename,
   "/api/xmas-jumble/solve": handleXmasJumbleSolve,
   "/api/admin/overview": handleAdminOverview,

@@ -1,11 +1,16 @@
 import { startSiteWideChristmasBgm } from "./xmas-midi.js?v=3";
 
 /**
- * Seasonal Christmas Side-HUD Decorations (Dec 18 – Dec 31, HK Time)
- * ------------------------------------------------------------------
- * Renders crisp 16-bit raster PNG side garlands + live shimmering/flickering
- * Christmas lights and snow particles along the left & right HUD sides, and
- * loops scape_santa.mid at 20% volume site-wide. Zero SVG.
+ * AAA-Grade Seasonal Festival Side-HUD Decorations (Zero SVG)
+ * -----------------------------------------------------------
+ * - Christmas (Dec 18 – Jan 1 HKT, or ?xmas_preview=1):
+ *   Richly shaded multi-layered evergreen pine garlands, crimson velvet bows,
+ *   frosted pinecones, glossy 3D glass baubles, golden bells, live volumetric
+ *   flickering red/green/white/gold fairy lights, drifting snow, + scape_santa.mid (20%).
+ * - Lunar New Year (Feb 1 – Feb 15 HKT, or ?lny_preview=1):
+ *   Swaying ornate crimson & imperial-gold silk palace lanterns with volumetric
+ *   candlelight glow, gold filigree caps, animated silk tassels, blooming plum
+ *   blossom branches, and rising imperial-gold & royal-purple embers.
  */
 
 export function isChristmasHudSeason(nowMs = Date.now()) {
@@ -13,6 +18,7 @@ export function isChristmasHudSeason(nowMs = Date.now()) {
     try {
       const p = new URLSearchParams(window.location.search);
       if (p.get("xmas_preview") === "1") return true;
+      if (p.get("lny_preview") === "1") return false;
     } catch {
       // ignore
     }
@@ -20,72 +26,434 @@ export function isChristmasHudSeason(nowMs = Date.now()) {
   const hk = new Date(nowMs + 8 * 3600 * 1000);
   const month = hk.getUTCMonth() + 1;
   const day = hk.getUTCDate();
-  return month === 12 && day >= 18 && day <= 31;
+  return (month === 12 && day >= 18 && day <= 31) || (month === 1 && day === 1);
 }
 
-function ensureXmasHudStyles() {
+export function isLunarNewYearHudSeason(nowMs = Date.now()) {
+  if (typeof window !== "undefined") {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get("lny_preview") === "1") return true;
+      if (p.get("xmas_preview") === "1") return false;
+    } catch {
+      // ignore
+    }
+  }
+  const hk = new Date(nowMs + 8 * 3600 * 1000);
+  const month = hk.getUTCMonth() + 1;
+  const day = hk.getUTCDate();
+  return month === 2 && day >= 1 && day <= 15;
+}
+
+function ensureSeasonalHudStyles() {
   if (document.getElementById("xmasHudInlineStyles")) return;
   const st = document.createElement("style");
   st.id = "xmasHudInlineStyles";
   st.textContent = `
     .xmas-side-hud-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
-    .xmas-side-garland { position: fixed; top: 76px; width: 64px; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.55)); opacity: 0.92; }
-    .xmas-side-garland.left { left: 0; }
-    .xmas-side-garland.right { right: 0; }
     .xmas-hud-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-    .xmas-bgm-pill { position: fixed; bottom: 12px; left: 12px; z-index: 45; pointer-events: auto; min-height: 0; padding: 5px 11px; border-radius: 999px; border: 1.5px solid rgba(253, 224, 71, 0.78); background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(8px); color: #fef08a; font-size: 11.5px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
-    @media (max-width: 1280px) { .xmas-side-garland { display: none; } }
+    .xmas-bgm-pill { position: fixed; bottom: 12px; left: 12px; z-index: 45; pointer-events: auto; min-height: 0; padding: 6px 12px; border-radius: 999px; border: 1.5px solid rgba(253, 224, 71, 0.78); background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(8px); color: #fef08a; font-size: 11.5px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
   `;
   document.head.appendChild(st);
 }
 
-export function initChristmasSideHud() {
-  if (!isChristmasHudSeason()) return { active: false };
-  const bgmCtrl = startSiteWideChristmasBgm({ volume: 0.2 });
-  if (document.getElementById("xmasSideHudLayer")) return { active: true, bgm: bgmCtrl };
+/**
+ * Builds a high-DPI offscreen AAA Christmas Pine Garland sprite (no blocky ovals!)
+ */
+function buildChristmasGarlandSprite(heightPx) {
+  const W = 128;
+  const H = Math.max(420, Math.min(920, Math.round(heightPx)));
+  const off = document.createElement("canvas");
+  off.width = W;
+  off.height = H;
+  const g = off.getContext("2d");
 
-  ensureXmasHudStyles();
+  // Deterministic pseudo-random for rich organic pine needles
+  let seed = 1225;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // 1. Deep shadow pine needle clusters along a gentle S-curve
+  const spineX = (y) => 36 + Math.sin(y * 0.015) * 10;
+
+  for (let pass = 0; pass < 3; pass += 1) {
+    const colors = [
+      ["#052e16", "#064e3b", "#0f3d24"],
+      ["#14532d", "#166534", "#15803d"],
+      ["#22c55e", "#4ade80", "#d1fae5"]
+    ][pass];
+    const needleCount = pass === 2 ? 170 : 280;
+    for (let i = 0; i < needleCount; i += 1) {
+      const y = 34 + (i / needleCount) * (H - 68);
+      const cx = spineX(y) + (rand() - 0.5) * 26;
+      const angle = (rand() - 0.5) * Math.PI * 1.4 + (cx > 36 ? 0.45 : -0.45);
+      const len = (pass === 0 ? 22 : pass === 1 ? 17 : 11) + rand() * 8;
+      g.strokeStyle = colors[Math.floor(rand() * colors.length)];
+      g.lineWidth = pass === 2 ? 1.4 : 2.2;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(cx, y);
+      g.lineTo(cx + Math.cos(angle) * len, y + Math.sin(angle) * len);
+      g.stroke();
+    }
+  }
+
+  // 2. Frosted pinecones
+  for (let y = 135; y < H - 100; y += 165) {
+    const px = spineX(y) + 12;
+    g.save();
+    g.translate(px, y);
+    g.rotate(0.28);
+    const coneGrad = g.createRadialGradient(-2, -3, 1, 0, 0, 12);
+    coneGrad.addColorStop(0, "#b45309");
+    coneGrad.addColorStop(0.6, "#78350f");
+    coneGrad.addColorStop(1, "#451a03");
+    g.fillStyle = coneGrad;
+    g.beginPath();
+    g.ellipse(0, 0, 7, 11, 0, 0, Math.PI * 2);
+    g.fill();
+    // Frost tips
+    g.strokeStyle = "rgba(240, 249, 255, 0.72)";
+    g.lineWidth = 1.2;
+    for (let s = -6; s <= 6; s += 4) {
+      g.beginPath();
+      g.arc(0, s, 4.5, 0.2, Math.PI - 0.2);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  // 3. Glossy 3D glass baubles + golden bells
+  const baubleStyles = [
+    ["#ff7b93", "#dc2626", "#7f1d1d"], // Ruby Red
+    ["#fef08a", "#eab308", "#854d0e"], // Imperial Gold
+    ["#86efac", "#16a34a", "#14532d"], // Emerald Green
+    ["#ffffff", "#cbd5e1", "#64748b"]  // Frost Pearl
+  ];
+  let idx = 0;
+  for (let y = 105; y < H - 70; y += 92) {
+    const bx = spineX(y) + (idx % 2 === 0 ? 18 : -6);
+    const r = idx % 3 === 0 ? 11.5 : 9.5;
+    const pal = baubleStyles[idx % baubleStyles.length];
+
+    // Gold cap
+    g.fillStyle = "#facc15";
+    g.fillRect(bx - 3, y - r - 3, 6, 4);
+
+    // 3D sphere gradient
+    const bGrad = g.createRadialGradient(bx - r * 0.35, y - r * 0.35, 1.5, bx, y, r);
+    bGrad.addColorStop(0, pal[0]);
+    bGrad.addColorStop(0.55, pal[1]);
+    bGrad.addColorStop(1, pal[2]);
+    g.fillStyle = bGrad;
+    g.beginPath();
+    g.arc(bx, y, r, 0, Math.PI * 2);
+    g.fill();
+
+    // Crisp glass specular highlight
+    g.fillStyle = "rgba(255,255,255,0.88)";
+    g.beginPath();
+    g.ellipse(bx - r * 0.32, y - r * 0.34, r * 0.26, r * 0.16, -0.5, 0, Math.PI * 2);
+    g.fill();
+
+    // Holly berries next to alternate baubles
+    if (idx % 2 === 1) {
+      for (const [dx, dy] of [[12, -6], [16, -2], [11, 0]]) {
+        g.fillStyle = "#ef4444";
+        g.beginPath();
+        g.arc(bx + dx, y + dy, 3.2, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#fecaca";
+        g.fillRect(bx + dx - 1.2, y + dy - 1.5, 1.4, 1.4);
+      }
+    }
+    idx += 1;
+  }
+
+  // 4. Grand Crimson Velvet Bow at top
+  const bowX = spineX(42) + 4;
+  const bowY = 44;
+  // Draped ribbon tails
+  g.fillStyle = "#991b1b";
+  g.beginPath();
+  g.moveTo(bowX - 6, bowY + 4);
+  g.lineTo(bowX - 20, bowY + 44);
+  g.lineTo(bowX - 10, bowY + 38);
+  g.lineTo(bowX - 2, bowY + 46);
+  g.lineTo(bowX - 1, bowY + 6);
+  g.fill();
+
+  g.beginPath();
+  g.moveTo(bowX + 6, bowY + 4);
+  g.lineTo(bowX + 22, bowY + 46);
+  g.lineTo(bowX + 12, bowY + 39);
+  g.lineTo(bowX + 4, bowY + 46);
+  g.lineTo(bowX + 1, bowY + 6);
+  g.fill();
+
+  // Left & Right velvet loops
+  for (const dir of [-1, 1]) {
+    const lx = bowX + dir * 18;
+    const lg = g.createRadialGradient(lx - dir * 3, bowY - 4, 2, lx, bowY, 20);
+    lg.addColorStop(0, "#fb7185");
+    lg.addColorStop(0.45, "#dc2626");
+    lg.addColorStop(1, "#7f1d1d");
+    g.fillStyle = lg;
+    g.beginPath();
+    g.ellipse(lx, bowY, 18, 12, dir * 0.22, 0, Math.PI * 2);
+    g.fill();
+    // Gold edge trim
+    g.strokeStyle = "rgba(253, 224, 71, 0.7)";
+    g.lineWidth = 1.2;
+    g.stroke();
+  }
+  // Center velvet knot
+  const kg = g.createRadialGradient(bowX - 2, bowY - 2, 1, bowX, bowY, 9);
+  kg.addColorStop(0, "#fda4af");
+  kg.addColorStop(0.5, "#b91c1c");
+  kg.addColorStop(1, "#450a0a");
+  g.fillStyle = kg;
+  g.beginPath();
+  g.arc(bowX, bowY, 7.5, 0, Math.PI * 2);
+  g.fill();
+
+  return off;
+}
+
+/**
+ * Draws an AAA-grade glowing Crimson & Imperial Gold Silk Palace Lantern
+ */
+function drawLnyPalaceLantern(ctx, x, y, scale, swayRad, glowPulse) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(swayRad);
+  ctx.scale(scale, scale);
+
+  // Hanging gold cord + Chinese mystic knot
+  ctx.strokeStyle = "#fbbf24";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(0, -34);
+  ctx.lineTo(0, -14);
+  ctx.stroke();
+
+  ctx.fillStyle = "#dc2626";
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(0, -24);
+  ctx.lineTo(6, -18);
+  ctx.lineTo(0, -12);
+  ctx.lineTo(-6, -18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Volumetric warm lantern halo
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const halo = ctx.createRadialGradient(0, 14, 4, 0, 14, 58);
+  halo.addColorStop(0, `rgba(255, 215, 70, ${(0.42 * glowPulse).toFixed(3)})`);
+  halo.addColorStop(0.45, `rgba(239, 68, 68, ${(0.24 * glowPulse).toFixed(3)})`);
+  halo.addColorStop(1, "rgba(168, 85, 247, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 14, 58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Lantern silk body (3D luminous crimson-to-gold gradient)
+  const bodyGrad = ctx.createRadialGradient(0, 12, 3, 0, 14, 28);
+  bodyGrad.addColorStop(0, "#fef08a");
+  bodyGrad.addColorStop(0.32, "#f97316");
+  bodyGrad.addColorStop(0.68, "#dc2626");
+  bodyGrad.addColorStop(1, "#7f1d1d");
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 14, 24, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ornate gold silk ribs
+  ctx.strokeStyle = "rgba(253, 224, 71, 0.72)";
+  ctx.lineWidth = 1.25;
+  for (const rx of [-14, -7, 7, 14]) {
+    ctx.beginPath();
+    ctx.ellipse(0, 14, Math.abs(rx), 20, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Center gold diamond medallion
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.moveTo(0, 5);
+  ctx.lineTo(8, 14);
+  ctx.lineTo(0, 23);
+  ctx.lineTo(-8, 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#991b1b";
+  ctx.fillRect(-3.5, 10.5, 7, 7);
+
+  // Top & Bottom Gold Filigree Caps
+  const capGrad = ctx.createLinearGradient(-12, 0, 12, 0);
+  capGrad.addColorStop(0, "#b45309");
+  capGrad.addColorStop(0.5, "#fef08a");
+  capGrad.addColorStop(1, "#b45309");
+  ctx.fillStyle = capGrad;
+  ctx.fillRect(-11, -8, 22, 6);
+  ctx.fillRect(-10, 32, 20, 6);
+
+  // Flowing Crimson & Gold Silk Tassel
+  const tasselSway = Math.sin(swayRad * 3.5) * 3;
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 38);
+  ctx.lineTo(tasselSway, 48);
+  ctx.stroke();
+
+  ctx.fillStyle = "#fbbf24";
+  ctx.beginPath();
+  ctx.arc(tasselSway, 48, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = -3; i <= 3; i += 1) {
+    ctx.strokeStyle = i % 2 === 0 ? "#ef4444" : "#f59e0b";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(tasselSway + i * 0.7, 50);
+    ctx.quadraticCurveTo(tasselSway * 1.4 + i * 1.5, 64, tasselSway * 1.8 + i * 2.1, 78);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws blooming Plum Blossom twigs peeking from the upper sides for LNY
+ */
+function drawPlumBlossomCorner(ctx, x, y, mirror = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (mirror) ctx.scale(-1, 1);
+
+  // Dark gnarled branch
+  ctx.strokeStyle = "#451a03";
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-6, 0);
+  ctx.quadraticCurveTo(22, 12, 54, 4);
+  ctx.moveTo(18, 9);
+  ctx.quadraticCurveTo(34, 24, 46, 36);
+  ctx.stroke();
+
+  // Pink/Magenta 5-petal blossoms with gold stamens
+  const blossoms = [
+    [16, 4, 7],
+    [34, 8, 8.5],
+    [52, 4, 6.5],
+    [28, 22, 7.5],
+    [44, 34, 7]
+  ];
+  for (const [bx, by, r] of blossoms) {
+    for (let p = 0; p < 5; p += 1) {
+      const a = (p / 5) * Math.PI * 2;
+      const px = bx + Math.cos(a) * (r * 0.65);
+      const py = by + Math.sin(a) * (r * 0.65);
+      ctx.fillStyle = p % 2 === 0 ? "#f472b6" : "#fbcfe8";
+      ctx.beginPath();
+      ctx.arc(px, py, r * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.arc(bx, by, r * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+export function initChristmasSideHud() {
+  const isXmas = isChristmasHudSeason();
+  const isLny = !isXmas && isLunarNewYearHudSeason();
+  if (!isXmas && !isLny) return { active: false, mode: "none" };
+
+  let bgmCtrl = null;
+  if (isXmas) {
+    bgmCtrl = startSiteWideChristmasBgm({ volume: 0.2 });
+  }
+  if (document.getElementById("xmasSideHudLayer")) {
+    return { active: true, mode: isXmas ? "xmas" : "lny", bgm: bgmCtrl };
+  }
+
+  ensureSeasonalHudStyles();
   const layer = document.createElement("div");
   layer.id = "xmasSideHudLayer";
   layer.className = "xmas-side-hud-layer";
   layer.setAttribute("aria-hidden", "true");
   layer.innerHTML = `
-    <img class="xmas-side-garland left" src="/hub/assets/xmas/xmas_garland_left.png?v=1" alt="" />
-    <img class="xmas-side-garland right" src="/hub/assets/xmas/xmas_garland_right.png?v=1" alt="" />
     <canvas id="xmasHudCanvas" class="xmas-hud-canvas"></canvas>
-    <button type="button" id="xmasBgmToggleBtn" class="xmas-bgm-pill" title="Toggle Christmas Theme (20% volume)">
-      ${bgmCtrl?.isMuted() ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)"}
-    </button>
+    ${isXmas ? `
+      <button type="button" id="xmasBgmToggleBtn" class="xmas-bgm-pill" title="Toggle Christmas Theme (20% volume)">
+        ${bgmCtrl?.isMuted() ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)"}
+      </button>
+    ` : ""}
   `;
   document.body.appendChild(layer);
 
-  const bgmBtn = layer.querySelector("#xmasBgmToggleBtn");
-  bgmBtn?.addEventListener("click", () => {
-    if (!bgmCtrl) return;
-    bgmCtrl.setMuted(!bgmCtrl.isMuted());
-    if (bgmBtn) bgmBtn.textContent = bgmCtrl.isMuted() ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)";
-  });
-  bgmCtrl?.getPlayer?.()?.subscribe((st) => {
-    if (bgmBtn) bgmBtn.textContent = st.muted ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)";
-  });
+  if (isXmas && bgmCtrl) {
+    const bgmBtn = layer.querySelector("#xmasBgmToggleBtn");
+    bgmBtn?.addEventListener("click", () => {
+      bgmCtrl.setMuted(!bgmCtrl.isMuted());
+      if (bgmBtn) bgmBtn.textContent = bgmCtrl.isMuted() ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)";
+    });
+    bgmCtrl.getPlayer?.()?.subscribe((st) => {
+      if (bgmBtn) bgmBtn.textContent = st.muted ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)";
+    });
+  }
 
   const cvs = layer.querySelector("#xmasHudCanvas");
   const ctx = cvs.getContext("2d");
 
-  const BULB_COLORS = ["#ef4444", "#fde047", "#4ade80", "#38bdf8", "#f472b6"];
-  const snowflakes = Array.from({ length: 44 }, (_, i) => ({
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  let garlandSprite = isXmas ? buildChristmasGarlandSprite(H - 110) : null;
+
+  const BULB_COLORS = ["#ff1e42", "#00e676", "#ffffff", "#fde047", "#ff1e42", "#00e676"];
+  const snowflakes = Array.from({ length: 52 }, (_, i) => ({
     side: i % 2 === 0 ? "left" : "right",
     xFrac: Math.random(),
     y: Math.random(),
-    speed: 0.04 + Math.random() * 0.06,
+    speed: 0.035 + Math.random() * 0.065,
     drift: Math.random() * Math.PI * 2,
-    size: i % 3 === 0 ? 4 : 2.5,
+    size: i % 3 === 0 ? 3.8 : 2.4,
     color: i % 5 === 0 ? "#fef08a" : "#ffffff"
   }));
 
+  const lnyEmbers = Array.from({ length: 56 }, (_, i) => ({
+    side: i % 2 === 0 ? "left" : "right",
+    xFrac: Math.random(),
+    y: Math.random(),
+    speed: 0.03 + Math.random() * 0.055,
+    drift: Math.random() * Math.PI * 2,
+    size: i % 4 === 0 ? 4.2 : 2.5,
+    kind: i % 5 === 0 ? "petal" : i % 3 === 0 ? "purple" : "gold"
+  }));
+
   function resize() {
-    cvs.width = window.innerWidth;
-    cvs.height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    cvs.width = Math.floor(W * dpr);
+    cvs.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (isXmas) {
+      garlandSprite = buildChristmasGarlandSprite(H - 110);
+    }
   }
   resize();
   window.addEventListener("resize", resize);
@@ -94,62 +462,145 @@ export function initChristmasSideHud() {
   function loop(ts) {
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
-    const W = cvs.width;
-    const H = cvs.height;
     ctx.clearRect(0, 0, W, H);
 
     if (!document.body.classList.contains("fx-off")) {
       const t = ts / 1000;
-      const sideBand = Math.min(96, Math.max(44, W * 0.08));
+      const showGarlands = W >= 1180;
+      const sideBand = Math.min(108, Math.max(46, W * 0.085));
 
-      // 1. Shimmering / flickering 16-bit Christmas fairy bulbs down left & right HUD sides
-      const bulbCount = Math.max(8, Math.floor(H / 56));
-      for (const side of [0, 1]) {
-        for (let i = 0; i < bulbCount; i += 1) {
-          const by = 28 + i * 54;
-          const sway = Math.sin(by * 0.03 + side * 2) * 8;
-          const bx = side === 0 ? 18 + sway : W - 18 - sway;
-          const col = BULB_COLORS[(i + side * 2) % BULB_COLORS.length];
-          // Organic shimmering + subtle crisp flicker
-          const shimmer = 0.45 + 0.55 * (Math.sin(t * 3.8 + i * 1.15 + side) * 0.5 + 0.5);
-          const flicker = Math.sin(t * 19.0 + i * 7.3) > 0.92 ? 0.55 : 1.0;
-          const alpha = shimmer * flicker;
+      if (isXmas) {
+        // 1. AAA Evergreen Pine Garlands on left & right sides (wide screens)
+        if (showGarlands && garlandSprite) {
+          ctx.drawImage(garlandSprite, -6, 62);
+          ctx.save();
+          ctx.translate(W + 6, 62);
+          ctx.scale(-1, 1);
+          ctx.drawImage(garlandSprite, 0, 0);
+          ctx.restore();
+        }
 
-          // Warm outer halo glow
-          ctx.fillStyle = col;
-          ctx.globalAlpha = alpha * 0.34;
+        // 2. Volumetric flickering Christmas fairy bulbs
+        const bulbCount = Math.max(9, Math.floor(H / 54));
+        for (const side of [0, 1]) {
+          for (let i = 0; i < bulbCount; i += 1) {
+            const by = 44 + i * 52;
+            const sway = Math.sin(by * 0.025 + side * 2) * 10;
+            const bx = side === 0 ? (showGarlands ? 32 : 16) + sway : W - (showGarlands ? 32 : 16) - sway;
+            const col = BULB_COLORS[(i + side * 2) % BULB_COLORS.length];
+            const shimmer = 0.5 + 0.5 * (Math.sin(t * 3.6 + i * 1.15 + side) * 0.5 + 0.5);
+            const flicker = Math.sin(t * 21.0 + i * 7.3) > 0.93 ? 0.38 : 1.0;
+            const alpha = shimmer * flicker;
+
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            const halo = ctx.createRadialGradient(bx, by, 1, bx, by, 16);
+            halo.addColorStop(0, col);
+            halo.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.globalAlpha = alpha * 0.65;
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(bx, by, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = col;
+            ctx.globalAlpha = 0.75 + alpha * 0.25;
+            ctx.beginPath();
+            ctx.arc(bx, by, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.globalAlpha = alpha * 0.95;
+            ctx.beginPath();
+            ctx.arc(bx - 1, by - 1, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 3. Drifting winter snow crystals & warm sparkles
+        snowflakes.forEach((sf) => {
+          sf.y += sf.speed * dt;
+          if (sf.y > 1.03) {
+            sf.y = -0.02;
+            sf.xFrac = Math.random();
+          }
+          const xBase = sf.side === "left" ? sf.xFrac * sideBand : W - sf.xFrac * sideBand;
+          const px = xBase + Math.sin(t * 1.7 + sf.drift) * 10;
+          const py = sf.y * H;
+          ctx.fillStyle = sf.color;
+          ctx.globalAlpha = 0.45 + 0.45 * (Math.sin(t * 3.1 + sf.drift) * 0.5 + 0.5);
           ctx.beginPath();
-          ctx.arc(bx, by, 12, 0, Math.PI * 2);
+          ctx.arc(px, py, sf.size * 0.55, 0, Math.PI * 2);
           ctx.fill();
-
-          // Crisp pixel bulb body + specular glint
-          ctx.globalAlpha = 0.65 + alpha * 0.35;
-          ctx.fillRect(Math.round(bx - 3), Math.round(by - 4), 6, 8);
-          ctx.fillStyle = "#ffffff";
-          ctx.globalAlpha = alpha * 0.9;
-          ctx.fillRect(Math.round(bx - 2), Math.round(by - 2), 2, 2);
+        });
+        ctx.globalAlpha = 1;
+      } else if (isLny) {
+        // 1. Blooming Plum Blossom branches at upper corners
+        if (showGarlands) {
+          drawPlumBlossomCorner(ctx, 0, 74, false);
+          drawPlumBlossomCorner(ctx, W, 74, true);
         }
+
+        // 2. Swaying AAA Crimson & Imperial Gold Palace Lanterns
+        const lanternScale = showGarlands ? 1.0 : 0.72;
+        const lx = showGarlands ? 44 : 26;
+        const rx = W - lx;
+        const pulseA = 0.88 + 0.12 * Math.sin(t * 4.2) * (Math.sin(t * 17) > 0.94 ? 0.7 : 1);
+        const pulseB = 0.88 + 0.12 * Math.sin(t * 3.7 + 1.8) * (Math.sin(t * 19 + 2) > 0.94 ? 0.7 : 1);
+
+        drawLnyPalaceLantern(ctx, lx, 118, lanternScale, Math.sin(t * 1.35) * 0.065, pulseA);
+        drawLnyPalaceLantern(ctx, rx, 118, lanternScale, Math.sin(t * 1.35 + 1.4) * 0.065, pulseB);
+
+        if (H > 620 && showGarlands) {
+          drawLnyPalaceLantern(ctx, lx - 6, 360, lanternScale * 0.84, Math.sin(t * 1.55 + 0.8) * 0.08, pulseB);
+          drawLnyPalaceLantern(ctx, rx + 6, 360, lanternScale * 0.84, Math.sin(t * 1.55 + 2.2) * 0.08, pulseA);
+        }
+
+        // 3. Rising Imperial Gold embers, Royal Purple sparkles & drifting Plum Petals
+        lnyEmbers.forEach((em) => {
+          if (em.kind === "petal") {
+            em.y += em.speed * 0.85 * dt;
+            if (em.y > 1.03) {
+              em.y = -0.02;
+              em.xFrac = Math.random();
+            }
+          } else {
+            em.y -= em.speed * dt;
+            if (em.y < -0.03) {
+              em.y = 1.02;
+              em.xFrac = Math.random();
+            }
+          }
+          const xBase = em.side === "left" ? em.xFrac * sideBand : W - em.xFrac * sideBand;
+          const px = xBase + Math.sin(t * 2.1 + em.drift) * 11;
+          const py = em.y * H;
+          const alpha = 0.45 + 0.5 * (Math.sin(t * 4.0 + em.drift) * 0.5 + 0.5);
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          if (em.kind === "petal") {
+            ctx.translate(px, py);
+            ctx.rotate(t * 1.2 + em.drift);
+            ctx.fillStyle = "#f9a8d4";
+            ctx.beginPath();
+            ctx.ellipse(0, 0, em.size, em.size * 0.55, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = em.kind === "purple" ? "#c084fc" : "#fde047";
+            ctx.shadowColor = em.kind === "purple" ? "#a855f7" : "#f59e0b";
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(px, py, em.size * 0.52, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
       }
-
-      // 2. Drifting 32-bit winter snowflakes & golden sparkles on both HUD sides
-      snowflakes.forEach((sf) => {
-        sf.y += sf.speed * dt;
-        if (sf.y > 1.03) {
-          sf.y = -0.02;
-          sf.xFrac = Math.random();
-        }
-        const xBase = sf.side === "left" ? sf.xFrac * sideBand : W - sf.xFrac * sideBand;
-        const px = xBase + Math.sin(t * 1.8 + sf.drift) * 9;
-        const py = sf.y * H;
-        ctx.fillStyle = sf.color;
-        ctx.globalAlpha = 0.45 + 0.4 * (Math.sin(t * 3 + sf.drift) * 0.5 + 0.5);
-        ctx.fillRect(Math.round(px), Math.round(py), sf.size, sf.size);
-      });
-      ctx.globalAlpha = 1;
     }
 
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-  return { active: true };
+  return { active: true, mode: isXmas ? "xmas" : "lny", bgm: bgmCtrl };
 }

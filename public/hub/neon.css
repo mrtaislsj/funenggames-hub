@@ -11,6 +11,11 @@
   --neon-emerald: #34d399;
   --neon-purple: #c084fc;
   --neon-red: #fb7185;
+  --hud-neon-a: #00f5ff;
+  --hud-neon-b: #ff1e8e;
+  --hud-neon-c: #b537ff;
+  --hud-neon-a-glow: rgba(0, 245, 255, 0.24);
+  --hud-neon-b-glow: rgba(255, 30, 142, 0.24);
   --border-dim: rgba(56, 189, 248, 0.26);
   --text-bright: #f8fafc;
   --text-soft: #cbd5e1;
@@ -34,9 +39,18 @@ body {
   position: relative;
   padding: 14px 12px 54px;
   background-image:
-    radial-gradient(ellipse 65% 45% at 15% 12%, rgba(0, 240, 255, 0.14), transparent 65%),
-    radial-gradient(ellipse 60% 45% at 85% 15%, rgba(255, 42, 133, 0.14), transparent 65%),
+    radial-gradient(ellipse 65% 45% at 15% 12%, var(--hud-neon-a-glow), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 85% 15%, var(--hud-neon-b-glow), transparent 65%),
     radial-gradient(ellipse 70% 50% at 50% 95%, rgba(168, 85, 247, 0.12), transparent 70%);
+  transition: background-image 1.2s ease;
+}
+
+body[data-season-hud="xmas"] {
+  --border-dim: rgba(34, 197, 94, 0.34);
+}
+
+body[data-season-hud="lny"] {
+  --border-dim: rgba(251, 191, 36, 0.38);
 }
 
 #neonBgCanvas {

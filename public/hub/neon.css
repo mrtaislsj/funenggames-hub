@@ -1429,3 +1429,71 @@ tr:hover td {
     padding: 18px;
   }
 }
+
+/* Teacher Console: Latest Class Activity Log */
+.admin-class-activity-box {
+  margin: 12px 0 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(8, 15, 36, 0.78);
+}
+.admin-class-activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: var(--neon-cyan);
+  letter-spacing: 0.04em;
+}
+.admin-class-activity-list {
+  max-height: 196px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+.admin-class-activity-row {
+  display: grid;
+  grid-template-columns: 142px 165px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  font-size: 12.5px;
+}
+.admin-class-activity-time {
+  color: #fde047;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.admin-class-activity-who {
+  color: var(--text-bright);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-class-activity-what {
+  color: var(--text-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-class-activity-empty {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  padding: 8px 4px;
+}
+@media (max-width: 720px) {
+  .admin-class-activity-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

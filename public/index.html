@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=23" />
+  <link rel="stylesheet" href="/hub/neon.css?v=24" />
   <link rel="stylesheet" href="/hub/showroom.css?v=24" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
 </head>
@@ -293,6 +293,16 @@
               </div>
             </div>
 
+            <div class="admin-class-activity-box" id="adminClassActivityBox">
+              <div class="admin-class-activity-head">
+                <span class="display-font" id="adminClassActivityTitle">🕒 LATEST ACTIVITY LOG — ALL CLASSES</span>
+                <button type="button" id="adminClassActivityRefreshBtn" class="btn-ghost mini-btn">↻ Refresh Log</button>
+              </div>
+              <div class="admin-class-activity-list" id="adminClassActivityList">
+                <div class="admin-class-activity-empty">Loading latest activity...</div>
+              </div>
+            </div>
+
             <div class="admin-list-controls">
               <input type="search" id="adminStudentSearch" class="search-input" placeholder="Search name, class number, or login ID..." style="max-width:100%;" />
             </div>
@@ -358,6 +368,16 @@
                 <button type="button" class="tab" data-admin-stage-class="Tools">Tools</button>
               </div>
             </div>
+            <div class="admin-class-activity-box" id="adminClassActivityBox">
+              <div class="admin-class-activity-head">
+                <span class="display-font" id="adminClassActivityTitle">🕒 LATEST ACTIVITY LOG — ALL CLASSES</span>
+                <button type="button" id="adminClassActivityRefreshBtn" class="btn-ghost mini-btn">↻ Refresh Log</button>
+              </div>
+              <div class="admin-class-activity-list" id="adminClassActivityList">
+                <div class="admin-class-activity-empty">Loading latest activity...</div>
+              </div>
+            </div>
+
             <div class="admin-list-controls">
               <input type="search" id="adminStageSearch" class="search-input" placeholder="Filter stages by title or track..." style="max-width:100%;" />
             </div>
@@ -419,7 +439,7 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=33"></script>
+  <script type="module" src="/hub/app.js?v=34"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

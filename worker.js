@@ -43,6 +43,7 @@ import {
   getHubBootstrap,
   getLeaderboardData,
   getStudentActivityLog,
+  getClassActivityLog,
   getStudentDirectory,
   getStudentShowroomProfile,
   getUserAuthState,
@@ -478,6 +479,20 @@ async function handleAdminStudentActivity(request, env, url) {
   }
   const loginId = url.searchParams.get("loginId") || "";
   const result = await getStudentActivityLog(env.DB, loginId);
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleAdminClassActivity(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const classFilter = url.searchParams.get("class") || "All";
+  const limit = url.searchParams.get("limit") || "25";
+  const result = await getClassActivityLog(env.DB, classFilter, limit);
   return jsonResponse(result.body, result.status);
 }
 
@@ -1284,6 +1299,7 @@ const API_ROUTES = {
   "/api/admin/force-logout": handleAdminForceLogout,
   "/api/admin/account-lock": handleAdminAccountLock,
   "/api/admin/student-activity": handleAdminStudentActivity,
+  "/api/admin/class-activity": handleAdminClassActivity,
   "/api/anti-spam/timeout": handleAntiSpamTimeout,
   "/api/profile/wardrobe-styles": handleSaveWardrobeStyles,
   "/api/mp/ping": handleMpPing,

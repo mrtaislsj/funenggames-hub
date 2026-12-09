@@ -3187,9 +3187,69 @@ async function loadAdminOverview() {
     }
     state.adminOverview = data;
     renderTeacherPanel();
+    loadAdminClassActivity(state.adminClassFilter || "All");
   } catch (err) {
     const sum = document.getElementById("adminSummaryText");
     if (sum) sum.textContent = "Network error loading Teacher Console. Tap Refresh to retry.";
+  }
+}
+
+function formatActivityDateTimeHkt(rawTs) {
+  if (!rawTs) return "—";
+  const str = String(rawTs).trim();
+  const norm = str.includes("T") ? str : `${str.replace(" ", "T")}Z`;
+  const ms = Date.parse(norm);
+  if (!Number.isFinite(ms)) return str;
+  const hk = new Date(ms + 8 * 3600 * 1000);
+  const yyyy = hk.getUTCFullYear();
+  const mm = String(hk.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(hk.getUTCDate()).padStart(2, "0");
+  const hh = String(hk.getUTCHours()).padStart(2, "0");
+  const mi = String(hk.getUTCMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi} HKT`;
+}
+
+async function loadAdminClassActivity(classFilter = "All") {
+  const titleEl = document.getElementById("adminClassActivityTitle");
+  const listEl = document.getElementById("adminClassActivityList");
+  if (!listEl) return;
+
+  const label = classFilter === "3" ? "CLASS 3A" : classFilter === "4" ? "CLASS 4A" : "ALL CLASSES";
+  if (titleEl) titleEl.textContent = `🕒 LATEST ACTIVITY LOG — ${label}`;
+  listEl.innerHTML = `<div class="admin-class-activity-empty">Loading latest activity for ${label}...</div>`;
+
+  try {
+    const res = await fetch(`/api/admin/class-activity?class=${encodeURIComponent(classFilter)}&limit=25`, {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      listEl.innerHTML = `<div class="admin-class-activity-empty">${escapeHtml(data?.error || "Unable to load activity log.")}</div>`;
+      return;
+    }
+    const items = Array.isArray(data.items) ? data.items : [];
+    if (items.length === 0) {
+      listEl.innerHTML = `<div class="admin-class-activity-empty">No recent activity recorded for ${label} yet.</div>`;
+      return;
+    }
+    listEl.innerHTML = items
+      .map((ev) => {
+        const icon = ev.kind === "shop" ? "🛍️" : "🎮";
+        const clsTag = ev.student_class ? `${ev.student_class}${ev.class_number ? ` #${ev.class_number}` : ""}` : "";
+        const who = `${clsTag ? `${clsTag} · ` : ""}${ev.student_name || ev.login_id}`;
+        const timeStr = formatActivityDateTimeHkt(ev.timestamp);
+        return `
+          <div class="admin-class-activity-row">
+            <span class="admin-class-activity-time">${escapeHtml(timeStr)}</span>
+            <span class="admin-class-activity-who" title="${escapeHtml(who)}">${escapeHtml(who)}</span>
+            <span class="admin-class-activity-what" title="${escapeHtml(`${ev.title} — ${ev.detail}`)}">${icon} <strong>${escapeHtml(ev.title)}</strong> · ${escapeHtml(ev.detail)}</span>
+          </div>
+        `;
+      })
+      .join("");
+  } catch {
+    listEl.innerHTML = `<div class="admin-class-activity-empty">Network error loading activity log.</div>`;
   }
 }
 
@@ -4272,6 +4332,12 @@ document.getElementById("adminClassFilterBar").addEventListener("click", (e) => 
     el.classList.toggle("active", el.dataset.adminClass === state.adminClassFilter);
   });
   renderTeacherPanel();
+  loadAdminClassActivity(state.adminClassFilter);
+});
+
+document.getElementById("adminClassActivityRefreshBtn")?.addEventListener("click", () => {
+  audio.play("click");
+  loadAdminClassActivity(state.adminClassFilter || "All");
 });
 
 document.getElementById("adminSubTabs")?.addEventListener("click", (e) => {

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Auto-update lib/changelog.js on every commit (Hong Kong Time)
+if [ "$CHANGELOG_HOOK_RUNNING" = "1" ]; then
+  exit 0
+fi
+
+export CHANGELOG_HOOK_RUNNING=1
+python3 scripts/update-changelog.py || exit 0
+
+if ! git diff --quiet -- lib/changelog.js; then
+  git add lib/changelog.js
+  git commit --amend --no-edit --no-verify >/dev/null 2>&1 || true
+fi

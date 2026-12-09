@@ -1038,21 +1038,28 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         );
       }
     }
-    if (authState.isTimedOut && (user.role || "").toLowerCase() !== "admin") {
-    return {
-      errorResponse: jsonResponse(
-        {
-          ok: false,
-          timedOut: true,
-          antiSpamTimeout: true,
-          retryAfterSeconds: authState.timeoutRemainingSeconds,
-          error: `You are in a short anti-spam timeout (${authState.timeoutRemainingSeconds}s remaining). Please read questions carefully!`
-        },
-        401,
-        { "Set-Cookie": clearCookie }
-      )
-    };
-  }
+    if (authState.isTimedOut) {
+      const roleRow = await env.DB.prepare("SELECT role FROM users WHERE LOWER(login_id) = LOWER(?)")
+        .bind(session.sub)
+        .first();
+      if ((roleRow?.role || "").toLowerCase() !== "admin") {
+        const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
+        if (isPageNavigation(request, url.pathname)) {
+          return buildLoginRedirect(url, { "Set-Cookie": clearCookie });
+        }
+        return jsonResponse(
+          {
+            ok: false,
+            timedOut: true,
+            antiSpamTimeout: true,
+            retryAfterSeconds: authState.timeoutRemainingSeconds,
+            error: `You are in a short anti-spam timeout (${authState.timeoutRemainingSeconds}s remaining). Please read questions carefully!`
+          },
+          401,
+          { "Set-Cookie": clearCookie }
+        );
+      }
+    }
   if ((session.sv ?? 1) !== authState.sessionVersion) {
       const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
       if (isPageNavigation(request, url.pathname)) {

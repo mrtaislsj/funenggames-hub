@@ -2688,11 +2688,21 @@ function renderLeaderboard() {
    TEACHER ADMIN CONSOLE
    ========================================================= */
 async function loadAdminOverview() {
-  const res = await fetch("/api/admin/overview", { credentials: "same-origin", cache: "no-store" });
-  const data = await res.json();
-  if (!res.ok || !data.ok) return;
-  state.adminOverview = data;
-  renderTeacherPanel();
+  syncAdminSubTabs();
+  try {
+    const res = await fetch("/api/admin/overview", { credentials: "same-origin", cache: "no-store" });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      const sum = document.getElementById("adminSummaryText");
+      if (sum) sum.textContent = data?.error || `Unable to load Teacher Console (${res.status}).`;
+      return;
+    }
+    state.adminOverview = data;
+    renderTeacherPanel();
+  } catch (err) {
+    const sum = document.getElementById("adminSummaryText");
+    if (sum) sum.textContent = "Network error loading Teacher Console. Tap Refresh to retry.";
+  }
 }
 
 function getAdminClassDisplayLabel(filterVal) {
@@ -3067,7 +3077,25 @@ async function runAdminAccountLock({ loginId, classPrefix, locked, label }) {
   }
 }
 
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function syncAdminSubTabs() {
+  document.getElementById("adminPaneStudents")?.classList.toggle("hidden", state.adminSubTab !== "students");
+  document.getElementById("adminPaneCoins")?.classList.toggle("hidden", state.adminSubTab !== "coins");
+  document.getElementById("adminPaneStages")?.classList.toggle("hidden", state.adminSubTab !== "stages");
+  document.querySelectorAll("#adminSubTabs .tab").forEach((el) => {
+    el.classList.toggle("active", el.dataset.adminSubtab === state.adminSubTab);
+  });
+}
+
 function renderTeacherPanel() {
+  syncAdminSubTabs();
   const data = state.adminOverview;
   if (!data) return;
 
@@ -3105,7 +3133,8 @@ function renderTeacherPanel() {
     if (state.adminStageFilter === "Tools") {
       if (g.track !== "Tools") return false;
     } else if (state.adminStageFilter !== "All") {
-      if (g.classLevel !== state.adminStageFilter && g.tag !== state.adminStageFilter) return false;
+      const clsMatch = g.classLevel === state.adminStageFilter || String(g.tag || "").toUpperCase().includes(state.adminStageFilter);
+      if (!clsMatch) return false;
     }
     if (!stageQuery) return true;
     return `${g.title} ${g.folder} ${g.track} ${g.tag}`.toLowerCase().includes(stageQuery);
@@ -3193,12 +3222,7 @@ function renderTeacherPanel() {
   setTxt("adminKpiCoins", `🪙 ${totalClassCoins.toLocaleString()}`);
   setTxt("adminKpiStages", `${pinnedCount} 📌 / ${lockedStageCount} 🔒`);
 
-  document.getElementById("adminPaneStudents")?.classList.toggle("hidden", state.adminSubTab !== "students");
-  document.getElementById("adminPaneCoins")?.classList.toggle("hidden", state.adminSubTab !== "coins");
-  document.getElementById("adminPaneStages")?.classList.toggle("hidden", state.adminSubTab !== "stages");
-  document.querySelectorAll("#adminSubTabs .tab").forEach((el) => {
-    el.classList.toggle("active", el.dataset.adminSubtab === state.adminSubTab);
-  });
+  syncAdminSubTabs();
 
   // Update top-of-list bulk class action buttons dynamically
   const bulkTimeoutBtn = document.getElementById("adminBulkTimeoutBtn");

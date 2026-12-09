@@ -1,4 +1,4 @@
-import { initNeonBackground } from "./bg-canvas.js?v=3";
+import { initNeonBackground } from "./bg-canvas.js?v=4";
 import { createArcadeAudio } from "./audio-fx.js";
 import {
   createAnimatedStudentCanvas,
@@ -8,7 +8,7 @@ import {
   renderMiniAvatar,
   renderWardrobePreview,
   ShopSprites
-} from "./sprites.js?v=2";
+} from "./sprites.js?v=3";
 import { createPanoramaCanvas, renderBackgroundThumbnail } from "./showroom-scene.js";
 import {
   drawPohInteriorCanvas,
@@ -22,7 +22,7 @@ import { createFishingZoneController } from "./fishing-zone.js";
 import { createClassPetController } from "./class-pet.js?v=2";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=2";
-import { initChristmasSideHud } from "./xmas-hud.js?v=6";
+import { initChristmasSideHud } from "./xmas-hud.js?v=7";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];

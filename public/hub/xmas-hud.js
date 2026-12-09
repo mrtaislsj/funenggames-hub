@@ -377,6 +377,293 @@ function drawPlumBlossomCorner(ctx, x, y, mirror = false) {
   ctx.restore();
 }
 
+/**
+ * Draws an AAA-grade Southern Lion Dance Head (醒獅頭) with blinking eyes,
+ * golden horn, forehead mirror, fluffy white fur trim, and celebratory bounce.
+ */
+function drawLnyLionHead(ctx, x, y, scale, tSec, phase = 0) {
+  const bounce = Math.abs(Math.sin(tSec * 2.9 + phase)) * -6;
+  const tilt = Math.sin(tSec * 2.1 + phase) * 0.08;
+  const blink = Math.sin(tSec * 1.45 + phase * 2.3) > 0.96;
+
+  ctx.save();
+  ctx.translate(x, y + bounce);
+  ctx.rotate(tilt);
+  ctx.scale(scale, scale);
+
+  // Warm auspicious aura behind lion head
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 38);
+  aura.addColorStop(0, "rgba(255, 208, 0, 0.3)");
+  aura.addColorStop(0.6, "rgba(220, 38, 38, 0.14)");
+  aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Wiggling ornate ears
+  const earWiggle = Math.sin(tSec * 6.5 + phase) * 0.14;
+  for (const dir of [-1, 1]) {
+    ctx.save();
+    ctx.translate(dir * 20, -14);
+    ctx.rotate(dir * (0.35 + earWiggle));
+    ctx.fillStyle = "#b91c1c";
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#10b981";
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 4, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Fluffy white fur ruff backing
+  ctx.fillStyle = "#f8fafc";
+  for (let a = 0; a < 12; a += 1) {
+    const ang = (a / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(Math.cos(ang) * 20, Math.sin(ang) * 18 + 2, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Main Crimson & Gold Lacquer Crown/Face
+  const faceGrad = ctx.createRadialGradient(0, -6, 3, 0, 0, 24);
+  faceGrad.addColorStop(0, "#fbbf24");
+  faceGrad.addColorStop(0.38, "#ef4444");
+  faceGrad.addColorStop(1, "#7f1d1d");
+  ctx.fillStyle = faceGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 21, 19, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Golden Forehead Horn + Red Pom-Pom
+  const hornGrad = ctx.createLinearGradient(0, -30, 0, -12);
+  hornGrad.addColorStop(0, "#fef08a");
+  hornGrad.addColorStop(0.6, "#f59e0b");
+  hornGrad.addColorStop(1, "#b45309");
+  ctx.fillStyle = hornGrad;
+  ctx.beginPath();
+  ctx.moveTo(-6, -15);
+  ctx.quadraticCurveTo(0, -32, 6, -15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#78350f";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Red pom-pom bobbing at tip of horn
+  ctx.fillStyle = "#ef4444";
+  ctx.beginPath();
+  ctx.arc(0, -29, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.arc(-1.2, -30.2, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Forehead Mirror (明鏡)
+  const mirGrad = ctx.createRadialGradient(-1, -11, 1, 0, -10, 5.5);
+  mirGrad.addColorStop(0, "#ffffff");
+  mirGrad.addColorStop(0.6, "#bae6fd");
+  mirGrad.addColorStop(1, "#0284c7");
+  ctx.fillStyle = mirGrad;
+  ctx.beginPath();
+  ctx.arc(0, -10, 4.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+
+  // Expressive Blinking Lion Eyes + Fluffy White Eyebrows
+  for (const dir of [-1, 1]) {
+    const ex = dir * 9.5;
+    const ey = -1;
+    // White fluffy eyebrow
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.ellipse(ex, ey - 7, 7, 3.2, dir * -0.22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye socket
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, 5.8, blink ? 1.4 : 5.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (!blink) {
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(ex, ey + 0.5, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(ex - 1.1, ey - 1.0, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Green & Gold Painted Snout + Happy Open Mouth
+  ctx.fillStyle = "#10b981";
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(0, 6.5, 7.5, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#450a0a";
+  ctx.beginPath();
+  ctx.arc(0, 11.5, 9.5, 0, Math.PI);
+  ctx.fill();
+  // Cute white/gold lion teeth
+  ctx.fillStyle = "#fef9c3";
+  for (const tx of [-5.5, -1.8, 1.8, 5.5]) {
+    ctx.fillRect(tx - 1.2, 11.5, 2.4, 3);
+  }
+  // Fluffy white chin beard
+  ctx.fillStyle = "#ffffff";
+  for (const bx of [-7, -2.5, 2.5, 7]) {
+    ctx.beginPath();
+    ctx.arc(bx, 20.5, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws a crisp Hong Kong Diamond Red Faichun (揮春) with gold foil calligraphy
+ */
+function drawLnyFaichun(ctx, x, y, scale, swayRad, charText = "福") {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(swayRad);
+  ctx.scale(scale, scale);
+
+  // Tiny gold hanging string
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -34);
+  ctx.lineTo(0, -24);
+  ctx.stroke();
+
+  // Crimson diamond paper
+  ctx.save();
+  ctx.rotate(Math.PI / 4);
+  const paperGrad = ctx.createLinearGradient(-20, -20, 20, 20);
+  paperGrad.addColorStop(0, "#ef4444");
+  paperGrad.addColorStop(0.55, "#b91c1c");
+  paperGrad.addColorStop(1, "#7f1d1d");
+  ctx.fillStyle = paperGrad;
+  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowBlur = 10;
+  ctx.fillRect(-19, -19, 38, 38);
+  ctx.shadowBlur = 0;
+
+  // Double gold foil border
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(-17.5, -17.5, 35, 35);
+  ctx.strokeStyle = "rgba(254, 240, 138, 0.55)";
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(-14, -14, 28, 28);
+  ctx.restore();
+
+  // Brushed Imperial Gold character
+  ctx.font = '900 22px "Noto Sans TC", "PingFang HK", serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(69, 10, 10, 0.7)";
+  ctx.fillText(charText, 1.2, 1.5);
+  ctx.fillStyle = "#fef08a";
+  ctx.fillText(charText, 0, 0);
+
+  ctx.restore();
+}
+
+/**
+ * Draws a glossy Crimson & Gold Foil Laisee (利是 / Red Packet)
+ */
+function drawLnyLaisee(ctx, x, y, scale, swayRad, shimmerPhase = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(swayRad);
+  ctx.scale(scale, scale);
+
+  // Packet body
+  const grad = ctx.createLinearGradient(-15, -22, 15, 22);
+  grad.addColorStop(0, "#ef4444");
+  grad.addColorStop(0.5, "#dc2626");
+  grad.addColorStop(1, "#991b1b");
+  ctx.fillStyle = grad;
+  ctx.shadowColor = "rgba(0,0,0,0.48)";
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.roundRect(-14, -20, 28, 40, 4);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Gold foil trim
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(-12, -18, 24, 36, 3);
+  ctx.stroke();
+
+  // Curved top envelope flap
+  ctx.fillStyle = "#b91c1c";
+  ctx.beginPath();
+  ctx.moveTo(-14, -14);
+  ctx.quadraticCurveTo(0, -2, 14, -14);
+  ctx.lineTo(14, -20);
+  ctx.lineTo(-14, -20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#fbbf24";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-14, -14);
+  ctx.quadraticCurveTo(0, -2, 14, -14);
+  ctx.stroke();
+
+  // Embossed Gold Medallion Coin Seal
+  const sealGrad = ctx.createRadialGradient(-1.5, -6, 1, 0, -5, 7);
+  sealGrad.addColorStop(0, "#fef9c3");
+  sealGrad.addColorStop(0.6, "#facc15");
+  sealGrad.addColorStop(1, "#b45309");
+  ctx.fillStyle = sealGrad;
+  ctx.beginPath();
+  ctx.arc(0, -5, 6.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#991b1b";
+  ctx.fillRect(-2.2, -7.2, 4.4, 4.4);
+
+  // Subtle animated gold foil glint
+  const glint = Math.max(0, Math.sin(shimmerPhase));
+  if (glint > 0.2) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${(glint * 0.35).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(-6 + glint * 12, -10 + glint * 18, 3, 9, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 export function initChristmasSideHud() {
   const isXmas = isChristmasHudSeason();
   const isLny = !isXmas && isLunarNewYearHudSeason();
@@ -543,18 +830,44 @@ export function initChristmasSideHud() {
         }
 
         // 2. Swaying AAA Crimson & Imperial Gold Palace Lanterns
-        const lanternScale = showGarlands ? 1.0 : 0.72;
+        const lanternScale = showGarlands ? 0.96 : 0.7;
         const lx = showGarlands ? 44 : 26;
         const rx = W - lx;
         const pulseA = 0.88 + 0.12 * Math.sin(t * 4.2) * (Math.sin(t * 17) > 0.94 ? 0.7 : 1);
         const pulseB = 0.88 + 0.12 * Math.sin(t * 3.7 + 1.8) * (Math.sin(t * 19 + 2) > 0.94 ? 0.7 : 1);
 
-        drawLnyPalaceLantern(ctx, lx, 118, lanternScale, Math.sin(t * 1.35) * 0.065, pulseA);
-        drawLnyPalaceLantern(ctx, rx, 118, lanternScale, Math.sin(t * 1.35 + 1.4) * 0.065, pulseB);
+        drawLnyPalaceLantern(ctx, lx, 114, lanternScale, Math.sin(t * 1.35) * 0.065, pulseA);
+        drawLnyPalaceLantern(ctx, rx, 114, lanternScale, Math.sin(t * 1.35 + 1.4) * 0.065, pulseB);
 
-        if (H > 620 && showGarlands) {
-          drawLnyPalaceLantern(ctx, lx - 6, 360, lanternScale * 0.84, Math.sin(t * 1.55 + 0.8) * 0.08, pulseB);
-          drawLnyPalaceLantern(ctx, rx + 6, 360, lanternScale * 0.84, Math.sin(t * 1.55 + 2.2) * 0.08, pulseA);
+        // 3. Little Lion Dance Heads (醒獅頭), Diamond Faichuns (揮春) & Floating Laisees (利是)
+        if (showGarlands) {
+          // Diamond Faichuns below top lanterns
+          drawLnyFaichun(ctx, lx - 2, 248, 0.92, Math.sin(t * 1.6 + 0.4) * 0.07, "福");
+          drawLnyFaichun(ctx, rx + 2, 248, 0.92, Math.sin(t * 1.6 + 2.0) * 0.07, "吉");
+
+          // Bouncing Little Lion Dance Heads
+          if (H > 480) {
+            drawLnyLionHead(ctx, lx + 2, 348, 0.92, t, 0);
+            drawLnyLionHead(ctx, rx - 2, 348, 0.92, t, 1.5);
+          }
+
+          // Glossy Floating Laisees (Red Packets)
+          if (H > 580) {
+            drawLnyLaisee(ctx, lx - 4, 444 + Math.sin(t * 2.0) * 5, 0.95, -0.14 + Math.sin(t * 1.4) * 0.06, t * 2.4);
+            drawLnyLaisee(ctx, rx + 4, 444 + Math.cos(t * 2.0) * 5, 0.95, 0.14 + Math.sin(t * 1.4 + 1.2) * 0.06, t * 2.4 + 1.8);
+          }
+
+          // Lower festive Faichuns & Laisee pair on tall screens
+          if (H > 700) {
+            drawLnyFaichun(ctx, lx, 540, 0.85, Math.sin(t * 1.4 + 1.1) * 0.06, "春");
+            drawLnyFaichun(ctx, rx, 540, 0.85, Math.sin(t * 1.4 + 2.6) * 0.06, "旺");
+          }
+        } else {
+          // Compact side lion heads & laisees on smaller screens
+          drawLnyLionHead(ctx, lx, 250, 0.68, t, 0);
+          drawLnyLionHead(ctx, rx, 250, 0.68, t, 1.5);
+          drawLnyLaisee(ctx, lx, 336 + Math.sin(t * 2.1) * 4, 0.72, -0.1, t * 2.2);
+          drawLnyLaisee(ctx, rx, 336 + Math.cos(t * 2.1) * 4, 0.72, 0.1, t * 2.2 + 1.5);
         }
 
         // 3. Rising Imperial Gold embers, Royal Purple sparkles & drifting Plum Petals

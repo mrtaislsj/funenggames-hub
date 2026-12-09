@@ -1,6 +1,12 @@
-// Shared 32-Bit Mega Shop Sprite Registry & Live Animation Engine (window.ShopSprites)
-// Preserves authentic animated Pokémon GIFs & existing real-life car cutouts while
-// rendering all other Mega Shop items natively on 96x96 HTML5 Canvas offscreen pixel buffers.
+// Shared 32-Bit AAA Realistic Mega Shop Sprite Engine (window.ShopSprites)
+// ------------------------------------------------------------------------
+// - Preserves authentic animated Pokémon GIFs & existing real-life car cutouts.
+// - For all other Mega Shop items, loads the realistic transparent PNG from
+//   RASTER_ITEMS and runs a crisp 32-bit AAA Pixel-Art Quantizer (72×72 grid,
+//   unsharp micro-detail pop, 4×4 Bayer ordered dither, 5-bit arcade color
+//   depth, clean alpha snap, and 1px dark-ink silhouette outline) so every item
+//   is both photorealistically detailed AND authentically 16-bit/32-bit AAA-grade.
+
 import { PixelSurface, SPRITE_SIZE } from "./sprites/sprites-core.js";
 import { CREATURE_RENDERERS } from "./sprites/sprites-creatures.js";
 import { TECH_PLUSH_RENDERERS } from "./sprites/sprites-tech-plush.js";
@@ -8,7 +14,7 @@ import { VEHICLE_RENDERERS } from "./sprites/sprites-vehicles.js";
 import { TROPHY_RENDERERS } from "./sprites/sprites-trophies.js?v=2";
 import { RASTER_ITEMS } from "./hub/item-manifest.js";
 
-// Existing real-life car PNGs preserved per user preference
+// Existing real-life car PNGs preserved untouched per user preference
 export const PRESERVED_CAR_IDS = new Set([
   "peugeot_206",
   "peugeot_308",
@@ -61,9 +67,19 @@ const ALL_RENDERERS = {
   ...TROPHY_RENDERERS
 };
 
-const _canvasCache = new Map();
-const _dataUrlCache = new Map();
-const _carImgCache = new Map();
+const PIXEL_GRID = 72; // Crisp AAA 32-bit pixel grid (high realism + authentic pixel art)
+const BAYER_4X4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5]
+];
+
+const _fallbackCanvasCache = new Map();
+const _quantizedCanvasCache = new Map();
+const _quantizedUrlCache = new Map();
+const _imgPromiseCache = new Map();
+const _rawImgCache = new Map();
 
 export function isPokemon(itemId) {
   return RASTER_ITEMS[itemId]?.kind === "sprite-anim";
@@ -74,40 +90,221 @@ export function isPreservedCar(itemId) {
 }
 
 export function hasNativeSprite(itemId) {
-  return Boolean(ALL_RENDERERS[itemId]);
+  return Boolean(RASTER_ITEMS[itemId]?.src || ALL_RENDERERS[itemId]);
 }
 
 export function shouldUseCanvasSprite(itemId) {
   if (!itemId || String(itemId).startsWith("furn_")) return false;
   if (isPokemon(itemId) || isPreservedCar(itemId)) return false;
-  return Boolean(ALL_RENDERERS[itemId]);
+  return Boolean(RASTER_ITEMS[itemId]?.src || ALL_RENDERERS[itemId]);
 }
 
-function getCarImage(itemId, onLoad) {
-  if (_carImgCache.has(itemId)) {
-    const img = _carImgCache.get(itemId);
-    if (img.complete && img.naturalWidth > 0 && onLoad) onLoad(img);
-    return img;
+function clampByte(v) {
+  return v < 0 ? 0 : v > 255 ? 255 : v | 0;
+}
+
+/**
+ * Converts a realistic transparent PNG into a crisp AAA 32-bit pixel-art sprite:
+ * - High-quality aspect-fit downscale to 72×72 pixel grid
+ * - Unsharp detail pop + subtle arcade saturation boost
+ * - 4×4 Bayer ordered micro-dither + 32-bit 5-bit/channel quantization
+ * - Crisp alpha threshold + 1px dark-tinted arcade outline
+ */
+function quantizeImageTo32BitCanvas(img) {
+  const G = PIXEL_GRID;
+  const work = document.createElement("canvas");
+  work.width = G;
+  work.height = G;
+  const wctx = work.getContext("2d", { willReadFrequently: true });
+  if (!wctx) return null;
+
+  const natW = img.naturalWidth || img.width || G;
+  const natH = img.naturalHeight || img.height || G;
+  const pad = 2; // Leave room for crisp 1px outer ink outline
+  const maxBox = G - pad * 2;
+  const ar = natW / natH;
+  let dw = maxBox;
+  let dh = maxBox;
+  if (ar > 1) dh = Math.max(1, Math.round(maxBox / ar));
+  else dw = Math.max(1, Math.round(maxBox * ar));
+  const dx = Math.floor((G - dw) / 2);
+  const dy = Math.floor((G - dh) / 2);
+
+  wctx.imageSmoothingEnabled = true;
+  wctx.imageSmoothingQuality = "high";
+  wctx.drawImage(img, dx, dy, dw, dh);
+
+  const imgData = wctx.getImageData(0, 0, G, G);
+  const src = imgData.data;
+  const out = new Uint8ClampedArray(src.length);
+
+  // 1. Unsharp micro-contrast + arcade vibrancy + Bayer 32-bit quantization
+  for (let y = 0; y < G; y += 1) {
+    for (let x = 0; x < G; x += 1) {
+      const idx = (y * G + x) * 4;
+      const a = src[idx + 3];
+      if (a < 88) {
+        out[idx + 3] = 0;
+        continue;
+      }
+
+      // 4-neighbor average for crisp unsharp detail pop
+      let nR = 0, nG = 0, nB = 0, nCount = 0;
+      const neighbors = [
+        [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]
+      ];
+      for (const [nx, ny] of neighbors) {
+        if (nx >= 0 && nx < G && ny >= 0 && ny < G) {
+          const nIdx = (ny * G + nx) * 4;
+          if (src[nIdx + 3] >= 88) {
+            nR += src[nIdx];
+            nG += src[nIdx + 1];
+            nB += src[nIdx + 2];
+            nCount += 1;
+          }
+        }
+      }
+
+      let r = src[idx];
+      let g = src[idx + 1];
+      let b = src[idx + 2];
+
+      if (nCount > 0) {
+        const sharp = 0.28;
+        r = r + (r - nR / nCount) * sharp;
+        g = g + (g - nG / nCount) * sharp;
+        b = b + (b - nB / nCount) * sharp;
+      }
+
+      // Gentle 32-bit arcade vibrancy boost
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      const sat = 1.12;
+      r = luma + (r - luma) * sat;
+      g = luma + (g - luma) * sat;
+      b = luma + (b - luma) * sat;
+
+      // 4×4 Bayer micro-dither + crisp 32-bit color stepping (step = 10 -> ~26 levels/channel)
+      const bayer = (BAYER_4X4[y & 3][x & 3] / 16 - 0.5) * 9.5;
+      const step = 10;
+      out[idx] = clampByte(Math.round((r + bayer) / step) * step);
+      out[idx + 1] = clampByte(Math.round((g + bayer) / step) * step);
+      out[idx + 2] = clampByte(Math.round((b + bayer) / step) * step);
+      out[idx + 3] = 255;
+    }
   }
+
+  // 2. Crisp 1px dark-tinted pixel-art silhouette outline on transparent neighbors
+  const finalData = new Uint8ClampedArray(out);
+  for (let y = 0; y < G; y += 1) {
+    for (let x = 0; x < G; x += 1) {
+      const idx = (y * G + x) * 4;
+      if (out[idx + 3] > 0) continue;
+
+      let touchR = 0, touchG = 0, touchB = 0, touches = 0;
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      for (const [ox, oy] of dirs) {
+        const nx = x + ox;
+        const ny = y + oy;
+        if (nx >= 0 && nx < G && ny >= 0 && ny < G) {
+          const nIdx = (ny * G + nx) * 4;
+          if (out[nIdx + 3] === 255) {
+            touchR += out[nIdx];
+            touchG += out[nIdx + 1];
+            touchB += out[nIdx + 2];
+            touches += 1;
+          }
+        }
+      }
+      if (touches > 0) {
+        // Dark-tinted hue-matched outline (authentic AAA 32-bit sprite ink!)
+        finalData[idx] = clampByte((touchR / touches) * 0.22);
+        finalData[idx + 1] = clampByte((touchG / touches) * 0.22);
+        finalData[idx + 2] = clampByte((touchB / touches) * 0.28 + 10);
+        finalData[idx + 3] = 228;
+      }
+    }
+  }
+
+  imgData.data.set(finalData);
+  wctx.putImageData(imgData, 0, 0);
+  return work;
+}
+
+function loadRawImage(itemId) {
+  if (_rawImgCache.has(itemId)) return _rawImgCache.get(itemId);
   const src = RASTER_ITEMS[itemId]?.src;
   if (!src || typeof Image === "undefined") return null;
   const img = new Image();
   img.decoding = "async";
-  if (onLoad) img.onload = () => onLoad(img);
   img.src = src;
-  _carImgCache.set(itemId, img);
+  _rawImgCache.set(itemId, img);
   return img;
 }
 
-export function getCachedCanvas(itemId) {
-  if (_canvasCache.has(itemId)) return _canvasCache.get(itemId);
+export function getQuantizedCanvasAsync(itemId) {
+  if (_quantizedCanvasCache.has(itemId)) {
+    return Promise.resolve(_quantizedCanvasCache.get(itemId));
+  }
+  if (_imgPromiseCache.has(itemId)) {
+    return _imgPromiseCache.get(itemId);
+  }
+  const src = RASTER_ITEMS[itemId]?.src;
+  if (!src || typeof Image === "undefined" || typeof document === "undefined") {
+    return Promise.resolve(getFallbackCanvas(itemId));
+  }
+
+  const p = new Promise((resolve) => {
+    const img = loadRawImage(itemId);
+    const finish = () => {
+      try {
+        const q = quantizeImageTo32BitCanvas(img);
+        if (q) {
+          _quantizedCanvasCache.set(itemId, q);
+          try {
+            _quantizedUrlCache.set(itemId, q.toDataURL("image/png"));
+          } catch {
+            // ignore
+          }
+          resolve(q);
+          return;
+        }
+      } catch {
+        // fallback below
+      }
+      resolve(getFallbackCanvas(itemId));
+    };
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      finish();
+    } else if (img) {
+      img.addEventListener("load", finish, { once: true });
+      img.addEventListener("error", () => resolve(getFallbackCanvas(itemId)), { once: true });
+    } else {
+      resolve(getFallbackCanvas(itemId));
+    }
+  });
+
+  _imgPromiseCache.set(itemId, p);
+  return p;
+}
+
+function getFallbackCanvas(itemId) {
+  if (_fallbackCanvasCache.has(itemId)) return _fallbackCanvasCache.get(itemId);
   const fn = ALL_RENDERERS[itemId];
   if (!fn || typeof document === "undefined") return null;
   const surface = new PixelSurface(SPRITE_SIZE, SPRITE_SIZE);
   fn(surface);
   const canvas = surface.toCanvas();
-  _canvasCache.set(itemId, canvas);
+  _fallbackCanvasCache.set(itemId, canvas);
   return canvas;
+}
+
+export function getCachedCanvas(itemId) {
+  if (_quantizedCanvasCache.has(itemId)) return _quantizedCanvasCache.get(itemId);
+  if (RASTER_ITEMS[itemId]?.src && !isPokemon(itemId) && !isPreservedCar(itemId)) {
+    void getQuantizedCanvasAsync(itemId);
+  }
+  return getFallbackCanvas(itemId);
 }
 
 export function getDataUrl(itemId) {
@@ -115,12 +312,72 @@ export function getDataUrl(itemId) {
   if (isPokemon(itemId) || isPreservedCar(itemId)) {
     return RASTER_ITEMS[itemId]?.src || null;
   }
-  if (_dataUrlCache.has(itemId)) return _dataUrlCache.get(itemId);
-  const c = getCachedCanvas(itemId);
-  if (!c || typeof c.toDataURL !== "function") return RASTER_ITEMS[itemId]?.src || null;
-  const url = c.toDataURL("image/png");
-  _dataUrlCache.set(itemId, url);
-  return url;
+  if (_quantizedUrlCache.has(itemId)) {
+    return _quantizedUrlCache.get(itemId);
+  }
+  // Return realistic PNG immediately while queuing background 32-bit quantization
+  if (RASTER_ITEMS[itemId]?.src) {
+    void getQuantizedCanvasAsync(itemId);
+    return RASTER_ITEMS[itemId].src;
+  }
+  const c = getFallbackCanvas(itemId);
+  if (!c || typeof c.toDataURL !== "function") return null;
+  return c.toDataURL("image/png");
+}
+
+/**
+ * Automatically upgrades any <img data-pixelize-item="..."> in the DOM to its
+ * cached AAA 32-bit realistic pixel-art sprite as soon as its source PNG loads.
+ */
+function upgradePixelImgElement(imgEl) {
+  if (!imgEl || imgEl.dataset.pixelizedDone === "1") return;
+  const itemId = imgEl.dataset.pixelizeItem;
+  if (!itemId || !shouldUseCanvasSprite(itemId)) return;
+
+  if (_quantizedUrlCache.has(itemId)) {
+    imgEl.src = _quantizedUrlCache.get(itemId);
+    imgEl.dataset.pixelizedDone = "1";
+    return;
+  }
+
+  imgEl.dataset.pixelizedDone = "pending";
+  void getQuantizedCanvasAsync(itemId).then(() => {
+    const qUrl = _quantizedUrlCache.get(itemId);
+    if (qUrl && imgEl.dataset.pixelizeItem === itemId) {
+      imgEl.src = qUrl;
+      imgEl.dataset.pixelizedDone = "1";
+    }
+  });
+}
+
+export function upgradePixelImages(root = typeof document !== "undefined" ? document : null) {
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  const imgs = root.querySelectorAll("img[data-pixelize-item]:not([data-pixelized-done='1'])");
+  imgs.forEach(upgradePixelImgElement);
+}
+
+if (typeof window !== "undefined" && typeof MutationObserver !== "undefined") {
+  let scheduled = false;
+  const scheduleUpgrade = () => {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      upgradePixelImages(document);
+    });
+  };
+  const mo = new MutationObserver(scheduleUpgrade);
+  if (document.body) {
+    mo.observe(document.body, { childList: true, subtree: true });
+    scheduleUpgrade();
+  } else {
+    window.addEventListener("DOMContentLoaded", () => {
+      if (document.body) {
+        mo.observe(document.body, { childList: true, subtree: true });
+        scheduleUpgrade();
+      }
+    }, { once: true });
+  }
 }
 
 function drawSparkleOverlay(ctx, x, y, size, color, alpha) {
@@ -143,14 +400,24 @@ export function renderToCanvas(itemId, canvas, animated = false, opts = {}) {
   const h = canvas.height || SPRITE_SIZE;
 
   const isCar = isPreservedCar(itemId);
-  const baseCanvas = isCar ? null : getCachedCanvas(itemId);
-  let carImg = isCar ? getCarImage(itemId, () => { if (!animated) drawFrame(0); }) : null;
+  let baseCanvas = isCar ? null : (_quantizedCanvasCache.get(itemId) || null);
+  let rawImg = (isCar || !baseCanvas) ? loadRawImage(itemId) : null;
+
+  if (!isCar && !baseCanvas && RASTER_ITEMS[itemId]?.src) {
+    void getQuantizedCanvasAsync(itemId).then((q) => {
+      if (q) {
+        baseCanvas = q;
+        if (!animated) drawFrame(0);
+      }
+    });
+  } else if (isCar && rawImg && !rawImg.complete) {
+    rawImg.addEventListener("load", () => { if (!animated) drawFrame(0); }, { once: true });
+  }
 
   function drawFrame(tSec) {
     ctx.clearRect(0, 0, w, h);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = isCar;
 
-    // Optional dark showroom pedestal glow when animated in inspection stage
     if (animated) {
       const grad = ctx.createRadialGradient(w * 0.5, h * 0.62, 6, w * 0.5, h * 0.58, w * 0.46);
       const aura =
@@ -180,7 +447,6 @@ export function renderToCanvas(itemId, canvas, animated = false, opts = {}) {
       } else if (TECH_IDS.has(itemId)) {
         dy = Math.sin(tSec * 2.2) * (h * 0.018);
       } else {
-        // Gentle breathing squash & stretch for creatures/plushies/trophies
         const breath = Math.sin(tSec * 3.0) * 0.022;
         sx = 1 + breath;
         sy = 1 - breath;
@@ -193,23 +459,26 @@ export function renderToCanvas(itemId, canvas, animated = false, opts = {}) {
     const drawX = (w - drawW) / 2 + dx;
     const drawY = (h - drawH) / 2 + dy;
 
-    if (isCar && carImg && carImg.complete && carImg.naturalWidth > 0) {
-      const ar = carImg.naturalWidth / carImg.naturalHeight;
+    if (baseCanvas) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(baseCanvas, drawX, drawY, drawW, drawH);
+    } else if (rawImg && rawImg.complete && rawImg.naturalWidth > 0) {
+      const ar = rawImg.naturalWidth / rawImg.naturalHeight;
       let cw = drawW;
       let ch = drawH;
       if (ar > 1) ch = cw / ar;
       else cw = ch * ar;
-      ctx.drawImage(carImg, (w - cw) / 2 + dx, (h - ch) / 2 + dy, cw, ch);
-    } else if (baseCanvas) {
-      ctx.drawImage(baseCanvas, drawX, drawY, drawW, drawH);
+      ctx.drawImage(rawImg, (w - cw) / 2 + dx, (h - ch) / 2 + dy, cw, ch);
     } else {
-      const fallback = getCachedCanvas(itemId);
-      if (fallback) ctx.drawImage(fallback, drawX, drawY, drawW, drawH);
+      const fallback = getFallbackCanvas(itemId);
+      if (fallback) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(fallback, drawX, drawY, drawW, drawH);
+      }
     }
 
     if (!animated) return;
 
-    // Live contextual particles (bubbles for swimmers, headlights for cars, sparkles for Tier 4+)
     if (SWIM_IDS.has(itemId)) {
       for (let i = 0; i < 5; i++) {
         const phase = (tSec * 0.7 + i * 0.21) % 1;
@@ -275,7 +544,9 @@ export const ShopSprites = {
   hasNativeSprite,
   shouldUseCanvasSprite,
   getCachedCanvas,
+  getQuantizedCanvasAsync,
   getDataUrl,
+  upgradePixelImages,
   renderToCanvas
 };
 

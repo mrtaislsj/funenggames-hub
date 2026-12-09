@@ -18,7 +18,8 @@ import {
 import { createFishingZoneController } from "./fishing-zone.js";
 import { createClassPetController } from "./class-pet.js";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
-import { initChristmasSideHud } from "./xmas-hud.js?v=2";
+import { initChristmasSideHud } from "./xmas-hud.js?v=3";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -111,6 +112,7 @@ const SILLY_SOUND_ITEMS = new Set(["rubber_chicken", "whoopee_cushion", "mountai
 
 const bg = initNeonBackground("neonBgCanvas");
 const audio = createArcadeAudio();
+const midiSuite = getRuneScapeMidiPlayer();
 
 const state = {
   user: null,
@@ -3629,6 +3631,11 @@ document.getElementById("subjectChooser").addEventListener("click", (e) => {
 document.getElementById("soundToggleBtn").addEventListener("click", () => {
   audio.toggleMute();
   syncControlButtons();
+});
+
+document.getElementById("midiSuiteBtn")?.addEventListener("click", () => {
+  audio.play("click");
+  midiSuite?.toggleSuiteModal();
 });
 
 document.getElementById("fxToggleBtn").addEventListener("click", () => {

@@ -294,9 +294,42 @@
 
     loadAll() {
       if (!this.loadPromise) {
+        this._registerSuiteTracks();
         this.loadPromise = Promise.all(Object.keys(TRACKS).map((k) => this.loadTrack(k).catch((e) => console.warn("[audio]", e))));
       }
       return this.loadPromise;
+    }
+
+    _getSuitePlayer() {
+      if (this.rsPlayer) return Promise.resolve(this.rsPlayer);
+      if (typeof root.ensureRuneScapeMidiPlayer === "function") {
+        return root.ensureRuneScapeMidiPlayer().then((p) => {
+          this.rsPlayer = p || null;
+          return this.rsPlayer;
+        });
+      }
+      if (root.FunEngMidiPlayer) {
+        this.rsPlayer = root.FunEngMidiPlayer;
+        return Promise.resolve(this.rsPlayer);
+      }
+      return Promise.resolve(null);
+    }
+
+    _registerSuiteTracks() {
+      void this._getSuitePlayer().then((player) => {
+        if (!player) return;
+        for (const k of Object.keys(TRACKS)) {
+          const t = TRACKS[k];
+          player.registerTrackOption({
+            label: t.name,
+            url: t.url,
+            volume: MUSIC_VOLUME,
+            loop: true,
+            sourceTag: "game-bgm",
+            b64Fallback: (G.MIDI_DATA && G.MIDI_DATA[t.b64]) || null
+          });
+        }
+      });
     }
 
     setMuted(m) {
@@ -304,6 +337,9 @@
       try {
         localStorage.setItem("gielinor_gauntlet_muted", this.muted ? "1" : "0");
       } catch (e) {}
+      if (this.rsPlayer) {
+        this.rsPlayer.setMuted(this.muted, { persist: false });
+      }
       if (this.master) {
         const now = this.ctx.currentTime;
         this.master.gain.cancelScheduledValues(now);
@@ -321,6 +357,35 @@
       if (!this.ready) return;
       if (this.current && this.current.key === key) return;
       this.pending = key;
+
+      const player = await this._getSuitePlayer();
+      if (this.pending !== key) return;
+      if (player) {
+        if (!key) {
+          player.pause();
+          this.current = null;
+          return;
+        }
+        const t = TRACKS[key];
+        if (t) {
+          const ok = await player.playUrl(t.url, {
+            volume: MUSIC_VOLUME,
+            loop: true,
+            muted: this.muted,
+            sourceTag: "game-bgm",
+            label: t.name,
+            fileName: t.url.split("/").pop(),
+            b64Fallback: (G.MIDI_DATA && G.MIDI_DATA[t.b64]) || null,
+            autoplay: true
+          });
+          if (this.pending !== key) return;
+          if (ok) {
+            this.current = { key, usingSuite: true };
+            return;
+          }
+        }
+      }
+
       if (key && !this.songs[key]) {
         try {
           await this.loadTrack(key);

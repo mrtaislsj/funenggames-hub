@@ -1,4 +1,4 @@
-import { startSiteWideChristmasBgm } from "./xmas-midi.js?v=2";
+import { startSiteWideChristmasBgm } from "./xmas-midi.js?v=3";
 
 /**
  * Seasonal Christmas Side-HUD Decorations (Dec 18 – Dec 31, HK Time)
@@ -59,11 +59,14 @@ export function initChristmasSideHud() {
   `;
   document.body.appendChild(layer);
 
-  layer.querySelector("#xmasBgmToggleBtn")?.addEventListener("click", () => {
+  const bgmBtn = layer.querySelector("#xmasBgmToggleBtn");
+  bgmBtn?.addEventListener("click", () => {
     if (!bgmCtrl) return;
     bgmCtrl.setMuted(!bgmCtrl.isMuted());
-    const btn = layer.querySelector("#xmasBgmToggleBtn");
-    if (btn) btn.textContent = bgmCtrl.isMuted() ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)";
+    if (bgmBtn) bgmBtn.textContent = bgmCtrl.isMuted() ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)";
+  });
+  bgmCtrl?.getPlayer?.()?.subscribe((st) => {
+    if (bgmBtn) bgmBtn.textContent = st.muted ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)";
   });
 
   const cvs = layer.querySelector("#xmasHudCanvas");

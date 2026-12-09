@@ -9,12 +9,14 @@
  * - Automatic 3-minute expiry redirect back to Student Profile Fish Display
  */
 
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
+
 const SOUND = {
   ctx: null,
   muted: false,
   bgmTimer: null,
   bgmStep: 0,
-  tinySynth: null,
+  midiPlayer: null,
   midiLoaded: false
 };
 
@@ -109,7 +111,25 @@ const SFX = {
   startBgm() {
     this.stopBgm();
     if (SOUND.muted) return;
-    // Soft sci4au4v2-inspired harbour pentatonic chiptune pulse
+    const player = getRuneScapeMidiPlayer();
+    if (player) {
+      SOUND.midiPlayer = player;
+      player.setMuted(false, { persist: false });
+      void player
+        .playUrl("/hub/assets/audio/fishing.mid?v=1", {
+          volume: 0.3,
+          loop: true,
+          muted: SOUND.muted,
+          sourceTag: "game-bgm",
+          label: "Fishing Zone (Sea Shanty)",
+          fileName: "fishing.mid",
+          autoplay: true
+        })
+        .then((ok) => {
+          SOUND.midiLoaded = !!ok;
+        });
+      return;
+    }
     const seq = [261.6, 329.6, 392.0, 493.9, 392.0, 329.6, 293.7, 392.0];
     SOUND.bgmTimer = setInterval(() => {
       if (SOUND.muted) return;
@@ -119,6 +139,9 @@ const SFX = {
     }, 520);
   },
   stopBgm() {
+    if (SOUND.midiPlayer && SOUND.midiPlayer.sourceTag === "game-bgm") {
+      SOUND.midiPlayer.stop();
+    }
     if (SOUND.bgmTimer) {
       clearInterval(SOUND.bgmTimer);
       SOUND.bgmTimer = null;

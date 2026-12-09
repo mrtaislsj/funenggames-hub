@@ -204,6 +204,22 @@ export class MidiPlayer {
     this.songStartTime = 0;
     this.eventCursor = 0;
     this.mistrialFilterActive = false;
+    this.rsPlayer = null;
+  }
+
+  async _getSuitePlayer() {
+    if (this.rsPlayer) return this.rsPlayer;
+    try {
+      const p =
+        typeof window.ensureRuneScapeMidiPlayer === "function"
+          ? await window.ensureRuneScapeMidiPlayer()
+          : window.FunEngMidiPlayer ||
+            (await import("/hub/rs-midi-player.js?v=1").then((m) => m.getRuneScapeMidiPlayer()));
+      this.rsPlayer = p || null;
+      return this.rsPlayer;
+    } catch {
+      return null;
+    }
   }
 
   async init(audioCtx) {
@@ -226,6 +242,7 @@ export class MidiPlayer {
       data[i] = (Math.random() * 2 - 1);
     }
 
+    await this._getSuitePlayer();
     await this.loadTrack();
   }
 
@@ -243,11 +260,15 @@ export class MidiPlayer {
     if (!buffer) {
       buffer = base64ToArrayBuffer(TIPTOE_MID_BASE64);
     }
+    this._rawBuffer = buffer;
     this.midi = parseMidi(buffer);
   }
 
   setVolume(vol) {
     this.volume = Math.max(0, Math.min(1, vol));
+    if (this.rsPlayer) {
+      this.rsPlayer.setVolume(this.volume, { persist: false });
+    }
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : this.volume, this.ctx.currentTime, 0.04);
     }
@@ -255,6 +276,9 @@ export class MidiPlayer {
 
   toggleMute() {
     this.isMuted = !this.isMuted;
+    if (this.rsPlayer) {
+      this.rsPlayer.setMuted(this.isMuted, { persist: false });
+    }
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : this.volume, this.ctx.currentTime, 0.04);
     }
@@ -263,13 +287,34 @@ export class MidiPlayer {
 
   setMistrialFilter(active) {
     this.mistrialFilterActive = active;
+    if (this.rsPlayer) {
+      this.rsPlayer.setFilter(active ? 950 : 22000, 0.25);
+    }
     if (this.filterNode && this.ctx) {
       this.filterNode.frequency.setTargetAtTime(active ? 950 : 14000, this.ctx.currentTime, 0.25);
     }
   }
 
   start() {
-    if (!this.ctx || !this.midi || this.isPlaying) return;
+    if (this.isPlaying) return;
+    if (this.rsPlayer && this._rawBuffer) {
+      this.isPlaying = true;
+      void this.rsPlayer.playBuffer(this._rawBuffer.slice(0), {
+        url: "./assets/audio/tiptoe.mid",
+        fileName: "tiptoe.mid",
+        volume: this.volume,
+        loop: true,
+        muted: this.isMuted,
+        sourceTag: "game-bgm",
+        autoplay: true
+      }).then((ok) => {
+        if (ok) {
+          this.rsPlayer.setFilter(this.mistrialFilterActive ? 950 : 22000, 0.25);
+        }
+      });
+      return;
+    }
+    if (!this.ctx || !this.midi) return;
     if (this.ctx.state === "suspended") {
       this.ctx.resume();
     }
@@ -282,6 +327,9 @@ export class MidiPlayer {
 
   stop() {
     this.isPlaying = false;
+    if (this.rsPlayer && this.rsPlayer.sourceTag === "game-bgm") {
+      this.rsPlayer.pause();
+    }
     if (this.schedulerId) {
       clearInterval(this.schedulerId);
       this.schedulerId = null;

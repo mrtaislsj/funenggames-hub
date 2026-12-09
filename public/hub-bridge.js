@@ -204,6 +204,7 @@
         <span class="user-name" id="userLabel">Student</span>
         <span class="pts" id="ptsLabel">🪙 --</span>
       </span>
+      <button class="toggle-btn" id="midiSuiteBtn" type="button" title="Open RuneScape MIDI Player Suite">🎹 MIDI</button>
       <button class="toggle-btn" id="toggleBtn" type="button" title="Collapse or expand">▴</button>
     </div>
   `;
@@ -214,6 +215,7 @@
   const ptsEl = shadow.getElementById("ptsLabel");
   const toastEl = shadow.getElementById("toast");
   const toggleBtn = shadow.getElementById("toggleBtn");
+  const midiSuiteBtn = shadow.getElementById("midiSuiteBtn");
   const guardModalEl = shadow.getElementById("guardModal");
   const guardCountdownEl = shadow.getElementById("guardCountdown");
   const guardBarFillEl = shadow.getElementById("guardBarFill");
@@ -464,8 +466,78 @@
     true
   );
 
+  const midiSuitePromise = import("/hub/rs-midi-player.js?v=1")
+    .then((m) => m.getRuneScapeMidiPlayer?.() || null)
+    .catch(() => null);
+
+  window.ensureRuneScapeMidiPlayer = () => midiSuitePromise;
+
+  // Pre-hook <audio> elements pointing to .mid/.midi files immediately so even early clicks
+  // use the RuneScape MIDI Player Suite rather than failing native HTMLAudioElement playback.
+  function installEarlyMidiAudioBridge() {
+    const audioEls = Array.from(document.querySelectorAll("audio"));
+    for (const el of audioEls) {
+      if (el.dataset.rsEarlyBridged === "1") continue;
+      const sources = Array.from(el.querySelectorAll("source"));
+      const midiSrc =
+        sources.find((s) => /\.midi?($|\?)/i.test(s.getAttribute("src") || "") || /midi/i.test(s.type || ""))?.getAttribute("src") ||
+        (/\.midi?($|\?)/i.test(el.getAttribute("src") || "") ? el.getAttribute("src") : "");
+      if (!midiSrc) continue;
+      el.dataset.rsEarlyBridged = "1";
+      const isLoop = el.loop || el.hasAttribute("loop");
+      const isFanfare = /questcomplete|victory|fanfare/i.test(midiSrc);
+      el.play = () => {
+        try {
+          if (window.FunEngMidiPlayer && typeof window.FunEngMidiPlayer._ensureAudioNodes === "function") {
+            const c = window.FunEngMidiPlayer._ensureAudioNodes();
+            if (c && c.state === "suspended") c.resume().catch(() => {});
+          }
+        } catch {
+          // ignore
+        }
+        return midiSuitePromise.then((player) => {
+          if (!player) throw new Error("RuneScape MIDI player unavailable");
+          const ok = player.playUrl(midiSrc, {
+            loop: isLoop,
+            volume: Math.max(0, Math.min(1, Number(el.volume) > 0 ? Number(el.volume) : 0.25)),
+            sourceTag: isFanfare ? "game-fanfare" : "game-bgm",
+            autoplay: true
+          });
+          return ok.then((started) => {
+            if (!started) throw new Error("MIDI load failed");
+          });
+        });
+      };
+      el.pause = () => {
+        void midiSuitePromise.then((player) => {
+          if (player && (player.currentUrl === midiSrc || player.currentUrl?.endsWith("/" + midiSrc))) {
+            player.pause();
+          }
+        });
+      };
+    }
+  }
+
+  installEarlyMidiAudioBridge();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installEarlyMidiAudioBridge);
+  }
+
+  midiSuitePromise.then((player) => {
+    if (!player) return;
+    window.FunEngMidiPlayer = player;
+    if (window.FunEngHub) window.FunEngHub.midi = player;
+    player.bridgeMidiAudioElements(document);
+  });
+
+  midiSuiteBtn?.addEventListener("click", () => {
+    void midiSuitePromise.then((player) => player?.toggleSuiteModal());
+  });
+
   window.FunEngHub = {
     game: gameFolder,
+    midi: null,
+    ensureMidiPlayer: window.ensureRuneScapeMidiPlayer,
     awardPoints,
     recordCompletion,
     reportAnswer,
@@ -638,7 +710,7 @@
 
   // Site-wide Christmas side HUD & 20% volume MIDI theme (Dec 18 – Dec 31) across every game page
   try {
-    import("/hub/xmas-hud.js?v=2")
+    import("/hub/xmas-hud.js?v=3")
       .then((m) => m.initChristmasSideHud?.())
       .catch(() => {});
   } catch {

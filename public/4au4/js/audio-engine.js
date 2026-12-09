@@ -21,6 +21,7 @@ class DarkroomAudio {
     this.activeOscillators = [];
     this.fallbackTimer = null;
     this.fallbackStep = 0;
+    this.rsPlayer = null;
   }
 
   init() {
@@ -65,6 +66,13 @@ class DarkroomAudio {
     if (this.musicGain) {
       this.musicGain.gain.setTargetAtTime(this.muted ? 0 : this.musicVolume, now, 0.05);
     }
+    if (this.rsPlayer) {
+      this.rsPlayer.setMuted(!!this.muted, { persist: false });
+      if (!this.muted) {
+        void this.rsPlayer.ensureUnlocked?.();
+        if (this.rsPlayer.status !== "playing") void this.rsPlayer.play();
+      }
+    }
     return !this.muted;
   }
 
@@ -97,12 +105,36 @@ class DarkroomAudio {
     noise.start();
   }
 
-  // Load "autumn voyage.mid" and schedule on our warm record-player synth
+  // Load "autumn voyage.mid" and play through the site-wide RuneScape MIDI Player Suite
   async loadAndPlayMidi() {
-    if (this.midiLoading || this.midiSong) return;
+    if (this.midiLoading || this.midiSong || this.rsPlayer) return;
     this.midiLoading = true;
 
     try {
+      const loader =
+        typeof window.ensureRuneScapeMidiPlayer === "function"
+          ? window.ensureRuneScapeMidiPlayer()
+          : window.FunEngMidiPlayer
+            ? Promise.resolve(window.FunEngMidiPlayer)
+            : import("/hub/rs-midi-player.js?v=1").then((m) => m.getRuneScapeMidiPlayer()).catch(() => null);
+      const player = await loader;
+      if (player) {
+        this.rsPlayer = player;
+        const ok = await player.playUrl(encodeURI(this.midiFileName), {
+          volume: this.musicVolume,
+          loop: true,
+          muted: this.muted,
+          sourceTag: "game-bgm",
+          label: "Autumn Voyage (RS)",
+          fileName: this.midiFileName,
+          autoplay: true
+        });
+        if (ok) {
+          this.midiSong = { usingSuite: true };
+          return;
+        }
+      }
+
       const response = await fetch(encodeURI(this.midiFileName));
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const arrayBuffer = await response.arrayBuffer();

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/webaudio-tinysynth@1.1.3/webaudio-tinysynth.js"></script>
+  <!-- RuneScape MIDI Player Suite handles attack 1.mid (RMID) playback -->
   <style>
     /* ==========================================================================
        CSS VARIABLES & THEME TOKENS
@@ -1619,8 +1619,9 @@
       isValidMidiBuffer(buf) {
         if (!buf || buf.byteLength < 14) return false;
         const h = new Uint8Array(buf.slice(0, 4));
-        // Check standard MIDI header magic bytes: "MThd" (0x4D 0x54 0x68 0x64)
-        return h[0] === 0x4d && h[1] === 0x54 && h[2] === 0x68 && h[3] === 0x64;
+        const isSmf = h[0] === 0x4d && h[1] === 0x54 && h[2] === 0x68 && h[3] === 0x64; // "MThd"
+        const isRmid = h[0] === 0x52 && h[1] === 0x49 && h[2] === 0x46 && h[3] === 0x46; // "RIFF"
+        return isSmf || isRmid;
       }
 
       async preloadMidiFile() {
@@ -1655,34 +1656,34 @@
         return this.bgmFetchPromise;
       }
 
-      async ensureSynthReady() {
-        if (typeof WebAudioTinySynth === "undefined") return null;
-        if (!this.bgmSynth) {
-          try {
-            this.bgmSynth = new WebAudioTinySynth({ voices: 64, quality: 1 });
-          } catch (e) {
-            return null;
-          }
+      _getSuitePlayer() {
+        if (this.bgmSynth) return Promise.resolve(this.bgmSynth);
+        if (typeof window.ensureRuneScapeMidiPlayer === "function") {
+          return window.ensureRuneScapeMidiPlayer();
         }
-        if (typeof this.bgmSynth.ready === "function") {
-          try {
-            await this.bgmSynth.ready();
-          } catch (e) {}
-        }
-        this.bgmSynth.setLoop(1);
-        this.bgmSynth.setMasterVol(this.bgmEnabled ? this.bgmVolume : 0);
-        return this.bgmSynth;
+        if (window.FunEngMidiPlayer) return Promise.resolve(window.FunEngMidiPlayer);
+        return import("/hub/rs-midi-player.js?v=1")
+          .then((m) => m.getRuneScapeMidiPlayer())
+          .catch(() => null);
       }
 
       async loadBufferIntoSynth() {
         if (!this.bgmBuffer || this.bgmLoaded) return;
-        const synth = await this.ensureSynthReady();
-        if (!synth) return;
+        const player = await this._getSuitePlayer();
+        if (!player) return;
+        this.bgmSynth = player;
         try {
-          synth.loadMIDI(this.bgmBuffer);
-          synth.setLoop(1);
-          synth.setMasterVol(this.bgmEnabled ? this.bgmVolume : 0);
-          this.bgmLoaded = true;
+          const ok = await player.playBuffer(this.bgmBuffer, {
+            url: "attack 1.mid",
+            fileName: "attack 1.mid",
+            volume: this.bgmVolume,
+            loop: true,
+            muted: !this.bgmEnabled,
+            sourceTag: "game-bgm",
+            autoplay: this.bgmEnabled
+          });
+          this.bgmLoaded = !!ok;
+          this.bgmStarted = !!ok && this.bgmEnabled;
         } catch (e) {
           console.warn("MIDI parse error:", e);
         }
@@ -1699,52 +1700,25 @@
         return this.bgmLoaded;
       }
 
-      startWatchdog() {
-        if (this.bgmWatchdog) return;
-        this.bgmWatchdog = setInterval(() => {
-          if (!this.bgmEnabled || !this.bgmLoaded || !this.bgmSynth) return;
-          try {
-            const mCtx = (this.bgmSynth.getAudioContext && this.bgmSynth.getAudioContext()) || this.bgmSynth.actx;
-            if (mCtx && mCtx.state === "running") {
-              const st = this.bgmSynth.getPlayStatus ? this.bgmSynth.getPlayStatus() : { play: 0 };
-              if (!st.play) {
-                this.bgmSynth.setLoop(1);
-                this.bgmSynth.setMasterVol(this.bgmVolume);
-                this.bgmSynth.playMIDI();
-                this.bgmStarted = true;
-              }
-            }
-          } catch (e) {}
-        }, 1000);
-      }
-
       async ensureBgmPlaying() {
         if (!this.bgmBuffer && !this.bgmFetchPromise) {
           this.preloadMidiFile();
         }
-        const synth = await this.ensureSynthReady();
-        if (!synth) return;
+        const player = await this._getSuitePlayer();
+        if (!player) return;
+        this.bgmSynth = player;
 
         if (this.bgmBuffer && !this.bgmLoaded) {
           await this.loadBufferIntoSynth();
         }
 
         try {
-          const mCtx = (synth.getAudioContext && synth.getAudioContext()) || synth.actx;
-          if (mCtx && mCtx.state !== "running") {
-            await mCtx.resume().catch(() => {});
-          }
-
-          synth.setLoop(1);
-          synth.setMasterVol(this.bgmEnabled ? this.bgmVolume : 0);
-
-          if (this.bgmLoaded && this.bgmEnabled && (!mCtx || mCtx.state === "running")) {
-            const st = synth.getPlayStatus ? synth.getPlayStatus() : { play: 0 };
-            if (!this.bgmStarted || !st.play) {
-              synth.playMIDI();
-              this.bgmStarted = true;
-            }
-            this.startWatchdog();
+          await player.ensureUnlocked?.();
+          player.setMuted(!this.bgmEnabled, { persist: false });
+          player.setVolume(this.bgmVolume, { persist: false });
+          if (this.bgmLoaded && this.bgmEnabled && player.status !== "playing") {
+            await player.play();
+            this.bgmStarted = true;
           }
         } catch (e) {}
       }
@@ -1752,9 +1726,9 @@
       setBgmEnabled(enabled) {
         this.bgmEnabled = enabled;
         this.ensureCtx();
-        if (this.bgmSynth) {
+        if (this.bgmSynth && typeof this.bgmSynth.setMuted === "function") {
           try {
-            this.bgmSynth.setMasterVol(this.bgmEnabled ? this.bgmVolume : 0);
+            this.bgmSynth.setMuted(!this.bgmEnabled, { persist: false });
           } catch (e) {}
         }
         if (this.bgmEnabled) {

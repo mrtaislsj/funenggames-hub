@@ -2,8 +2,7 @@
  * RETRO TECH CLINIC: AKIHABARA '95
  * Audio Engine:
  *  - Plays assets/workshop.mid in seamless loop at 20% volume (0.20)
- *    using WebAudioTinySynth, with automatic base64 fallback (file:// safe)
- *    and a built-in pure Web Audio SMF MIDI synthesizer fallback if CDN is blocked.
+ *    using the site-wide RuneScape MIDI Player Suite, with base64 fallback.
  *  - Procedural Web Audio SFX: screw clack, chip click-zap, 7 bespoke device boot
  *    sequences (Game Boy ba-ding, Walkman City Pop synth, Tamagotchi egg chirps,
  *    Mini 4WD screaming electric motor, Controller chime, Gadget beep, Akihabara Synth),
@@ -25,7 +24,7 @@
 
   /**
    * Minimal pure Web Audio Standard MIDI File (Format 0/1) synth fallback
-   * Used ONLY if WebAudioTinySynth CDN script failed to load.
+   * Used ONLY if RuneScape MIDI Player Suite is unavailable.
    */
   class FallbackMidiPlayer {
     constructor(audioCtx) {
@@ -216,10 +215,11 @@
       this.bgmLoaded = false;
       this.bgmStarted = false;
       this.bgmLoading = false;
-      this.bgmVolume = 0.07; // Soft background level (~ -23 dB) for dense 16-track MIDI
+      this.bgmVolume = 0.20; // 20% volume using RuneScape MIDI Player Suite
       this.bgmMuted = false;
       this.sfxMuted = false;
       this.midiArrayBuffer = null;
+      this.rsPlayer = null;
     }
 
     init() {
@@ -239,6 +239,17 @@
       this._initBgm();
     }
 
+    _getSuitePlayer() {
+      if (this.rsPlayer) return Promise.resolve(this.rsPlayer);
+      if (typeof window.ensureRuneScapeMidiPlayer === 'function') {
+        return window.ensureRuneScapeMidiPlayer();
+      }
+      if (window.FunEngMidiPlayer) return Promise.resolve(window.FunEngMidiPlayer);
+      return import('/hub/rs-midi-player.js?v=1')
+        .then((m) => m.getRuneScapeMidiPlayer())
+        .catch(() => null);
+    }
+
     _initBgm() {
       if (this.bgmLoading || this.bgmLoaded) {
         this.ensureBgmPlaying();
@@ -246,46 +257,53 @@
       }
       this.bgmLoading = true;
 
-      const loadMidiBuffer = () => {
-        if (this.midiArrayBuffer) return Promise.resolve(this.midiArrayBuffer);
-        return fetch('assets/workshop.mid')
-          .then((res) => {
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            return res.arrayBuffer();
-          })
-          .catch(() => {
-            if (window.WORKSHOP_MIDI_B64) {
-              return base64ToArrayBuffer(window.WORKSHOP_MIDI_B64);
-            }
-            throw new Error('No workshop.mid available');
-          })
-          .then((buf) => {
-            this.midiArrayBuffer = buf;
-            return buf;
-          });
-      };
-
-      loadMidiBuffer()
-        .then((buf) => {
-          if (typeof window.WebAudioTinySynth === 'function') {
-            try {
-              this.bgmSynth = new window.WebAudioTinySynth({ voices: 64, quality: 1 });
-              this.bgmSynth.setLoop(1);
-              this.bgmSynth.setMasterVol(this.bgmMuted ? 0 : this.bgmVolume);
-              this.bgmSynth.loadMIDI(buf);
+      this._getSuitePlayer()
+        .then(async (player) => {
+          if (player) {
+            this.rsPlayer = player;
+            const ok = await player.playUrl('assets/workshop.mid', {
+              volume: this.bgmVolume,
+              loop: true,
+              muted: this.bgmMuted,
+              sourceTag: 'game-bgm',
+              label: 'Workshop Theme (RS)',
+              fileName: 'workshop.mid',
+              b64Fallback: window.WORKSHOP_MIDI_B64 || null,
+              autoplay: true
+            });
+            if (ok) {
               this.bgmLoaded = true;
-              this.ensureBgmPlaying();
+              this.bgmStarted = true;
+              this.bgmLoading = false;
               return;
-            } catch (e) {
-              console.warn('WebAudioTinySynth init failed, using fallback:', e);
             }
           }
-          // Fallback pure Web Audio MIDI player
+          // Offline / file:// fallback pure Web Audio MIDI player
+          const loadMidiBuffer = () => {
+            if (this.midiArrayBuffer) return Promise.resolve(this.midiArrayBuffer);
+            return fetch('assets/workshop.mid')
+              .then((res) => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.arrayBuffer();
+              })
+              .catch(() => {
+                if (window.WORKSHOP_MIDI_B64) {
+                  return base64ToArrayBuffer(window.WORKSHOP_MIDI_B64);
+                }
+                throw new Error('No workshop.mid available');
+              })
+              .then((buf) => {
+                this.midiArrayBuffer = buf;
+                return buf;
+              });
+          };
+          const buf = await loadMidiBuffer();
           if (this.ctx) {
             this.fallbackMidi = new FallbackMidiPlayer(this.ctx);
             this.fallbackMidi.setVolume(this.bgmMuted ? 0 : this.bgmVolume);
             this.fallbackMidi.loadBuffer(buf);
             this.bgmLoaded = true;
+            this.bgmLoading = false;
             this.ensureBgmPlaying();
           }
         })
@@ -296,26 +314,13 @@
     }
 
     ensureBgmPlaying() {
-      if (this.bgmSynth) {
-        try {
-          const mCtx = this.bgmSynth.getAudioContext && this.bgmSynth.getAudioContext();
-          if (mCtx && mCtx.state === 'suspended') {
-            mCtx.resume().catch(() => {});
-          }
-          const targetVol = this.bgmMuted ? 0 : this.bgmVolume;
-          this.bgmSynth.setMasterVol(targetVol);
-          if (this.bgmLoaded) {
-            const st = this.bgmSynth.getPlayStatus ? this.bgmSynth.getPlayStatus() : { play: 0 };
-            if (!st.play || !this.bgmStarted) {
-              this.bgmSynth.playMIDI();
-              this.bgmStarted = true;
-              this.bgmSynth.setMasterVol(targetVol);
-            }
-          }
-          if (this.bgmSynth.out && this.bgmSynth.out.gain) {
-            this.bgmSynth.out.gain.value = targetVol;
-          }
-        } catch (e) {}
+      if (this.rsPlayer) {
+        void this.rsPlayer.ensureUnlocked?.();
+        this.rsPlayer.setMuted(!!this.bgmMuted, { persist: false });
+        this.rsPlayer.setVolume(this.bgmVolume, { persist: false });
+        if (this.bgmLoaded && !this.bgmMuted && this.rsPlayer.status !== 'playing') {
+          void this.rsPlayer.play();
+        }
       } else if (this.fallbackMidi && this.bgmLoaded) {
         this.fallbackMidi.setVolume(this.bgmMuted ? 0 : this.bgmVolume);
         if (!this.bgmStarted) {
@@ -329,8 +334,9 @@
       this.bgmMuted = !this.bgmMuted;
       this.init();
       const targetVol = this.bgmMuted ? 0 : this.bgmVolume;
-      if (this.bgmSynth) {
-        this.bgmSynth.setMasterVol(targetVol);
+      if (this.rsPlayer) {
+        this.rsPlayer.setMuted(!!this.bgmMuted, { persist: false });
+        if (!this.bgmMuted) this.ensureBgmPlaying();
       }
       if (this.fallbackMidi) {
         this.fallbackMidi.setVolume(targetVol);

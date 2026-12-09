@@ -1,9 +1,11 @@
+import { startSiteWideChristmasBgm } from "./xmas-midi.js?v=2";
+
 /**
- * Seasonal Christmas Side-HUD Decorations (Dec 21 – Dec 31, HK Time)
+ * Seasonal Christmas Side-HUD Decorations (Dec 18 – Dec 31, HK Time)
  * ------------------------------------------------------------------
  * Renders crisp 16-bit raster PNG side garlands + live shimmering/flickering
- * Christmas lights and snow particles along the left & right HUD sides.
- * Zero SVG. Automatically active Dec 21–31 (HK UTC+8), or with ?xmas_preview=1.
+ * Christmas lights and snow particles along the left & right HUD sides, and
+ * loops scape_santa.mid at 20% volume site-wide. Zero SVG.
  */
 
 export function isChristmasHudSeason(nowMs = Date.now()) {
@@ -18,13 +20,31 @@ export function isChristmasHudSeason(nowMs = Date.now()) {
   const hk = new Date(nowMs + 8 * 3600 * 1000);
   const month = hk.getUTCMonth() + 1;
   const day = hk.getUTCDate();
-  return month === 12 && day >= 21 && day <= 31;
+  return month === 12 && day >= 18 && day <= 31;
+}
+
+function ensureXmasHudStyles() {
+  if (document.getElementById("xmasHudInlineStyles")) return;
+  const st = document.createElement("style");
+  st.id = "xmasHudInlineStyles";
+  st.textContent = `
+    .xmas-side-hud-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+    .xmas-side-garland { position: fixed; top: 76px; width: 72px; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.55)); opacity: 0.94; }
+    .xmas-side-garland.left { left: 0; }
+    .xmas-side-garland.right { right: 0; }
+    .xmas-hud-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .xmas-bgm-pill { position: fixed; bottom: 12px; left: 12px; z-index: 45; pointer-events: auto; min-height: 0; padding: 6px 12px; border-radius: 999px; border: 1.5px solid #fde047; background: rgba(15, 23, 42, 0.88); color: #fef08a; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
+    @media (max-width: 980px) { .xmas-side-garland { width: 42px; opacity: 0.72; } }
+  `;
+  document.head.appendChild(st);
 }
 
 export function initChristmasSideHud() {
   if (!isChristmasHudSeason()) return { active: false };
-  if (document.getElementById("xmasSideHudLayer")) return { active: true };
+  const bgmCtrl = startSiteWideChristmasBgm({ volume: 0.2 });
+  if (document.getElementById("xmasSideHudLayer")) return { active: true, bgm: bgmCtrl };
 
+  ensureXmasHudStyles();
   const layer = document.createElement("div");
   layer.id = "xmasSideHudLayer";
   layer.className = "xmas-side-hud-layer";
@@ -33,8 +53,18 @@ export function initChristmasSideHud() {
     <img class="xmas-side-garland left" src="/hub/assets/xmas/xmas_garland_left.png?v=1" alt="" />
     <img class="xmas-side-garland right" src="/hub/assets/xmas/xmas_garland_right.png?v=1" alt="" />
     <canvas id="xmasHudCanvas" class="xmas-hud-canvas"></canvas>
+    <button type="button" id="xmasBgmToggleBtn" class="xmas-bgm-pill" title="Toggle Christmas Theme (20% volume)">
+      ${bgmCtrl?.isMuted() ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)"}
+    </button>
   `;
   document.body.appendChild(layer);
+
+  layer.querySelector("#xmasBgmToggleBtn")?.addEventListener("click", () => {
+    if (!bgmCtrl) return;
+    bgmCtrl.setMuted(!bgmCtrl.isMuted());
+    const btn = layer.querySelector("#xmasBgmToggleBtn");
+    if (btn) btn.textContent = bgmCtrl.isMuted() ? "🎄 BGM Off" : "🎄 Xmas BGM (20%)";
+  });
 
   const cvs = layer.querySelector("#xmasHudCanvas");
   const ctx = cvs.getContext("2d");

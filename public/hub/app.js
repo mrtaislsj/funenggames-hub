@@ -17,8 +17,8 @@ import {
 } from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
 import { createClassPetController } from "./class-pet.js";
-import { createXmasJumbleController } from "./xmas-jumble.js";
-import { initChristmasSideHud } from "./xmas-hud.js";
+import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
+import { initChristmasSideHud } from "./xmas-hud.js?v=2";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];

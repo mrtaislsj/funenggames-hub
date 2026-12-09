@@ -3198,8 +3198,8 @@
 }
 
 .xmas-word-sprite {
-  width: 64px;
-  height: 64px;
+  width: 96px;
+  height: 96px;
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -3236,12 +3236,16 @@
 
 .xmas-slot-tile,
 .xmas-bank-tile {
-  width: 44px;
-  height: 48px;
-  border-radius: 10px;
-  font-family: "Orbitron", system-ui, sans-serif;
-  font-size: 19px;
-  font-weight: 900;
+  width: 46px;
+  height: 50px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 11px;
+  font-family: "Fredoka", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -3311,28 +3315,57 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .xmas-dot-btn {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
   border-radius: 999px;
-  border: 1.5px solid rgba(148, 163, 184, 0.35);
-  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 42, 0.9);
+  box-shadow: none;
   color: #cbd5e1;
-  font-size: 11px;
-  font-weight: 900;
+  font-family: "Fredoka", "Nunito", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+}
+
+.xmas-dot-btn:hover:not(:disabled) {
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.45);
+  border-color: #fde047;
 }
 
 .xmas-dot-btn.current {
   border-color: #fde047;
+  background: rgba(253, 224, 71, 0.16);
   color: #fef08a;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.45);
 }
 
 .xmas-dot-btn.done {
-  background: #15803d;
+  background: #16a34a;
   border-color: #4ade80;
   color: #fff;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.45);
+}
+
+.xmas-all-done-banner {
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(21, 128, 61, 0.35), rgba(180, 83, 9, 0.35));
+  border: 2px solid #fde047;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #fef9c3;
 }

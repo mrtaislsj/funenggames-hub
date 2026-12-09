@@ -44,6 +44,11 @@ function playJingle(kind = "place") {
       [659.25, 659.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         note(f, i === 4 ? 0.34 : 0.14, i * 0.095, "triangle", 0.085);
       });
+    } else if (kind === "grand") {
+      // Grand festive finale chord fanfare when all 15 words are solved!
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0].forEach((f, i) => {
+        note(f, 0.45, i * 0.075, "triangle", 0.095);
+      });
     }
   } catch {
     // ignore audio restrictions
@@ -79,6 +84,7 @@ export function createXmasJumbleController(options) {
   let wordIndex = 0;
   let solvedIds = new Set();
   let roundCoins = 0;
+  let celebratedAllDone = false;
 
   // Tile model for current word
   let slots = []; // array of { type: "letter", tile: { id, ch } | null } | { type: "fixed", ch: " " | "'" }
@@ -117,6 +123,75 @@ export function createXmasJumbleController(options) {
     }
   }
 
+  function launchMassiveConfetti() {
+    document.getElementById("xmasMassiveConfetti")?.remove();
+    const cvs = document.createElement("canvas");
+    cvs.id = "xmasMassiveConfetti";
+    cvs.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:99999;";
+    cvs.width = window.innerWidth;
+    cvs.height = window.innerHeight;
+    document.body.appendChild(cvs);
+    const ctx = cvs.getContext("2d");
+
+    const COLORS = ["#ef4444", "#fde047", "#4ade80", "#38bdf8", "#f472b6", "#c084fc", "#ffffff"];
+    const pieces = [];
+    const W = cvs.width;
+    const H = cvs.height;
+
+    // 320 pieces launched from left cannon, right cannon & top rain curtain!
+    for (let i = 0; i < 320; i += 1) {
+      const mode = i % 3;
+      const sx = mode === 0 ? W * 0.15 : mode === 1 ? W * 0.85 : Math.random() * W;
+      const sy = mode === 2 ? -20 - Math.random() * 140 : H * 0.72;
+      const vx = mode === 0 ? 140 + Math.random() * 340 : mode === 1 ? -140 - Math.random() * 340 : (Math.random() - 0.5) * 220;
+      const vy = mode === 2 ? 90 + Math.random() * 160 : -460 - Math.random() * 440;
+      pieces.push({
+        x: sx,
+        y: sy,
+        vx,
+        vy,
+        w: 7 + Math.random() * 7,
+        h: 5 + Math.random() * 6,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 11,
+        color: COLORS[i % COLORS.length]
+      });
+    }
+
+    const startMs = performance.now();
+    let prev = startMs;
+    function tick(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+      prev = now;
+      const age = (now - startMs) / 1000;
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+      const alpha = age > 3.6 ? Math.max(0, 1 - (age - 3.6) / 1.4) : 1;
+      ctx.globalAlpha = alpha;
+
+      for (const p of pieces) {
+        p.vy += 420 * dt;
+        p.vx *= Math.pow(0.88, dt);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vr * dt;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * (0.4 + 0.6 * Math.abs(Math.cos(p.rot * 2))));
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+
+      if (age < 5.0) {
+        requestAnimationFrame(tick);
+      } else {
+        cvs.remove();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
   function initDeck(resetRound = false) {
     const cfg = getConfig?.();
     const words = cfg?.words || [];
@@ -126,6 +201,7 @@ export function createXmasJumbleController(options) {
       wordIndex = 0;
       solvedIds = new Set();
       roundCoins = 0;
+      celebratedAllDone = false;
     }
     loadWordAt(wordIndex);
   }
@@ -180,8 +256,16 @@ export function createXmasJumbleController(options) {
 
     solvedCurrent = true;
     solvedIds.add(entry.id);
-    playJingle("success");
-    spawnCelebrationBurst();
+    const completedAllNow = solvedIds.size >= deck.length && deck.length > 0;
+    if (completedAllNow && !celebratedAllDone) {
+      celebratedAllDone = true;
+      playJingle("grand");
+      spawnCelebrationBurst();
+      launchMassiveConfetti();
+    } else {
+      playJingle("success");
+      spawnCelebrationBurst();
+    }
     render();
 
     try {
@@ -429,13 +513,23 @@ export function createXmasJumbleController(options) {
             ${deck
               .map(
                 (w, idx) => `
-                <button type="button" class="xmas-dot-btn${idx === wordIndex ? " current" : ""}${solvedIds.has(w.id) ? " done" : ""}" data-jump-word="${idx}">
+                <button type="button" class="xmas-dot-btn${idx === wordIndex ? " current" : ""}${solvedIds.has(w.id) ? " done" : ""}" data-jump-word="${idx}" aria-label="Word ${idx + 1}">
                   ${solvedIds.has(w.id) ? "✓" : idx + 1}
                 </button>
               `
               )
               .join("")}
           </div>
+          ${
+            allDone
+              ? `
+              <div class="xmas-all-done-banner">
+                <strong>🎊 MERRY CHRISTMAS! ALL 15 WORDS COMPLETED!</strong>
+                <span>Amazing spelling! You completed every Christmas word this round!</span>
+              </div>
+            `
+              : ""
+          }
         </div>
       </div>
     `;

@@ -88,17 +88,46 @@ const SLOT_LABELS = {
   gadget: "🏆 DISPLAY CASE",
   furniture: "🛋️ HOUSE FURNITURE",
   hair: "💇 HAIRSTYLE",
-  outfit: "👕 OUTFIT",
-  accessory: "🎒 ACCESSORY",
+  head: "🎩 HEADGEAR",
+  torso: "👕 TORSO",
+  legs: "👖 LEGS",
+  shoes: "👟 SHOES",
+  full_outfit: "🦸 FULL OUTFIT",
+  outfit: "👕 FULL OUTFIT",
+  gloves: "🧤 GLOVES",
+  neck: "📿 NECK",
+  eyewear: "🕶️ EYEWEAR",
+  rings: "💍 RING",
+  cape: "🦸 CAPE & BACK",
+  accessory: "🎒 CAPE & BACK",
   background: "🖼️ BACKGROUND"
 };
 
-const WARDROBE_SLOT_FILTERS = [
-  { id: "all", label: "✨ All Styles" },
-  { id: "hair", label: "💇 Hairstyles" },
-  { id: "outfit", label: "👕 Clothes & Outfits" },
-  { id: "accessory", label: "🎒 Accessories" }
+const WARDROBE_GROUP_TABS = [
+  { id: "clothing", label: "👕 Clothing (5 Parts)" },
+  { id: "accessory", label: "💍 Accessories (5 Parts)" },
+  { id: "hair", label: "💇 Hairstyles" }
 ];
+
+const WARDROBE_SUB_TABS = {
+  clothing: [
+    { id: "head", label: "🎩 Head" },
+    { id: "torso", label: "👕 Torso" },
+    { id: "legs", label: "👖 Legs" },
+    { id: "shoes", label: "👟 Shoes" },
+    { id: "full_outfit", label: "🦸 Full-Outfit" }
+  ],
+  accessory: [
+    { id: "gloves", label: "🧤 Gloves" },
+    { id: "neck", label: "📿 Neck" },
+    { id: "eyewear", label: "🕶️ Eyewear" },
+    { id: "rings", label: "💍 Rings" },
+    { id: "cape", label: "🦸 Cape & Back" }
+  ],
+  hair: [
+    { id: "hair", label: "💇 All Hairstyles" }
+  ]
+};
 
 const TRACK_NEON_CLASSES = {
   Reading: "neon-vocab",
@@ -151,7 +180,9 @@ const state = {
   activeShopTier: "all",
   activeShopCategory: "all",
   profileTab: "wardrobe",
-  activeWardrobeSlot: "all",
+  activeWardrobeGroup: "clothing",
+  activeWardrobeSlot: "head",
+  wardrobeSearch: "",
   activeBgTier: "all",
   previewLook: null,
   previewBackground: null,
@@ -239,8 +270,17 @@ function renderWelcomeHud() {
   const avatarBox = document.getElementById("avatarBox");
   avatarBox.innerHTML = renderMiniAvatar(u.gender || "girl", Boolean(u.hasEmperorCrown), {
     hair: u.equipped_hair,
+    head: u.equipped_head,
+    torso: u.equipped_torso,
+    legs: u.equipped_legs,
+    shoes: u.equipped_shoes,
     outfit: u.equipped_outfit,
-    accessory: u.equipped_accessory
+    gloves: u.equipped_gloves,
+    neck: u.equipped_neck,
+    eyewear: u.equipped_eyewear,
+    rings: u.equipped_rings,
+    accessory: u.equipped_accessory,
+    wardrobe_styles: u.wardrobe_styles || {}
   });
   avatarBox.className = `avatar-box ${u.hasEmperorCrown ? "frame-gold" : "frame-neon"}`;
 
@@ -940,9 +980,18 @@ function buildOwnProfileView() {
     equipped_pet: u.equipped_pet || null,
     equipped_gadget: u.equipped_gadget || null,
     equipped_hair: u.equipped_hair || "hair_classic",
+    equipped_head: u.equipped_head || "head_none",
+    equipped_torso: u.equipped_torso || "torso_tee_arcade",
+    equipped_legs: u.equipped_legs || "legs_uniform_shorts",
+    equipped_shoes: u.equipped_shoes || "shoes_school_classic",
     equipped_outfit: u.equipped_outfit || "outfit_uniform",
-    equipped_accessory: u.equipped_accessory || "acc_none",
+    equipped_gloves: u.equipped_gloves || "gloves_none",
+    equipped_neck: u.equipped_neck || "neck_none",
+    equipped_eyewear: u.equipped_eyewear || "eye_none",
+    equipped_rings: u.equipped_rings || "ring_none",
+    equipped_accessory: u.equipped_accessory || "cape_none",
     equipped_background: u.equipped_background || "bg_slsj_school",
+    wardrobe_styles: u.wardrobe_styles || {},
     ownedIds: state.ownedIds || [],
     hasEmperorCrown: Boolean(u.hasEmperorCrown),
     fishDisplay: state.fishDisplay || {
@@ -1033,8 +1082,16 @@ function renderProfileShowroom(opts = {}) {
   const gadgetItem = findShopItem(p.equipped_gadget);
 
   const activeHair = (!p.readOnly && state.previewLook?.hair) || p.equipped_hair || "hair_classic";
+  const activeHead = (!p.readOnly && state.previewLook?.head) || p.equipped_head || "head_none";
+  const activeTorso = (!p.readOnly && state.previewLook?.torso) || p.equipped_torso || "torso_tee_arcade";
+  const activeLegs = (!p.readOnly && state.previewLook?.legs) || p.equipped_legs || "legs_uniform_shorts";
+  const activeShoes = (!p.readOnly && state.previewLook?.shoes) || p.equipped_shoes || "shoes_school_classic";
   const activeOutfit = (!p.readOnly && state.previewLook?.outfit) || p.equipped_outfit || "outfit_uniform";
-  const activeAccessory = (!p.readOnly && state.previewLook?.accessory) || p.equipped_accessory || "acc_none";
+  const activeGloves = (!p.readOnly && state.previewLook?.gloves) || p.equipped_gloves || "gloves_none";
+  const activeNeck = (!p.readOnly && state.previewLook?.neck) || p.equipped_neck || "neck_none";
+  const activeEyewear = (!p.readOnly && state.previewLook?.eyewear) || p.equipped_eyewear || "eye_none";
+  const activeRings = (!p.readOnly && state.previewLook?.rings) || p.equipped_rings || "ring_none";
+  const activeAccessory = (!p.readOnly && state.previewLook?.accessory) || p.equipped_accessory || "cape_none";
   const activeBackground = (!p.readOnly && state.previewBackground) || p.equipped_background || "bg_slsj_school";
   const activeBgObj = findBackgroundItem(activeBackground);
 
@@ -1177,7 +1234,15 @@ function renderProfileShowroom(opts = {}) {
   const studentCanvas = createAnimatedStudentCanvas({
     gender: p.gender || "girl",
     hair: activeHair,
+    head: activeHead,
+    torso: activeTorso,
+    legs: activeLegs,
+    shoes: activeShoes,
     outfit: activeOutfit,
+    gloves: activeGloves,
+    neck: activeNeck,
+    eyewear: activeEyewear,
+    rings: activeRings,
     accessory: activeAccessory,
     wardrobeStyles: p.wardrobe_styles || state.user?.wardrobe_styles || {},
     hasEmperorCrown: p.hasEmperorCrown,
@@ -1364,7 +1429,19 @@ function renderProfileShowroom(opts = {}) {
   }
 
   if (!p.readOnly && state.profileTab === "wardrobe") {
-    renderWardrobeStudio(root, p, { hair: activeHair, outfit: activeOutfit, accessory: activeAccessory });
+    renderWardrobeStudio(root, p, {
+      hair: activeHair,
+      head: activeHead,
+      torso: activeTorso,
+      legs: activeLegs,
+      shoes: activeShoes,
+      outfit: activeOutfit,
+      gloves: activeGloves,
+      neck: activeNeck,
+      eyewear: activeEyewear,
+      rings: activeRings,
+      accessory: activeAccessory
+    });
     renderProfileFishDisplay(root, p, { compactPreview: true });
     return;
   }
@@ -1674,7 +1751,68 @@ function makeFishDisplayCard(entry, locked = false) {
 }
 
 function renderWardrobeStudio(root, profile, currentLook) {
-  // 🎨 COLOUR & PATTERN CUSTOMIZER FOR EQUIPPED CLOTHES & ACCESSORIES
+  // 1. TOP GROUP BAR: Clothing (5 Parts) | Accessories (5 Parts) | Hairstyles
+  const groupBar = document.createElement("div");
+  groupBar.className = "tabs";
+  groupBar.style.marginBottom = "10px";
+
+  WARDROBE_GROUP_TABS.forEach((g) => {
+    const count = state.wardrobeItems.filter((it) => (it.group || (it.slot === "hair" ? "hair" : "clothing")) === g.id).length;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `tab${state.activeWardrobeGroup === g.id ? " active" : ""}`;
+    btn.textContent = `${g.label} (${count})`;
+    btn.addEventListener("click", () => {
+      audio.play("click");
+      state.activeWardrobeGroup = g.id;
+      const firstSub = WARDROBE_SUB_TABS[g.id]?.[0]?.id || "head";
+      state.activeWardrobeSlot = firstSub;
+      renderProfileShowroom();
+    });
+    groupBar.appendChild(btn);
+  });
+  root.appendChild(groupBar);
+
+  // 2. SUB-CATEGORY BAR (Head, Torso, Legs, Shoes, Full-Outfit | Gloves, Neck, Eyewear, Rings, Cape) + SEARCH
+  const subControls = document.createElement("div");
+  subControls.className = "controls-row";
+  subControls.style.marginBottom = "12px";
+
+  const subBar = document.createElement("div");
+  subBar.className = "tabs";
+  const subs = WARDROBE_SUB_TABS[state.activeWardrobeGroup] || WARDROBE_SUB_TABS.clothing;
+  if (!subs.some((s) => s.id === state.activeWardrobeSlot)) {
+    state.activeWardrobeSlot = subs[0].id;
+  }
+
+  subs.forEach((f) => {
+    const count = state.wardrobeItems.filter((it) => it.slot === f.id).length;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `tab track-tab${state.activeWardrobeSlot === f.id ? " active" : ""}`;
+    btn.textContent = `${f.label} (${count})`;
+    btn.addEventListener("click", () => {
+      audio.play("click");
+      state.activeWardrobeSlot = f.id;
+      renderProfileShowroom();
+    });
+    subBar.appendChild(btn);
+  });
+
+  const searchInput = document.createElement("input");
+  searchInput.type = "search";
+  searchInput.className = "search-input";
+  searchInput.placeholder = "Search items in this category...";
+  searchInput.value = state.wardrobeSearch || "";
+  searchInput.addEventListener("input", (e) => {
+    state.wardrobeSearch = e.target.value;
+    renderProfileShowroom();
+  });
+
+  subControls.append(subBar, searchInput);
+  root.appendChild(subControls);
+
+  // 3. 🎨 COLOUR & PATTERN CUSTOMIZER FOR THE CURRENTLY SELECTED SLOT
   const styles = { ...(profile.wardrobe_styles || state.user?.wardrobe_styles || {}) };
   const colorSwatches = [
     { id: "default", label: "Original", hex: "#94a3b8" },
@@ -1694,11 +1832,11 @@ function renderWardrobeStudio(root, profile, currentLook) {
     { id: "polka", label: "Polka" }
   ];
 
-  const customizer = document.createElement("div");
-  customizer.className = "wardrobe-customizer-bar";
-  const targetSlot = state.activeWardrobeSlot === "accessory" ? "accessory" : "outfit";
+  const targetSlot = state.activeWardrobeSlot || "head";
   const curStyle = styles[targetSlot] || { color: "default", pattern: "solid" };
 
+  const customizer = document.createElement("div");
+  customizer.className = "wardrobe-customizer-bar";
   const applyStyle = async (patch) => {
     audio.play("click");
     const nextStyles = {
@@ -1721,7 +1859,7 @@ function renderWardrobeStudio(root, profile, currentLook) {
   };
 
   customizer.innerHTML = `
-    <div class="customizer-title pixel-font">🎨 CUSTOMIZE ${targetSlot === "accessory" ? "ACCESSORY" : "OUTFIT"} COLOUR &amp; PATTERN</div>
+    <div class="customizer-title pixel-font">🎨 CUSTOMIZE ${(SLOT_LABELS[targetSlot] || targetSlot).toUpperCase()} COLOUR &amp; PATTERN</div>
     <div class="customizer-row">
       <div class="swatch-group" id="wardrobeSwatches"></div>
       <div class="pattern-group" id="wardrobePatterns"></div>
@@ -1750,38 +1888,55 @@ function renderWardrobeStudio(root, profile, currentLook) {
   });
   root.appendChild(customizer);
 
-  const filterBar = document.createElement("div");
-  filterBar.className = "tabs";
-  filterBar.style.marginBottom = "14px";
-
-  WARDROBE_SLOT_FILTERS.forEach((f) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `tab track-tab${state.activeWardrobeSlot === f.id ? " active" : ""}`;
-    btn.textContent = f.label;
-    btn.addEventListener("click", () => {
-      audio.play("click");
-      state.activeWardrobeSlot = f.id;
-      renderProfileShowroom();
-    });
-    filterBar.appendChild(btn);
+  // 4. FILTERED ITEMS GRID WITH HIGH-CLARITY ZONE-ZOOMED 32-BIT PREVIEWS
+  const q = (state.wardrobeSearch || "").trim().toLowerCase();
+  const filtered = state.wardrobeItems.filter((item) => {
+    if (item.slot !== state.activeWardrobeSlot) return false;
+    if (q && !item.name.toLowerCase().includes(q) && !item.desc.toLowerCase().includes(q)) return false;
+    return true;
   });
-  root.appendChild(filterBar);
-
-  const filtered = state.wardrobeItems.filter(
-    (item) => state.activeWardrobeSlot === "all" || item.slot === state.activeWardrobeSlot
-  );
 
   const grid = document.createElement("div");
   grid.className = "wardrobe-grid";
   const userPts = state.user?.points ?? 0;
 
+  const SLOT_PROFILE_KEY = {
+    hair: "equipped_hair",
+    head: "equipped_head",
+    torso: "equipped_torso",
+    legs: "equipped_legs",
+    shoes: "equipped_shoes",
+    full_outfit: "equipped_outfit",
+    gloves: "equipped_gloves",
+    neck: "equipped_neck",
+    eyewear: "equipped_eyewear",
+    rings: "equipped_rings",
+    cape: "equipped_accessory"
+  };
+
+  const makePreviewLook = (item) => {
+    const s = item.slot;
+    const isCustomPart = s === "torso" || s === "legs" || s === "shoes";
+    return {
+      itemId: item.id,
+      hair: s === "hair" ? item.id : currentLook.hair,
+      head: s === "head" ? item.id : currentLook.head,
+      torso: s === "torso" ? item.id : currentLook.torso,
+      legs: s === "legs" ? item.id : currentLook.legs,
+      shoes: s === "shoes" ? item.id : currentLook.shoes,
+      outfit: s === "full_outfit" ? item.id : isCustomPart ? "outfit_custom" : currentLook.outfit,
+      gloves: s === "gloves" ? item.id : currentLook.gloves,
+      neck: s === "neck" ? item.id : currentLook.neck,
+      eyewear: s === "eyewear" ? item.id : currentLook.eyewear,
+      rings: s === "rings" ? item.id : currentLook.rings,
+      accessory: s === "cape" ? item.id : currentLook.accessory
+    };
+  };
+
   filtered.forEach((item) => {
     const owned = Boolean(item.isDefault) || state.ownedIds.includes(item.id);
-    const wearing =
-      (item.slot === "hair" && profile.equipped_hair === item.id) ||
-      (item.slot === "outfit" && profile.equipped_outfit === item.id) ||
-      (item.slot === "accessory" && profile.equipped_accessory === item.id);
+    const profKey = SLOT_PROFILE_KEY[item.slot];
+    const wearing = profKey ? profile[profKey] === item.id : false;
     const tryingOn = state.previewLook?.itemId === item.id;
 
     const card = document.createElement("div");
@@ -1792,19 +1947,22 @@ function renderWardrobeStudio(root, profile, currentLook) {
     preview.innerHTML = renderWardrobePreview(item, {
       gender: profile.gender || "girl",
       hair: profile.equipped_hair || "hair_classic",
+      head: profile.equipped_head || "head_none",
+      torso: profile.equipped_torso || "torso_tee_arcade",
+      legs: profile.equipped_legs || "legs_uniform_shorts",
+      shoes: profile.equipped_shoes || "shoes_school_classic",
       outfit: profile.equipped_outfit || "outfit_uniform",
-      accessory: profile.equipped_accessory || "acc_none",
+      gloves: profile.equipped_gloves || "gloves_none",
+      neck: profile.equipped_neck || "neck_none",
+      eyewear: profile.equipped_eyewear || "eye_none",
+      rings: profile.equipped_rings || "ring_none",
+      accessory: profile.equipped_accessory || "cape_none",
       wardrobeStyles: profile.wardrobe_styles || state.user?.wardrobe_styles || {}
     });
     preview.title = "Click to preview in your wide showroom picture!";
     preview.addEventListener("click", () => {
       audio.play("hover");
-      state.previewLook = {
-        itemId: item.id,
-        hair: item.slot === "hair" ? item.id : currentLook.hair,
-        outfit: item.slot === "outfit" ? item.id : currentLook.outfit,
-        accessory: item.slot === "accessory" ? item.id : currentLook.accessory
-      };
+      state.previewLook = makePreviewLook(item);
       renderProfileShowroom({ triggerSparkle: true });
     });
 
@@ -1847,12 +2005,7 @@ function renderWardrobeStudio(root, profile, currentLook) {
       tryBtn.textContent = tryingOn ? "👁️ Previewing" : "👁️ Try On";
       tryBtn.addEventListener("click", () => {
         audio.play("click");
-        state.previewLook = {
-          itemId: item.id,
-          hair: item.slot === "hair" ? item.id : currentLook.hair,
-          outfit: item.slot === "outfit" ? item.id : currentLook.outfit,
-          accessory: item.slot === "accessory" ? item.id : currentLook.accessory
-        };
+        state.previewLook = makePreviewLook(item);
         renderProfileShowroom({ triggerSparkle: true });
       });
 

@@ -3834,3 +3834,18 @@
   box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.45);
   transform: scale(1.14);
 }
+
+/* Zone-Zoomed High-Clarity Wardrobe Preview Cards */
+.wardrobe-preview-box {
+  min-height: 122px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wardrobe-preview-img.zoomed {
+  width: 112px !important;
+  height: 112px !important;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+}

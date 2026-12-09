@@ -32,7 +32,7 @@ html, body {
 
 body {
   position: relative;
-  padding: 20px 14px 64px;
+  padding: 14px 12px 54px;
   background-image:
     radial-gradient(ellipse 65% 45% at 15% 12%, rgba(0, 240, 255, 0.14), transparent 65%),
     radial-gradient(ellipse 60% 45% at 85% 15%, rgba(255, 42, 133, 0.14), transparent 65%),
@@ -76,7 +76,7 @@ body {
 .shell {
   position: relative;
   z-index: 2;
-  max-width: 1180px;
+  max-width: 1240px;
   margin: 0 auto;
 }
 
@@ -158,8 +158,8 @@ body.fx-off * {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1.5px solid rgba(0, 240, 255, 0.48);
-  border-radius: 22px;
-  padding: 26px 24px 30px;
+  border-radius: 20px;
+  padding: 18px 22px 26px;
   animation: cyanPulse 6s ease-in-out infinite;
   overflow: hidden;
 }
@@ -180,9 +180,9 @@ body.fx-off * {
 .school-marquee {
   position: relative;
   text-align: center;
-  padding: 10px 12px 22px;
-  margin-bottom: 22px;
-  border-bottom: 1px solid rgba(0, 240, 255, 0.22);
+  padding: 2px 8px 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(0, 240, 255, 0.2);
 }
 
 .school-marquee::after {
@@ -200,9 +200,9 @@ body.fx-off * {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 
 .school-kicker {
@@ -449,33 +449,33 @@ button:disabled {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px;
   background: linear-gradient(135deg, rgba(6, 10, 26, 0.92), rgba(14, 22, 50, 0.88));
-  border: 1.5px solid rgba(0, 240, 255, 0.34);
-  border-radius: 16px;
-  padding: 16px 18px;
-  margin-bottom: 16px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 0 24px rgba(0, 240, 255, 0.05);
+  border: 1.5px solid rgba(0, 240, 255, 0.3);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 0 20px rgba(0, 240, 255, 0.04);
 }
 
 .player-card {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .avatar-box {
-  width: 64px;
-  height: 64px;
-  border-radius: 14px;
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 33px;
+  font-size: 30px;
   background: radial-gradient(circle at 30% 30%, #1e2d5a, #090e24);
-  border: 2.5px solid rgba(56, 189, 248, 0.45);
-  box-shadow: 0 4px 0 #040611;
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 3px 0 #040611;
   flex-shrink: 0;
   transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
@@ -542,20 +542,30 @@ button:disabled {
 .hud-stats {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.hud-utility-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: 10px;
+  background: rgba(8, 12, 30, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.2);
 }
 
 .stat-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 15px;
+  gap: 6px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: rgba(8, 12, 30, 0.92);
   font-weight: 900;
-  font-size: 14px;
-  min-height: 42px;
+  font-size: 13px;
+  min-height: 36px;
 }
 
 .stat-pill.coins {
@@ -572,47 +582,51 @@ button:disabled {
 
 /* Illuminated Navigation Deck */
 .top-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding-bottom: 16px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid rgba(56, 189, 248, 0.18);
+  background: rgba(6, 10, 26, 0.76);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 14px;
+  padding: 7px;
+  margin-bottom: 16px;
 }
 
 .nav-group {
   display: flex;
-  gap: 9px;
+  gap: 6px;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .nav-btn {
-  background: rgba(14, 22, 50, 0.88);
+  background: rgba(14, 22, 50, 0.72);
   color: #dbeafe;
-  border: 1.5px solid rgba(56, 189, 248, 0.3);
-  box-shadow: 0 3px 0 #040611;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  box-shadow: none;
+  padding: 7px 11px;
+  min-height: 36px;
+  font-size: 12.5px;
+  border-radius: 9px;
+  white-space: nowrap;
 }
 
 .nav-btn:hover:not(:disabled) {
   border-color: var(--neon-cyan);
-  box-shadow: 0 3px 0 #040611, 0 0 16px rgba(0, 240, 255, 0.35);
+  background: rgba(20, 34, 74, 0.95);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.28);
 }
 
 .nav-btn.active {
   background: linear-gradient(180deg, rgba(0, 240, 255, 0.95), rgba(2, 132, 199, 0.95));
   color: #020617;
   border-color: #fff;
-  box-shadow: 0 3px 0 #075985, 0 0 22px rgba(0, 240, 255, 0.65);
+  box-shadow: 0 2px 0 #075985, 0 0 18px rgba(0, 240, 255, 0.52);
 }
 
-/* Massive Hero Subject Portals (English & 人文科學) */
+/* Hero Subject Portals (English & 人文科學) */
 .subject-chooser {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-  gap: 18px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
 }
 
 .subject-btn {
@@ -622,10 +636,10 @@ button:disabled {
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 14px;
-  padding: 22px 24px;
-  min-height: 148px;
-  border-radius: 18px;
+  gap: 10px;
+  padding: 15px 18px;
+  min-height: 112px;
+  border-radius: 16px;
   background: linear-gradient(145deg, rgba(16, 26, 58, 0.94), rgba(8, 13, 32, 0.96));
   color: var(--text-bright);
   border: 2px solid rgba(0, 240, 255, 0.42);
@@ -1067,15 +1081,35 @@ button:disabled {
   letter-spacing: 0.06em;
 }
 
-/* Section Headers & Coming Soon */
-.section-title {
-  margin: 30px 0 14px;
-  font-size: 13px;
+/* Collapsible Coming Soon Roadmap */
+.roadmap-drawer {
+  margin-top: 22px;
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: rgba(6, 10, 26, 0.56);
+}
+
+.roadmap-summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 12px;
   color: var(--neon-gold);
-  text-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
+}
+
+.roadmap-summary::-webkit-details-marker {
+  display: none;
+}
+
+.roadmap-toggle-hint {
+  font-family: "Nunito", system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
 }
 
 .roadmap-card {

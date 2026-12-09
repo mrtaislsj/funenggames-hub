@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=18" />
-  <link rel="stylesheet" href="/hub/showroom.css?v=19" />
+  <link rel="stylesheet" href="/hub/neon.css?v=19" />
+  <link rel="stylesheet" href="/hub/showroom.css?v=20" />
 </head>
 <body>
   <canvas id="neonBgCanvas" aria-hidden="true"></canvas>
@@ -58,9 +58,12 @@
           <div class="hud-stats">
             <span class="stat-pill coins">🪙 <strong id="userPoints">0</strong> coins</span>
             <span class="stat-pill streak">🔥 <strong id="userStreak">0</strong> day streak</span>
-            <button type="button" id="fxToggleBtn" class="btn-ghost" title="Toggle neon background animation">✨ FX On</button>
-            <button type="button" id="midiSuiteBtn" class="btn-ghost" title="Open RuneScape MIDI Player Suite">🎹 MIDI</button>
-            <button type="button" id="soundToggleBtn" class="btn-ghost" title="Toggle retro arcade SFX">🔊 SFX</button>
+            <div class="hud-utility-bar">
+              <button type="button" id="fxToggleBtn" class="btn-ghost mini-btn" title="Toggle neon background animation">✨ FX</button>
+              <button type="button" id="midiSuiteBtn" class="btn-ghost mini-btn" title="Open RuneScape MIDI Player Suite">🎹 MIDI</button>
+              <button type="button" id="soundToggleBtn" class="btn-ghost mini-btn" title="Toggle retro arcade SFX">🔊 SFX</button>
+              <button type="button" id="logoutBtn" class="btn-ghost mini-btn" title="Sign out">Log Out</button>
+            </div>
           </div>
         </div>
 
@@ -71,14 +74,13 @@
             <button type="button" class="nav-btn xmas-nav-btn hidden" id="xmasJumbleNavBtn" data-view="xmas">🎄 Xmas Jumble</button>
             <button type="button" class="nav-btn" data-view="shop">🛒 Mega Shop</button>
             <button type="button" class="nav-btn" data-view="city">🏙️ Arcade City</button>
-            <button type="button" class="nav-btn" data-view="fishing">🎣 Fishing Zone</button>
+            <button type="button" class="nav-btn" data-view="fishing">🎣 Fishing</button>
             <button type="button" class="nav-btn" data-view="pet">🐾 Class Pet</button>
-            <button type="button" class="nav-btn" data-view="profile">👤 My Profile</button>
+            <button type="button" class="nav-btn" data-view="profile">👤 Profile</button>
             <button type="button" class="nav-btn" data-view="classmates">👥 Classmates</button>
             <button type="button" class="nav-btn" data-view="leaderboard">🏆 Leaderboard</button>
-            <button type="button" class="nav-btn hidden" id="teacherNavBtn" data-view="teacher">🛠️ Teacher Console</button>
+            <button type="button" class="nav-btn hidden" id="teacherNavBtn" data-view="teacher">🛠️ Teacher</button>
           </div>
-          <button type="button" id="logoutBtn" class="btn-ghost">Log Out</button>
         </nav>
 
         <!-- VIEW: HOME -->
@@ -129,8 +131,10 @@
             <div class="grid" id="gameGrid"></div>
           </div>
 
-          <h2 class="section-title pixel-font">🚀 COMING SOON ROADMAP</h2>
-          <div class="grid" id="comingSoonGrid"></div>
+          <details class="roadmap-drawer">
+            <summary class="roadmap-summary pixel-font">🚀 COMING SOON ROADMAP <span class="roadmap-toggle-hint">(Click to expand)</span></summary>
+            <div class="grid" id="comingSoonGrid" style="margin-top:12px;"></div>
+          </details>
         </section>
 
         <!-- VIEW: MEGA SHOP (CATEGORIZED ITEMS + FURNITURE FOR HOUSES; COSMETICS & BACKGROUNDS ARE IN PROFILE) -->

@@ -710,7 +710,7 @@
 
   // Site-wide Christmas side HUD & 20% volume MIDI theme (Dec 18 – Dec 31) across every game page
   try {
-    import("/hub/xmas-hud.js?v=3")
+    import("/hub/xmas-hud.js?v=4")
       .then((m) => m.initChristmasSideHud?.())
       .catch(() => {});
   } catch {

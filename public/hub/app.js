@@ -18,7 +18,7 @@ import {
 import { createFishingZoneController } from "./fishing-zone.js";
 import { createClassPetController } from "./class-pet.js?v=2";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
-import { initChristmasSideHud } from "./xmas-hud.js?v=3";
+import { initChristmasSideHud } from "./xmas-hud.js?v=4";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];

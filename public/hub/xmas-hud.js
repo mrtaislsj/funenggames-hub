@@ -29,12 +29,12 @@ function ensureXmasHudStyles() {
   st.id = "xmasHudInlineStyles";
   st.textContent = `
     .xmas-side-hud-layer { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
-    .xmas-side-garland { position: fixed; top: 76px; width: 72px; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.55)); opacity: 0.94; }
+    .xmas-side-garland { position: fixed; top: 76px; width: 64px; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.55)); opacity: 0.92; }
     .xmas-side-garland.left { left: 0; }
     .xmas-side-garland.right { right: 0; }
     .xmas-hud-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-    .xmas-bgm-pill { position: fixed; bottom: 12px; left: 12px; z-index: 45; pointer-events: auto; min-height: 0; padding: 6px 12px; border-radius: 999px; border: 1.5px solid #fde047; background: rgba(15, 23, 42, 0.88); color: #fef08a; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
-    @media (max-width: 980px) { .xmas-side-garland { width: 42px; opacity: 0.72; } }
+    .xmas-bgm-pill { position: fixed; bottom: 12px; left: 12px; z-index: 45; pointer-events: auto; min-height: 0; padding: 5px 11px; border-radius: 999px; border: 1.5px solid rgba(253, 224, 71, 0.78); background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(8px); color: #fef08a; font-size: 11.5px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.45); }
+    @media (max-width: 1280px) { .xmas-side-garland { display: none; } }
   `;
   document.head.appendChild(st);
 }

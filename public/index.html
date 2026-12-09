@@ -71,6 +71,7 @@
             <button type="button" class="nav-btn" data-view="city">🏙️ Arcade City</button>
             <button type="button" class="nav-btn" data-view="fishing">🎣 Fishing Zone</button>
             <button type="button" class="nav-btn" data-view="pet">🐾 Class Pet</button>
+            <button type="button" class="nav-btn xmas-nav-btn hidden" id="xmasJumbleNavBtn" data-view="xmas">🎄 Xmas Jumble</button>
             <button type="button" class="nav-btn" data-view="profile">👤 My Profile</button>
             <button type="button" class="nav-btn" data-view="classmates">👥 Classmates</button>
             <button type="button" class="nav-btn" data-view="leaderboard">🏆 Leaderboard</button>
@@ -160,6 +161,11 @@
         <!-- VIEW: SHARED CLASS PET (TAMAGOTCHI) -->
         <section id="view-pet" class="hidden">
           <div id="classPetRoot"></div>
+        </section>
+
+        <!-- VIEW: LIMITED EXCLUSIVE CHRISTMAS JUMBLED WORDS (UNTIL 1 JAN 2027) -->
+        <section id="view-xmas" class="hidden">
+          <div id="xmasJumbleRoot"></div>
         </section>
 
         <!-- VIEW: STUDENT PROFILE SHOWROOM & GARAGE (OWN OR READ-ONLY CLASSMATE) -->
@@ -301,6 +307,6 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=16"></script>
+  <script type="module" src="/hub/app.js?v=17"></script>
 </body>
 </html>

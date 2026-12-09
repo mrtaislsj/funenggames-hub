@@ -10,10 +10,13 @@ import {
   FISHING_RODS,
   FURNITURE_ITEMS,
   GAMES_BY_FOLDER,
+  isXmasJumbleActive,
   SHOP_CATEGORIES,
   SHOP_ITEMS,
   SHOP_TIERS,
-  WARDROBE_ITEMS
+  WARDROBE_ITEMS,
+  XMAS_JUMBLE_CONFIG,
+  XMAS_JUMBLE_WORDS
 } from "./lib/catalog.js";
 import {
   adminAdjustPoints,
@@ -48,6 +51,7 @@ import {
   rollFishingBite,
   selectFishingLoadout,
   setGameSetting,
+  solveXmasJumbleWord,
   startFishingAdmission,
   updateHouseInterior
 } from "./lib/db.js";
@@ -486,7 +490,13 @@ async function handleHub(request, env, url) {
     fishingRods: FISHING_RODS,
     fishingLocations: FISHING_LOCATIONS,
     fishingRarities: FISHING_RARITIES,
-    fishingFish: FISHING_FISH
+    fishingFish: FISHING_FISH,
+    xmasJumble: {
+      active: isXmasJumbleActive(),
+      expiresAtMs: XMAS_JUMBLE_CONFIG.expiresAtMs,
+      coinsPerWord: XMAS_JUMBLE_CONFIG.coinsPerWord,
+      words: XMAS_JUMBLE_WORDS
+    }
   });
 }
 
@@ -802,6 +812,23 @@ async function handleAdminPetRename(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+async function handleXmasJumbleSolve(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = (await parseJsonBody(request)) || {};
+  const result = await solveXmasJumbleWord(env.DB, user, {
+    wordId: typeof body.wordId === "string" ? body.wordId.trim() : "",
+    attempt: typeof body.attempt === "string" ? body.attempt : "",
+    roundId: typeof body.roundId === "string" ? body.roundId.trim() : ""
+  });
+  return jsonResponse(result.body, result.status);
+}
+
 async function handleAdminOverview(request, env, url) {
   if (request.method !== "GET") {
     return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
@@ -1065,6 +1092,7 @@ const API_ROUTES = {
   "/api/pet": handleClassPetState,
   "/api/pet/care": handleClassPetCare,
   "/api/admin/pet-rename": handleAdminPetRename,
+  "/api/xmas-jumble/solve": handleXmasJumbleSolve,
   "/api/admin/overview": handleAdminOverview,
   "/api/admin/game-setting": handleAdminGameSetting,
   "/api/admin/points": handleAdminPoints,

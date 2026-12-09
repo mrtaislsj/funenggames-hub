@@ -17,6 +17,8 @@ import {
 } from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
 import { createClassPetController } from "./class-pet.js";
+import { createXmasJumbleController } from "./xmas-jumble.js";
+import { initChristmasSideHud } from "./xmas-hud.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -135,6 +137,7 @@ const state = {
   fishDisplay: null,
   activeFishLocFilter: "all",
   showUncaughtFish: false,
+  xmasJumble: null,
   dailyQuestFolder: null,
   activeSubject: null,
   activeClass: "All",
@@ -3363,12 +3366,25 @@ const classPetCtrl = createClassPetController({
   onNotify: (msg) => showBanner(msg)
 });
 
+const xmasJumbleCtrl = createXmasJumbleController({
+  container: document.getElementById("xmasJumbleRoot"),
+  getConfig: () => state.xmasJumble,
+  onPointsChanged: (pts) => {
+    if (state.user) state.user.points = pts;
+    renderWelcomeHud();
+  },
+  onNotify: (msg) => showBanner(msg)
+});
+
 function switchView(view, opts = {}) {
   if (state.activeView === "fishing" && view !== "fishing") {
     fishingCtrl.unmount();
   }
   if (state.activeView === "pet" && view !== "pet") {
     classPetCtrl.unmount();
+  }
+  if (state.activeView === "xmas" && view !== "xmas") {
+    xmasJumbleCtrl.unmount();
   }
   if (view === "home" && state.activeView === "home" && state.activeSubject) {
     state.activeSubject = null;
@@ -3378,13 +3394,14 @@ function switchView(view, opts = {}) {
   document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
-  ["home", "shop", "city", "fishing", "pet", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
+  ["home", "shop", "city", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
   });
   if (view === "shop") renderShop();
   if (view === "city") loadCity();
   if (view === "fishing") fishingCtrl.mount();
   if (view === "pet") classPetCtrl.mount();
+  if (view === "xmas") xmasJumbleCtrl.mount();
   if (view === "profile") {
     if (!opts.keepViewingProfile) {
       const latestDisplay = fishingCtrl.getFishDisplay();
@@ -3519,7 +3536,13 @@ async function loadHubData() {
   state.fishingRarities = data.fishingRarities || {};
   state.fishingFish = data.fishingFish || [];
   state.fishDisplay = data.fishDisplay || null;
+  state.xmasJumble = data.xmasJumble || null;
   state.dailyQuestFolder = data.dailyQuestFolder;
+
+  const xmasNavBtn = document.getElementById("xmasJumbleNavBtn");
+  if (xmasNavBtn) {
+    xmasNavBtn.classList.toggle("hidden", !state.xmasJumble?.active);
+  }
 
   if (firstLoad) {
     const cls = (state.user.class || "").trim();
@@ -3750,5 +3773,6 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
   }
 });
 
+initChristmasSideHud();
 syncControlButtons();
 restoreSession();

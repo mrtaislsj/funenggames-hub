@@ -3077,3 +3077,262 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   SEASONAL CHRISTMAS SIDE-HUD DECORATIONS (DEC 21 – DEC 31)
+   ========================================================= */
+.xmas-side-hud-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  overflow: hidden;
+}
+
+.xmas-side-garland {
+  position: fixed;
+  top: 76px;
+  width: 72px;
+  height: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  opacity: 0.94;
+}
+
+.xmas-side-garland.left { left: 0; }
+.xmas-side-garland.right { right: 0; }
+
+.xmas-hud-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (max-width: 980px) {
+  .xmas-side-garland { width: 42px; opacity: 0.72; }
+}
+
+/* =========================================================
+   LIMITED EXCLUSIVE CHRISTMAS JUMBLED WORDS TAB
+   ========================================================= */
+.xmas-nav-btn {
+  border-color: rgba(244, 63, 94, 0.65) !important;
+  background: linear-gradient(135deg, rgba(153, 27, 27, 0.55), rgba(6, 95, 70, 0.55)) !important;
+}
+
+.xmas-jumble-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.xmas-jumble-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.9), rgba(6, 78, 59, 0.92));
+  border: 2px solid rgba(253, 224, 71, 0.55);
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.55);
+}
+
+.xmas-sub {
+  margin: 0;
+  font-size: 13px;
+  color: #fef3c7;
+}
+
+.xmas-score-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.xmas-stage-card {
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid rgba(56, 189, 248, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.xmas-canvas-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(253, 224, 71, 0.5);
+}
+
+.xmas-bg-canvas {
+  width: 100%;
+  aspect-ratio: 480 / 260;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.xmas-word-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid rgba(253, 224, 71, 0.65);
+  max-width: calc(100% - 24px);
+}
+
+.xmas-word-sprite {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  flex-shrink: 0;
+}
+
+.xmas-word-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.xmas-area-label {
+  font-size: 12.5px;
+  color: var(--text-soft);
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.xmas-slots-row,
+.xmas-bank-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(8, 14, 34, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+}
+
+.xmas-slot-tile,
+.xmas-bank-tile {
+  width: 44px;
+  height: 48px;
+  border-radius: 10px;
+  font-family: "Orbitron", system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.xmas-slot-tile {
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px dashed rgba(253, 224, 71, 0.45);
+  color: #f8fafc;
+}
+
+.xmas-slot-tile.filled {
+  border-style: solid;
+  border-color: #38bdf8;
+  background: linear-gradient(180deg, #1e3a8a, #172554);
+  box-shadow: 0 3px 0 #020617;
+}
+
+.xmas-slot-tile.selected {
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(253, 224, 71, 0.7);
+  transform: translateY(-3px);
+}
+
+.xmas-slot-tile.solved {
+  border-color: #4ade80;
+  background: linear-gradient(180deg, #15803d, #064e3b);
+  color: #ecfdf5;
+}
+
+.xmas-bank-tile {
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  border: 2px solid #fde047;
+  color: #fef9c3;
+  box-shadow: 0 3px 0 #450a0a;
+}
+
+.xmas-bank-tile:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+}
+
+.xmas-word-space {
+  width: 22px;
+  display: inline-block;
+}
+
+.xmas-fixed-char {
+  font-size: 24px;
+  font-weight: 900;
+  color: #fde047;
+  padding: 0 2px;
+}
+
+.xmas-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.xmas-word-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.xmas-dot-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.xmas-dot-btn.current {
+  border-color: #fde047;
+  color: #fef08a;
+}
+
+.xmas-dot-btn.done {
+  background: #15803d;
+  border-color: #4ade80;
+  color: #fff;
+}

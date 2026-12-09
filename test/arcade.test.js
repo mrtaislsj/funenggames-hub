@@ -1325,4 +1325,46 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(renameRes.status).toBe(200);
     expect((await renameRes.json()).petName).toBe("Starry Mochi");
   });
+
+  it("supports Limited Christmas Jumbled Words (15 words, 2 coins per word, available until 1 Jan 2027)", async () => {
+    const aliceCookie = await loginAs("slsj23002", "20160512"); // 120 coins
+    const hub = await (await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: aliceCookie } }))).json();
+    expect(hub.xmasJumble.active).toBe(true);
+    expect(hub.xmasJumble.coinsPerWord).toBe(2);
+    expect(hub.xmasJumble.words).toHaveLength(15);
+
+    // Wrong spelling returns 400
+    const badRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/xmas-jumble/solve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ wordId: "candy_cane", attempt: "candycna", roundId: "r1" })
+      })
+    );
+    expect(badRes.status).toBe(400);
+
+    // Correct spelling awards 2 coins (even case-insensitive for Santa's hat / Christmas tree / Jesus)
+    const okRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/xmas-jumble/solve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ wordId: "santas_hat", attempt: "SANTASHAT", roundId: "r1" })
+      })
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = await okRes.json();
+    expect(okBody.coinsAwarded).toBe(2);
+    expect(okBody.points).toBe(127); // 120 + 5 daily check-in + 2 xmas word
+
+    // Re-submitting same roundId + wordId does not double-award
+    const dupRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/xmas-jumble/solve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ wordId: "santas_hat", attempt: "Santa's hat", roundId: "r1" })
+      })
+    );
+    expect(dupRes.status).toBe(200);
+    expect((await dupRes.json()).coinsAwarded).toBe(0);
+  });
 });

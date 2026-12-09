@@ -525,9 +525,14 @@ export function drawPohItem(ctx, itemId, sx, sy, rot = 0, tick = 0, isInteractin
   if (img && img.complete && img.naturalWidth > 0) {
     ctx.save();
     ctx.translate(x, y);
-    // Subtle hover bounce for UFOs, Kirby, Pets
-    const isHover = itemId.includes("saucer") || itemId.includes("ufo") || itemId.includes("kirby") || itemId.includes("phoenix") || itemId.includes("leviathan");
-    const bob = isHover ? Math.round(Math.sin(tick * 0.25) * 4) - 6 : 0;
+    // Lively hover/hop bounce for UFOs, Kirby, Mythical Pets & all Pokémon
+    const isPoke = ShopSprites.isPokemon(itemId);
+    const isHover = isPoke || itemId.includes("saucer") || itemId.includes("ufo") || itemId.includes("kirby") || itemId.includes("phoenix") || itemId.includes("leviathan");
+    const bob = isPoke
+      ? -Math.abs(Math.round(Math.sin(tick * 0.32) * 5))
+      : isHover
+        ? Math.round(Math.sin(tick * 0.25) * 4) - 6
+        : 0;
     const scaleX = flip;
     const isHeroBig =
       itemId.includes("mothership") ||

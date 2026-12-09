@@ -51,10 +51,11 @@ export function renderItemSprite(itemId, { name = "", tier = 1 } = {}) {
     const safeSrc = escapeAttr(resolvedSrc);
     const isAnimGif = !useCanvas32 && entry?.kind === "sprite-anim";
     const imgClass = (isAnimGif ? "sprite-img-anim" : "sprite-img-pixel") + (isMegaBig ? " sprite-mega-big" : "");
+    const imgAttrs = isAnimGif ? 'decoding="auto"' : 'loading="lazy" decoding="async"';
     return `
       <div class="sprite-stage ${tierClass}${isMegaBig ? " stage-mega-big" : ""}">
         <div class="stage-aura"></div>
-        <img class="${imgClass}" src="${safeSrc}" alt="${safeAlt}" loading="lazy" decoding="async" />
+        <img class="${imgClass}" src="${safeSrc}" alt="${safeAlt}" ${imgAttrs} />
         <div class="stage-sheen"></div>
       </div>`;
   }

@@ -394,6 +394,8 @@
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 10px rgba(0, 240, 255, 0.22));
+  animation: sprBob 2.4s ease-in-out infinite;
+  will-change: transform;
   transition: transform 0.2s ease;
 }
 
@@ -1010,6 +1012,8 @@
   height: auto;
   object-fit: contain;
   filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.72));
+  animation: sprBob 2.6s ease-in-out infinite;
+  will-change: transform;
 }
 
 .scene-empty-pad {
@@ -3898,6 +3902,8 @@
   object-fit: contain;
   image-rendering: pixelated;
   filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.6));
+  animation: sprBob 2.4s ease-in-out infinite;
+  will-change: transform;
 }
 .shop-inspect-desc {
   margin: 0;

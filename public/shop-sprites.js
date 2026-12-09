@@ -5,7 +5,7 @@ import { PixelSurface, SPRITE_SIZE } from "./sprites/sprites-core.js";
 import { CREATURE_RENDERERS } from "./sprites/sprites-creatures.js";
 import { TECH_PLUSH_RENDERERS } from "./sprites/sprites-tech-plush.js";
 import { VEHICLE_RENDERERS } from "./sprites/sprites-vehicles.js";
-import { TROPHY_RENDERERS } from "./sprites/sprites-trophies.js";
+import { TROPHY_RENDERERS } from "./sprites/sprites-trophies.js?v=2";
 import { RASTER_ITEMS } from "./hub/item-manifest.js";
 
 // Existing real-life car PNGs preserved per user preference

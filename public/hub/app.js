@@ -8,7 +8,7 @@ import {
   renderMiniAvatar,
   renderWardrobePreview,
   ShopSprites
-} from "./sprites.js";
+} from "./sprites.js?v=2";
 import { createPanoramaCanvas, renderBackgroundThumbnail } from "./showroom-scene.js";
 import {
   drawPohInteriorCanvas,

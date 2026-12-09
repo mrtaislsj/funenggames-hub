@@ -6,7 +6,7 @@ import {
 } from "./sprites-student.js";
 import { RASTER_ITEMS } from "./item-manifest.js";
 import { getFurnitureDataUrl, renderFurnitureSprite } from "./city-renderer.js";
-import { ShopSprites } from "../shop-sprites.js?v=1";
+import { ShopSprites } from "../shop-sprites.js?v=2";
 
 export {
   createAnimatedStudentCanvas,

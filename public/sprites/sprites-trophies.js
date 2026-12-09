@@ -3,38 +3,61 @@ import { sampleRamp, hexToRgb } from "./sprites-core.js";
 
 export const TROPHY_RENDERERS = {
   siumai(s) {
-    // Bamboo toothpick piercing a steaming golden HK yellow-wrapper Siu Mai with crab roe on top!
-    s.thickLine(64, 16, 40, 72, 1.8, "warmCream");
-    s.fillRoundRect(30, 36, 36, 36, 8, "gold");
-    s.fillEllipse(48, 38, 17, 7, "amber");
-    // Orange crab roe garnish & savory meat texture
-    for (const [rx, ry] of [[44, 36], [48, 35], [52, 37], [46, 39], [50, 39]]) {
+    // Bamboo toothpick piercing a pleated golden HK yellow-wrapper Siu Mai with crab roe & steam
+    s.thickLine(66, 14, 42, 74, 1.8, "warmCream");
+    // Pleated tapered dumpling wrapper
+    s.fillPoly([[30, 42], [66, 42], [61, 70], [35, 70]], "gold", { fabric: true });
+    s.fillEllipse(48, 69, 13, 5, "amber");
+    // Scalloped wrapper folds along the rim
+    for (const fx of [33, 40, 48, 56, 63]) {
+      s.fillEllipse(fx, 43, 5.5, 4, "gold");
+    }
+    // Savory filling top & bright orange crab roe garnish
+    s.fillEllipse(48, 41, 15, 6, "amber");
+    for (const [rx, ry] of [[42, 40], [47, 38], [53, 40], [45, 42], [51, 42]]) {
       s.fillEllipse(rx, ry, 2.5, 2, "coral");
     }
-    // Bite mark on right side ("Half-Eaten")
-    s.fillEllipse(66, 52, 7, 9, () => [0, 0, 0], { alpha: 0 });
+    // Subtle rising steam wisps
+    s.quadCurve(38, 30, 34, 24, 40, 18, 1.2, "whitePearl", { alpha: 150 });
+    s.quadCurve(54, 29, 58, 23, 52, 17, 1.2, "whitePearl", { alpha: 150 });
     s.addOutline(0.3);
     s.addContactShadow(48, 78, 22, 5);
   },
 
   gym_sock(s) {
-    // Crumpled striped athletic sock with wavy green stink fumes
-    s.fillRoundRect(34, 24, 22, 36, 6, "whitePearl", { fabric: true });
-    s.fillRect(34, 28, 22, 4, "crimson");
-    s.fillRect(34, 35, 22, 4, "ocean");
-    s.fillEllipse(52, 62, 22, 12, "whitePearl", { fabric: true });
-    s.fillEllipse(68, 62, 8, 9, "titanium", { fabric: true });
-    // Green stink vapor wisps
-    s.quadCurve(36, 18, 30, 12, 38, 6, 1.5, "alienGreen", { alpha: 185 });
-    s.quadCurve(54, 20, 62, 14, 54, 8, 1.5, "alienGreen", { alpha: 185 });
+    // Crisp, unmistakable tilted athletic crew sock with ribbed cuff, varsity stripes & heel/toe patches
+    // Inner cuff opening
+    s.fillEllipse(40, 24, 12, 4.5, "obsidian");
+    // Ribbed athletic sock shaft (slightly tilted)
+    s.fillPoly([[28, 24], [52, 24], [54, 54], [32, 56]], "whitePearl", { fabric: true });
+    // Varsity stripes on cuff
+    s.fillPoly([[29, 30], [52, 30], [52.5, 34], [29.5, 34]], "crimson");
+    s.fillPoly([[29.8, 37], [52.8, 37], [53.2, 41], [30.2, 41]], "ocean");
+    // Curved ankle & foot silhouette
+    s.fillPoly([[32, 52], [54, 52], [72, 62], [68, 74], [36, 70]], "whitePearl", { fabric: true });
+    // Soft grey heel patch & rounded toe box
+    s.fillEllipse(35, 62, 7.5, 7, "titanium", { fabric: true });
+    s.fillEllipse(68, 67, 7, 6.5, "titanium", { fabric: true });
+    // Comic green stink vapor wisps rising from the cuff opening
+    s.quadCurve(34, 19, 28, 13, 35, 7, 1.4, "alienGreen", { alpha: 190 });
+    s.quadCurve(46, 18, 52, 12, 45, 6, 1.4, "alienGreen", { alpha: 190 });
     s.addOutline(0.32);
-    s.addContactShadow(48, 78, 26, 5);
+    s.addContactShadow(50, 79, 24, 5);
   },
 
   whoopee_cushion(s) {
-    s.fillEllipse(48, 52, 28, 22, "pinkPlush", { spec: 0.35 });
-    s.fillRoundRect(68, 48, 14, 8, 3, "crimson");
-    s.fillEllipse(48, 52, 18, 12, "coral", { alpha: 120 });
+    // Classic comic inflated red/pink rubber whoopee cushion with tapered nozzle & air-puff swirl
+    // Tapered rubber neck / flapper nozzle on bottom-right
+    s.fillPoly([[62, 54], [80, 50], [82, 60], [64, 62]], "crimson");
+    s.fillRoundRect(78, 49, 5, 12, 2, "pinkPlush");
+    // Inflated round rubber cushion body
+    s.fillEllipse(44, 52, 26, 22, "pinkPlush", { spec: 0.4 });
+    s.fillEllipse(44, 52, 20, 16, "coral", { alpha: 110 });
+    // Glossy specular shine arc
+    s.quadCurve(30, 42, 38, 36, 50, 38, 2.2, "whitePearl", { alpha: 165 });
+    // Comic air-puff lines near nozzle
+    s.quadCurve(84, 48, 89, 44, 86, 40, 1.3, "whitePearl", { alpha: 180 });
+    s.quadCurve(85, 58, 90, 62, 87, 66, 1.3, "whitePearl", { alpha: 180 });
     s.addOutline(0.3);
     s.addContactShadow(48, 78, 28, 5);
   },
@@ -196,12 +219,13 @@ export const TROPHY_RENDERERS = {
     // Celestial brass & diamond mechanical solar system orbiting a blazing miniature sun!
     s.fillPoly([[34, 82], [62, 82], [54, 70], [42, 70]], "bronze");
     s.thickLine(48, 70, 48, 44, 2.5, "gold");
-    // Concentric tilted brass orbital rings
-    s.fillEllipse(48, 44, 36, 14, "gold", { alpha: 95 });
-    s.fillEllipse(48, 44, 32, 11, () => [0, 0, 0], { alpha: 0 });
-    s.fillEllipse(48, 44, 24, 9, "bronze", { alpha: 110 });
+    // Hollow tilted brass orbital rings (back arc -> sun -> front arc)
+    s.quadCurve(14, 44, 48, 30, 82, 44, 1.8, "bronze");
+    s.quadCurve(24, 44, 48, 35, 72, 44, 1.4, "gold");
     // Blazing central sun + orbiting planets
     s.fillEllipse(48, 42, 10, 10, "gold", { spec: 0.55 });
+    s.quadCurve(14, 44, 48, 58, 82, 44, 2.0, "gold");
+    s.quadCurve(24, 44, 48, 53, 72, 44, 1.5, "bronze");
     s.fillEllipse(18, 46, 5.5, 5.5, "cyanGlow");
     s.fillEllipse(76, 38, 6.5, 6.5, "amethyst");
     s.fillEllipse(62, 54, 4.5, 4.5, "crimson");

@@ -3152,29 +3152,6 @@ function renderTeacherPanel() {
     });
   }
 
-  // Update KPI summary cards & sub-tab visibility
-  const activeCount = classStudents.length - lockedInClass;
-  const totalClassCoins = classStudents.reduce((sum, s) => sum + Number(s.points ?? 0), 0);
-  const pinnedCount = data.games.filter((g) => g.pinned).length;
-  const lockedStageCount = data.games.filter((g) => g.locked).length;
-
-  const setTxt = (id, text) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  };
-  setTxt("adminKpiStudents", `${students.length} / ${classStudents.length}`);
-  setTxt("adminKpiStudentsSub", classLabel);
-  setTxt("adminKpiLocks", `${activeCount} / ${lockedInClass}`);
-  setTxt("adminKpiCoins", `🪙 ${totalClassCoins.toLocaleString()}`);
-  setTxt("adminKpiStages", `${pinnedCount} 📌 / ${lockedStageCount} 🔒`);
-
-  document.getElementById("adminPaneStudents")?.classList.toggle("hidden", state.adminSubTab !== "students");
-  document.getElementById("adminPaneCoins")?.classList.toggle("hidden", state.adminSubTab !== "coins");
-  document.getElementById("adminPaneStages")?.classList.toggle("hidden", state.adminSubTab !== "stages");
-  document.querySelectorAll("#adminSubTabs .tab").forEach((el) => {
-    el.classList.toggle("active", el.dataset.adminSubtab === state.adminSubTab);
-  });
-
   const progressByStudent = new Map();
   data.progress.forEach((p) => {
     const key = p.login_id.toLowerCase();
@@ -3199,6 +3176,29 @@ function renderTeacherPanel() {
   const classLabel = getAdminClassDisplayLabel(state.adminClassFilter);
   const lockedInClass = classStudents.filter((s) => s.account_locked).length;
   const allLockedInClass = classStudents.length > 0 && lockedInClass === classStudents.length;
+
+  // Update KPI summary cards & sub-tab visibility
+  const activeCount = classStudents.length - lockedInClass;
+  const totalClassCoins = classStudents.reduce((sum, s) => sum + Number(s.points ?? 0), 0);
+  const pinnedCount = data.games.filter((g) => g.pinned).length;
+  const lockedStageCount = data.games.filter((g) => g.locked).length;
+
+  const setTxt = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  setTxt("adminKpiStudents", `${students.length} / ${classStudents.length}`);
+  setTxt("adminKpiStudentsSub", classLabel);
+  setTxt("adminKpiLocks", `${activeCount} / ${lockedInClass}`);
+  setTxt("adminKpiCoins", `🪙 ${totalClassCoins.toLocaleString()}`);
+  setTxt("adminKpiStages", `${pinnedCount} 📌 / ${lockedStageCount} 🔒`);
+
+  document.getElementById("adminPaneStudents")?.classList.toggle("hidden", state.adminSubTab !== "students");
+  document.getElementById("adminPaneCoins")?.classList.toggle("hidden", state.adminSubTab !== "coins");
+  document.getElementById("adminPaneStages")?.classList.toggle("hidden", state.adminSubTab !== "stages");
+  document.querySelectorAll("#adminSubTabs .tab").forEach((el) => {
+    el.classList.toggle("active", el.dataset.adminSubtab === state.adminSubTab);
+  });
 
   // Update top-of-list bulk class action buttons dynamically
   const bulkTimeoutBtn = document.getElementById("adminBulkTimeoutBtn");

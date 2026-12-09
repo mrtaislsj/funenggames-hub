@@ -24,6 +24,7 @@ import {
   bumpUserSessionVersion,
   buyCityPlot,
   buyShopItem,
+  careForClassPet,
   catchFishingBite,
   checkLoginLockout,
   clearAccountLoginFailures,
@@ -31,6 +32,7 @@ import {
   equipShopItem,
   finishFishingSession,
   getCityState,
+  getClassPetState,
   getFishingState,
   getHubBootstrap,
   getLeaderboardData,
@@ -42,6 +44,7 @@ import {
   getAdminOverview,
   isGameLockedForUser,
   recordFailedLogin,
+  renameClassPet,
   rollFishingBite,
   selectFishingLoadout,
   setGameSetting,
@@ -758,6 +761,47 @@ async function handleFishingFinish(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+async function handleClassPetState(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const reqClass = url.searchParams.get("class") || null;
+  const data = await getClassPetState(env.DB, user, reqClass);
+  return jsonResponse(data, 200);
+}
+
+async function handleClassPetCare(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = (await parseJsonBody(request)) || {};
+  const itemId = typeof body.itemId === "string" ? body.itemId.trim() : "";
+  const className = typeof body.className === "string" ? body.className.trim() : undefined;
+  const result = await careForClassPet(env.DB, user, { itemId, className });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleAdminPetRename(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  const body = (await parseJsonBody(request)) || {};
+  const result = await renameClassPet(env.DB, { className: body.className, petName: body.petName });
+  return jsonResponse(result.body, result.status);
+}
+
 async function handleAdminOverview(request, env, url) {
   if (request.method !== "GET") {
     return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
@@ -1018,6 +1062,9 @@ const API_ROUTES = {
   "/api/fishing/bite": handleFishingBite,
   "/api/fishing/catch": handleFishingCatch,
   "/api/fishing/finish": handleFishingFinish,
+  "/api/pet": handleClassPetState,
+  "/api/pet/care": handleClassPetCare,
+  "/api/admin/pet-rename": handleAdminPetRename,
   "/api/admin/overview": handleAdminOverview,
   "/api/admin/game-setting": handleAdminGameSetting,
   "/api/admin/points": handleAdminPoints,

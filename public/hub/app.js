@@ -16,6 +16,7 @@ import {
   renderHouseExteriorImg
 } from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
+import { createClassPetController } from "./class-pet.js";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -3352,9 +3353,22 @@ const fishingCtrl = createFishingZoneController({
   onNotify: (msg) => showBanner(msg)
 });
 
+const classPetCtrl = createClassPetController({
+  container: document.getElementById("classPetRoot"),
+  getHudPoints: () => state.user?.points ?? 0,
+  onPointsChanged: (pts) => {
+    if (state.user) state.user.points = pts;
+    renderWelcomeHud();
+  },
+  onNotify: (msg) => showBanner(msg)
+});
+
 function switchView(view, opts = {}) {
   if (state.activeView === "fishing" && view !== "fishing") {
     fishingCtrl.unmount();
+  }
+  if (state.activeView === "pet" && view !== "pet") {
+    classPetCtrl.unmount();
   }
   if (view === "home" && state.activeView === "home" && state.activeSubject) {
     state.activeSubject = null;
@@ -3364,12 +3378,13 @@ function switchView(view, opts = {}) {
   document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
-  ["home", "shop", "city", "fishing", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
+  ["home", "shop", "city", "fishing", "pet", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
   });
   if (view === "shop") renderShop();
   if (view === "city") loadCity();
   if (view === "fishing") fishingCtrl.mount();
+  if (view === "pet") classPetCtrl.mount();
   if (view === "profile") {
     if (!opts.keepViewingProfile) {
       const latestDisplay = fishingCtrl.getFishDisplay();

@@ -61,7 +61,9 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       env.DB.prepare("DROP TABLE IF EXISTS item_stock"),
       env.DB.prepare("DROP TABLE IF EXISTS city_plots"),
       env.DB.prepare("DROP TABLE IF EXISTS fishing_sessions"),
-      env.DB.prepare("DROP TABLE IF EXISTS fishing_catches")
+      env.DB.prepare("DROP TABLE IF EXISTS fishing_catches"),
+      env.DB.prepare("DROP TABLE IF EXISTS class_pets"),
+      env.DB.prepare("DROP TABLE IF EXISTS class_pet_logs")
     ]);
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
@@ -1267,5 +1269,60 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(aliceProfile.fishDisplay.catches[0].fishId).toBe(catchBody.caught.id);
     expect(aliceProfile.login_id).toBeUndefined();
     expect(aliceProfile.points).toBeUndefined();
+  });
+
+  it("supports shared Class Pet Tamagotchi with FREE water, reasonably priced feeds/toys, evolution, and class isolation", async () => {
+    const aliceCookie = await loginAs("slsj23002", "20160512"); // 4A (120 coins)
+    const bobCookie = await loginAs("slsj23003", "20160601"); // 3A (80 coins)
+    const adminCookie = await loginAs("teacher1", "adminpass");
+
+    // 1. Alice (4A) views Class 4A pet -> free water costs 0 coins and boosts thirst & XP
+    const init4A = await (await exports.default.fetch(new Request(`${ORIGIN}/api/pet`, { headers: { Cookie: aliceCookie } }))).json();
+    expect(init4A.ok).toBe(true);
+    expect(init4A.className).toBe("4A");
+    expect(init4A.pet.stage.id).toBe("egg");
+
+    const waterRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/pet/care`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "pet_water" })
+      })
+    );
+    expect(waterRes.status).toBe(200);
+    const waterBody = await waterRes.json();
+    expect(waterBody.points).toBe(120); // Water is 100% FREE!
+    expect(waterBody.pet.xp).toBeGreaterThan(0);
+    expect(waterBody.recentLogs[0].actor_display_name).toBe("Alice");
+    expect(waterBody.recentLogs[0].actor_login_id).toBeUndefined();
+
+    // 2. Alice feeds Rainbow Berry Shortcake (35 coins) & plays Starlight Music Box (40 coins) -> levels up & hatches into Baby!
+    const cakeRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/pet/care`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "pet_cake" })
+      })
+    );
+    expect(cakeRes.status).toBe(200);
+    const cakeBody = await cakeRes.json();
+    expect(cakeBody.points).toBe(85);
+    expect(cakeBody.leveledUp).toBe(true);
+
+    // 3. Bob (3A) has Class 3A's separate pet (isolated from 4A's XP)
+    const init3A = await (await exports.default.fetch(new Request(`${ORIGIN}/api/pet`, { headers: { Cookie: bobCookie } }))).json();
+    expect(init3A.className).toBe("3A");
+    expect(init3A.pet.xp).toBe(0);
+
+    // 4. Teacher Admin can rename Class 4A's pet
+    const renameRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/admin/pet-rename`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ className: "4A", petName: "Starry Mochi" })
+      })
+    );
+    expect(renameRes.status).toBe(200);
+    expect((await renameRes.json()).petName).toBe("Starry Mochi");
   });
 });

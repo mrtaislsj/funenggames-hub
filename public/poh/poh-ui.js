@@ -208,12 +208,23 @@ export function createPohController({
     renderControlsOnly();
   }
 
-  async function loadHouse(targetLoginId = "") {
+  async function loadHouse(target = "") {
     state.loading = true;
-    state.targetLoginId = targetLoginId || "";
+    const isObj = target && typeof target === "object";
+    state.targetLoginId = isObj ? target.loginId || "" : String(target || "");
     renderControlsOnly();
 
-    const qs = state.targetLoginId ? `?login_id=${encodeURIComponent(state.targetLoginId)}` : "";
+    let qs = "";
+    if (isObj && target.className) {
+      const p = new URLSearchParams();
+      p.set("class", target.className);
+      if (target.classNumber !== undefined && target.classNumber !== null) {
+        p.set("class_number", String(target.classNumber));
+      }
+      qs = `?${p.toString()}`;
+    } else if (state.targetLoginId) {
+      qs = `?login_id=${encodeURIComponent(state.targetLoginId)}`;
+    }
     const res = await pohFetch(`/api/poh${qs}`);
     state.loading = false;
 
@@ -1150,23 +1161,23 @@ export function createPohController({
   }
 
   return {
-    mount(targetLoginId = "") {
+    mount(target = "") {
       if (!container) return;
       state.mounted = true;
       buildShellOnce();
       engine?.start();
-      loadHouse(targetLoginId);
+      loadHouse(target);
     },
     unmount() {
       state.mounted = false;
       state.directoryOpen = false;
       engine?.stop();
     },
-    visitHouse(loginId) {
+    visitHouse(target) {
       if (!container) return;
       if (!shellBuilt) buildShellOnce();
       engine?.start();
-      loadHouse(loginId);
+      loadHouse(target);
     }
   };
 }

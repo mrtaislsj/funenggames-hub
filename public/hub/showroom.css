@@ -400,8 +400,7 @@
 .sprite-img-pixel {
   position: relative;
   z-index: 2;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  image-rendering: auto;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 10px rgba(0, 240, 255, 0.2));
   animation: sprBob 2.8s ease-in-out infinite;
   transition: transform 0.2s ease;
@@ -3510,11 +3509,11 @@
   min-height: 158px !important;
 }
 .sprite-mega-big {
-  width: 148px !important;
-  height: 148px !important;
-  max-width: 156px !important;
-  max-height: 156px !important;
-  image-rendering: pixelated;
+  width: auto !important;
+  height: auto !important;
+  max-width: 92% !important;
+  max-height: 92% !important;
+  object-fit: contain;
   filter: drop-shadow(0 8px 18px rgba(251, 191, 36, 0.45));
 }
 

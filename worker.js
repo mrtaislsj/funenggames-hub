@@ -1192,7 +1192,13 @@ async function handlePohGet(request, env, url) {
   if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
-  const r = await getPohHouse(env.DB, user, url.searchParams.get("login_id") || "");
+  const r = await getPohHouse(
+    env.DB,
+    user,
+    url.searchParams.get("login_id") || "",
+    url.searchParams.get("class") || "",
+    url.searchParams.get("class_number") || ""
+  );
   return jsonResponse(r.body, r.status);
 }
 

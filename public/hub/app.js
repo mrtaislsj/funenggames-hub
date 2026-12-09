@@ -20,7 +20,7 @@ import {
 import { createFishingZoneController } from "./fishing-zone.js";
 import { createClassPetController } from "./class-pet.js?v=2";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
-import { createPohController } from "../poh/poh-ui.js?v=1";
+import { createPohController } from "../poh/poh-ui.js?v=2";
 import { initChristmasSideHud } from "./xmas-hud.js?v=4";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
 
@@ -2434,7 +2434,7 @@ function renderCity() {
       ? `Your Plot · ${plot.house.name} (${plot.house.status === "building" ? `Under Construction — ${formatCountdown(plot.house.remainingMs)}` : `Complete · ${plot.house.slots} Interior Slots`})`
       : "Your Land Plot — Choose a House Blueprint below to start building (takes 1 day)!";
   } else {
-    subtitle.textContent = `Owned by ${plot.owner.display_name} (${plot.owner.class} #${plot.owner.class_number ?? "—"}) · Read-Only Exterior View`;
+    subtitle.textContent = `Owned by ${plot.owner.display_name} (${plot.owner.class} #${plot.owner.class_number ?? "—"}) · Tour their Estate in 2.5D POH!`;
   }
   titleWrap.append(title, subtitle);
 
@@ -2444,19 +2444,32 @@ function renderCity() {
   headActions.style.flexWrap = "wrap";
 
   if (!isMine && plot.claimed) {
-    const roBadge = document.createElement("span");
-    roBadge.className = "readonly-pill display-font";
-    roBadge.textContent = "👁️ OUTSIDE VIEW ONLY";
+    const extBadge = document.createElement("span");
+    extBadge.className = "tab active";
+    extBadge.textContent = "🏡 House Exterior";
+    const insideOtherBtn = document.createElement("button");
+    insideOtherBtn.type = "button";
+    insideOtherBtn.className = "tab";
+    insideOtherBtn.textContent = "🚪 Inside the House";
+    insideOtherBtn.addEventListener("click", () => {
+      audio.play("click");
+      switchView("poh", {
+        visitTarget: {
+          className: plot.owner.class,
+          classNumber: plot.owner.class_number
+        }
+      });
+    });
     const visitProfBtn = document.createElement("button");
     visitProfBtn.type = "button";
     visitProfBtn.className = "btn-ghost mini-btn";
     visitProfBtn.textContent = `👤 Visit ${plot.owner.display_name}'s Profile`;
     visitProfBtn.addEventListener("click", () => openStudentProfile(plot.owner.class, plot.owner.class_number));
-    headActions.append(roBadge, visitProfBtn);
+    headActions.append(extBadge, insideOtherBtn, visitProfBtn);
   } else if (isMine && plot.house?.status === "complete") {
     const extBtn = document.createElement("button");
     extBtn.type = "button";
-    extBtn.className = `tab${state.cityPanelMode === "exterior" ? " active" : ""}`;
+    extBtn.className = "tab active";
     extBtn.textContent = "🏡 House Exterior";
     extBtn.addEventListener("click", () => {
       audio.play("click");
@@ -2465,22 +2478,13 @@ function renderCity() {
     });
     const intBtn = document.createElement("button");
     intBtn.type = "button";
-    intBtn.className = `tab${state.cityPanelMode === "interior" ? " active" : ""}`;
-    intBtn.textContent = `🛋️ Inside My House (${plot.house.placedItems?.length || 0}/${plot.house.slots})`;
+    intBtn.className = "tab";
+    intBtn.textContent = "🛋️ Inside My House";
     intBtn.addEventListener("click", () => {
-      audio.play("click");
-      state.cityPanelMode = "interior";
-      renderCity();
-    });
-    const pohJumpBtn = document.createElement("button");
-    pohJumpBtn.type = "button";
-    pohJumpBtn.className = "tab";
-    pohJumpBtn.textContent = "🏡 Open 2.5D Isometric POH ▸";
-    pohJumpBtn.addEventListener("click", () => {
       audio.play("click");
       switchView("poh");
     });
-    headActions.append(extBtn, intBtn, pohJumpBtn);
+    headActions.append(extBtn, intBtn);
   }
 
   head.append(titleWrap, headActions);
@@ -3804,7 +3808,7 @@ function switchView(view, opts = {}) {
   if (view === "fishing") fishingCtrl.mount();
   if (view === "pet") classPetCtrl.mount();
   if (view === "xmas") xmasJumbleCtrl.mount();
-  if (view === "poh") pohCtrl.mount(opts.visitLoginId || "");
+  if (view === "poh") pohCtrl.mount(opts.visitTarget ?? opts.visitLoginId ?? "");
   if (view === "profile") {
     if (!opts.keepViewingProfile) {
       const latestDisplay = fishingCtrl.getFishDisplay();

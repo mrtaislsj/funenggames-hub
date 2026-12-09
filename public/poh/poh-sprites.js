@@ -526,7 +526,20 @@ export function drawPohItem(ctx, itemId, sx, sy, rot = 0, tick = 0, isInteractin
     const isHover = itemId.includes("saucer") || itemId.includes("ufo") || itemId.includes("kirby") || itemId.includes("phoenix") || itemId.includes("leviathan");
     const bob = isHover ? Math.round(Math.sin(tick * 0.25) * 4) - 6 : 0;
     const scaleX = flip;
-    const size = itemId.includes("mothership") || itemId.includes("yacht") || itemId.includes("kirby") || itemId.includes("mecha") ? 88 : 74;
+    const isHeroBig =
+      itemId.includes("mothership") ||
+      itemId.includes("yacht") ||
+      itemId.includes("kirby") ||
+      itemId.includes("mecha") ||
+      itemId.includes("shinkansen") ||
+      itemId.includes("ferry") ||
+      itemId.includes("galleon");
+    const maxBox = isHeroBig ? 104 : 84;
+    const nw = img.naturalWidth || maxBox;
+    const nh = img.naturalHeight || maxBox;
+    const aspectScale = maxBox / Math.max(nw, nh);
+    const drawW = Math.max(24, Math.round(nw * aspectScale));
+    const drawH = Math.max(24, Math.round(nh * aspectScale));
 
     if (rear) {
       // Back-angle rim tint so all 4 rotations feel visually distinct
@@ -534,7 +547,7 @@ export function drawPohItem(ctx, itemId, sx, sy, rot = 0, tick = 0, isInteractin
     }
     ctx.scale(scaleX, 1);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, -size / 2, -size + 10 + bob, size, size);
+    ctx.drawImage(img, -drawW / 2, -drawH + 10 + bob, drawW, drawH);
     ctx.restore();
 
     // Animated UFO tractor beam / pet sparkle

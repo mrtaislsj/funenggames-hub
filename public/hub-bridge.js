@@ -198,7 +198,7 @@
       </div>
     </div>
     <div class="wrap" id="bar">
-      <a class="hub-link" href="/" title="Back to Shek Lei St. John's Catholic Primary School — English Arcade">← Hub</a>
+      <a class="hub-link" href="/" title="Return Home — Shek Lei St. John's Catholic Primary School English Arcade">🏠 Home</a>
       <span class="meta">
         <span id="avatarIcon">🕹️</span>
         <span class="user-name" id="userLabel">Student</span>

@@ -1122,6 +1122,96 @@ button:disabled {
 .roadmap-card h4 { margin: 8px 0 5px; color: #e2e8f0; font-size: 15.5px; }
 .roadmap-card p { margin: 0; font-size: 13px; }
 
+/* Admin & Teacher Only Scrollable Home Update Log */
+.changelog-panel {
+  margin-top: 20px;
+  border: 1.5px solid rgba(56, 189, 248, 0.38);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: linear-gradient(165deg, rgba(10, 18, 42, 0.92), rgba(5, 9, 24, 0.96));
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.changelog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.changelog-title {
+  font-size: 12px;
+  color: #38bdf8;
+  letter-spacing: 0.05em;
+}
+
+.changelog-meta {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.changelog-scroll {
+  max-height: 270px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-right: 6px;
+}
+
+.changelog-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 8px 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(15, 27, 56, 0.72);
+  border: 1px solid rgba(51, 65, 85, 0.7);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.changelog-badge {
+  font-size: 11px;
+  font-weight: 900;
+  color: #020617;
+  background: #38bdf8;
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.changelog-date {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+
+.changelog-summary {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+@media (max-width: 680px) {
+  .changelog-row {
+    grid-template-columns: auto 1fr;
+  }
+  .changelog-summary {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Shop & Holographic Trophy Shelf */
 .shop-card {
   background: linear-gradient(165deg, rgba(19, 30, 66, 0.92), rgba(9, 14, 34, 0.95));

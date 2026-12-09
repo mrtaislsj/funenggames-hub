@@ -195,7 +195,8 @@ const state = {
   adminStageFilter: "All",
   adminActivityLoginId: null,
   leaderboard: null,
-  adminOverview: null
+  adminOverview: null,
+  changelog: []
 };
 
 let bannerTimer = null;
@@ -246,7 +247,8 @@ function findHousePlaceableItem(id) {
 }
 
 function isAdminUser() {
-  return (state.user?.role || "").toLowerCase() === "admin";
+  const role = (state.user?.role || "").toLowerCase();
+  return role === "admin" || role === "teacher";
 }
 
 function isClass3Student() {
@@ -289,6 +291,44 @@ function renderWelcomeHud() {
   document.getElementById("userTitlePill").textContent = u.hasEmperorCrown
     ? "👑 Fun Eng Games Emperor"
     : `✨ ${state.ownedIds.length} Collected · ${equippedCount}/3 On Display`;
+}
+
+function renderHomeChangelog() {
+  const sec = document.getElementById("homeChangelogSection");
+  const list = document.getElementById("homeChangelogList");
+  const countEl = document.getElementById("homeChangelogCount");
+  if (!sec || !list) return;
+
+  list.textContent = "";
+  if (!isAdminUser() || !Array.isArray(state.changelog) || state.changelog.length === 0) {
+    sec.classList.add("hidden");
+    return;
+  }
+
+  sec.classList.remove("hidden");
+  if (countEl) {
+    countEl.textContent = `Admin & Teacher Only · ${state.changelog.length} Updates`;
+  }
+
+  for (const entry of state.changelog) {
+    const row = document.createElement("div");
+    row.className = "changelog-row";
+
+    const badge = document.createElement("span");
+    badge.className = "changelog-badge";
+    badge.textContent = `#${String(entry.rev).padStart(2, "0")} · ${entry.tag || "Update"}`;
+
+    const meta = document.createElement("span");
+    meta.className = "changelog-date";
+    meta.textContent = `${entry.date} (${entry.hash})`;
+
+    const summary = document.createElement("span");
+    summary.className = "changelog-summary";
+    summary.textContent = entry.summary || "";
+
+    row.append(badge, meta, summary);
+    list.appendChild(row);
+  }
 }
 
 function renderSubjectChooser() {
@@ -3843,6 +3883,8 @@ function redirectToLoginNow(reason = "timed_out") {
     // ignore
   }
   state.user = null;
+  state.changelog = [];
+  renderHomeChangelog();
   const param = reason === "account_locked" ? "account_locked=1" : "timed_out=1";
   window.location.replace(`/?${param}`);
 }
@@ -3950,6 +3992,7 @@ async function loadHubData() {
   state.fishDisplay = data.fishDisplay || null;
   state.xmasJumble = data.xmasJumble || null;
   state.dailyQuestFolder = data.dailyQuestFolder;
+  state.changelog = isAdminUser() && Array.isArray(data.changelog) ? data.changelog : [];
 
   const xmasNavBtn = document.getElementById("xmasJumbleNavBtn");
   if (xmasNavBtn) {
@@ -3978,6 +4021,7 @@ async function loadHubData() {
   renderSpotlights();
   renderHomeFilters();
   renderGames();
+  renderHomeChangelog();
   startSessionHeartbeat();
 
   if (data.streakAwardedToday > 0) {
@@ -4218,6 +4262,14 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
     loginBtn.disabled = false;
     loginBtn.textContent = "INSERT COIN · LOG IN";
   }
+});
+
+document.getElementById("topHomeBtn")?.addEventListener("click", () => {
+  audio.play("click");
+  state.activeSubject = null;
+  renderSubjectChooser();
+  switchView("home");
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 document.getElementById("logoutBtn").addEventListener("click", async () => {

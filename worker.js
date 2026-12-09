@@ -73,6 +73,7 @@ import {
 } from "./lib/session.js";
 import { mpAction, mpCreateRoom, mpGetState, mpJoinRoom, mpPing, mpStartRoom } from "./lib/mp.js";
 import { getPohDirectory, getPohHouse, likePohHouse, savePohHouse, signPohGuestbook } from "./lib/poh.js";
+import { STAFF_CHANGELOG } from "./lib/changelog.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -250,7 +251,8 @@ async function requireAdminUser(request, env, url) {
   if (errorResponse) {
     return { errorResponse };
   }
-  if ((user.role || "").toLowerCase() !== "admin") {
+  const role = (user.role || "").toLowerCase();
+  if (role !== "admin" && role !== "teacher") {
     return { errorResponse: jsonResponse({ ok: false, error: "Teacher admin access required." }, 403) };
   }
   return { user };
@@ -509,9 +511,12 @@ async function handleHub(request, env, url) {
     return errorResponse;
   }
   const bootstrap = await getHubBootstrap(env.DB, user);
+  const role = (user.role || "").toLowerCase();
+  const isStaff = role === "admin" || role === "teacher";
   return jsonResponse({
     ok: true,
     ...bootstrap,
+    ...(isStaff ? { changelog: STAFF_CHANGELOG } : {}),
     comingSoon: COMING_SOON_GAMES,
     shopItems: SHOP_ITEMS,
     shopTiers: SHOP_TIERS,

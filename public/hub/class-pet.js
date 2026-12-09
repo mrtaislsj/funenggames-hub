@@ -160,6 +160,24 @@ export function createClassPetController(options) {
   let speechText = "";
   let speechUntilMs = 0;
   let particles = [];
+  let activeAnim = null; // { mode: "eat"|"drink"|"play"|"bath"|"pet", itemId, imageSrc, startedAt, durationMs, lastPulse }
+
+  // Continuous 32-bit ambient particle pass (sunbeam dust motes & fairy light twinkles)
+  const ambientMotes = Array.from({ length: 24 }, (_, i) => ({
+    x: 100 + Math.random() * 280,
+    y: 40 + Math.random() * 195,
+    vx: (Math.random() - 0.5) * 9,
+    vy: -4 - Math.random() * 7,
+    size: i % 3 === 0 ? 3 : 2,
+    phase: Math.random() * Math.PI * 2,
+    color: i % 4 === 0 ? "#fef08a" : i % 4 === 1 ? "#fbcfe8" : "#ffffff"
+  }));
+  const fairyLights = Array.from({ length: 14 }, (_, i) => ({
+    x: 16 + i * 32,
+    y: 16 + Math.round(Math.abs(Math.sin(((16 + i * 32) / 480) * Math.PI * 3) * 8)),
+    phase: i * 0.75,
+    color: i % 2 === 0 ? "#fde047" : "#f9a8d4"
+  }));
 
   function loadImg(src) {
     if (!src) return null;
@@ -198,12 +216,32 @@ export function createClassPetController(options) {
     }
   }
 
-  function triggerHappyReaction(kind = "heart", msg = "Yay! Thank you! 💖") {
-    happyUntilMs = Date.now() + 2600;
+  function triggerHappyReaction(kind = "heart", msg = "Yay! Thank you! 💖", item = null) {
+    const now = Date.now();
+    happyUntilMs = now + 2900;
     jumpVel = -165;
     speechText = msg;
-    speechUntilMs = Date.now() + 2800;
+    speechUntilMs = now + 3000;
     spawnParticles(kind, 16);
+
+    if (item) {
+      let mode = "play";
+      if (item.id === "pet_pat") mode = "pet";
+      else if (item.id === "pet_bath" || item.id === "pet_bubbles") mode = "bath";
+      else if (item.category === "drink") mode = "drink";
+      else if (item.category === "food") mode = "eat";
+      else mode = "play";
+
+      activeAnim = {
+        mode,
+        itemId: item.id,
+        imageSrc: mode === "pet" ? "/hub/assets/pet/pet_hand.png?v=1" : item.image,
+        startedAt: now,
+        durationMs: mode === "pet" ? 2400 : 2700,
+        lastPulse: 0
+      };
+      loadImg(activeAnim.imageSrc);
+    }
   }
 
   async function apiJson(path, body = null) {
@@ -265,7 +303,7 @@ export function createClassPetController(options) {
         : item.isFree
           ? `So refreshing! Thank you! 💖`
           : `Yummy ${item.name}! +${item.xp} XP! ✨`;
-    triggerHappyReaction(item?.particle || "heart", cheer);
+    triggerHappyReaction(item?.particle || "heart", cheer, item);
     render();
     if (res.data.evolved) {
       onNotify?.(`🌟 Amazing teamwork! ${petData.pet.petName} evolved into ${petData.pet.stage.title}!`);
@@ -325,28 +363,131 @@ export function createClassPetController(options) {
     }
 
     const tSec = ts / 1000;
+    const now = Date.now();
     const pet = petData.pet;
-    const isHappyNow = Date.now() < happyUntilMs || pet.mood?.id === "ecstatic";
+    const animActive = activeAnim && now - activeAnim.startedAt < activeAnim.durationMs ? activeAnim : null;
+    if (!animActive) activeAnim = null;
+
+    const animProgress = animActive ? (now - animActive.startedAt) / animActive.durationMs : 0;
+    const isHappyNow = now < happyUntilMs || pet.mood?.id === "ecstatic" || Boolean(animActive);
     const spriteSrc = isHappyNow ? pet.stage.happySprite : pet.stage.idleSprite;
     const petImg = loadImg(spriteSrc);
 
-    // Gentle idle breathing / wiggling
-    const bobY = Math.sin(tSec * 3.1) * 3.5;
-    const wiggleX = pet.stage.stage === 1 ? Math.sin(tSec * 4.5) * 3.0 : Math.sin(tSec * 1.4) * 6.0;
+    // Gentle idle breathing + expressive action motion (chomping / chasing toy / petting squish)
+    let bobY = Math.sin(tSec * 3.1) * 3.5;
+    let wiggleX = pet.stage.stage === 1 ? Math.sin(tSec * 4.5) * 3.0 : Math.sin(tSec * 1.4) * 6.0;
+    let scaleX = 1.0;
+    let scaleY = 1.0;
+
+    if (animActive) {
+      if (animActive.mode === "eat" || animActive.mode === "drink") {
+        // Rhythmic happy munching / sipping lean & jaw squash
+        const chomp = Math.sin(animProgress * Math.PI * 10);
+        scaleX = 1.0 + chomp * 0.055;
+        scaleY = 1.0 - chomp * 0.055;
+        wiggleX = 8 * Math.sin(animProgress * Math.PI);
+        if (Math.floor(animProgress * 6) > animActive.lastPulse) {
+          animActive.lastPulse = Math.floor(animProgress * 6);
+          spawnParticles(animActive.mode === "drink" ? "droplet" : "crumb", 5);
+        }
+      } else if (animActive.mode === "play") {
+        // Playful hops chasing the chosen toy!
+        wiggleX = Math.sin(animProgress * Math.PI * 4) * 28;
+        bobY = -Math.abs(Math.sin(animProgress * Math.PI * 6)) * 18;
+        if (Math.floor(animProgress * 5) > animActive.lastPulse) {
+          animActive.lastPulse = Math.floor(animProgress * 5);
+          spawnParticles(animActive.itemId === "pet_musicbox" ? "note" : "sparkle", 4);
+        }
+      } else if (animActive.mode === "bath") {
+        wiggleX = Math.sin(animProgress * Math.PI * 8) * 5;
+        if (Math.floor(animProgress * 7) > animActive.lastPulse) {
+          animActive.lastPulse = Math.floor(animProgress * 7);
+          spawnParticles("bubble", 5);
+        }
+      } else if (animActive.mode === "pet") {
+        // Happy head-pat squish!
+        const stroke = (Math.sin(animProgress * Math.PI * 6) + 1) * 0.5;
+        scaleX = 1.0 + stroke * 0.07;
+        scaleY = 1.0 - stroke * 0.07;
+        bobY = stroke * 4;
+        if (Math.floor(animProgress * 5) > animActive.lastPulse) {
+          animActive.lastPulse = Math.floor(animProgress * 5);
+          spawnParticles("heart", 3);
+        }
+      }
+    }
+
     const drawX = 240 + wiggleX;
     const drawY = 176 + bobY + jumpOffset;
 
     // Ground shadow under pet
-    const shadowScale = Math.max(0.65, 1 + jumpOffset / 110);
+    const shadowScale = Math.max(0.65, 1 + (jumpOffset + Math.min(0, bobY)) / 110);
     ctx.fillStyle = "rgba(15, 23, 42, 0.34)";
     ctx.beginPath();
     ctx.ellipse(drawX, 214, 34 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     if (petImg && petImg.complete && petImg.naturalWidth > 0) {
-      const sz = 116;
-      ctx.drawImage(petImg, Math.round(drawX - sz / 2), Math.round(drawY - sz / 2), sz, sz);
+      const sw = Math.round(116 * scaleX);
+      const sh = Math.round(116 * scaleY);
+      ctx.drawImage(petImg, Math.round(drawX - sw / 2), Math.round(drawY + 58 - sh), sw, sh);
     }
+
+    // Draw Interactive Chosen Item / Petting Hand Animation over the Pet!
+    if (animActive) {
+      const itemImg = loadImg(animActive.imageSrc);
+      if (itemImg && itemImg.complete && itemImg.naturalWidth > 0) {
+        ctx.save();
+        if (animActive.mode === "eat" || animActive.mode === "drink") {
+          // Item arcs in front of pet's mouth and shrinks across 3 bites/sips
+          const biteScale = Math.max(0.18, 1.0 - Math.floor(animProgress * 3.4) * 0.28);
+          const ix = drawX + 34 - Math.sin(animProgress * Math.PI) * 14;
+          const iy = drawY + 14 + Math.sin(animProgress * Math.PI * 10) * 3;
+          const sz = Math.round(52 * biteScale);
+          ctx.drawImage(itemImg, Math.round(ix - sz / 2), Math.round(iy - sz / 2), sz, sz);
+        } else if (animActive.mode === "pet") {
+          // 16-bit Hand descends gently over the pet's head and strokes left & right!
+          const enter = Math.min(1, animProgress * 5);
+          const exit = animProgress > 0.85 ? (1 - animProgress) / 0.15 : 1;
+          const hx = drawX + 6 + Math.sin(animProgress * Math.PI * 6) * 18;
+          const hy = drawY - 44 - (1 - enter) * 34 + Math.abs(Math.sin(animProgress * Math.PI * 6)) * 5;
+          ctx.globalAlpha = Math.max(0, Math.min(1, enter * exit));
+          ctx.drawImage(itemImg, Math.round(hx - 32), Math.round(hy - 24), 64, 64);
+        } else if (animActive.mode === "play") {
+          const isBall = animActive.itemId === "pet_ball" || animActive.itemId === "pet_yarn";
+          const tx = isBall ? 240 - Math.sin(animProgress * Math.PI * 4) * 58 : drawX + 54;
+          const ty = isBall ? 204 - Math.abs(Math.sin(animProgress * Math.PI * 8)) * 46 : 196 + Math.sin(tSec * 7) * 4;
+          ctx.drawImage(itemImg, Math.round(tx - 26), Math.round(ty - 26), 52, 52);
+        } else if (animActive.mode === "bath") {
+          const bx = drawX - 52 + Math.sin(animProgress * Math.PI * 6) * 10;
+          const by = drawY + 12 + Math.cos(animProgress * Math.PI * 6) * 8;
+          ctx.drawImage(itemImg, Math.round(bx - 26), Math.round(by - 26), 52, 52);
+        }
+        ctx.restore();
+      }
+    }
+
+    // Live 32-Bit Ambient Particle Pass (flickering fairy-light halos + sunlit floating motes)
+    fairyLights.forEach((fl) => {
+      const pulse = 0.22 + 0.25 * (Math.sin(tSec * 3.4 + fl.phase) * 0.5 + 0.5);
+      ctx.fillStyle = fl.color;
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ambientMotes.forEach((m) => {
+      m.x += (m.vx + Math.sin(tSec * 1.2 + m.phase) * 5) * dt;
+      m.y += m.vy * dt;
+      if (m.y < 24) {
+        m.y = 228;
+        m.x = 90 + Math.random() * 300;
+      }
+      ctx.fillStyle = m.color;
+      ctx.globalAlpha = 0.22 + 0.35 * (Math.sin(tSec * 2.8 + m.phase) * 0.5 + 0.5);
+      ctx.fillRect(Math.floor(m.x), Math.floor(m.y), m.size, m.size);
+    });
+    ctx.globalAlpha = 1;
 
     // Floating reaction pixel particles
     particles = particles.filter((p) => {
@@ -559,7 +700,11 @@ export function createClassPetController(options) {
     container.querySelector("#classPetCanvas")?.addEventListener("click", () => {
       getCtx();
       PET_SFX.poke();
-      triggerHappyReaction("heart", `${pet.petName} loves Class ${pet.className}! 💖`);
+      triggerHappyReaction("heart", `${pet.petName} loves Class ${pet.className}! 💖`, {
+        id: "pet_pat",
+        category: "toy",
+        image: "/hub/assets/pet/pet_hand.png?v=1"
+      });
     });
     container.querySelector("#petAudioToggleBtn")?.addEventListener("click", () => {
       AUDIO.muted = !AUDIO.muted;

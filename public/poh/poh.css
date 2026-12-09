@@ -1,0 +1,627 @@
+/* Cross-Exam / OSRS-Inspired 2.5D Isometric POH Stylesheet (ZERO SVG, iPad & Desktop Responsive) */
+
+.poh-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #f1f5f9;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.poh-card {
+  background: linear-gradient(180deg, rgba(13, 24, 50, 0.96), rgba(7, 15, 34, 0.98));
+  border: 2px solid #263b6b;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  padding: 14px 16px;
+}
+
+/* Header & Estate Luxury HUD */
+.poh-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.poh-title-block {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 240px;
+}
+
+.poh-estate-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #78350f, #451a03);
+  border: 2px solid #fbbf24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  box-shadow: 0 4px 14px rgba(251, 191, 36, 0.25);
+  flex-shrink: 0;
+}
+
+.poh-plot-title {
+  margin: 0;
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: #fde047;
+  letter-spacing: 0.01em;
+}
+
+.poh-plot-input {
+  background: #09132a;
+  color: #fde047;
+  border: 2px solid #fbbf24;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  min-width: 210px;
+}
+
+.poh-subtitle {
+  font-size: 0.84rem;
+  color: #93c5fd;
+  margin-top: 2px;
+}
+
+.poh-luxury-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 210px;
+}
+
+.poh-luxury-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.poh-luxury-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #091224;
+  border: 1px solid #334155;
+  overflow: hidden;
+}
+
+.poh-luxury-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #fbbf24);
+  transition: width 0.25s ease;
+}
+
+.poh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.poh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 2px solid #334155;
+  background: #172548;
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.poh-btn:hover {
+  border-color: #60a5fa;
+  background: #1f315e;
+}
+
+.poh-btn:active {
+  transform: scale(0.97);
+}
+
+.poh-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.poh-btn-primary {
+  background: linear-gradient(180deg, #0284c7, #0369a1);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.poh-btn-gold {
+  background: linear-gradient(180deg, #d97706, #b45309);
+  border-color: #fde047;
+  color: #fefce8;
+}
+
+.poh-btn-green {
+  background: linear-gradient(180deg, #16a34a, #15803d);
+  border-color: #4ade80;
+  color: #ffffff;
+}
+
+.poh-btn-danger {
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  border-color: #f87171;
+  color: #ffffff;
+}
+
+.poh-btn-active {
+  background: linear-gradient(180deg, #b45309, #78350f);
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
+}
+
+/* Tour Mode Banner */
+.poh-tour-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.92), rgba(30, 58, 138, 0.92));
+  border: 2px solid #fbbf24;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+/* Main 2.5D Isometric Stage */
+.poh-stage-card {
+  padding: 10px;
+  background: #060d1d;
+}
+
+.poh-canvas-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  aspect-ratio: 860 / 470;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #1e3a8a;
+  background: #070d1f;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
+}
+
+.poh-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+/* Room Navigation Strip (Under Stage) */
+.poh-room-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #1e293b;
+}
+
+.poh-room-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.poh-room-tab {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 2px solid #263b6b;
+  background: #0f1b38;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.poh-room-tab.active {
+  background: #1d366b;
+  border-color: #fbbf24;
+  color: #fde047;
+}
+
+.poh-quick-interact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.poh-chip-btn {
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #38bdf8;
+  background: rgba(14, 116, 144, 0.25);
+  color: #bae6fd;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* OSRS Build Mode Workbench */
+.poh-build-drawer {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 940px) {
+  .poh-build-drawer {
+    grid-template-columns: 1fr;
+  }
+}
+
+.poh-section-title {
+  margin: 0 0 10px;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #fbbf24;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 3x3 OSRS Estate Floorplan Grid */
+.poh-grid-3x3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.poh-grid-cell {
+  min-height: 76px;
+  border-radius: 10px;
+  border: 2px solid #293e6e;
+  background: #0c1733;
+  color: #cbd5e1;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 3px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.poh-grid-cell.occupied {
+  background: #13254f;
+  border-color: #3b82f6;
+  color: #f8fafc;
+}
+
+.poh-grid-cell.active {
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.35);
+  background: #1e366d;
+}
+
+.poh-grid-cell.empty {
+  border-style: dashed;
+  border-color: #475569;
+  color: #94a3b8;
+}
+
+.poh-room-picker {
+  background: #0a142c;
+  border: 2px solid #38bdf8;
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.poh-room-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #263b6b;
+  background: #112042;
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.poh-room-option:hover {
+  border-color: #fbbf24;
+}
+
+/* Swatches for Wallpapers, Floors & Sky */
+.poh-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.poh-swatch-btn {
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 2px solid #334155;
+  background: #0f1b38;
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.poh-swatch-btn.active {
+  border-color: #fde047;
+  color: #fde047;
+  background: #1e3263;
+}
+
+.poh-color-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Hotspot Inspector & Owned Items Picker */
+.poh-hotspot-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.poh-hotspot-pill {
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 2px solid #334155;
+  background: #0f1c3d;
+  color: #e2e8f0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.poh-hotspot-pill.active {
+  border-color: #fde047;
+  background: #78350f;
+  color: #fef08a;
+}
+
+.poh-hotspot-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #0a142d;
+  border: 1px solid #2b4275;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.poh-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.poh-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
+}
+
+.poh-inv-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 2px solid #263b6b;
+  background: #0f1b38;
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  min-height: 58px;
+}
+
+.poh-inv-card:hover {
+  border-color: #38bdf8;
+}
+
+.poh-inv-card.placed {
+  border-color: #4ade80;
+  background: #102a2e;
+}
+
+.poh-inv-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #091224;
+  border: 1px solid #334155;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.poh-inv-thumb img,
+.poh-inv-thumb canvas {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* Guestbook Panel */
+.poh-guestbook-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 820px) {
+  .poh-guestbook-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.poh-preset-msgs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.poh-guestbook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.poh-gb-entry {
+  background: #0a142d;
+  border: 1px solid #243968;
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 0.85rem;
+}
+
+/* House Party Directory Modal */
+.poh-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.8);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.poh-modal {
+  width: 100%;
+  max-width: 820px;
+  max-height: 86vh;
+  background: linear-gradient(180deg, #0f1b38, #081022);
+  border: 2px solid #fbbf24;
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+}
+
+.poh-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.poh-directory-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.poh-search-input {
+  flex: 1;
+  min-width: 180px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid #334155;
+  background: #091224;
+  color: #f8fafc;
+  font-size: 0.92rem;
+}
+
+.poh-directory-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
+}
+
+.poh-dir-card {
+  background: #102042;
+  border: 2px solid #263b6b;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.poh-dir-card.self {
+  border-color: #38bdf8;
+}
+
+.poh-hidden {
+  display: none !important;
+}

@@ -72,6 +72,7 @@ import {
   verifySessionToken
 } from "./lib/session.js";
 import { mpAction, mpCreateRoom, mpGetState, mpJoinRoom, mpPing, mpStartRoom } from "./lib/mp.js";
+import { getPohDirectory, getPohHouse, likePohHouse, savePohHouse, signPohGuestbook } from "./lib/poh.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -1187,6 +1188,46 @@ async function handleMpAction(request, env, url) {
   return jsonResponse(r.body, r.status);
 }
 
+async function handlePohGet(request, env, url) {
+  if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await getPohHouse(env.DB, user, url.searchParams.get("login_id") || "");
+  return jsonResponse(r.body, r.status);
+}
+
+async function handlePohSave(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await savePohHouse(env.DB, user, (await parseJsonBody(request)) || {});
+  return jsonResponse(r.body, r.status);
+}
+
+async function handlePohDirectory(request, env, url) {
+  if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await getPohDirectory(env.DB, user);
+  return jsonResponse(r.body, r.status);
+}
+
+async function handlePohLike(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await likePohHouse(env.DB, user, (await parseJsonBody(request)) || {});
+  return jsonResponse(r.body, r.status);
+}
+
+async function handlePohGuestbook(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await signPohGuestbook(env.DB, user, (await parseJsonBody(request)) || {});
+  return jsonResponse(r.body, r.status);
+}
+
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
@@ -1229,7 +1270,12 @@ const API_ROUTES = {
   "/api/mp/join": handleMpJoin,
   "/api/mp/start": handleMpStart,
   "/api/mp/state": handleMpState,
-  "/api/mp/action": handleMpAction
+  "/api/mp/action": handleMpAction,
+  "/api/poh": handlePohGet,
+  "/api/poh/save": handlePohSave,
+  "/api/poh/directory": handlePohDirectory,
+  "/api/poh/like": handlePohLike,
+  "/api/poh/guestbook": handlePohGuestbook
 };
 
 export default {

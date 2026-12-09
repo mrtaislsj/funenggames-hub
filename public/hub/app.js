@@ -20,6 +20,7 @@ import {
 import { createFishingZoneController } from "./fishing-zone.js";
 import { createClassPetController } from "./class-pet.js?v=2";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
+import { createPohController } from "../poh/poh-ui.js?v=1";
 import { initChristmasSideHud } from "./xmas-hud.js?v=4";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
 
@@ -2471,7 +2472,15 @@ function renderCity() {
       state.cityPanelMode = "interior";
       renderCity();
     });
-    headActions.append(extBtn, intBtn);
+    const pohJumpBtn = document.createElement("button");
+    pohJumpBtn.type = "button";
+    pohJumpBtn.className = "tab";
+    pohJumpBtn.textContent = "🏡 Open 2.5D Isometric POH ▸";
+    pohJumpBtn.addEventListener("click", () => {
+      audio.play("click");
+      switchView("poh");
+    });
+    headActions.append(extBtn, intBtn, pohJumpBtn);
   }
 
   head.append(titleWrap, headActions);
@@ -3750,6 +3759,22 @@ const xmasJumbleCtrl = createXmasJumbleController({
   onNotify: (msg) => showBanner(msg)
 });
 
+const pohCtrl = createPohController({
+  container: document.getElementById("pohRoot"),
+  getUser: () => state.user,
+  getItemCatalog: () =>
+    Object.fromEntries(
+      [...(state.shopItems || []), ...(state.furnitureItems || [])].map((x) => [x.id, x])
+    ),
+  getOwnedIds: () => state.ownedIds || [],
+  getHudPoints: () => state.user?.points ?? 0,
+  onPointsChanged: (pts) => {
+    if (state.user) state.user.points = pts;
+    renderWelcomeHud();
+  },
+  onNotify: (msg) => showBanner(msg)
+});
+
 function switchView(view, opts = {}) {
   if (state.activeView === "fishing" && view !== "fishing") {
     fishingCtrl.unmount();
@@ -3760,6 +3785,9 @@ function switchView(view, opts = {}) {
   if (state.activeView === "xmas" && view !== "xmas") {
     xmasJumbleCtrl.unmount();
   }
+  if (state.activeView === "poh" && view !== "poh") {
+    pohCtrl.unmount();
+  }
   if (view === "home" && state.activeView === "home" && state.activeSubject) {
     state.activeSubject = null;
     renderSubjectChooser();
@@ -3768,7 +3796,7 @@ function switchView(view, opts = {}) {
   document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
-  ["home", "shop", "city", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
+  ["home", "shop", "city", "poh", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
   });
   if (view === "shop") renderShop();
@@ -3776,6 +3804,7 @@ function switchView(view, opts = {}) {
   if (view === "fishing") fishingCtrl.mount();
   if (view === "pet") classPetCtrl.mount();
   if (view === "xmas") xmasJumbleCtrl.mount();
+  if (view === "poh") pohCtrl.mount(opts.visitLoginId || "");
   if (view === "profile") {
     if (!opts.keepViewingProfile) {
       const latestDisplay = fishingCtrl.getFishDisplay();
@@ -3805,6 +3834,7 @@ function redirectToLoginNow(reason = "timed_out") {
   stopSessionHeartbeat();
   try {
     fishingCtrl.unmount();
+    pohCtrl.unmount();
   } catch {
     // ignore
   }

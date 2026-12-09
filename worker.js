@@ -59,6 +59,7 @@ import {
   verifyPassword,
   verifySessionToken
 } from "./lib/session.js";
+import { mpAction, mpCreateRoom, mpGetState, mpJoinRoom, mpPing, mpStartRoom } from "./lib/mp.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -950,6 +951,51 @@ async function serveProtectedOrPublicAsset(request, env, url) {
   });
 }
 
+async function handleMpPing() {
+  const r = await mpPing();
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpCreate(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await mpCreateRoom(env.DB, user, (await parseJsonBody(request)) || {});
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpJoin(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await mpJoinRoom(env.DB, user, (await parseJsonBody(request)) || {});
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpStart(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await mpStartRoom(env.DB, user, (await parseJsonBody(request)) || {});
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpState(request, env, url) {
+  if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  const { errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await mpGetState(env.DB, url.searchParams.get("roomCode") || "");
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpAction(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await mpAction(env.DB, user, (await parseJsonBody(request)) || {});
+  return jsonResponse(r.body, r.status);
+}
+
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
@@ -977,7 +1023,13 @@ const API_ROUTES = {
   "/api/admin/points": handleAdminPoints,
   "/api/admin/force-logout": handleAdminForceLogout,
   "/api/admin/account-lock": handleAdminAccountLock,
-  "/api/admin/student-activity": handleAdminStudentActivity
+  "/api/admin/student-activity": handleAdminStudentActivity,
+  "/api/mp/ping": handleMpPing,
+  "/api/mp/create": handleMpCreate,
+  "/api/mp/join": handleMpJoin,
+  "/api/mp/start": handleMpStart,
+  "/api/mp/state": handleMpState,
+  "/api/mp/action": handleMpAction
 };
 
 export default {

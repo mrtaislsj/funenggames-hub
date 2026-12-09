@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en" data-lighting="standard" data-contrast="normal" data-dyslexia="false" data-motion="normal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cross-Exam Chronicles — 16-Bit Courtroom Close-Reading RPG</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/theme-tokens.css" />
+  <link rel="stylesheet" href="./css/layout-grid.css" />
+  <link rel="stylesheet" href="./css/animations.css" />
+  <link rel="stylesheet" href="./css/accessibility.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Top Courtroom HUD -->
+    <header id="top-hud">
+      <div class="hud-brand">
+        <span id="icon-brand"></span>
+        <div>
+          <div class="hud-title">CROSS-EXAM CHRONICLES</div>
+          <div class="hud-sub" id="hud-case-sub">Case 01: Grandpa &amp; Grandma</div>
+        </div>
+      </div>
+
+      <div class="hud-meters">
+        <div class="meter-box">
+          <span id="icon-hp"></span>
+          <span class="meter-label">PATIENCE</span>
+          <div class="hp-track">
+            <div class="hp-fill" id="hp-fill"></div>
+            <div class="armor-overlay" id="armor-overlay"></div>
+          </div>
+          <span class="hp-num" id="hp-text">100/100</span>
+        </div>
+
+        <div class="streak-badge" id="streak-badge">STREAK 0x</div>
+        <div class="streak-badge" id="xp-badge">XP 0</div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="btn-music-toggle" class="hud-icon-btn active" title="Toggle tiptoe.mid Soundtrack (30% Volume)">
+          <span id="icon-music"></span>
+          <span id="music-label">BGM 30%</span>
+        </button>
+        <button id="btn-contrast" class="hud-icon-btn" title="High Contrast Mode">HI-CON</button>
+        <button id="btn-motion" class="hud-icon-btn" title="Reduced Motion">MOTION</button>
+        <button id="btn-loadout" class="hud-icon-btn" title="Change Attorney Class &amp; Relics">LOADOUT</button>
+      </div>
+    </header>
+
+    <!-- Split-Pane Courtroom Workspace -->
+    <main id="courtroom-grid">
+      <!-- LEFT PANE: Semantic Close-Reading Document Reader (ZERO LINE NUMBERS, ZERO SVG) -->
+      <section id="document-pane" aria-label="Reading Passage Evidence File">
+        <div class="doc-header">
+          <div class="doc-header-title">
+            <span id="icon-scroll"></span>
+            <span>COURT EXHIBIT: READING PASSAGE</span>
+          </div>
+          <div class="doc-tools">
+            <button id="btn-font-down" class="doc-tool-btn" title="Smaller Text">A-</button>
+            <button id="btn-font-up" class="doc-tool-btn" title="Larger Text">A+</button>
+            <button id="btn-dyslexia" class="doc-tool-btn" title="Dyslexia-Friendly Font">DYSLEXIA</button>
+          </div>
+        </div>
+
+        <div id="evidence-banner">
+          <span id="evidence-instruction">PHASE II: Tap the exact sentence in the passage that proves the answer!</span>
+          <div class="exhibit-chips" id="exhibit-chips"></div>
+        </div>
+
+        <div id="document-scroll-wrap">
+          <canvas id="logic-canvas"></canvas>
+          <article id="passage-content"></article>
+
+          <!-- Escalating Gavel Lockout Overlay -->
+          <div id="gavel-lockout-overlay" class="hidden">
+            <div id="icon-gavel-lock"></div>
+            <div class="gavel-lock-title">ORDER IN THE COURT!</div>
+            <div class="gavel-lock-timer" id="gavel-countdown">2.0s</div>
+            <div class="gavel-lock-sub">
+              Too many rapid incorrect taps! Pause and read the passage carefully before objecting again.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANE: 16-Bit Canvas Stage + Dialogue + Rebuttal Deck + Focus Skills -->
+      <section id="stage-pane" aria-label="Courtroom Stage and Cross-Examination">
+        <!-- Live Multiplayer Scoreboard Strip (visible in Online Room & Local Duel modes) -->
+        <div id="mp-scoreboard" class="hidden">
+          <span class="mp-room-pill" id="mp-room-pill">ROOM: ----</span>
+          <div class="mp-players-strip" id="mp-players-strip"></div>
+        </div>
+
+        <!-- 16-Bit HTML5 Canvas Courtroom Stage -->
+        <div id="stage-viewport">
+          <canvas id="stage-canvas"></canvas>
+          <div id="witness-hud">
+            <div class="witness-tag" id="witness-name-tag">WITNESS: GRANDPA</div>
+            <div class="composure-wrap">
+              <span class="composure-label">COMPOSURE</span>
+              <div class="composure-track">
+                <div class="composure-fill" id="composure-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dialogue Box -->
+        <div id="dialogue-box">
+          <div class="speaker-plate grandpa" id="speaker-plate">GRANDPA</div>
+          <div id="dialogue-text">Welcome to the courtroom! Read the passage carefully to begin cross-examination.</div>
+          <div id="dialogue-meta">
+            <span id="phase-indicator">PHASE I • TESTIMONY</span>
+            <span id="class-indicator">CLASS: FORENSIC LITERALIST</span>
+          </div>
+        </div>
+
+        <!-- Question & Frosted-Glass MC Rebuttal Panel -->
+        <div id="rebuttal-panel" class="px-panel">
+          <div class="question-header">
+            <span class="q-part-badge" id="q-part-badge">Part A: Multiple-Choice</span>
+            <span class="q-progress" id="q-progress">QUESTION 1 / 13</span>
+          </div>
+
+          <div id="question-prompt">Loading courtroom prompt...</div>
+
+          <!-- Mandatory Re-Read Gate Banner -->
+          <div id="reread-gate-banner" class="hidden">
+            <span>← RE-READ THE HIGHLIGHTED EVIDENCE IN THE PASSAGE!</span>
+            <span id="reread-timer">2.5s</span>
+          </div>
+
+          <div id="mc-deck-wrap">
+            <div id="mc-options-list" style="display:flex; flex-direction:column; gap:7px;"></div>
+
+            <!-- Frosted-Glass Lock Overlay until Evidence is Found -->
+            <div id="mc-lock-overlay">
+              <span id="icon-mc-lock"></span>
+              <div class="lock-headline" id="mc-lock-headline">REBUTTAL LOCKED — EVIDENCE REQUIRED</div>
+              <div class="lock-sub" id="mc-lock-sub">
+                Tap the exact proving sentence in the reading passage on the left to shatter the witness's shield!
+              </div>
+            </div>
+          </div>
+
+          <!-- Post-Question Explanation & Advance Footer -->
+          <div id="explanation-bar" class="hidden" style="background:#133622; border:2px solid #34d375; padding:9px 12px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+            <div style="font-size:13px; color:#e6fff0; line-height:1.4;" id="explanation-text"></div>
+            <button id="btn-next-question" class="px-btn px-btn-gold" style="white-space:nowrap;">NEXT &gt;&gt;</button>
+          </div>
+        </div>
+
+        <!-- Tactical Focus Meter & Attorney Skill Bar -->
+        <div id="skill-bar">
+          <div class="focus-meter">
+            <span id="icon-focus"></span>
+            <span class="meter-label">FOCUS</span>
+            <div class="focus-pips" id="focus-pips"></div>
+          </div>
+          <div class="skill-buttons">
+            <button id="skill-press" class="skill-btn" title="1 Focus: Dims irrelevant section to 20% opacity">
+              PRESS <span class="skill-cost">[1]</span>
+            </button>
+            <button id="skill-strike" class="skill-btn" title="2 Focus: Crosses out 2 wrong MC choices">
+              STRIKE <span class="skill-cost">[2]</span>
+            </button>
+            <button id="skill-recess" class="skill-btn" title="3 Focus: Restores +35 HP & clears gavel cooldown">
+              RECESS <span class="skill-cost">[3]</span>
+            </button>
+            <button id="skill-summation" class="skill-btn limit-break" title="4 Focus: Zone Mode — next valid tap auto-solves MC for 3x Crit!">
+              SUMMATION <span class="skill-cost">[4]</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Full-Screen Overlays (Loadout / Dossier / Cut-Ins / Toast) -->
+  <div id="loadout-overlay" class="screen-overlay"></div>
+  <div id="dossier-overlay" class="screen-overlay hidden"></div>
+  <canvas id="cutin-canvas"></canvas>
+  <div id="floating-toast" class="hidden"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

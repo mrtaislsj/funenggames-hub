@@ -1,0 +1,179 @@
+/* Cross-Exam Chronicles — 16-Bit Courtroom RPG Design Tokens (ZERO SVG) */
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap');
+
+:root {
+  /* Core 16-Bit Courtroom Palette */
+  --wood-darkest: #140b07;
+  --wood-dark: #24140c;
+  --wood-mid: #3d2214;
+  --wood-light: #5c341f;
+  --wood-highlight: #7d4a2d;
+
+  --brass-dark: #8c5e12;
+  --brass-mid: #d4a024;
+  --brass-bright: #ffd659;
+  --brass-pale: #fff0a8;
+
+  --crimson-dark: #5e0f17;
+  --crimson-mid: #a81c28;
+  --crimson-bright: #e83b3b;
+  --crimson-glow: #ff6b6b;
+
+  --navy-dark: #0e1629;
+  --navy-mid: #1a2b4c;
+  --navy-bright: #2e5599;
+  --cobalt-glow: #58a6ff;
+
+  --emerald-dark: #134a2e;
+  --emerald-bright: #34d375;
+
+  /* Parchment Document Palette */
+  --parchment-bg: #f6eedc;
+  --parchment-edge: #e2d2b0;
+  --parchment-border: #8b6c42;
+  --ink-primary: #1f1712;
+  --ink-secondary: #4a3a2c;
+  --ink-muted: #78634f;
+
+  /* Evidence Highlight Colors */
+  --gold-ink-bg: #ffe787;
+  --gold-ink-border: #c98600;
+  --exhibit-a-bg: #ffd27d;
+  --exhibit-b-bg: #ffb3b3;
+  --trap-flash-bg: #ff8080;
+
+  /* Typography */
+  --font-pixel: 'Press Start 2P', 'Courier New', monospace;
+  --font-retro: 'VT323', 'Courier New', monospace;
+  --font-doc: 'Crimson Pro', Georgia, serif;
+  --font-ui: 'Atkinson Hyperlegible', -apple-system, BlinkMacSystemFont, sans-serif;
+  --doc-font-scale: 1;
+
+  /* Dynamic Lighting State Tokens */
+  --stage-ambient: rgba(255, 200, 120, 0.08);
+  --stage-border: var(--brass-mid);
+  --panel-glow: rgba(212, 160, 36, 0.25);
+
+  /* Pixel Border Utility */
+  --px-shadow:
+    0 -3px 0 0 #0a0604,
+    0 3px 0 0 #0a0604,
+    -3px 0 0 0 #0a0604,
+    3px 0 0 0 #0a0604,
+    inset 0 3px 0 0 rgba(255, 232, 168, 0.22),
+    inset 0 -3px 0 0 rgba(0, 0, 0, 0.45);
+}
+
+/* Dynamic Lighting States */
+[data-lighting="press"] {
+  --stage-ambient: rgba(66, 153, 255, 0.16);
+  --stage-border: var(--cobalt-glow);
+  --panel-glow: rgba(88, 166, 255, 0.45);
+}
+
+[data-lighting="cornered"] {
+  --stage-ambient: rgba(232, 59, 59, 0.18);
+  --stage-border: var(--crimson-bright);
+  --panel-glow: rgba(232, 59, 59, 0.5);
+}
+
+[data-lighting="mistrial"] {
+  --stage-ambient: rgba(168, 28, 40, 0.28);
+  --stage-border: #ff3333;
+  --panel-glow: rgba(255, 51, 51, 0.6);
+}
+
+[data-lighting="zone"] {
+  --stage-ambient: rgba(255, 214, 89, 0.22);
+  --stage-border: var(--brass-bright);
+  --panel-glow: rgba(255, 214, 89, 0.65);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background-color: var(--wood-darkest);
+  color: var(--parchment-bg);
+  font-family: var(--font-ui);
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Pixel-bevel 16-bit panel */
+.px-panel {
+  background: linear-gradient(180deg, var(--wood-mid) 0%, var(--wood-dark) 100%);
+  border: 3px solid var(--stage-border);
+  box-shadow: var(--px-shadow);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.px-btn {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: #fff8e7;
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 100%);
+  border: 2px solid var(--brass-mid);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 240, 168, 0.3),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.5),
+    0 3px 0 #0a0604;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.08s ease, filter 0.12s ease, background 0.15s ease;
+}
+
+.px-btn:hover:not(:disabled) {
+  filter: brightness(1.16);
+  border-color: var(--brass-bright);
+}
+
+.px-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.4),
+    0 1px 0 #0a0604;
+}
+
+.px-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+.px-btn-primary {
+  background: linear-gradient(180deg, #c92a2a 0%, #8a161c 100%);
+  border-color: var(--brass-bright);
+}
+
+.px-btn-gold {
+  background: linear-gradient(180deg, #d4961a 0%, #99640b 100%);
+  border-color: var(--brass-pale);
+  color: #1c1005;
+  text-shadow: 0 1px 0 rgba(255, 240, 168, 0.5);
+}
+
+.px-btn-blue {
+  background: linear-gradient(180deg, #2b58a8 0%, #193469 100%);
+  border-color: var(--cobalt-glow);
+}
+
+.hidden {
+  display: none !important;
+}

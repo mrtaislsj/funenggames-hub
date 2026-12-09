@@ -1,0 +1,87 @@
+/* Cross-Exam Chronicles — 16-Bit Kinetic Animations */
+
+@keyframes pulseGlow {
+  0% { box-shadow: 0 0 6px rgba(255, 107, 107, 0.4); }
+  100% { box-shadow: 0 0 18px rgba(255, 214, 89, 0.9); }
+}
+
+@keyframes sentenceShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes rereadPulse {
+  0% {
+    background-color: #ffe787;
+    box-shadow: 0 0 0 2px #c98600;
+  }
+  100% {
+    background-color: #fff4b8;
+    box-shadow: 0 0 14px 4px rgba(255, 107, 107, 0.9);
+  }
+}
+
+@keyframes unlockFlash {
+  0% { transform: scale(0.97); filter: brightness(1.6); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.unlock-flash {
+  animation: unlockFlash 0.35s ease-out;
+}
+
+@keyframes screenTrauma {
+  0% { transform: translate(0, 0); }
+  15% { transform: translate(-7px, 4px); }
+  30% { transform: translate(6px, -5px); }
+  45% { transform: translate(-5px, -3px); }
+  60% { transform: translate(4px, 4px); }
+  75% { transform: translate(-2px, 2px); }
+  100% { transform: translate(0, 0); }
+}
+
+.shake-heavy {
+  animation: screenTrauma 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes toastSlide {
+  0% { opacity: 0; transform: translate(-50%, -14px); }
+  12% { opacity: 1; transform: translate(-50%, 0); }
+  85% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -10px); }
+}
+
+#floating-toast {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  padding: 9px 16px;
+  background: #1a0e08;
+  border: 3px solid var(--brass-bright);
+  color: var(--brass-pale);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+}
+
+#floating-toast.toast-danger {
+  background: #5e0f17;
+  border-color: #ff6b6b;
+  color: #fff;
+}
+
+#floating-toast.toast-success {
+  background: #134a2e;
+  border-color: #34d375;
+  color: #eafff2;
+}
+
+#floating-toast.show {
+  animation: toastSlide 2.2s ease forwards;
+}

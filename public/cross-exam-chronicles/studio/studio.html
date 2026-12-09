@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cross-Exam Chronicles — Educator Case Studio</title>
+  <link rel="stylesheet" href="../css/theme-tokens.css" />
+  <link rel="stylesheet" href="../css/layout-grid.css" />
+  <style>
+    body { overflow: auto; padding: 18px; }
+    .studio-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .studio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .studio-box { padding: 16px; }
+    label { display: block; font-family: var(--font-pixel); font-size: 9px; color: var(--brass-bright); margin: 10px 0 5px; }
+    input, textarea, select {
+      width: 100%; background: #120906; color: #f6eedc; border: 2px solid #6b4829;
+      padding: 8px 10px; font-family: var(--font-ui); font-size: 14px;
+    }
+    .parsed-preview {
+      background: var(--parchment-bg); color: var(--ink-primary); padding: 14px;
+      border: 2px solid var(--brass-dark); font-family: var(--font-doc); font-size: 18px; line-height: 1.7;
+      min-height: 180px; max-height: 360px; overflow-y: auto;
+    }
+    .parsed-sent { cursor: pointer; padding: 2px 3px; border-radius: 2px; }
+    .parsed-sent:hover { background: rgba(212, 160, 36, 0.3); }
+    .parsed-sent.sel-ev { background: #ffe787; border-bottom: 2px solid #c98600; font-weight: 700; }
+    .parsed-sent.sel-trap { background: #ffb3b3; border-bottom: 2px solid #a81c28; }
+    @media (max-width: 860px) { .studio-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="studio-wrap">
+    <div class="px-panel" style="padding:14px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <div class="hud-title">EDUCATOR CASE STUDIO</div>
+        <div style="font-size:13px; color:#d6bfa0; margin-top:4px;">
+          Paste any passage (no line numbers!), click sentences to bind evidence or keyword traps, and export a playable Case JSON.
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <a href="../index.html" class="px-btn" style="text-decoration:none;">← BACK TO COURTROOM</a>
+        <button id="btn-export-case" class="px-btn px-btn-gold">EXPORT CASE .JSON</button>
+      </div>
+    </div>
+
+    <div class="studio-grid">
+      <div class="px-panel studio-box">
+        <label>CASE TITLE</label>
+        <input id="case-title" value="Custom Reading Trial" />
+
+        <label>RAW READING PASSAGE (AUTO-SPLIT INTO CLICKABLE SENTENCES)</label>
+        <textarea id="raw-passage" rows="7" placeholder="Paste reading passage here without line numbers..."></textarea>
+        <div style="margin-top:8px; display:flex; gap:8px;">
+          <button id="btn-parse" class="px-btn px-btn-blue">PARSE SENTENCES</button>
+          <button id="btn-mode-ev" class="px-btn px-btn-gold">CLICK MODE: EVIDENCE</button>
+          <button id="btn-mode-trap" class="px-btn">CLICK MODE: TRAP</button>
+        </div>
+
+        <label>INTERACTIVE PASSAGE (CLICK SENTENCES TO TAG FOR CURRENT QUESTION)</label>
+        <div id="parsed-preview" class="parsed-preview">Click "PARSE SENTENCES" above to begin tagging.</div>
+      </div>
+
+      <div class="px-panel studio-box">
+        <label>QUESTION PROMPT</label>
+        <input id="q-prompt" placeholder="e.g., Why could Grandpa climb tall trees quickly?" />
+
+        <label>WITNESS TESTIMONY LINE</label>
+        <input id="q-testimony" placeholder="e.g., Pinpoint the exact reason in the passage!" />
+
+        <label>SKILL CATEGORY &amp; CORRECT CHOICE</label>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <select id="q-skill">
+            <option value="literal">Literal Recall</option>
+            <option value="cause_effect">Cause &amp; Effect</option>
+            <option value="inference">Textual Inference</option>
+            <option value="true_false">True / False</option>
+          </select>
+          <select id="q-correct">
+            <option value="A">Correct: A</option>
+            <option value="B">Correct: B</option>
+            <option value="C">Correct: C</option>
+            <option value="D">Correct: D</option>
+          </select>
+        </div>
+
+        <label>MULTIPLE-CHOICE OPTIONS</label>
+        <input id="opt-a" placeholder="Option A" style="margin-bottom:6px;" />
+        <input id="opt-b" placeholder="Option B" style="margin-bottom:6px;" />
+        <input id="opt-c" placeholder="Option C" style="margin-bottom:6px;" />
+        <input id="opt-d" placeholder="Option D" />
+
+        <label>EXPLANATION (NO LINE NUMBERS)</label>
+        <input id="q-expl" placeholder="Quote the proving sentence..." />
+
+        <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
+          <span id="tag-summary" style="font-size:12px; color:#ffd659;">Evidence: 0 | Traps: 0</span>
+          <button id="btn-add-q" class="px-btn px-btn-primary">+ ADD QUESTION TO CASE</button>
+        </div>
+
+        <label>AUTHORED QUESTIONS (<span id="q-count">0</span>)</label>
+        <div id="q-list" style="font-size:13px; color:#e6d8be; max-height:130px; overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./studio.js"></script>
+</body>
+</html>

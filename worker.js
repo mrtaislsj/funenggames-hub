@@ -1347,7 +1347,13 @@ export default {
           error: errMsg
         })
       );
-      return jsonResponse({ ok: false, error: `Internal server error (${url.pathname}): ${errMsg.slice(0, 180)}` }, 500);
+      if (errMsg.includes("daily row read limit") || errMsg.includes("exceeded D1")) {
+        return jsonResponse(
+          { ok: false, error: "Database daily read limit reached. It resets automatically at 08:00 HKT." },
+          503
+        );
+      }
+      return jsonResponse({ ok: false, error: "Internal server error." }, 500);
     }
   }
 };

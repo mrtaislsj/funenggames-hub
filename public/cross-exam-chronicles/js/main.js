@@ -348,15 +348,16 @@ class CrossExamApp {
 
       this.el.explanationBar.classList.add("hidden");
       this.el.rereadBanner.classList.add("hidden");
+      // Keep options visible & readable while unclickable until clue(s) are tapped
       this.el.mcLockOverlay.classList.remove("hidden");
 
       const isDual = question.evidenceType === "dual";
       this.el.mcLockHeadline.textContent = isDual
-        ? "DUAL-EXHIBIT SYNTHESIS — 2 CLUES REQUIRED"
-        : "REBUTTAL LOCKED — EVIDENCE REQUIRED";
+        ? "🔒 READ OPTIONS BELOW • TAP 2 CLUES TO UNLOCK"
+        : "🔒 READ OPTIONS BELOW • TAP THE CLUE TO UNLOCK";
       this.el.mcLockSub.textContent = isDual
-        ? "Tap TWO proving sentences in the passage to connect them with the Red String and unlock the choices!"
-        : "Tap the exact sentence in the reading passage on the left to shatter the witness's shield!";
+        ? "Tap TWO proving sentences in the passage on the left to connect them and enable answering."
+        : "Tap the exact proving sentence in the reading passage on the left to enable answering.";
 
       this._renderExhibitBanner(question, []);
       this._renderMcOptions(question, state, true);
@@ -598,6 +599,7 @@ class CrossExamApp {
       const isStruck = state.struckOptions.includes(opt.key);
       if (isWrong) btn.classList.add("wrong-disabled");
       if (isStruck) btn.classList.add("struck");
+      if (isLocked && !isWrong && !isStruck) btn.classList.add("evidence-gated");
 
       btn.disabled = isLocked || isWrong || isStruck || this.fsm.antiSpam.isRereadLocked();
 

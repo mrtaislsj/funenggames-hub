@@ -398,6 +398,52 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=28"></script>
+  <script type="module" src="/hub/app.js?v=29"></script>
+  <script>
+    (function () {
+      function revealFallbackLogin(reason) {
+        if (window.__arcadeBooted) return;
+        var loading = document.getElementById("loadingView");
+        var loginForm = document.getElementById("loginForm");
+        var notice = document.getElementById("loginNotice");
+        if (!loading || !loginForm || loading.classList.contains("hidden")) return;
+        loading.classList.add("hidden");
+        loginForm.classList.remove("hidden");
+        if (notice) {
+          notice.textContent = reason || "⚠️ Mobile connection took too long while loading. Enter your ID to log in or refresh the page.";
+          notice.classList.remove("hidden");
+        }
+        loginForm.addEventListener("submit", async function (e) {
+          if (window.__arcadeBooted) return;
+          e.preventDefault();
+          var err = document.getElementById("errorMsg");
+          var btn = document.getElementById("loginBtn");
+          if (btn) btn.disabled = true;
+          try {
+            var res = await fetch("/api/login", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                loginId: (document.getElementById("loginId") || {}).value || "",
+                password: (document.getElementById("password") || {}).value || ""
+              })
+            });
+            var data = await res.json().catch(function () { return null; });
+            if (res.ok && data && data.ok) {
+              window.location.reload();
+              return;
+            }
+            if (err) err.textContent = (data && data.error) || ("Login failed (" + res.status + ").");
+          } catch (_) {
+            if (err) err.textContent = "Network error during login. Please reload and try again.";
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
+      }
+      setTimeout(function () { revealFallbackLogin(); }, 7000);
+    })();
+  </script>
 </body>
 </html>

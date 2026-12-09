@@ -3960,7 +3960,18 @@ function showLogin(customNotice = "") {
 }
 
 async function loadHubData() {
-  const res = await fetch("/api/hub", { credentials: "same-origin", cache: "no-store" });
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+  let res;
+  try {
+    res = await fetch("/api/hub", {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: controller ? controller.signal : undefined
+    });
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
   let data = null;
   try {
     data = await res.json();
@@ -4283,4 +4294,5 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
 
 initChristmasSideHud();
 syncControlButtons();
+window.__arcadeBooted = true;
 restoreSession();

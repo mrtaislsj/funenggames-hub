@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/hub/neon.css?v=18" />
-  <link rel="stylesheet" href="/hub/showroom.css?v=18" />
+  <link rel="stylesheet" href="/hub/showroom.css?v=19" />
 </head>
 <body>
   <canvas id="neonBgCanvas" aria-hidden="true"></canvas>
@@ -201,40 +201,84 @@
 
         <!-- VIEW: TEACHER ADMIN -->
         <section id="view-teacher" class="hidden">
-          <!-- STUDENT NAME LIST WITH CLASS FILTER, BULK CLASS CONTROLS & PER-STUDENT ACTIONS -->
-          <div class="panel-box" style="margin-bottom: 18px;">
-            <div class="admin-list-top-header">
-              <div>
-                <h3 class="display-font" style="margin:0;">STUDENT NAME LIST · PROGRESS &amp; ACCOUNT CONTROLS</h3>
-                <div id="adminSummaryText" style="color: var(--text-soft); font-size:13.5px; font-weight:700; margin-top:4px;"></div>
-              </div>
-              <div class="admin-bulk-actions" id="adminBulkActionsBar">
-                <button type="button" id="adminBulkTimeoutBtn" class="btn-gold mini-btn" title="Immediately time out and sign out every student in the selected class">⏱️ Timeout All in Class</button>
-                <button type="button" id="adminBulkLockToggleBtn" class="btn-red mini-btn" title="Lock or unlock all student accounts in the selected class">🔒 Lock All in Class</button>
-                <button type="button" id="adminBulkUnlockBtn" class="btn-green mini-btn hidden" title="Unlock all locked student accounts in the selected class">🔓 Unlock All in Class</button>
-              </div>
+          <!-- COMPACT TEACHER COMMAND HEADER + KPI STRIP -->
+          <div class="admin-console-header">
+            <div>
+              <h2 class="display-font" style="margin:0; font-size:20px;">🛠️ TEACHER COMMAND CONSOLE</h2>
+              <div id="adminSummaryText" style="color: var(--text-soft); font-size:13px; font-weight:700; margin-top:4px;"></div>
             </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button type="button" id="adminGuideToggleBtn" class="btn-ghost mini-btn">❔ Quick Guide</button>
+              <button type="button" id="adminRefreshBtn" class="btn-cyan mini-btn">↻ Refresh</button>
+            </div>
+          </div>
 
-            <div class="admin-list-controls">
-              <div style="display:flex; gap:8px; flex-wrap:wrap;" id="adminClassFilterBar">
+          <div id="adminGuideBox" class="panel-box admin-guide-drawer hidden">
+            <ul class="admin-guide-list">
+              <li><strong>📋 Activity</strong> — Inspect a student's games played, coin log, shop items, and Arcade City plots.</li>
+              <li><strong>⏱️ Timeout</strong> — Immediately signs out a student on shared iPads (or use Bulk Timeout for an entire class).</li>
+              <li><strong>🔒 Lock / 🔓 Unlock</strong> — Blocks logins and kicks active sessions until unlocked.</li>
+            </ul>
+          </div>
+
+          <div class="admin-kpi-grid" id="adminKpiGrid">
+            <div class="admin-kpi-card">
+              <div class="admin-kpi-label">👥 Class Roster</div>
+              <div class="admin-kpi-val" id="adminKpiStudents">—</div>
+              <div class="admin-kpi-sub" id="adminKpiStudentsSub">All Classes</div>
+            </div>
+            <div class="admin-kpi-card">
+              <div class="admin-kpi-label">🔒 Account Status</div>
+              <div class="admin-kpi-val" id="adminKpiLocks">—</div>
+              <div class="admin-kpi-sub">Active / Locked</div>
+            </div>
+            <div class="admin-kpi-card">
+              <div class="admin-kpi-label">🪙 Class Coins</div>
+              <div class="admin-kpi-val" id="adminKpiCoins" style="color:var(--neon-gold);">—</div>
+              <div class="admin-kpi-sub">Combined Balance</div>
+            </div>
+            <div class="admin-kpi-card">
+              <div class="admin-kpi-label">🎮 Lesson Stages</div>
+              <div class="admin-kpi-val" id="adminKpiStages" style="color:var(--neon-green);">—</div>
+              <div class="admin-kpi-sub">Pinned / Locked</div>
+            </div>
+          </div>
+
+          <!-- ORGANIZED TEACHER SUB-TABS -->
+          <div class="admin-subtabs" id="adminSubTabs">
+            <button type="button" class="tab active" data-admin-subtab="students">👥 Students &amp; Controls</button>
+            <button type="button" class="tab" data-admin-subtab="coins">🪙 Coins &amp; Rewards</button>
+            <button type="button" class="tab" data-admin-subtab="stages">🎮 Stages (Pin &amp; Lock)</button>
+          </div>
+
+          <!-- SUBTAB 1: STUDENTS & ACCOUNT CONTROLS -->
+          <div id="adminPaneStudents" class="panel-box">
+            <div class="admin-list-top-header">
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" id="adminClassFilterBar">
                 <button type="button" class="tab active" data-admin-class="All">All Classes</button>
                 <button type="button" class="tab" data-admin-class="3">Class 3A</button>
                 <button type="button" class="tab" data-admin-class="4">Class 4A</button>
               </div>
-              <input type="search" id="adminStudentSearch" class="search-input" placeholder="Search student name, number or login ID..." />
+              <div class="admin-bulk-actions" id="adminBulkActionsBar">
+                <button type="button" id="adminBulkTimeoutBtn" class="btn-gold mini-btn" title="Immediately time out and sign out every student in the selected class">⏱️ Timeout All</button>
+                <button type="button" id="adminBulkLockToggleBtn" class="btn-red mini-btn" title="Lock or unlock all student accounts in the selected class">🔒 Lock All</button>
+                <button type="button" id="adminBulkUnlockBtn" class="btn-green mini-btn hidden" title="Unlock all locked student accounts in the selected class">🔓 Unlock All</button>
+              </div>
+            </div>
+
+            <div class="admin-list-controls">
+              <input type="search" id="adminStudentSearch" class="search-input" placeholder="Search name, class number, or login ID..." style="max-width:100%;" />
             </div>
 
             <div class="admin-table-wrap">
-              <table>
+              <table class="admin-compact-table">
                 <thead>
                   <tr>
-                    <th>Class</th>
-                    <th>No.</th>
+                    <th>Class / #</th>
                     <th>Student</th>
-                    <th>Points</th>
+                    <th>Coins</th>
                     <th>Progress</th>
-                    <th>Top Played</th>
-                    <th>Student Controls</th>
+                    <th>Controls</th>
                   </tr>
                 </thead>
                 <tbody id="adminStudentsBody"></tbody>
@@ -242,37 +286,56 @@
             </div>
           </div>
 
-          <div class="two-col" style="margin-bottom: 18px;">
+          <!-- SUBTAB 2: COINS & REWARDS -->
+          <div id="adminPaneCoins" class="two-col hidden">
             <div class="panel-box">
-              <h3 class="display-font">AWARD / RESET STUDENT POINTS</h3>
-              <div style="display:flex; flex-direction:column; gap:10px;">
+              <h3 class="display-font" style="margin-top:0;">🪙 AWARD OR DEDUCT COINS</h3>
+              <div style="display:flex; flex-direction:column; gap:12px;">
+                <label class="admin-field-label">Select Student</label>
                 <select id="adminStudentSelect"></select>
+                <div class="admin-preset-row">
+                  <span style="font-size:12px; color:var(--text-muted); font-weight:700;">Quick Presets:</span>
+                  <button type="button" class="btn-ghost mini-btn" data-coin-preset="10">+10</button>
+                  <button type="button" class="btn-ghost mini-btn" data-coin-preset="20">+20</button>
+                  <button type="button" class="btn-ghost mini-btn" data-coin-preset="50">+50</button>
+                  <button type="button" class="btn-ghost mini-btn" data-coin-preset="-10">-10</button>
+                </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   <input type="number" id="adminDeltaInput" value="20" min="-1000" max="1000" style="width:115px;" />
-                  <input type="text" id="adminReasonInput" placeholder="Reason (e.g. Class star)" style="flex:1; min-width:150px;" />
+                  <input type="text" id="adminReasonInput" placeholder="Reason (e.g. Class star)" style="flex:1; min-width:160px;" />
                 </div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button type="button" id="adminAwardBtn" class="btn-green">Award / Deduct</button>
-                  <button type="button" id="adminResetOneBtn" class="btn-ghost">Reset Student to 0</button>
-                  <button type="button" id="adminResetAllBtn" class="btn-red">Reset All Students</button>
-                </div>
+                <button type="button" id="adminAwardBtn" class="btn-green">Apply Coin Change</button>
               </div>
             </div>
-            <div class="panel-box">
-              <h3 class="display-font">QUICK CLASSROOM GUIDE</h3>
-              <ul class="admin-guide-list">
-                <li><strong>📋 Activity</strong> — Pop up a student's complete games played, coin log, shop purchases &amp; Arcade City plots.</li>
-                <li><strong>⏱️ Timeout</strong> — Force sign-out on shared iPads immediately (student must log back in).</li>
-                <li><strong>🔒 Lock / 🔓 Unlock</strong> — Block an account from logging in and kick out active sessions until unlocked.</li>
-                <li>Use the <strong>Class Filter</strong> at the top to apply bulk Timeout or Lock/Unlock to just 3A, 4A, or all students.</li>
-              </ul>
+
+            <div class="panel-box admin-danger-card">
+              <h3 class="display-font" style="margin-top:0; color:#fda4af;">⚠️ COIN RESET TOOLS</h3>
+              <p style="font-size:13px; color:var(--text-soft); margin:0 0 14px; line-height:1.45;">
+                Reset an individual student's coin balance back to <strong>0</strong>, or reset <strong>every student's coins</strong> when starting a new school term.
+              </p>
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <button type="button" id="adminResetOneBtn" class="btn-ghost">Reset Selected Student to 0</button>
+                <button type="button" id="adminResetAllBtn" class="btn-red">Reset ALL Students to 0</button>
+              </div>
             </div>
           </div>
 
-          <div class="panel-box">
-            <h3 class="display-font">PIN OR LOCK STAGES (TODAY'S LESSON)</h3>
+          <!-- SUBTAB 3: PIN OR LOCK STAGES -->
+          <div id="adminPaneStages" class="panel-box hidden">
+            <div class="admin-list-top-header">
+              <h3 class="display-font" style="margin:0;">🎮 PIN OR LOCK STAGES (TODAY'S LESSON)</h3>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" id="adminStageFilterBar">
+                <button type="button" class="tab active" data-admin-stage-class="All">All</button>
+                <button type="button" class="tab" data-admin-stage-class="4A">4A</button>
+                <button type="button" class="tab" data-admin-stage-class="3A">3A</button>
+                <button type="button" class="tab" data-admin-stage-class="Tools">Tools</button>
+              </div>
+            </div>
+            <div class="admin-list-controls">
+              <input type="search" id="adminStageSearch" class="search-input" placeholder="Filter stages by title or track..." style="max-width:100%;" />
+            </div>
             <div class="admin-table-wrap">
-              <table>
+              <table class="admin-compact-table">
                 <thead>
                   <tr>
                     <th>Game</th>
@@ -308,6 +371,6 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=20"></script>
+  <script type="module" src="/hub/app.js?v=22"></script>
 </body>
 </html>

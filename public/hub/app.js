@@ -157,6 +157,8 @@ const state = {
   classmates: null,
   viewingProfile: null,
   adminClassFilter: "All",
+  adminSubTab: "students",
+  adminStageFilter: "All",
   adminActivityLoginId: null,
   leaderboard: null,
   adminOverview: null
@@ -3098,33 +3100,79 @@ function renderTeacherPanel() {
 
   const gamesBody = document.getElementById("adminGamesBody");
   gamesBody.innerHTML = "";
-  data.games.forEach((g) => {
-    const tr = document.createElement("tr");
-    const tdTitle = document.createElement("td");
-    tdTitle.textContent = g.title;
-    const tdClass = document.createElement("td");
-    tdClass.textContent = g.tag;
-    const tdTrack = document.createElement("td");
-    tdTrack.textContent = g.track;
+  const stageQuery = (document.getElementById("adminStageSearch")?.value || "").trim().toLowerCase();
+  const filteredGames = data.games.filter((g) => {
+    if (state.adminStageFilter === "Tools") {
+      if (g.track !== "Tools") return false;
+    } else if (state.adminStageFilter !== "All") {
+      if (g.classLevel !== state.adminStageFilter && g.tag !== state.adminStageFilter) return false;
+    }
+    if (!stageQuery) return true;
+    return `${g.title} ${g.folder} ${g.track} ${g.tag}`.toLowerCase().includes(stageQuery);
+  });
 
-    const tdPin = document.createElement("td");
-    const pinBtn = document.createElement("button");
-    pinBtn.type = "button";
-    pinBtn.className = `mini-btn ${g.pinned ? "btn-green" : "btn-ghost"}`;
-    pinBtn.textContent = g.pinned ? "📌 Pinned" : "Pin";
-    pinBtn.addEventListener("click", () => toggleGameSetting(g.folder, { pinned: !g.pinned }));
-    tdPin.appendChild(pinBtn);
+  if (filteredGames.length === 0) {
+    const emptyTr = document.createElement("tr");
+    const emptyTd = document.createElement("td");
+    emptyTd.colSpan = 5;
+    emptyTd.style.textAlign = "center";
+    emptyTd.style.color = "var(--text-muted)";
+    emptyTd.style.padding = "18px";
+    emptyTd.textContent = "No stages match this filter.";
+    emptyTr.appendChild(emptyTd);
+    gamesBody.appendChild(emptyTr);
+  } else {
+    filteredGames.forEach((g) => {
+      const tr = document.createElement("tr");
+      const tdTitle = document.createElement("td");
+      tdTitle.innerHTML = `<strong>${escapeHtml(g.title)}</strong><div class="admin-student-name-sub">${escapeHtml(g.folder)}</div>`;
+      const tdClass = document.createElement("td");
+      tdClass.innerHTML = `<span class="admin-class-pill">${escapeHtml(g.tag)}</span>`;
+      const tdTrack = document.createElement("td");
+      tdTrack.textContent = g.track;
 
-    const tdLock = document.createElement("td");
-    const lockBtn = document.createElement("button");
-    lockBtn.type = "button";
-    lockBtn.className = `mini-btn ${g.locked ? "btn-red" : "btn-ghost"}`;
-    lockBtn.textContent = g.locked ? "🔒 Locked" : "Unlocked";
-    lockBtn.addEventListener("click", () => toggleGameSetting(g.folder, { locked: !g.locked }));
-    tdLock.appendChild(lockBtn);
+      const tdPin = document.createElement("td");
+      const pinBtn = document.createElement("button");
+      pinBtn.type = "button";
+      pinBtn.className = `mini-btn ${g.pinned ? "btn-green" : "btn-ghost"}`;
+      pinBtn.textContent = g.pinned ? "📌 Pinned" : "Pin";
+      pinBtn.addEventListener("click", () => toggleGameSetting(g.folder, { pinned: !g.pinned }));
+      tdPin.appendChild(pinBtn);
 
-    tr.append(tdTitle, tdClass, tdTrack, tdPin, tdLock);
-    gamesBody.appendChild(tr);
+      const tdLock = document.createElement("td");
+      const lockBtn = document.createElement("button");
+      lockBtn.type = "button";
+      lockBtn.className = `mini-btn ${g.locked ? "btn-red" : "btn-ghost"}`;
+      lockBtn.textContent = g.locked ? "🔒 Locked" : "Unlocked";
+      lockBtn.addEventListener("click", () => toggleGameSetting(g.folder, { locked: !g.locked }));
+      tdLock.appendChild(lockBtn);
+
+      tr.append(tdTitle, tdClass, tdTrack, tdPin, tdLock);
+      gamesBody.appendChild(tr);
+    });
+  }
+
+  // Update KPI summary cards & sub-tab visibility
+  const activeCount = classStudents.length - lockedInClass;
+  const totalClassCoins = classStudents.reduce((sum, s) => sum + Number(s.points ?? 0), 0);
+  const pinnedCount = data.games.filter((g) => g.pinned).length;
+  const lockedStageCount = data.games.filter((g) => g.locked).length;
+
+  const setTxt = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  setTxt("adminKpiStudents", `${students.length} / ${classStudents.length}`);
+  setTxt("adminKpiStudentsSub", classLabel);
+  setTxt("adminKpiLocks", `${activeCount} / ${lockedInClass}`);
+  setTxt("adminKpiCoins", `🪙 ${totalClassCoins.toLocaleString()}`);
+  setTxt("adminKpiStages", `${pinnedCount} 📌 / ${lockedStageCount} 🔒`);
+
+  document.getElementById("adminPaneStudents")?.classList.toggle("hidden", state.adminSubTab !== "students");
+  document.getElementById("adminPaneCoins")?.classList.toggle("hidden", state.adminSubTab !== "coins");
+  document.getElementById("adminPaneStages")?.classList.toggle("hidden", state.adminSubTab !== "stages");
+  document.querySelectorAll("#adminSubTabs .tab").forEach((el) => {
+    el.classList.toggle("active", el.dataset.adminSubtab === state.adminSubTab);
   });
 
   const progressByStudent = new Map();
@@ -3189,7 +3237,7 @@ function renderTeacherPanel() {
   if (students.length === 0) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 7;
+    td.colSpan = 5;
     td.style.textAlign = "center";
     td.style.color = "var(--text-muted)";
     td.style.padding = "18px";
@@ -3207,18 +3255,18 @@ function renderTeacherPanel() {
     const topPlayed = list
       .slice()
       .sort((a, b) => b.best_score - a.best_score || b.play_count - a.play_count)
-      .slice(0, 2)
+      .slice(0, 1)
       .map((p) => `${gameTitles[p.game] || p.game}${p.best_score > 0 ? ` (${p.best_score})` : ""}`)
-      .join(", ");
+      .join("");
 
     const tr = document.createElement("tr");
     if (s.account_locked) tr.classList.add("admin-row-locked");
 
-    const tdClass = document.createElement("td");
-    tdClass.textContent = s.class || "—";
-
-    const tdNum = document.createElement("td");
-    tdNum.textContent = s.class_number != null ? String(s.class_number) : "—";
+    const tdClassNum = document.createElement("td");
+    const clsBadge = document.createElement("span");
+    clsBadge.className = "admin-class-pill";
+    clsBadge.textContent = `${s.class || "—"}${s.class_number != null ? ` #${s.class_number}` : ""}`;
+    tdClassNum.appendChild(clsBadge);
 
     const tdName = document.createElement("td");
     const nameMain = document.createElement("div");
@@ -3242,12 +3290,7 @@ function renderTeacherPanel() {
     tdProgress.innerHTML = `
       <div class="admin-prog-text"><strong>${cleared} / ${data.games.length}</strong> cleared (${pct}%)</div>
       <div class="admin-prog-bar"><div class="admin-prog-fill" style="width:${pct}%;"></div></div>
-      <div class="admin-student-name-sub">${totalPlays} plays · ${s.owned_count ?? 0} items · ${s.plot_count ?? 0} plots</div>`;
-
-    const tdTop = document.createElement("td");
-    tdTop.style.maxWidth = "220px";
-    tdTop.style.fontSize = "12.5px";
-    tdTop.textContent = topPlayed || "—";
+      <div class="admin-student-name-sub">${totalPlays} plays · ${s.owned_count ?? 0} items · ${s.plot_count ?? 0} plots${topPlayed ? ` · ⭐ ${escapeHtml(topPlayed)}` : ""}</div>`;
 
     // Three per-student action buttons: Activity Popup, Force Timeout, Lock/Unlock
     const tdActions = document.createElement("td");
@@ -3288,7 +3331,7 @@ function renderTeacherPanel() {
     btnGroup.append(actBtn, timeoutBtn, lockBtn);
     tdActions.appendChild(btnGroup);
 
-    tr.append(tdClass, tdNum, tdName, tdPoints, tdProgress, tdTop, tdActions);
+    tr.append(tdClassNum, tdName, tdPoints, tdProgress, tdActions);
     tbody.appendChild(tr);
   });
 }
@@ -3677,6 +3720,45 @@ document.getElementById("adminClassFilterBar").addEventListener("click", (e) => 
     el.classList.toggle("active", el.dataset.adminClass === state.adminClassFilter);
   });
   renderTeacherPanel();
+});
+
+document.getElementById("adminSubTabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-admin-subtab]");
+  if (!btn) return;
+  audio.play("click");
+  state.adminSubTab = btn.dataset.adminSubtab;
+  renderTeacherPanel();
+});
+
+document.getElementById("adminStageFilterBar")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-admin-stage-class]");
+  if (!btn) return;
+  audio.play("click");
+  state.adminStageFilter = btn.dataset.adminStageClass;
+  document.querySelectorAll("#adminStageFilterBar .tab").forEach((el) => {
+    el.classList.toggle("active", el.dataset.adminStageClass === state.adminStageFilter);
+  });
+  renderTeacherPanel();
+});
+
+document.getElementById("adminStageSearch")?.addEventListener("input", renderTeacherPanel);
+
+document.getElementById("adminGuideToggleBtn")?.addEventListener("click", () => {
+  audio.play("click");
+  document.getElementById("adminGuideBox")?.classList.toggle("hidden");
+});
+
+document.getElementById("adminRefreshBtn")?.addEventListener("click", () => {
+  audio.play("click");
+  void loadAdminOverview();
+});
+
+document.getElementById("adminPaneCoins")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-coin-preset]");
+  if (!btn) return;
+  audio.play("click");
+  const inp = document.getElementById("adminDeltaInput");
+  if (inp) inp.value = btn.dataset.coinPreset;
 });
 
 document.getElementById("adminBulkTimeoutBtn")?.addEventListener("click", () => {

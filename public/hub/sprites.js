@@ -42,11 +42,12 @@ export function renderItemSprite(itemId, { name = "", tier = 1 } = {}) {
   const entry = RASTER_ITEMS[itemId];
   const safeAlt = escapeAttr(name || itemId);
 
+  const isMegaBig = tier >= 6 || itemId === "cosmic_kirby";
   if (entry) {
     const safeSrc = escapeAttr(entry.src);
-    const imgClass = entry.kind === "sprite-anim" ? "sprite-img-anim" : "sprite-img-pixel";
+    const imgClass = (entry.kind === "sprite-anim" ? "sprite-img-anim" : "sprite-img-pixel") + (isMegaBig ? " sprite-mega-big" : "");
     return `
-      <div class="sprite-stage ${tierClass}">
+      <div class="sprite-stage ${tierClass}${isMegaBig ? " stage-mega-big" : ""}">
         <div class="stage-aura"></div>
         <img class="${imgClass}" src="${safeSrc}" alt="${safeAlt}" loading="lazy" decoding="async" />
         <div class="stage-sheen"></div>

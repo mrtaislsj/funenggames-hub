@@ -91,11 +91,114 @@ function rainbowStop(tick, shift = 0) {
   return cols[idx];
 }
 
+const WARDROBE_PALETTES = {
+  crimson: { hi: "#f87171", base: "#dc2626", shd: "#991b1b", accent: "#fde047" },
+  cobalt: { hi: "#60a5fa", base: "#2563eb", shd: "#1e3a8a", accent: "#38bdf8" },
+  emerald: { hi: "#4ade80", base: "#16a34a", shd: "#14532d", accent: "#fef08a" },
+  gold: { hi: "#fde047", base: "#eab308", shd: "#a16207", accent: "#ffffff" },
+  sakura: { hi: "#f9a8d4", base: "#ec4899", shd: "#9d174d", accent: "#fef08a" },
+  violet: { hi: "#c084fc", base: "#9333ea", shd: "#581c87", accent: "#38bdf8" },
+  obsidian: { hi: "#64748b", base: "#1e293b", shd: "#0f172a", accent: "#22d3ee" }
+};
+
+function drawPatternOverlay(ctx, x, y, w, h, pattern, accent = "#ffffff") {
+  if (!pattern || pattern === "solid") return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.fillStyle = accent;
+  ctx.globalAlpha = 0.42;
+  if (pattern === "stripes") {
+    for (let py = y + 2; py < y + h; py += 5) {
+      ctx.fillRect(x, py, w, 2);
+    }
+  } else if (pattern === "checker") {
+    for (let py = y; py < y + h; py += 4) {
+      for (let px = x; px < x + w; px += 4) {
+        if (((px + py) / 4) % 2 === 0) ctx.fillRect(px, py, 4, 4);
+      }
+    }
+  } else if (pattern === "stars") {
+    for (let py = y + 3; py < y + h; py += 8) {
+      for (let px = x + 3; px < x + w; px += 8) {
+        ctx.fillRect(px - 1, py, 3, 1);
+        ctx.fillRect(px, py - 1, 1, 3);
+      }
+    }
+  } else if (pattern === "polka") {
+    for (let py = y + 3; py < y + h; py += 6) {
+      for (let px = x + 3; px < x + w; px += 6) {
+        ctx.fillRect(px, py, 2, 2);
+      }
+    }
+  }
+  ctx.restore();
+}
+
 // =========================================================================
-// 1. BACK EXTRAS (Capes, Wings, Jetpack, Backpack, Dino Tail)
+// 1. BACK EXTRAS (Capes, Wings, Jetpack, Backpack, Dino Tail, Guitar, Sword)
 // =========================================================================
-function drawBackExtras(ctx, { outfit, accessory, tick, bodyY, isJumping }) {
+function drawBackExtras(ctx, { outfit, accessory, tick, bodyY, isJumping, accStyle = {} }) {
   const wave = Math.sin(tick * 0.28) * 3.5;
+  const accPal = WARDROBE_PALETTES[accStyle?.color] || null;
+
+  // Starlight Velvet Cape (works with ANY outfit + supports color & pattern!)
+  if (accessory === "acc_cape_star") {
+    const cTop = accPal ? accPal.hi : "#38bdf8";
+    const cMid = accPal ? accPal.base : "#1d4ed8";
+    const cBot = accPal ? accPal.shd : "#1e1b4b";
+    const grad = ctx.createLinearGradient(48, bodyY + 58, 48, bodyY + 109);
+    grad.addColorStop(0, cTop);
+    grad.addColorStop(0.6, cMid);
+    grad.addColorStop(1, cBot);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(32, bodyY + 60);
+    ctx.lineTo(64, bodyY + 60);
+    ctx.quadraticCurveTo(75 + wave, bodyY + 86, 71 + wave * 1.3, bodyY + 108);
+    ctx.lineTo(25 + wave * 1.3, bodyY + 108);
+    ctx.quadraticCurveTo(21 + wave, bodyY + 86, 32, bodyY + 60);
+    ctx.closePath();
+    ctx.fill();
+    drawPatternOverlay(ctx, 26, bodyY + 64, 44, 42, accStyle?.pattern || "stars", accPal?.accent || "#fde047");
+  }
+
+  // Hero's 16-Bit Pixel Greatsword (slung diagonally across back)
+  if (accessory === "acc_sword_back") {
+    ctx.save();
+    ctx.translate(48, bodyY + 72);
+    ctx.rotate(-0.62);
+    ctx.fillStyle = accPal ? accPal.hi : "#e2e8f0";
+    ctx.fillRect(-4, -36, 8, 50);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-2, -34, 2, 46);
+    ctx.fillStyle = accPal ? accPal.accent : "#f59e0b";
+    ctx.fillRect(-10, 12, 20, 4);
+    ctx.fillStyle = "#7c2d12";
+    ctx.fillRect(-2, 16, 4, 12);
+    ctx.fillStyle = "#fde047";
+    ctx.fillRect(-3, 27, 6, 4);
+    ctx.restore();
+  }
+
+  // Retro Electric Guitar (slung across back)
+  if (accessory === "acc_guitar") {
+    ctx.save();
+    ctx.translate(48, bodyY + 74);
+    ctx.rotate(0.58);
+    ctx.fillStyle = "#451a03";
+    ctx.fillRect(-2, -34, 4, 28);
+    ctx.fillStyle = accPal ? accPal.base : "#ef4444";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 11, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(-4, 0, 8, 10);
+    ctx.fillStyle = "#fde047";
+    ctx.fillRect(-3, -36, 6, 4);
+    ctx.restore();
+  }
 
   // Superhero billowing crimson cape
   if (outfit === "outfit_superhero") {
@@ -673,7 +776,7 @@ function drawLegsAndShoes(ctx, { outfit, gender, bodyY, isJumping }) {
 // =========================================================================
 // 4. TORSO, OUTFIT & SCULPTED ARMS / HANDS
 // =========================================================================
-function drawOutfitAndArms(ctx, { outfit, gender, bodyY, isJumping, isWaving, tick }) {
+function drawOutfitAndArms(ctx, { outfit, gender, bodyY, isJumping, isWaving, tick, outfitStyle = {} }) {
   const isBoy = gender === "boy";
   const armSway = Math.sin(tick * 0.2) * 2.2;
   const peHouse = PE_HOUSE_STYLES[outfit] || null;
@@ -735,6 +838,33 @@ function drawOutfitAndArms(ctx, { outfit, gender, bodyY, isJumping, isWaving, ti
   } else if (outfit === "outfit_royal") {
     topHi = "#a855f7"; topBase = "#7e22ce"; topShd = "#581c87";
     botBase = "#581c87"; botShd = "#3b0764"; botHi = "#fbbf24";
+  } else if (outfit === "outfit_varsity") {
+    topHi = "#ef4444"; topBase = "#b91c1c"; topShd = "#7f1d1d";
+    botBase = "#1e3a8a"; botShd = "#172554"; botHi = "#f8fafc";
+  } else if (outfit === "outfit_kimono") {
+    topHi = "#f9a8d4"; topBase = "#ec4899"; topShd = "#be185d";
+    botBase = "#be185d"; botShd = "#831843"; botHi = "#fde047";
+  } else if (outfit === "outfit_chef") {
+    topHi = "#ffffff"; topBase = "#f1f5f9"; topShd = "#cbd5e1";
+    botBase = "#1e293b"; botShd = "#0f172a"; botHi = "#ef4444";
+  } else if (outfit === "outfit_pirate") {
+    topHi = "#991b1b"; topBase = "#7f1d1d"; topShd = "#450a0a";
+    botBase = "#1e293b"; botShd = "#0f172a"; botHi = "#fbbf24";
+  } else if (outfit === "outfit_streetwear") {
+    topHi = "#334155"; topBase = "#1e293b"; topShd = "#0f172a";
+    botBase = "#0f172a"; botShd = "#020617"; botHi = "#22d3ee";
+  } else if (outfit === "outfit_knight") {
+    topHi = "#f1f5f9"; topBase = "#94a3b8"; topShd = "#475569";
+    botBase = "#475569"; botShd = "#1e293b"; botHi = "#fbbf24";
+  }
+
+  // Apply custom user-chosen Colour Palette to the equipped outfit!
+  const customOutPal = WARDROBE_PALETTES[outfitStyle?.color];
+  if (customOutPal) {
+    topHi = customOutPal.hi;
+    topBase = customOutPal.base;
+    topShd = customOutPal.shd;
+    botHi = customOutPal.accent;
   }
 
   // ---- SCULPTED ARMS (Supports Short Sleeves w/ Bare Forearms & Winter Sleeve Stripes!) ----
@@ -1216,10 +1346,46 @@ function drawOutfitAndArms(ctx, { outfit, gender, bodyY, isJumping, isWaving, ti
     ctx.fill();
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(47, bodyY + 62, 2, 2);
+  } else if (outfit === "outfit_varsity") {
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(46, bodyY + 58, 4, 24);
+    ctx.fillStyle = "#fde047";
+    ctx.fillRect(39, bodyY + 64, 5, 6);
+  } else if (outfit === "outfit_kimono") {
+    ctx.fillStyle = "#fde047";
+    ctx.fillRect(34, bodyY + 75, 28, 7);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(45, bodyY + 58, 6, 17);
+  } else if (outfit === "outfit_chef") {
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(42, bodyY + 58, 12, 5);
+    ctx.fillStyle = "#1e293b";
+    for (const by of [66, 72, 78]) {
+      ctx.fillRect(43, bodyY + by, 2, 2);
+      ctx.fillRect(51, bodyY + by, 2, 2);
+    }
+  } else if (outfit === "outfit_pirate") {
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(46, bodyY + 58, 4, 24);
+    ctx.fillRect(35, bodyY + 76, 26, 4);
+  } else if (outfit === "outfit_streetwear") {
+    ctx.fillStyle = "#22d3ee";
+    ctx.fillRect(36, bodyY + 68, 24, 3);
+    ctx.fillStyle = "#f472b6";
+    ctx.fillRect(45, bodyY + 62, 6, 14);
+  } else if (outfit === "outfit_knight") {
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(46, bodyY + 60, 4, 20);
+    ctx.fillRect(40, bodyY + 66, 16, 4);
+  }
+
+  // Apply custom user-chosen Pixel Pattern onto torso!
+  if (outfitStyle?.pattern && outfitStyle.pattern !== "solid") {
+    drawPatternOverlay(ctx, 35, bodyY + 59, 26, 23, outfitStyle.pattern, customOutPal?.accent || "#ffffff");
   }
 
   // ---- LOWER UNIFORM (PLEATED SKIRT OR TAILORED SHORTS) ----
-  const isSkirt = !isBoy && (outfit === "outfit_uniform" || outfit === "outfit_cat_sweater" || outfit === "outfit_royal");
+  const isSkirt = !isBoy && (outfit === "outfit_uniform" || outfit === "outfit_cat_sweater" || outfit === "outfit_royal" || outfit === "outfit_kimono");
   const bg = ctx.createLinearGradient(30, bodyY + 82, 66, bodyY + 98);
   bg.addColorStop(0, botHi);
   bg.addColorStop(0.4, botBase);
@@ -1660,7 +1826,41 @@ function drawFrontHair(ctx, { hair, gender, headY, tick }) {
 // =========================================================================
 // 7. FRONT ACCESSORIES & EMPEROR CROWN
 // =========================================================================
-function drawFrontAccessories(ctx, { accessory, hasEmperorCrown, headY, bodyY, tick }) {
+function drawFrontAccessories(ctx, { accessory, hasEmperorCrown, headY, bodyY, tick, accStyle = {} }) {
+  const accPal = WARDROBE_PALETTES[accStyle?.color] || null;
+  if (accessory === "acc_beret") {
+    ctx.fillStyle = accPal ? accPal.base : "#dc2626";
+    ctx.beginPath();
+    ctx.ellipse(46, headY + 17, 17, 7, -0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = accPal ? accPal.hi : "#f87171";
+    ctx.fillRect(36, headY + 13, 14, 3);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(44, headY + 9, 3, 4);
+    drawPatternOverlay(ctx, 31, headY + 11, 30, 12, accStyle?.pattern, accPal?.accent || "#fde047");
+  } else if (accessory === "acc_shades_cyber") {
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(31, headY + 34, 34, 9);
+    ctx.fillStyle = accPal ? accPal.hi : "#22d3ee";
+    ctx.fillRect(33, headY + 36, 30, 5);
+    ctx.fillStyle = accPal ? accPal.accent : "#f472b6";
+    ctx.fillRect(35, headY + 37, 14, 2);
+  } else if (accessory === "acc_crown_mini") {
+    const cy = headY + 10;
+    ctx.fillStyle = accPal ? accPal.base : "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(37, cy + 10);
+    ctx.lineTo(39, cy + 2);
+    ctx.lineTo(44, cy + 6);
+    ctx.lineTo(48, cy);
+    ctx.lineTo(52, cy + 6);
+    ctx.lineTo(57, cy + 2);
+    ctx.lineTo(59, cy + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(46, cy + 5, 4, 4);
+  }
   const floatY = Math.sin(tick * 0.25) * 2;
 
   if (accessory === "acc_cap") {
@@ -1864,6 +2064,7 @@ export function drawStudentFrame(ctx, opts = {}) {
     hair = "hair_classic",
     outfit = "outfit_uniform",
     accessory = "acc_none",
+    wardrobeStyles = {},
     hasEmperorCrown = false,
     tick = 0,
     action = "idle",
@@ -1910,13 +2111,13 @@ export function drawStudentFrame(ctx, opts = {}) {
   const { canvas: workCanvas, ctx: wctx } = getWorkBuffer();
   wctx.clearRect(0, 0, SPRITE_W, SPRITE_H);
 
-  drawBackExtras(wctx, { outfit, accessory, tick, bodyY, isJumping });
+  drawBackExtras(wctx, { outfit, accessory, tick, bodyY, isJumping, accStyle: wardrobeStyles?.accessory });
   drawBackHair(wctx, { hair, gender, headY, tick });
   drawLegsAndShoes(wctx, { outfit, gender, bodyY, isJumping });
-  drawOutfitAndArms(wctx, { outfit, gender, bodyY, isJumping, isWaving, tick });
+  drawOutfitAndArms(wctx, { outfit, gender, bodyY, isJumping, isWaving, tick, outfitStyle: wardrobeStyles?.outfit });
   drawHeadAndFace(wctx, { gender, headY, blinkStage, isJumping, isWaving });
   drawFrontHair(wctx, { hair, gender, headY, tick });
-  drawFrontAccessories(wctx, { accessory, hasEmperorCrown, headY, bodyY, tick });
+  drawFrontAccessories(wctx, { accessory, hasEmperorCrown, headY, bodyY, tick, accStyle: wardrobeStyles?.accessory });
 
   quantizeAndOutline(wctx, 26, 18, 48);
   ctx.imageSmoothingEnabled = false;
@@ -1985,6 +2186,7 @@ export function createAnimatedStudentCanvas(options = {}) {
     hair: options.hair || "hair_classic",
     outfit: options.outfit || "outfit_uniform",
     accessory: options.accessory || "acc_none",
+    wardrobeStyles: options.wardrobeStyles || {},
     hasEmperorCrown: Boolean(options.hasEmperorCrown),
     drawShadow: options.drawShadow !== false,
     tick: Math.floor(Math.random() * 40),
@@ -2106,6 +2308,7 @@ export function renderWardrobePreview(item, baseLook = {}) {
     hair: item.slot === "hair" ? item.id : (baseLook.hair || "hair_classic"),
     outfit: item.slot === "outfit" ? item.id : (baseLook.outfit || "outfit_uniform"),
     accessory: item.slot === "accessory" ? item.id : (baseLook.accessory || "acc_none"),
+    wardrobeStyles: baseLook.wardrobeStyles || {},
     hasEmperorCrown: false,
     tick: 6,
     drawShadow: true

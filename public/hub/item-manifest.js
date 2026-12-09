@@ -217,7 +217,7 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "iphone_16_pro_max": {
-    "src": "/hub/assets/items/iphone_16_pro_max.png?v=5",
+    "src": "/hub/assets/items/iphone_16_pro_max.png?v=15",
     "kind": "pixel-16bit"
   },
   "ipad_pro_13": {
@@ -393,7 +393,7 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "cosmic_kirby": {
-    "src": "/hub/assets/items/cosmic_kirby.png?v=5",
+    "src": "/hub/assets/items/cosmic_kirby.png?v=15",
     "kind": "pixel-16bit"
   },
   "time_machine": {
@@ -539,5 +539,21 @@ export const RASTER_ITEMS = {
   "rod_moonlight": {
     "src": "/hub/assets/fishing/rod_moonlight.png?v=1",
     "kind": "pixel-16bit"
-  }
+  },
+  "labubu_plush": { "src": "/hub/assets/items/labubu_plush.png?v=15", "kind": "pixel-16bit" },
+  "smart_glasses_ar": { "src": "/hub/assets/items/smart_glasses_ar.png?v=15", "kind": "pixel-16bit" },
+  "cyber_watch_ultra": { "src": "/hub/assets/items/cyber_watch_ultra.png?v=15", "kind": "pixel-16bit" },
+  "capybara_plush_xl": { "src": "/hub/assets/items/capybara_plush_xl.png?v=15", "kind": "pixel-16bit" },
+  "drone_camera_4k": { "src": "/hub/assets/items/drone_camera_4k.png?v=15", "kind": "pixel-16bit" },
+  "robot_dog_ai": { "src": "/hub/assets/items/robot_dog_ai.png?v=15", "kind": "pixel-16bit" },
+  "hoverboard_neo": { "src": "/hub/assets/items/hoverboard_neo.png?v=15", "kind": "pixel-16bit" },
+  "hk_ferry_star": { "src": "/hub/assets/items/hk_ferry_star.png?v=15", "kind": "pixel-16bit" },
+  "electric_hyperbike": { "src": "/hub/assets/items/electric_hyperbike.png?v=15", "kind": "pixel-16bit" },
+  "iphone_duo_gold": { "src": "/hub/assets/items/iphone_duo_gold.png?v=15", "kind": "pixel-16bit" },
+  "quantum_pc_rig": { "src": "/hub/assets/items/quantum_pc_rig.png?v=15", "kind": "pixel-16bit" },
+  "crystal_axolotl_king": { "src": "/hub/assets/items/crystal_axolotl_king.png?v=15", "kind": "pixel-16bit" },
+  "porsche_mission_x": { "src": "/hub/assets/items/porsche_mission_x.png?v=15", "kind": "pixel-16bit" },
+  "mecha_companion": { "src": "/hub/assets/items/mecha_companion.png?v=15", "kind": "pixel-16bit" },
+  "orbital_yacht": { "src": "/hub/assets/items/orbital_yacht.png?v=15", "kind": "pixel-16bit" },
+  "celestial_leviathan": { "src": "/hub/assets/items/celestial_leviathan.png?v=15", "kind": "pixel-16bit" }
 };

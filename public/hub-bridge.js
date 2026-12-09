@@ -244,8 +244,15 @@
   function triggerBlindGuessWarning() {
     if (blindGuessTriggered || sessionRedirecting) return;
     blindGuessTriggered = true;
+    // Immediately revoke session & apply server-side anti-spam timeout so refresh cannot bypass it
+    fetch("/api/anti-spam/timeout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game: gameFolder, reason: "blind_guess_spam" })
+    }).catch(() => {});
     guardModalEl.classList.add("show");
-    const totalMs = 7000;
+    const totalMs = 5000;
     const startedAt = Date.now();
 
     const updateTimer = () => {
@@ -691,12 +698,12 @@
     attributeFilter: ["class", "style", "hidden"]
   });
 
-  // Immediate session-timeout heartbeat (polls every 3s while visible & on focus)
+  // Immediate session-timeout heartbeat (polls every 1.5s while visible & on focus so Teacher Timeout boots immediately)
   setInterval(() => {
     if (!sessionRedirecting && document.visibilityState === "visible") {
       refreshUser();
     }
-  }, 3000);
+  }, 1500);
   window.addEventListener("focus", () => {
     if (!sessionRedirecting) refreshUser();
   });

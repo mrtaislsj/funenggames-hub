@@ -3448,3 +3448,389 @@
   gap: 3px;
   color: #fef9c3;
 }
+
+
+/* =========================================================
+   HOTFIX POLISH, LOGIN WELCOME, TIER 5-7 STOCK, STREET VIEW,
+   SIMS/RUNESCAPE POH INTERIOR & WARDROBE CUSTOMIZER (ZERO SVG)
+   ========================================================= */
+
+/* Tidier Website Chrome */
+.crt-overlay { opacity: 0.16 !important; }
+.school-marquee { padding: 14px 18px !important; margin-bottom: 12px !important; }
+.marquee-title { font-size: clamp(24px, 3.4vw, 36px) !important; margin: 4px 0 !important; }
+.top-nav { padding: 8px 10px !important; margin-bottom: 14px !important; }
+.nav-group { gap: 6px !important; }
+.nav-btn { padding: 8px 12px !important; font-size: 13px !important; }
+
+/* Login Welcome Message Card */
+.login-welcome-card {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(168, 85, 247, 0.16));
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+.login-welcome-title {
+  font-size: 17px;
+  color: #fde047;
+  margin-bottom: 6px;
+}
+.login-welcome-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+
+/* Mega Shop Tier 5-7 Limited Stock Pills & Bigger Tier 6-7 + Kirby Sprites */
+.stock-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid #f59e0b;
+  color: #fde047;
+}
+.stock-pill.ultra-low {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: #f87171;
+  color: #fecaca;
+}
+.stock-pill.sold-out {
+  background: rgba(127, 29, 29, 0.65);
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+.stage-mega-big {
+  min-height: 158px !important;
+}
+.sprite-mega-big {
+  width: 148px !important;
+  height: 148px !important;
+  max-width: 156px !important;
+  max-height: 156px !important;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 18px rgba(251, 191, 36, 0.45));
+}
+
+/* REAL CONTINUOUS STREET VIEW (Sunshine Harbour Boulevard) */
+.city-street-view-shell {
+  background: #0b1326;
+  border: 2px solid rgba(56, 189, 248, 0.42);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.city-street-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: rgba(15, 23, 42, 0.94);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+}
+.street-jump-pill {
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.street-jump-pill.active,
+.street-jump-pill:hover {
+  background: #0284c7;
+  color: #fff;
+  border-color: #38bdf8;
+}
+.city-street-viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  position: relative;
+}
+.city-street-track {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+  background: linear-gradient(180deg, #1d4ed8 0%, #38bdf8 34%, #bae6fd 52%, #22c55e 52%, #15803d 74%, #334155 74%);
+  padding-top: 22px;
+}
+.street-sky-horizon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 52%;
+  background:
+    radial-gradient(circle at 15% 28%, rgba(255, 255, 255, 0.65) 0 22px, transparent 24px),
+    radial-gradient(circle at 48% 22%, rgba(255, 255, 255, 0.6) 0 28px, transparent 30px),
+    radial-gradient(circle at 82% 26%, rgba(255, 255, 255, 0.65) 0 24px, transparent 26px);
+  pointer-events: none;
+}
+.street-lots-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  padding: 0 22px;
+}
+.street-lot-unit {
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 12px 12px 0 0;
+  padding: 8px 10px 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 210px;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.street-lot-unit.size-large { min-width: 245px; }
+.street-lot-unit.size-mansion { min-width: 275px; }
+.street-lot-unit:hover {
+  background: rgba(255, 255, 255, 0.12);
+  transform: translateY(-3px);
+}
+.street-lot-unit.selected {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: #fde047;
+  box-shadow: 0 0 20px rgba(250, 204, 21, 0.35);
+}
+.street-lot-sign {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #f8fafc;
+  margin-bottom: 6px;
+}
+.street-lot-num { color: #38bdf8; }
+.street-house-figure {
+  position: relative;
+  width: 100%;
+  height: 132px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.street-house-figure .city-house-img {
+  max-width: 100%;
+  max-height: 132px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+}
+.street-curb-mailbox {
+  margin-top: 6px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 8px;
+  padding: 5px 9px;
+  text-align: center;
+  width: 100%;
+}
+.street-addr { font-size: 12px; font-weight: 900; color: #f8fafc; }
+.street-owner { font-size: 11px; font-weight: 800; color: #7dd3fc; margin-top: 2px; }
+.street-owner.is-mine { color: #4ade80; }
+.street-owner.is-sale { color: #fde047; }
+.street-lamp-divider {
+  width: 24px;
+  height: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  margin-bottom: 42px;
+}
+.street-lamp-head {
+  width: 12px;
+  height: 8px;
+  border-radius: 4px;
+  background: #fef08a;
+  box-shadow: 0 0 12px #fde047;
+}
+.street-lamp-pole {
+  width: 4px;
+  height: 82px;
+  background: #334155;
+  border: 1px solid #0f172a;
+}
+.street-asphalt-road {
+  position: relative;
+  z-index: 1;
+}
+.street-sidewalk {
+  height: 16px;
+  background: repeating-linear-gradient(90deg, #cbd5e1 0 46px, #94a3b8 46px 48px);
+  border-top: 2px solid #e2e8f0;
+  border-bottom: 3px solid #64748b;
+}
+.street-road-lanes {
+  height: 44px;
+  background: #1e293b;
+  display: flex;
+  align-items: center;
+  border-bottom: 3px solid #0f172a;
+}
+.street-road-dashes {
+  width: 100%;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, #facc15 0 34px, transparent 34px 66px);
+}
+
+/* SIMS / RUNESCAPE POH 2.5D ARCHITECTURAL INTERIOR */
+.poh-room-shell {
+  border: 2px solid rgba(250, 204, 21, 0.45);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0b1020;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+.poh-room-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 960 / 460;
+  min-height: 310px;
+  overflow: hidden;
+}
+.poh-room-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.poh-furniture-spot {
+  position: absolute;
+  transform: translate(-50%, -82%);
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.poh-furniture-spot:hover {
+  transform: translate(-50%, -86%) scale(1.05);
+}
+.poh-furniture-spot.selected .poh-furn-img {
+  filter: drop-shadow(0 0 12px #fde047);
+}
+.poh-furniture-spot.empty {
+  transform: translate(-50%, -50%);
+  width: 82px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 2px dashed rgba(250, 204, 21, 0.6);
+  background: rgba(15, 23, 42, 0.55);
+  justify-content: center;
+  padding: 4px 6px;
+}
+.poh-furniture-spot.empty.selected {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.3);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.55);
+}
+.poh-empty-marker {
+  font-size: 18px;
+  font-weight: 900;
+  color: #fde047;
+  line-height: 1;
+}
+.poh-ground-shadow {
+  position: absolute;
+  bottom: 18px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.42);
+  filter: blur(3px);
+  pointer-events: none;
+}
+.poh-furn-img {
+  position: relative;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.poh-spot-tag {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 6px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* PROFILE WARDROBE COLOUR & PATTERN CUSTOMIZER */
+.wardrobe-customizer-bar {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.customizer-title {
+  font-size: 10px;
+  color: #fde047;
+  margin-bottom: 10px;
+}
+.customizer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.swatch-group,
+.pattern-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.color-swatch-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.color-swatch-btn:hover { transform: scale(1.12); }
+.color-swatch-btn.active {
+  border-color: #fde047;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.45);
+  transform: scale(1.14);
+}

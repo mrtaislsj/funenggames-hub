@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=19" />
-  <link rel="stylesheet" href="/hub/showroom.css?v=20" />
+  <link rel="stylesheet" href="/hub/neon.css?v=21" />
+  <link rel="stylesheet" href="/hub/showroom.css?v=21" />
 </head>
 <body>
   <canvas id="neonBgCanvas" aria-hidden="true"></canvas>
@@ -31,11 +31,17 @@
       <div id="loadingView" class="loading-msg pixel-font">INITIALIZING NEON ARCADE...</div>
 
       <form id="loginForm" class="login-box hidden">
-        <div class="login-coin-header pixel-font">🪙 INSERT COIN · PLAYER LOGIN</div>
+        <div class="login-welcome-card">
+          <div class="login-welcome-title display-font">👋 Welcome to SLSJ English Arcade!</div>
+          <p class="login-welcome-sub">
+            Ready to learn &amp; play? Sign in with your student ID to tackle English, 人文 &amp; 科學 quests, earn arcade coins, furnish your dream house, and style your 16-bit avatar!
+          </p>
+        </div>
+        <div class="login-coin-header pixel-font">🪙 PLAYER LOGIN</div>
         <div id="loginNotice" class="banner-alert hidden"></div>
         <input type="text" id="loginId" placeholder="Login ID (e.g. slsj23002)" required autocomplete="username" />
         <input type="password" id="password" placeholder="Password (YYYYMMDD)" required autocomplete="current-password" />
-        <button type="submit" id="loginBtn">INSERT COIN · LOG IN</button>
+        <button type="submit" id="loginBtn">LOG IN &amp; ENTER ARCADE</button>
         <div id="errorMsg" class="error"></div>
       </form>
 

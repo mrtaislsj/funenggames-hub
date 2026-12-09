@@ -52,10 +52,12 @@ import {
   recordFailedLogin,
   renameClassPet,
   rollFishingBite,
+  saveWardrobeStyles,
   selectFishingLoadout,
   setGameSetting,
   solveXmasJumbleWord,
   startFishingAdmission,
+  triggerAntiSpamTimeout,
   updateHouseInterior
 } from "./lib/db.js";
 import {
@@ -216,6 +218,21 @@ async function requireAuthenticatedUser(request, env, url) {
       )
     };
   }
+  if (authState.isTimedOut && (user.role || "").toLowerCase() !== "admin") {
+    return {
+      errorResponse: jsonResponse(
+        {
+          ok: false,
+          timedOut: true,
+          antiSpamTimeout: true,
+          retryAfterSeconds: authState.timeoutRemainingSeconds,
+          error: `You are in a short anti-spam timeout (${authState.timeoutRemainingSeconds}s remaining). Please read questions carefully!`
+        },
+        401,
+        { "Set-Cookie": clearCookie }
+      )
+    };
+  }
   if ((session.sv ?? 1) !== authState.sessionVersion) {
     return {
       errorResponse: jsonResponse({ ok: false, timedOut: true, error: "Session signed out. Please log in again." }, 401, {
@@ -331,6 +348,19 @@ async function handleLogin(request, env, url) {
         error: "Your account has been locked by your teacher. Please ask your teacher to unlock it."
       },
       403
+    );
+  }
+  if (authState.isTimedOut && (userRow.role || "").toLowerCase() !== "admin") {
+    return jsonResponse(
+      {
+        ok: false,
+        timedOut: true,
+        antiSpamTimeout: true,
+        retryAfterSeconds: authState.timeoutRemainingSeconds,
+        error: `⏱️ Anti-spam timeout active (${authState.timeoutRemainingSeconds}s left). Please wait and play carefully!`
+      },
+      429,
+      { "Retry-After": String(authState.timeoutRemainingSeconds) }
     );
   }
   const sessionVersion = authState.sessionVersion;
@@ -983,7 +1013,22 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         );
       }
     }
-    if ((session.sv ?? 1) !== authState.sessionVersion) {
+    if (authState.isTimedOut && (user.role || "").toLowerCase() !== "admin") {
+    return {
+      errorResponse: jsonResponse(
+        {
+          ok: false,
+          timedOut: true,
+          antiSpamTimeout: true,
+          retryAfterSeconds: authState.timeoutRemainingSeconds,
+          error: `You are in a short anti-spam timeout (${authState.timeoutRemainingSeconds}s remaining). Please read questions carefully!`
+        },
+        401,
+        { "Set-Cookie": clearCookie }
+      )
+    };
+  }
+  if ((session.sv ?? 1) !== authState.sessionVersion) {
       const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
       if (isPageNavigation(request, url.pathname)) {
         return buildLoginRedirect(url, { "Set-Cookie": clearCookie });
@@ -1072,6 +1117,31 @@ async function serveProtectedOrPublicAsset(request, env, url) {
   });
 }
 
+async function handleAntiSpamTimeout(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  if ((user.role || "").toLowerCase() === "admin") {
+    return jsonResponse({ ok: true, skippedAdmin: true }, 200);
+  }
+  const result = await triggerAntiSpamTimeout(env.DB, user.login_id, 60000);
+  const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
+  return jsonResponse({ ok: true, timedOut: true, ...result }, 200, { "Set-Cookie": clearCookie });
+}
+
+async function handleSaveWardrobeStyles(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await saveWardrobeStyles(env.DB, user, body.styles || {});
+  return jsonResponse(result.body, result.status);
+}
+
 async function handleMpPing() {
   const r = await mpPing();
   return jsonResponse(r.body, r.status);
@@ -1152,6 +1222,8 @@ const API_ROUTES = {
   "/api/admin/force-logout": handleAdminForceLogout,
   "/api/admin/account-lock": handleAdminAccountLock,
   "/api/admin/student-activity": handleAdminStudentActivity,
+  "/api/anti-spam/timeout": handleAntiSpamTimeout,
+  "/api/profile/wardrobe-styles": handleSaveWardrobeStyles,
   "/api/mp/ping": handleMpPing,
   "/api/mp/create": handleMpCreate,
   "/api/mp/join": handleMpJoin,

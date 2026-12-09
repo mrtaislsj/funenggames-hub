@@ -10,9 +10,11 @@ import {
 } from "./sprites.js";
 import { createPanoramaCanvas, renderBackgroundThumbnail } from "./showroom-scene.js";
 import {
+  drawPohInteriorCanvas,
   getCityPanoramaUrl,
   getHouseItemScaleProfile,
   getHouseRoomUrl,
+  getPohRoomAnchors,
   renderHouseExteriorImg
 } from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
@@ -207,7 +209,8 @@ function findShopItem(id) {
 }
 
 function findHousePlaceableItem(id) {
-  return state.shopItems.find((item) => item.id === id) || state.furnitureItems.find((item) => item.id === id) || null;
+  // Strictly Furniture & Household Appliances ONLY inside Player-Owned Houses!
+  return state.furnitureItems.find((item) => item.id === id) || null;
 }
 
 function isAdminUser() {
@@ -794,6 +797,19 @@ function renderShop() {
 
       badgeRow.append(tierTag, catTag);
 
+      // Tier 5-7 Limited Stock / Sold Out Indicator
+      const stockInfo = item.limitedStock
+        ? state.limitedStock[item.id] || { total: item.limitedStock, remaining: item.limitedStock, soldOut: false }
+        : null;
+      if (stockInfo) {
+        const stockTag = document.createElement("span");
+        stockTag.className = `stock-pill${stockInfo.soldOut ? " sold-out" : stockInfo.remaining <= 2 ? " ultra-low" : ""}`;
+        stockTag.textContent = stockInfo.soldOut
+          ? "🚫 SOLD OUT"
+          : `🔥 ${stockInfo.remaining}/${stockInfo.total} LEFT`;
+        badgeRow.appendChild(stockTag);
+      }
+
       const name = document.createElement("h3");
       name.className = "shop-item-name";
       name.textContent = item.name;
@@ -807,10 +823,16 @@ function renderShop() {
       const actionBtn = document.createElement("button");
       actionBtn.type = "button";
       if (!owned) {
-        actionBtn.className = "btn-gold";
-        actionBtn.textContent = `Buy · 🪙 ${item.price.toLocaleString()}`;
-        actionBtn.disabled = userPts < item.price;
-        actionBtn.addEventListener("click", () => buyItem(item.id));
+        if (stockInfo && stockInfo.soldOut) {
+          actionBtn.className = "btn-red";
+          actionBtn.textContent = "🚫 SOLD OUT";
+          actionBtn.disabled = true;
+        } else {
+          actionBtn.className = "btn-gold";
+          actionBtn.textContent = `Buy · 🪙 ${item.price.toLocaleString()}`;
+          actionBtn.disabled = userPts < item.price;
+          actionBtn.addEventListener("click", () => buyItem(item.id));
+        }
       } else if (isFurniture) {
         actionBtn.className = "btn-green";
         actionBtn.textContent = "✓ Owned · Place in City House ▸";
@@ -858,6 +880,7 @@ async function buyItem(itemId) {
     if (data?.limitedStock) {
       state.limitedStock = data.limitedStock;
       if (state.activeView === "profile") renderProfileShowroom();
+      if (state.activeView === "shop") renderShop();
     }
     showBanner(data.error || "Could not purchase item.");
     return;
@@ -1156,6 +1179,7 @@ function renderProfileShowroom(opts = {}) {
     hair: activeHair,
     outfit: activeOutfit,
     accessory: activeAccessory,
+    wardrobeStyles: p.wardrobe_styles || state.user?.wardrobe_styles || {},
     hasEmperorCrown: p.hasEmperorCrown,
     scale: 2
   });
@@ -1650,6 +1674,82 @@ function makeFishDisplayCard(entry, locked = false) {
 }
 
 function renderWardrobeStudio(root, profile, currentLook) {
+  // 🎨 COLOUR & PATTERN CUSTOMIZER FOR EQUIPPED CLOTHES & ACCESSORIES
+  const styles = { ...(profile.wardrobe_styles || state.user?.wardrobe_styles || {}) };
+  const colorSwatches = [
+    { id: "default", label: "Original", hex: "#94a3b8" },
+    { id: "crimson", label: "Crimson", hex: "#dc2626" },
+    { id: "cobalt", label: "Cobalt", hex: "#2563eb" },
+    { id: "emerald", label: "Emerald", hex: "#16a34a" },
+    { id: "gold", label: "Gold", hex: "#eab308" },
+    { id: "sakura", label: "Sakura", hex: "#ec4899" },
+    { id: "violet", label: "Violet", hex: "#9333ea" },
+    { id: "obsidian", label: "Obsidian", hex: "#1e293b" }
+  ];
+  const patterns = [
+    { id: "solid", label: "Solid" },
+    { id: "stripes", label: "Stripes" },
+    { id: "checker", label: "Checker" },
+    { id: "stars", label: "Stars" },
+    { id: "polka", label: "Polka" }
+  ];
+
+  const customizer = document.createElement("div");
+  customizer.className = "wardrobe-customizer-bar";
+  const targetSlot = state.activeWardrobeSlot === "accessory" ? "accessory" : "outfit";
+  const curStyle = styles[targetSlot] || { color: "default", pattern: "solid" };
+
+  const applyStyle = async (patch) => {
+    audio.play("click");
+    const nextStyles = {
+      ...styles,
+      [targetSlot]: { ...curStyle, ...patch }
+    };
+    if (state.user) state.user.wardrobe_styles = nextStyles;
+    profile.wardrobe_styles = nextStyles;
+    renderProfileShowroom({ triggerSparkle: true });
+    try {
+      await fetch("/api/profile/wardrobe-styles", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ styles: nextStyles })
+      });
+    } catch {
+      // ignore transient error
+    }
+  };
+
+  customizer.innerHTML = `
+    <div class="customizer-title pixel-font">🎨 CUSTOMIZE ${targetSlot === "accessory" ? "ACCESSORY" : "OUTFIT"} COLOUR &amp; PATTERN</div>
+    <div class="customizer-row">
+      <div class="swatch-group" id="wardrobeSwatches"></div>
+      <div class="pattern-group" id="wardrobePatterns"></div>
+    </div>
+  `;
+  const swHost = customizer.querySelector("#wardrobeSwatches");
+  colorSwatches.forEach((sw) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `color-swatch-btn${curStyle.color === sw.id ? " active" : ""}`;
+    b.style.setProperty("--swatch", sw.hex);
+    b.title = sw.label;
+    b.textContent = sw.id === "default" ? "↺" : "";
+    b.addEventListener("click", () => applyStyle({ color: sw.id }));
+    swHost.appendChild(b);
+  });
+
+  const patHost = customizer.querySelector("#wardrobePatterns");
+  patterns.forEach((pt) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `mini-btn ${curStyle.pattern === pt.id ? "btn-cyan" : "btn-ghost"}`;
+    b.textContent = pt.label;
+    b.addEventListener("click", () => applyStyle({ pattern: pt.id }));
+    patHost.appendChild(b);
+  });
+  root.appendChild(customizer);
+
   const filterBar = document.createElement("div");
   filterBar.className = "tabs";
   filterBar.style.marginBottom = "14px";
@@ -1693,7 +1793,8 @@ function renderWardrobeStudio(root, profile, currentLook) {
       gender: profile.gender || "girl",
       hair: profile.equipped_hair || "hair_classic",
       outfit: profile.equipped_outfit || "outfit_uniform",
-      accessory: profile.equipped_accessory || "acc_none"
+      accessory: profile.equipped_accessory || "acc_none",
+      wardrobeStyles: profile.wardrobe_styles || state.user?.wardrobe_styles || {}
     });
     preview.title = "Click to preview in your wide showroom picture!";
     preview.addEventListener("click", () => {
@@ -2036,91 +2137,121 @@ function renderCity() {
     </div>`;
   root.appendChild(header);
 
-  // 10-Plot Interactive 32-Bit Neighborhood Street Grid (2 rows × 5 plots with street boulevard in between)
-  const mapWrap = document.createElement("div");
-  mapWrap.className = "city-street-map";
+  // REAL CONTINUOUS STREET VIEW — Sunshine Harbour Boulevard (Scrollable Panoramic Street)
+  const streetShell = document.createElement("div");
+  streetShell.className = "city-street-view-shell";
 
-  const makeRow = (rowPlots, label) => {
-    const rowBlock = document.createElement("div");
-    rowBlock.className = "city-street-row";
-    const rowGrid = document.createElement("div");
-    rowGrid.className = "city-plots-row-grid";
+  const streetControls = document.createElement("div");
+  streetControls.className = "city-street-controls";
+  streetControls.innerHTML = `
+    <div class="pixel-font" style="font-size:10px; color:var(--neon-cyan);">🛣️ SUNSHINE HARBOUR BOULEVARD — LIVE STREET VIEW</div>
+    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;" id="cityJumpPills"></div>
+  `;
+  streetShell.appendChild(streetControls);
 
-    rowPlots.forEach((plot) => {
-      const selected = state.selectedPlotId === plot.id;
-      const isMine = Boolean(plot.owner?.isSelf);
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = `city-plot-tile${selected ? " selected" : ""}${isMine ? " mine" : ""}${!plot.claimed ? " for-sale" : ""}`;
-      card.addEventListener("pointerenter", () => audio.play("hover"));
-      card.addEventListener("click", () => {
-        audio.play("click");
-        state.selectedPlotId = plot.id;
-        state.cityPanelMode = "exterior";
-        state.selectedInteriorSlot = null;
-        renderCity();
-      });
+  const streetViewport = document.createElement("div");
+  streetViewport.className = "city-street-viewport";
 
-      const artStyle = !plot.claimed
-        ? "empty_for_sale"
-        : !plot.house
-          ? "owned_empty"
-          : plot.house.style;
-      const artStatus = plot.house ? plot.house.status : "complete";
+  const streetTrack = document.createElement("div");
+  streetTrack.className = "city-street-track";
 
-      const artBox = document.createElement("div");
-      artBox.className = "city-tile-art";
-      artBox.innerHTML = renderHouseExteriorImg(artStyle, { status: artStatus, size: plot.size, alt: plot.address });
+  // Continuous sky, distant hills, lawn, sidewalk, and asphalt boulevard layers
+  const skyLayer = document.createElement("div");
+  skyLayer.className = "street-sky-horizon";
+  streetTrack.appendChild(skyLayer);
 
-      const sizeBadge = document.createElement("span");
-      sizeBadge.className = `plot-size-pill size-${plot.size}`;
-      sizeBadge.textContent = `${plot.size.toUpperCase()} · ${plot.dims}`;
-      artBox.appendChild(sizeBadge);
+  const lotsRow = document.createElement("div");
+  lotsRow.className = "street-lots-row";
 
-      if (plot.house?.status === "building") {
-        const timerBadge = document.createElement("span");
-        timerBadge.className = "plot-build-badge";
-        timerBadge.textContent = `🏗️ ${formatCountdown(plot.house.remainingMs)}`;
-        artBox.appendChild(timerBadge);
-      }
-
-      const info = document.createElement("div");
-      info.className = "city-tile-info";
-      const addr = document.createElement("div");
-      addr.className = "city-tile-addr";
-      addr.textContent = `#${plot.number} · ${plot.address}`;
-
-      const sub = document.createElement("div");
-      sub.className = "city-tile-sub";
-      if (!plot.claimed) {
-        sub.style.color = "#fde047";
-        sub.textContent = `FOR SALE · 🪙 ${plot.price.toLocaleString()}`;
-      } else {
-        const who = `${plot.owner.hasEmperorCrown ? "👑 " : ""}${plot.owner.display_name} (${plot.owner.class} #${plot.owner.class_number ?? "—"})${isMine ? " · YOU" : ""}`;
-        sub.style.color = isMine ? "#4ade80" : "#7dd3fc";
-        sub.textContent = who;
-      }
-
-      info.append(addr, sub);
-      card.append(artBox, info);
-      rowGrid.appendChild(card);
+  city.plots.forEach((plot, idx) => {
+    const selected = state.selectedPlotId === plot.id;
+    const isMine = Boolean(plot.owner?.isSelf);
+    const lot = document.createElement("button");
+    lot.type = "button";
+    lot.dataset.plotId = plot.id;
+    lot.className = `street-lot-unit size-${plot.size}${selected ? " selected" : ""}${isMine ? " mine" : ""}${!plot.claimed ? " for-sale" : ""}`;
+    lot.addEventListener("pointerenter", () => audio.play("hover"));
+    lot.addEventListener("click", () => {
+      audio.play("click");
+      state.selectedPlotId = plot.id;
+      state.cityPanelMode = "exterior";
+      state.selectedInteriorSlot = null;
+      renderCity();
     });
 
-    rowBlock.appendChild(rowGrid);
-    if (label) {
-      const road = document.createElement("div");
-      road.className = "city-boulevard-strip display-font";
-      road.textContent = label;
-      rowBlock.appendChild(road);
-    }
-    return rowBlock;
-  };
+    const artStyle = !plot.claimed
+      ? "empty_for_sale"
+      : !plot.house
+        ? "owned_empty"
+        : plot.house.style;
+    const artStatus = plot.house ? plot.house.status : "complete";
 
-  mapWrap.append(
-    makeRow(city.plots.slice(0, 5), "🛣️  SUNSHINE HARBOUR BOULEVARD  ·  CLICK ANY PLOT TO INSPECT OR BUILD  🛣️"),
-    makeRow(city.plots.slice(5, 10), null)
-  );
-  root.appendChild(mapWrap);
+    const ownerText = !plot.claimed
+      ? `FOR SALE · 🪙 ${plot.price.toLocaleString()}`
+      : `${plot.owner.hasEmperorCrown ? "👑 " : ""}${plot.owner.display_name}${isMine ? " (YOU)" : ""}`;
+
+    lot.innerHTML = `
+      <div class="street-lot-sign">
+        <span class="street-lot-num">#${plot.number}</span>
+        <span class="street-lot-size">${plot.size.toUpperCase()}</span>
+      </div>
+      <div class="street-house-figure">
+        ${renderHouseExteriorImg(artStyle, { status: artStatus, size: plot.size, alt: plot.address })}
+        ${plot.house?.status === "building" ? `<span class="plot-build-badge">🏗️ ${formatCountdown(plot.house.remainingMs)}</span>` : ""}
+      </div>
+      <div class="street-curb-mailbox">
+        <div class="street-addr">${plot.address}</div>
+        <div class="street-owner ${isMine ? "is-mine" : !plot.claimed ? "is-sale" : ""}">${ownerText}</div>
+      </div>
+    `;
+    lotsRow.appendChild(lot);
+
+    // Streetlamp & boulevard tree between neighboring lots for authentic street view continuity
+    if (idx < city.plots.length - 1) {
+      const prop = document.createElement("div");
+      prop.className = "street-lamp-divider";
+      prop.setAttribute("aria-hidden", "true");
+      prop.innerHTML = `<div class="street-lamp-head"></div><div class="street-lamp-pole"></div>`;
+      lotsRow.appendChild(prop);
+    }
+  });
+
+  streetTrack.appendChild(lotsRow);
+
+  // Continuous sidewalk + 2-lane asphalt road with dashed yellow lines
+  const roadLayer = document.createElement("div");
+  roadLayer.className = "street-asphalt-road";
+  roadLayer.innerHTML = `<div class="street-sidewalk"></div><div class="street-road-lanes"><div class="street-road-dashes"></div></div>`;
+  streetTrack.appendChild(roadLayer);
+
+  streetViewport.appendChild(streetTrack);
+  streetShell.appendChild(streetViewport);
+  root.appendChild(streetShell);
+
+  // Populate quick jump pills (#1–#10) + auto-scroll selected lot into view
+  const jumpHost = streetControls.querySelector("#cityJumpPills");
+  city.plots.forEach((p) => {
+    const jBtn = document.createElement("button");
+    jBtn.type = "button";
+    jBtn.className = `street-jump-pill${state.selectedPlotId === p.id ? " active" : ""}`;
+    jBtn.textContent = `#${p.number}`;
+    jBtn.title = p.address;
+    jBtn.addEventListener("click", () => {
+      audio.play("click");
+      state.selectedPlotId = p.id;
+      state.cityPanelMode = "exterior";
+      state.selectedInteriorSlot = null;
+      renderCity();
+    });
+    jumpHost.appendChild(jBtn);
+  });
+
+  requestAnimationFrame(() => {
+    const activeLot = lotsRow.querySelector(`.street-lot-unit.selected`);
+    if (activeLot) {
+      activeLot.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  });
 
   // Selected Plot Inspector / Builder / Exterior Visitor / Owner Room Decorator
   const plot = city.plots.find((p) => p.id === state.selectedPlotId) || city.plots[0];
@@ -2332,68 +2463,91 @@ function renderCity() {
 
 function renderHouseInteriorDecorator(panel, plot) {
   const house = plot.house;
-  const placed = Array.isArray(house.placedItems) ? house.placedItems : [];
+  // Filter to valid furniture & appliances ONLY (legacy non-furniture items are hidden from inside the house)
+  const placed = (Array.isArray(house.placedItems) ? house.placedItems : []).filter((p) =>
+    Boolean(findHousePlaceableItem(p.itemId))
+  );
   const placedBySlot = new Map(placed.map((p) => [p.slotIndex, p.itemId]));
+  const anchors = getPohRoomAnchors(house.slots);
 
-  // Cozy 32-Bit Cutaway Room Grid backed by Real 32-Bit Room PNG
+  // SIMS / RUNESCAPE POH 2.5D ARCHITECTURAL ROOM INTERIOR (Canvas + Positioned Furniture Anchors)
   const roomBox = document.createElement("div");
-  roomBox.className = `house-interior-room style-${house.style}`;
-  roomBox.style.backgroundImage = `linear-gradient(180deg, rgba(6, 10, 26, 0.28), rgba(6, 10, 26, 0.22)), url("${getHouseRoomUrl(house.style)}")`;
+  roomBox.className = `poh-room-shell style-${house.style}`;
 
   const roomHead = document.createElement("div");
   roomHead.className = "house-room-header";
   roomHead.innerHTML = `
-    <span class="pixel-font" style="font-size:10px; color:#fef08a;">🛋️ INSIDE ${house.name.toUpperCase()}</span>
-    <span style="font-size:12.5px; color:#e2e8f0; font-weight:800;">Click any glowing floor slot to place Furniture or Mega Shop items!</span>`;
+    <span class="pixel-font" style="font-size:10px; color:#fef08a;">🏡 INSIDE ${house.name.toUpperCase()} (POH INTERIOR)</span>
+    <span style="font-size:12.5px; color:#e2e8f0; font-weight:800;">Click any room hotspot to arrange Furniture &amp; Household Appliances!</span>`;
   roomBox.appendChild(roomHead);
 
-  const slotsGrid = document.createElement("div");
-  slotsGrid.className = "house-slots-grid";
+  const stage = document.createElement("div");
+  stage.className = "poh-room-stage";
 
-  for (let i = 0; i < house.slots; i += 1) {
-    const itemId = placedBySlot.get(i);
+  const bgCanvas = document.createElement("canvas");
+  bgCanvas.className = "poh-room-canvas";
+  stage.appendChild(bgCanvas);
+  drawPohInteriorCanvas(bgCanvas, house.style);
+
+  // Depth-sort room anchors by Y so front furniture naturally overlaps back-wall furniture (Sims / RS POH style)
+  const sortedSlots = anchors
+    .slice(0, house.slots)
+    .map((anc, idx) => ({ ...anc, idx }))
+    .sort((a, b) => a.y - b.y);
+
+  sortedSlots.forEach(({ idx, x, y, zone }) => {
+    const itemId = placedBySlot.get(idx);
     const item = itemId ? findHousePlaceableItem(itemId) : null;
-    const isSelected = state.selectedInteriorSlot === i;
-    const scale = item ? getHouseItemScaleProfile(item.id, item.slot) : null;
+    const isSelected = state.selectedInteriorSlot === idx;
+    const scale = item ? getHouseItemScaleProfile(item.id, "furniture") : null;
 
-    const slotBtn = document.createElement("button");
-    slotBtn.type = "button";
-    slotBtn.className = `house-slot-cell${isSelected ? " selected" : ""}${item ? ` filled size-${scale.sizeClass}${scale.span2 ? " span-wide" : ""}` : ""}`;
-    slotBtn.addEventListener("click", () => {
+    const spot = document.createElement("button");
+    spot.type = "button";
+    spot.className = `poh-furniture-spot${isSelected ? " selected" : ""}${item ? " filled" : " empty"}`;
+    spot.style.left = `${x}%`;
+    spot.style.top = `${y}%`;
+    spot.style.zIndex = String(Math.round(y));
+    spot.title = item ? `${zone}: ${item.name}` : `${zone} — Click to place furniture`;
+    spot.addEventListener("click", () => {
       audio.play("click");
-      state.selectedInteriorSlot = i;
+      state.selectedInteriorSlot = idx;
       renderCity();
     });
 
     if (item) {
-      const imgSrc = String(item.id).startsWith("furn_")
-        ? getFurnitureDataUrl(item.id)
-        : RASTER_ITEMS[item.id]?.src || "";
-      slotBtn.innerHTML = `
-        <div class="house-placed-stage">
-          <img class="house-placed-img" style="--item-w:${scale.widthPx}px; --item-h:${scale.heightPx}px;" src="${imgSrc}" alt="${item.name.replace(/"/g, "&quot;")}" />
-        </div>
-        <span class="house-slot-label">${item.name} <em class="house-size-pill">${scale.badge}</em></span>`;
+      const imgSrc = getFurnitureDataUrl(item.id);
+      const wPx = Math.round(scale.widthPx * 0.78);
+      const hPx = Math.round(scale.heightPx * 0.78);
+      spot.innerHTML = `
+        <div class="poh-ground-shadow" style="width:${Math.round(wPx * 0.85)}px;"></div>
+        <img class="poh-furn-img" style="width:${wPx}px; height:${hPx}px;" src="${imgSrc}" alt="${item.name.replace(/"/g, "&quot;")}" />
+        <span class="poh-spot-tag">${item.name}</span>
+      `;
     } else {
-      slotBtn.innerHTML = `<div class="house-placed-stage"><span class="house-slot-plus">+</span></div><span class="house-slot-label">Empty Slot #${i + 1}</span>`;
+      spot.innerHTML = `
+        <span class="poh-empty-marker">+</span>
+        <span class="poh-spot-tag">${zone}</span>
+      `;
     }
-    slotsGrid.appendChild(slotBtn);
-  }
-  roomBox.appendChild(slotsGrid);
+    stage.appendChild(spot);
+  });
+
+  roomBox.appendChild(stage);
   panel.appendChild(roomBox);
 
-  // Owned Placeable Inventory Picker (Furniture + Mega Shop items!)
+  // Owned Furniture & Appliances Picker (STRICTLY Furniture & Appliances ONLY!)
   const pickerWrap = document.createElement("div");
   pickerWrap.className = "house-inventory-picker";
 
   const activeSlot = state.selectedInteriorSlot != null ? state.selectedInteriorSlot : 0;
+  const activeZone = anchors[activeSlot]?.zone || `Spot #${activeSlot + 1}`;
   const currentInSlot = placedBySlot.get(activeSlot);
 
   const pickerHead = document.createElement("div");
   pickerHead.className = "city-action-bar";
   pickerHead.style.marginTop = "14px";
   const pTitle = document.createElement("div");
-  pTitle.innerHTML = `<strong>Editing Room Slot #${activeSlot + 1}</strong> — Pick any owned Furniture or Mega Shop collectible to place inside:`;
+  pTitle.innerHTML = `<strong>Editing ${activeZone} (Spot #${activeSlot + 1})</strong> — Only Furniture &amp; Appliances can be placed inside your house:`;
   pickerHead.appendChild(pTitle);
 
   const pBtns = document.createElement("div");
@@ -2403,7 +2557,7 @@ function renderHouseInteriorDecorator(panel, plot) {
     const clearBtn = document.createElement("button");
     clearBtn.type = "button";
     clearBtn.className = "btn-red mini-btn";
-    clearBtn.textContent = "Remove Item from Slot";
+    clearBtn.textContent = "Remove Furniture";
     clearBtn.addEventListener("click", () => {
       const next = placed.filter((entry) => entry.slotIndex !== activeSlot);
       saveHouseInterior(plot.id, next);
@@ -2413,7 +2567,7 @@ function renderHouseInteriorDecorator(panel, plot) {
   const goShopBtn = document.createElement("button");
   goShopBtn.type = "button";
   goShopBtn.className = "btn-gold mini-btn";
-  goShopBtn.textContent = "🛋️ Buy Furniture & Items";
+  goShopBtn.textContent = "🛋️ Buy Furniture & Appliances";
   goShopBtn.addEventListener("click", () => {
     audio.play("click");
     state.activeShopCategory = "furniture";
@@ -2431,7 +2585,7 @@ function renderHouseInteriorDecorator(panel, plot) {
     const empty = document.createElement("div");
     empty.style.color = "var(--text-soft)";
     empty.style.padding = "12px 4px";
-    empty.textContent = "You don't own any Furniture or Mega Shop items yet! Visit the Mega Shop to buy beds, desks, sofas, plushies, pets, or gadgets.";
+    empty.textContent = "You don't own any Furniture or Appliances yet! Visit Mega Shop → House & Furniture to buy sofas, beds, kitchens, TVs, and more.";
     pickerWrap.appendChild(empty);
   } else {
     const invGrid = document.createElement("div");
@@ -2440,10 +2594,8 @@ function renderHouseInteriorDecorator(panel, plot) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `house-inv-chip${currentInSlot === item.id ? " active" : ""}`;
-      const imgSrc = String(item.id).startsWith("furn_")
-        ? getFurnitureDataUrl(item.id)
-        : RASTER_ITEMS[item.id]?.src || "";
-      const scale = getHouseItemScaleProfile(item.id, item.slot);
+      const imgSrc = getFurnitureDataUrl(item.id);
+      const scale = getHouseItemScaleProfile(item.id, "furniture");
       btn.innerHTML = `<img src="${imgSrc}" alt="" /><span>${item.name} <em class="house-size-pill">${scale.badge}</em></span>`;
       btn.addEventListener("click", () => {
         const next = placed.filter((entry) => entry.slotIndex !== activeSlot);
@@ -3533,7 +3685,7 @@ function startSessionHeartbeat() {
     if (document.visibilityState === "visible") {
       checkActiveSessionHeartbeat();
     }
-  }, 3000);
+  }, 1500);
 }
 
 window.addEventListener("focus", () => {
@@ -3555,9 +3707,13 @@ function showLogin(customNotice = "") {
   const restrictedGame = params.get("restricted");
   const accountLocked = params.get("account_locked");
   const timedOut = params.get("timed_out");
+  const blindGuess = params.get("blind_guess");
   const notice = document.getElementById("loginNotice");
   if (customNotice) {
     notice.textContent = customNotice;
+    notice.classList.remove("hidden");
+  } else if (blindGuess) {
+    notice.textContent = "⚠️ You were timed out for 60 seconds for blind-guessing / spamming questions. Please read each question carefully when you log back in!";
     notice.classList.remove("hidden");
   } else if (accountLocked) {
     notice.textContent = "🔒 Your account has been locked by your teacher. Please ask your teacher to unlock it.";

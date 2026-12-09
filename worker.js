@@ -1339,14 +1339,15 @@ export default {
 
       return await serveProtectedOrPublicAsset(request, env, url);
     } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
       console.error(
         JSON.stringify({
           event: "unhandled_error",
           path: url.pathname,
-          error: err instanceof Error ? err.message : String(err)
+          error: errMsg
         })
       );
-      return jsonResponse({ ok: false, error: "Internal server error." }, 500);
+      return jsonResponse({ ok: false, error: `Internal server error (${url.pathname}): ${errMsg.slice(0, 180)}` }, 500);
     }
   }
 };

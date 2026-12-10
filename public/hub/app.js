@@ -259,7 +259,8 @@ function findHousePlaceableItem(id) {
 
 function isAdminUser() {
   const role = (state.user?.role || "").toLowerCase();
-  return role === "admin" || role === "teacher";
+  const cls = (state.user?.class || "").trim().toLowerCase();
+  return role === "admin" || role === "teacher" || cls === "staff";
 }
 
 function isClass3Student() {
@@ -4336,7 +4337,7 @@ async function loadHubData() {
 
   if (firstLoad) {
     const cls = (state.user.class || "").trim();
-    if ((state.user.role || "").toLowerCase() === "admin") {
+    if (isAdminUser()) {
       state.activeClass = "All";
     } else if (/^3/i.test(cls)) {
       state.activeClass = "P.3";

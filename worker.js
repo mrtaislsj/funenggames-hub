@@ -184,6 +184,11 @@ function buildLoginRedirect(url, extraHeaders = {}) {
   return new Response(null, { status: 302, headers });
 }
 
+function isStaffRole(role) {
+  const r = String(role || "").toLowerCase();
+  return r === "admin" || r === "teacher";
+}
+
 async function requireAuthenticatedUser(request, env, url) {
   if (!hasSessionSecret(env)) {
     console.error(JSON.stringify({ event: "config_error", message: "SESSION_SECRET is not configured" }));
@@ -218,7 +223,7 @@ async function requireAuthenticatedUser(request, env, url) {
   }
 
   const authState = await getUserAuthState(env.DB, user.login_id);
-  if (authState.accountLocked && (user.role || "").toLowerCase() !== "admin") {
+  if (authState.accountLocked && !isStaffRole(user.role)) {
     return {
       errorResponse: jsonResponse(
         { ok: false, accountLocked: true, error: "Your account has been locked by your teacher." },
@@ -227,7 +232,7 @@ async function requireAuthenticatedUser(request, env, url) {
       )
     };
   }
-  if (authState.isTimedOut && (user.role || "").toLowerCase() !== "admin") {
+  if (authState.isTimedOut && !isStaffRole(user.role)) {
     return {
       errorResponse: jsonResponse(
         {
@@ -253,13 +258,18 @@ async function requireAuthenticatedUser(request, env, url) {
   return { user };
 }
 
+function isStaffUser(user) {
+  const r = String(user?.role || "").toLowerCase();
+  const c = String(user?.class || "").trim().toLowerCase();
+  return r === "admin" || r === "teacher" || c === "staff";
+}
+
 async function requireAdminUser(request, env, url) {
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) {
     return { errorResponse };
   }
-  const role = (user.role || "").toLowerCase();
-  if (role !== "admin" && role !== "teacher") {
+  if (!isStaffUser(user)) {
     return { errorResponse: jsonResponse({ ok: false, error: "Teacher admin access required." }, 403) };
   }
   return { user };
@@ -349,7 +359,7 @@ async function handleLogin(request, env, url) {
 
   await clearAccountLoginFailures(env.DB, userRow.login_id);
   const authState = await getUserAuthState(env.DB, userRow.login_id);
-  if (authState.accountLocked && (userRow.role || "").toLowerCase() !== "admin") {
+  if (authState.accountLocked && !isStaffRole(userRow.role)) {
     console.log(JSON.stringify({ event: "login_account_locked", loginId: userRow.login_id }));
     return jsonResponse(
       {
@@ -360,7 +370,7 @@ async function handleLogin(request, env, url) {
       403
     );
   }
-  if (authState.isTimedOut && (userRow.role || "").toLowerCase() !== "admin") {
+  if (authState.isTimedOut && !isStaffRole(userRow.role)) {
     return jsonResponse(
       {
         ok: false,
@@ -553,8 +563,7 @@ async function handleHub(request, env, url) {
     return errorResponse;
   }
   const bootstrap = await getHubBootstrap(env.DB, user);
-  const role = (user.role || "").toLowerCase();
-  const isStaff = role === "admin" || role === "teacher";
+  const isStaff = isStaffUser(user);
   return jsonResponse({
     ok: true,
     ...bootstrap,
@@ -1047,7 +1056,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       const roleRow = await env.DB.prepare("SELECT role FROM users WHERE LOWER(login_id) = LOWER(?)")
         .bind(session.sub)
         .first();
-      if ((roleRow?.role || "").toLowerCase() !== "admin") {
+      if (!isStaffRole(roleRow?.role)) {
         const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
         if (isPageNavigation(request, url.pathname)) {
           const lockedUrl = new URL("/", url.origin);
@@ -1071,7 +1080,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       const roleRow = await env.DB.prepare("SELECT role FROM users WHERE LOWER(login_id) = LOWER(?)")
         .bind(session.sub)
         .first();
-      if ((roleRow?.role || "").toLowerCase() !== "admin") {
+      if (!isStaffRole(roleRow?.role)) {
         const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
         if (isPageNavigation(request, url.pathname)) {
           return buildLoginRedirect(url, { "Set-Cookie": clearCookie });
@@ -1185,7 +1194,7 @@ async function handleAntiSpamTimeout(request, env, url) {
   }
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
-  if ((user.role || "").toLowerCase() === "admin") {
+  if (isStaffRole(user.role)) {
     return jsonResponse({ ok: true, skippedAdmin: true }, 200);
   }
   const result = await triggerAntiSpamTimeout(env.DB, user.login_id, 60000);

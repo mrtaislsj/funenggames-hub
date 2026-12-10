@@ -23,6 +23,7 @@ import { createClassPetController } from "./class-pet.js?v=2";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=2";
 import { initChristmasSideHud } from "./xmas-hud.js?v=7";
+import { startHubNormalDayBgm } from "./hub-bgm.js?v=1";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
@@ -203,12 +204,19 @@ const state = {
 let bannerTimer = null;
 
 function syncControlButtons() {
-  const sfxBtn = document.getElementById("soundToggleBtn");
-  if (sfxBtn) sfxBtn.textContent = audio.isMuted() ? "🔇 Muted" : "🔊 SFX";
-  const fxOn = bg.isEnabled();
-  document.body.classList.toggle("fx-off", !fxOn);
-  const fxBtn = document.getElementById("fxToggleBtn");
-  if (fxBtn) fxBtn.textContent = fxOn ? "✨ FX On" : "✨ FX Off";
+  try {
+    localStorage.setItem("arcade_fx", "1");
+    localStorage.setItem("arcade_sfx_muted", "0");
+  } catch {
+    // ignore
+  }
+  if (typeof audio.isMuted === "function" && audio.isMuted() && typeof audio.toggleMute === "function") {
+    audio.toggleMute();
+  }
+  if (!bg.isEnabled()) {
+    bg.setEnabled(true);
+  }
+  document.body.classList.remove("fx-off");
 }
 
 function showBanner(msg, autoHide = true) {
@@ -4283,22 +4291,6 @@ document.getElementById("subjectChooser").addEventListener("click", (e) => {
   document.getElementById(id)?.addEventListener("pointerenter", () => audio.play("hover"));
 });
 
-document.getElementById("soundToggleBtn").addEventListener("click", () => {
-  audio.toggleMute();
-  syncControlButtons();
-});
-
-document.getElementById("midiSuiteBtn")?.addEventListener("click", () => {
-  audio.play("click");
-  midiSuite?.toggleSuiteModal();
-});
-
-document.getElementById("fxToggleBtn").addEventListener("click", () => {
-  audio.play("click");
-  bg.setEnabled(!bg.isEnabled());
-  syncControlButtons();
-});
-
 document.getElementById("mainNav").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-view]");
   if (!btn) return;
@@ -4489,6 +4481,7 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
 });
 
 initChristmasSideHud();
+startHubNormalDayBgm();
 syncControlButtons();
 window.__arcadeBooted = true;
 restoreSession();

@@ -195,6 +195,8 @@ const state = {
   adminClassFilter: "All",
   adminSubTab: "students",
   adminStageFilter: "All",
+  adminLockClass: "ALL",
+  classLocks: { features: {}, lockedGames: [] },
   adminActivityLoginId: null,
   leaderboard: null,
   adminOverview: null,
@@ -3698,6 +3700,79 @@ function renderTeacherPanel() {
   });
   if (prevVal) select.value = prevVal;
 
+async function toggleClassFeatureLock(className, targetKey, locked) {
+  try {
+    const res = await fetch("/api/admin/class-lock", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ className, targetKey, locked })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showBanner(data?.error || "Unable to update class lock.");
+      return;
+    }
+    if (state.adminOverview && data.classLocks) {
+      state.adminOverview.classLocks = data.classLocks;
+    }
+    audio.play(locked ? "click" : "coin");
+    const clsText = className === "ALL" ? "All Classes" : `Class ${className}`;
+    showBanner(`${locked ? "🔒 Locked" : "🔓 Unlocked"} for ${clsText}.`);
+    renderTeacherPanel();
+  } catch {
+    showBanner("Network error updating class lock.");
+  }
+}
+
+function renderAdminFeatureLocks() {
+  const row = document.getElementById("adminFeatureLocksRow");
+  if (!row || !state.adminOverview) return;
+  const cls = state.adminLockClass || "ALL";
+  const allLocks = state.adminOverview.classLocks || {};
+  const ALL_CLS = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
+  const FEATURES = [
+    { key: "feature:games", label: "All Games", icon: "🎮" },
+    { key: "feature:fishing", label: "Fishing", icon: "🎣" },
+    { key: "feature:pet", label: "Class Pet", icon: "🐾" },
+    { key: "feature:poh", label: "My House", icon: "🏡" },
+    { key: "feature:city", label: "Arcade City", icon: "🏙️" }
+  ];
+
+  const colHead = document.getElementById("adminStageLockColHead");
+  if (colHead) {
+    colHead.textContent = cls === "ALL" ? "Lock (All Classes)" : `Lock for ${cls}`;
+  }
+
+  row.innerHTML = "";
+  const labelSpan = document.createElement("div");
+  labelSpan.style.cssText = "width:100%; font-size:12px; font-weight:800; color:var(--text-soft); margin-bottom:2px;";
+  labelSpan.textContent =
+    cls === "ALL"
+      ? "Toggle feature locks across ALL 7 classes (3A–4C):"
+      : `Toggle feature locks specifically for Class ${cls}:`;
+  row.appendChild(labelSpan);
+
+  FEATURES.forEach((f) => {
+    const isLocked =
+      cls === "ALL"
+        ? ALL_CLS.every((c) => Boolean(allLocks[c]?.[f.key]))
+        : Boolean(allLocks[cls]?.[f.key]);
+    const lockedCount = ALL_CLS.filter((c) => Boolean(allLocks[c]?.[f.key])).length;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `mini-btn ${isLocked ? "btn-red" : "btn-ghost"}`;
+    btn.style.padding = "8px 12px";
+    btn.textContent =
+      cls === "ALL"
+        ? `${f.icon} ${f.label}: ${isLocked ? "🔒 All Locked" : lockedCount > 0 ? `🔒 ${lockedCount}/7` : "🔓 Open"}`
+        : `${f.icon} ${f.label}: ${isLocked ? "🔒 Locked" : "🔓 Open"}`;
+    btn.addEventListener("click", () => toggleClassFeatureLock(cls, f.key, !isLocked));
+    row.appendChild(btn);
+  });
+}
+
+  renderAdminFeatureLocks();
   const gamesBody = document.getElementById("adminGamesBody");
   gamesBody.innerHTML = "";
   const stageQuery = (document.getElementById("adminStageSearch")?.value || "").trim().toLowerCase();
@@ -3743,9 +3818,18 @@ function renderTeacherPanel() {
       const tdLock = document.createElement("td");
       const lockBtn = document.createElement("button");
       lockBtn.type = "button";
-      lockBtn.className = `mini-btn ${g.locked ? "btn-red" : "btn-ghost"}`;
-      lockBtn.textContent = g.locked ? "🔒 Locked" : "Unlocked";
-      lockBtn.addEventListener("click", () => toggleGameSetting(g.folder, { locked: !g.locked }));
+      const lockCls = state.adminLockClass || "ALL";
+      if (lockCls === "ALL") {
+        lockBtn.className = `mini-btn ${g.locked ? "btn-red" : "btn-ghost"}`;
+        lockBtn.textContent = g.locked ? "🔒 Locked (All)" : "Unlocked";
+        lockBtn.addEventListener("click", () => toggleGameSetting(g.folder, { locked: !g.locked }));
+      } else {
+        const clsLocked = Boolean((data.classLocks || {})[lockCls]?.[`game:${g.folder}`]);
+        const effLocked = clsLocked || g.locked;
+        lockBtn.className = `mini-btn ${effLocked ? "btn-red" : "btn-ghost"}`;
+        lockBtn.textContent = clsLocked ? `🔒 Locked (${lockCls})` : g.locked ? "🔒 Global Lock" : "Unlocked";
+        lockBtn.addEventListener("click", () => toggleClassFeatureLock(lockCls, `game:${g.folder}`, !clsLocked));
+      }
       tdLock.appendChild(lockBtn);
 
       tr.append(tdTitle, tdClass, tdTrack, tdPin, tdLock);
@@ -4033,7 +4117,31 @@ const pohCtrl = createPohController({
   onNotify: (msg) => showBanner(msg)
 });
 
+function syncFeatureLockBadges() {
+  const features = state.classLocks?.features || {};
+  const isStaff = isAdminUser();
+  const baseLabels = {
+    city: "🏙️ Arcade City",
+    poh: "🏡 My House",
+    fishing: "🎣 Fishing",
+    pet: "🐾 Class Pet"
+  };
+  Object.entries(baseLabels).forEach(([viewKey, label]) => {
+    const btn = document.querySelector(`#mainNav .nav-btn[data-view="${viewKey}"]`);
+    if (!btn) return;
+    const locked = !isStaff && Boolean(features[viewKey]);
+    btn.textContent = locked ? `${label} 🔒` : label;
+    btn.style.opacity = locked ? "0.55" : "";
+  });
+}
+
 function switchView(view, opts = {}) {
+  const lockableViews = { fishing: "Fishing Zone", pet: "Class Pet", poh: "My House", city: "Arcade City" };
+  if (!isAdminUser() && lockableViews[view] && state.classLocks?.features?.[view]) {
+    audio.play("error");
+    showBanner(`🔒 ${lockableViews[view]} is currently locked for your class by your teacher.`);
+    return;
+  }
   if (state.activeView === "fishing" && view !== "fishing") {
     fishingCtrl.unmount();
   }
@@ -4215,6 +4323,8 @@ async function loadHubData() {
   state.fishingRarities = data.fishingRarities || {};
   state.fishingFish = data.fishingFish || [];
   state.fishDisplay = data.fishDisplay || null;
+  state.classLocks = data.classLocks || { features: {}, lockedGames: [] };
+  syncFeatureLockBadges();
   state.xmasJumble = data.xmasJumble || null;
   state.dailyQuestFolder = data.dailyQuestFolder;
   state.changelog = isAdminUser() && Array.isArray(data.changelog) ? data.changelog : [];
@@ -4353,6 +4463,17 @@ document.getElementById("adminSubTabs")?.addEventListener("click", (e) => {
   if (!btn) return;
   audio.play("click");
   state.adminSubTab = btn.dataset.adminSubtab;
+  renderTeacherPanel();
+});
+
+document.getElementById("adminLockTargetClassBar")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-lock-class]");
+  if (!btn) return;
+  audio.play("click");
+  state.adminLockClass = btn.dataset.lockClass;
+  document.querySelectorAll("#adminLockTargetClassBar .tab").forEach((el) => {
+    el.classList.toggle("active", el.dataset.lockClass === state.adminLockClass);
+  });
   renderTeacherPanel();
 });
 

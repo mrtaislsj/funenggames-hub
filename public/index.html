@@ -364,10 +364,25 @@
             </div>
           </div>
 
-          <!-- SUBTAB 3: PIN OR LOCK STAGES -->
+          <!-- SUBTAB 3: CLASS LOCKS & STAGES -->
           <div id="adminPaneStages" class="panel-box hidden">
+            <div class="admin-list-top-header" style="margin-bottom:10px;">
+              <h3 class="display-font" style="margin:0;">🔒 CLASS FEATURE &amp; STAGE LOCKS</h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;" id="adminLockTargetClassBar">
+                <button type="button" class="tab active" data-lock-class="ALL">All Classes</button>
+                <button type="button" class="tab" data-lock-class="3A">3A</button>
+                <button type="button" class="tab" data-lock-class="3B">3B</button>
+                <button type="button" class="tab" data-lock-class="3C">3C</button>
+                <button type="button" class="tab" data-lock-class="3D">3D</button>
+                <button type="button" class="tab" data-lock-class="4A">4A</button>
+                <button type="button" class="tab" data-lock-class="4B">4B</button>
+                <button type="button" class="tab" data-lock-class="4C">4C</button>
+              </div>
+            </div>
+            <div id="adminFeatureLocksRow" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; padding:12px; border-radius:12px; background:rgba(8,15,36,0.72); border:1px solid rgba(56,189,248,0.28);"></div>
+
             <div class="admin-list-top-header">
-              <h3 class="display-font" style="margin:0;">🎮 PIN OR LOCK STAGES (TODAY'S LESSON)</h3>
+              <h3 class="display-font" style="margin:0;">🎮 PIN OR LOCK INDIVIDUAL STAGES</h3>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" id="adminStageFilterBar">
                 <button type="button" class="tab active" data-admin-stage-class="All">All</button>
                 <button type="button" class="tab" data-admin-stage-class="P.4">P.4</button>
@@ -386,7 +401,7 @@
                     <th>Class</th>
                     <th>Track</th>
                     <th>Pin to Top</th>
-                    <th>Lock for Students</th>
+                    <th id="adminStageLockColHead">Lock (All Classes)</th>
                   </tr>
                 </thead>
                 <tbody id="adminGamesBody"></tbody>
@@ -436,7 +451,7 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=43"></script>
+  <script type="module" src="/hub/app.js?v=44"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

@@ -49,12 +49,14 @@ import {
   getUserAuthState,
   getUserProfile,
   getAdminOverview,
+  isFeatureLockedForUser,
   isGameLockedForUser,
   recordFailedLogin,
   renameClassPet,
   rollFishingBite,
   saveWardrobeStyles,
   selectFishingLoadout,
+  setClassFeatureLock,
   setGameSetting,
   solveXmasJumbleWord,
   startFishingAdmission,
@@ -482,6 +484,27 @@ async function handleAdminStudentActivity(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+async function checkFeatureLockResponse(env, user, featureId, label) {
+  if (await isFeatureLockedForUser(env.DB, user, featureId)) {
+    return jsonResponse(
+      { ok: false, featureLocked: true, feature: featureId, error: `🔒 ${label} is currently locked for your class by your teacher.` },
+      403
+    );
+  }
+  return null;
+}
+
+async function handleAdminClassLock(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await setClassFeatureLock(env.DB, body);
+  return jsonResponse(result.body, result.status);
+}
+
 async function handleAdminClassActivity(request, env, url) {
   if (request.method !== "GET") {
     return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
@@ -694,6 +717,8 @@ async function handleCityState(request, env, url) {
   if (errorResponse) {
     return errorResponse;
   }
+  const lockedRes = await checkFeatureLockResponse(env, user, "city", "Arcade City");
+  if (lockedRes) return lockedRes;
   const data = await getCityState(env.DB, user);
   return jsonResponse(data, 200);
 }
@@ -758,6 +783,8 @@ async function handleFishingState(request, env, url) {
   if (errorResponse) {
     return errorResponse;
   }
+  const lockedRes = await checkFeatureLockResponse(env, user, "fishing", "Fishing Zone");
+  if (lockedRes) return lockedRes;
   const data = await getFishingState(env.DB, user);
   return jsonResponse(data, 200);
 }
@@ -837,6 +864,8 @@ async function handleClassPetState(request, env, url) {
   if (errorResponse) {
     return errorResponse;
   }
+  const lockedRes = await checkFeatureLockResponse(env, user, "pet", "Class Pet");
+  if (lockedRes) return lockedRes;
   const reqClass = url.searchParams.get("class") || null;
   const data = await getClassPetState(env.DB, user, reqClass);
   return jsonResponse(data, 200);
@@ -1086,27 +1115,22 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         return jsonResponse({ ok: false, error: "Class 3A can only play 3A games." }, 403);
       }
 
-      let gameRow = null;
+      let locked = false;
       try {
-        gameRow = await env.DB.prepare("SELECT locked FROM game_settings WHERE game = ?")
-          .bind(firstSegment)
-          .first();
+        locked = await isGameLockedForUser(env.DB, firstSegment, userRow?.role, userRow?.class);
       } catch {
-        // Table may not exist yet before first hub/admin call; treat as unlocked
+        locked = false;
       }
-      if (gameRow && gameRow.locked) {
-        const locked = await isGameLockedForUser(env.DB, firstSegment, userRow?.role);
-        if (locked) {
-          if (isPageNavigation(request, url.pathname)) {
-            const lockedUrl = new URL("/", url.origin);
-            lockedUrl.searchParams.set("locked", firstSegment);
-            return new Response(null, {
-              status: 302,
-              headers: { Location: lockedUrl.toString(), "Cache-Control": "no-store" }
-            });
-          }
-          return jsonResponse({ ok: false, error: "Game is locked by teacher." }, 403);
+      if (locked) {
+        if (isPageNavigation(request, url.pathname)) {
+          const lockedUrl = new URL("/", url.origin);
+          lockedUrl.searchParams.set("locked", firstSegment);
+          return new Response(null, {
+            status: 302,
+            headers: { Location: lockedUrl.toString(), "Cache-Control": "no-store" }
+          });
         }
+        return jsonResponse({ ok: false, error: "Game is locked for your class by teacher." }, 403);
       }
     }
   }
@@ -1229,6 +1253,8 @@ async function handlePohGet(request, env, url) {
   if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "poh", "My House");
+  if (lockedRes) return lockedRes;
   const r = await getPohHouse(
     env.DB,
     user,
@@ -1302,6 +1328,7 @@ const API_ROUTES = {
   "/api/xmas-jumble/solve": handleXmasJumbleSolve,
   "/api/admin/overview": handleAdminOverview,
   "/api/admin/game-setting": handleAdminGameSetting,
+  "/api/admin/class-lock": handleAdminClassLock,
   "/api/admin/points": handleAdminPoints,
   "/api/admin/force-logout": handleAdminForceLogout,
   "/api/admin/account-lock": handleAdminAccountLock,

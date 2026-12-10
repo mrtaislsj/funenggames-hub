@@ -22,9 +22,9 @@ import { createFishingZoneController } from "./fishing-zone.js";
 import { createClassPetController } from "./class-pet.js?v=3";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=2";
-import { initChristmasSideHud } from "./xmas-hud.js?v=8";
-import { startHubNormalDayBgm } from "./hub-bgm.js?v=2";
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=2";
+import { initChristmasSideHud } from "./xmas-hud.js?v=9";
+import { startHubNormalDayBgm } from "./hub-bgm.js?v=3";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=3";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];

@@ -748,10 +748,173 @@ class RuneScapeMidiSuiteEngine {
     }
   }
 
+/**
+ * Sanitizes overlapping same-pitch NoteOn events (common in OSRS MIDI exports like scape_soft.mid)
+ * by inserting a delta=0 NoteOff immediately before re-triggering an active (channel, pitch)
+ * and closing any unclosed notes before End-of-Track so synth voices can never stack or drone.
+ */
+  _sanitizeOverlappingNotes(rawBuffer) {
+  try {
+    const src = new Uint8Array(rawBuffer);
+    if (src.length < 14 || src[0] !== 0x4d || src[1] !== 0x54 || src[2] !== 0x68 || src[3] !== 0x64) {
+      return rawBuffer;
+    }
+    const ntrks = (src[10] << 8) | src[11];
+    const chunks = [src.slice(0, 14)];
+    let pos = 14;
+
+    const writeVlq = (out, val) => {
+      let v = Math.max(0, val | 0);
+      const bytes = [v & 0x7f];
+      v >>= 7;
+      while (v > 0) {
+        bytes.push((v & 0x7f) | 0x80);
+        v >>= 7;
+      }
+      for (let k = bytes.length - 1; k >= 0; k -= 1) out.push(bytes[k]);
+    };
+
+    for (let t = 0; t < ntrks && pos + 8 <= src.length; t += 1) {
+      if (src[pos] !== 0x4d || src[pos + 1] !== 0x54 || src[pos + 2] !== 0x72 || src[pos + 3] !== 0x6b) {
+        return rawBuffer;
+      }
+      const tlen = ((src[pos + 4] << 24) >>> 0) | (src[pos + 5] << 16) | (src[pos + 6] << 8) | src[pos + 7];
+      const end = Math.min(src.length, pos + 8 + tlen);
+      let i = pos + 8;
+      let running = 0;
+      const active = new Set();
+      const out = [];
+      let pendingDelta = 0;
+
+      while (i < end) {
+        let delta = 0;
+        while (i < end) {
+          const b = src[i++];
+          delta = (delta << 7) | (b & 0x7f);
+          if (!(b & 0x80)) break;
+        }
+        if (i >= end) break;
+        pendingDelta += delta;
+
+        let st = src[i];
+        if (st & 0x80) {
+          i += 1;
+          if (st < 0xf0) running = st;
+        } else {
+          st = running;
+        }
+
+        if (st === 0xff) {
+          const metaType = src[i++];
+          let mlen = 0;
+          while (i < end) {
+            const b = src[i++];
+            mlen = (mlen << 7) | (b & 0x7f);
+            if (!(b & 0x80)) break;
+          }
+          const payload = src.slice(i, Math.min(end, i + mlen));
+          i += mlen;
+
+          // Before End-of-Track, close any still-active notes
+          if (metaType === 0x2f && active.size > 0) {
+            for (const key of active) {
+              const ch = key >> 8;
+              const note = key & 0x7f;
+              writeVlq(out, pendingDelta);
+              pendingDelta = 0;
+              out.push(0x80 | ch, note, 0);
+            }
+            active.clear();
+          }
+
+          writeVlq(out, pendingDelta);
+          pendingDelta = 0;
+          out.push(0xff, metaType);
+          writeVlq(out, payload.length);
+          for (let k = 0; k < payload.length; k += 1) out.push(payload[k]);
+        } else if (st === 0xf0 || st === 0xf7) {
+          let mlen = 0;
+          while (i < end) {
+            const b = src[i++];
+            mlen = (mlen << 7) | (b & 0x7f);
+            if (!(b & 0x80)) break;
+          }
+          const payload = src.slice(i, Math.min(end, i + mlen));
+          i += mlen;
+          writeVlq(out, pendingDelta);
+          pendingDelta = 0;
+          out.push(st);
+          writeVlq(out, payload.length);
+          for (let k = 0; k < payload.length; k += 1) out.push(payload[k]);
+        } else {
+          const hi = st & 0xf0;
+          const ch = st & 0x0f;
+          if (hi === 0xc0 || hi === 0xd0) {
+            const d1 = src[i++];
+            writeVlq(out, pendingDelta);
+            pendingDelta = 0;
+            out.push(st, d1);
+          } else {
+            const d1 = src[i++];
+            const d2 = src[i++];
+            const key = (ch << 8) | (d1 & 0x7f);
+            if (hi === 0x90 && d2 > 0) {
+              if (active.has(key)) {
+                // Close previous overlapping voice cleanly before re-triggering
+                writeVlq(out, pendingDelta);
+                pendingDelta = 0;
+                out.push(0x80 | ch, d1, 0);
+              }
+              active.add(key);
+              writeVlq(out, pendingDelta);
+              pendingDelta = 0;
+              out.push(0x90 | ch, d1, d2);
+            } else if (hi === 0x80 || (hi === 0x90 && d2 === 0)) {
+              if (active.has(key)) {
+                active.delete(key);
+                writeVlq(out, pendingDelta);
+                pendingDelta = 0;
+                out.push(0x80 | ch, d1, 0);
+              }
+              // Drop redundant NoteOff for already-closed voice (preserving pendingDelta)
+            } else {
+              writeVlq(out, pendingDelta);
+              pendingDelta = 0;
+              out.push(st, d1, d2);
+            }
+          }
+        }
+      }
+
+      const hdr = new Uint8Array(8);
+      hdr[0] = 0x4d; hdr[1] = 0x54; hdr[2] = 0x72; hdr[3] = 0x6b;
+      const len = out.length;
+      hdr[4] = (len >>> 24) & 0xff;
+      hdr[5] = (len >>> 16) & 0xff;
+      hdr[6] = (len >>> 8) & 0xff;
+      hdr[7] = len & 0xff;
+      chunks.push(hdr, new Uint8Array(out));
+      pos = end;
+    }
+
+    let totalLen = 0;
+    for (const c of chunks) totalLen += c.length;
+    const merged = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const c of chunks) {
+      merged.set(c, offset);
+      offset += c.length;
+    }
+    return merged.buffer;
+  } catch {
+    return rawBuffer;
+  }
+}
+
   _prepareMidiBuffer(rawBuffer) {
-    let effective = rawBuffer;
+    let effective = this._sanitizeOverlappingNotes(rawBuffer);
     if (this.fixOsrs && this.selectedSoundFont !== "osrs-hq") {
-      effective = applyOsrsMidiFix(rawBuffer);
+      effective = applyOsrsMidiFix(effective);
     }
     return effective;
   }

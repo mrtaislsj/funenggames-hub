@@ -348,8 +348,18 @@ class CrossExamApp {
 
       this.el.explanationBar.classList.add("hidden");
       this.el.rereadBanner.classList.add("hidden");
-      // Keep options visible & readable while unclickable until clue(s) are tapped
-      this.el.mcLockOverlay.classList.remove("hidden");
+
+      const isTfDirect =
+        String(question.skill || "").toLowerCase() === "true_false" ||
+        /true\s*(or|\/)\s*false/i.test(String(question.part || "")) ||
+        /which\b.*\b(statement|statements)\b.*\bis\s+(true|false)\b/i.test(String(question.prompt || ""));
+
+      if (isTfDirect) {
+        this.el.mcLockOverlay.classList.add("hidden");
+      } else {
+        // Keep options visible & readable while unclickable until clue(s) are tapped
+        this.el.mcLockOverlay.classList.remove("hidden");
+      }
 
       const isDual = question.evidenceType === "dual";
       this.el.mcLockHeadline.textContent = isDual
@@ -360,7 +370,11 @@ class CrossExamApp {
         : "Tap the exact proving sentence in the reading passage on the left to enable answering.";
 
       this._renderExhibitBanner(question, []);
-      this._renderMcOptions(question, state, true);
+      if (isTfDirect) {
+        this.el.evidenceInstruction.textContent =
+          "TRUE / FALSE: Choose your answer directly on the right, or tap the proving sentence for +1 Focus!";
+      }
+      this._renderMcOptions(question, state, !isTfDirect);
       this._typeDialogue(question.witness, question.testimony);
 
       if (question.isFinale) {

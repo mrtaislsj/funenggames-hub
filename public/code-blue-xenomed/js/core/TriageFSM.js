@@ -11,6 +11,13 @@ export const STATES = {
   POST_OP_AUDIT: "POST_OP_AUDIT"
 };
 
+export function isTrueFalseQuestion(q) {
+  if (!q) return false;
+  if (String(q.skill || "").toLowerCase() === "true_false") return true;
+  if (/true\s*(or|\/)\s*false/i.test(String(q.partLabel || q.part || ""))) return true;
+  return /which\b.*\b(statement|statements)\b.*\bis\s+(true|false)\b/i.test(String(q.prompt || ""));
+}
+
 export class TriageFSM {
   constructor() {
     this.state = STATES.SHIFT_SELECT;
@@ -145,7 +152,7 @@ export class TriageFSM {
     const q = this.currentQuestion;
     if (!q) return { ignored: true };
 
-    if (this.state !== STATES.DECK_UNLATCHED) {
+    if (this.state !== STATES.DECK_UNLATCHED && !isTrueFalseQuestion(q)) {
       const rattle = this.antiSpam.recordLockedMcAttempt();
       let defibSaved = false;
       if (rattle.flatline) {
@@ -195,7 +202,8 @@ export class TriageFSM {
 
   autoSolveMiracle() {
     const q = this.currentQuestion;
-    if (!q || this.state !== STATES.DECK_UNLATCHED) return { ignored: true };
+    const canAnswer = this.state === STATES.DECK_UNLATCHED || isTrueFalseQuestion(q);
+    if (!q || !canAnswer) return { ignored: true };
     const ans = Array.isArray(q.correctIndices) ? q.correctIndices : [q.correctIndex];
     return this._evaluateSubmission(ans, true);
   }

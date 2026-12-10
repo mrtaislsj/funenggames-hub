@@ -1,6 +1,6 @@
 // TreatmentDeck.js — Legible-but-Locked MC Treatment Containment Deck (Single & Multi-Select Support)
 import { createPixelIcon } from "../sprites/ui-icons.js";
-import { STATES } from "../core/TriageFSM.js";
+import { STATES, isTrueFalseQuestion } from "../core/TriageFSM.js";
 
 const LETTERS = ["A", "B", "C", "D"];
 
@@ -13,6 +13,8 @@ export class TreatmentDeck {
     const q = snapshot.question;
     if (!q) return;
     const isUnlocked = snapshot.state === STATES.DECK_UNLATCHED;
+    const isTfDirect = isTrueFalseQuestion(q);
+    const canAnswer = isUnlocked || isTfDirect;
     const isMulti = Array.isArray(q.correctIndices);
     const reqCount = (q.requiredSentenceIds || []).length;
     const foundCount = snapshot.foundSentenceIds.length;
@@ -44,18 +46,20 @@ export class TreatmentDeck {
 
     // Lock status strip
     const strip = document.createElement("div");
-    strip.className = `lock-status-strip${isUnlocked ? " unlocked" : ""}`;
+    strip.className = `lock-status-strip${canAnswer ? " unlocked" : ""}`;
     const stripLeft = document.createElement("span");
     stripLeft.style.display = "inline-flex";
     stripLeft.style.alignItems = "center";
     stripLeft.style.gap = "8px";
-    stripLeft.appendChild(createPixelIcon(isUnlocked ? "unlock" : "lock", 16));
+    stripLeft.appendChild(createPixelIcon(canAnswer ? "unlock" : "lock", 16));
     const stripText = document.createElement("span");
     stripText.textContent = isUnlocked
       ? "SAFETY LATCHES RETRACTED — AUTHORIZE TREATMENT"
-      : q.mode === "OUTBREAK_DUAL"
-        ? `OUTBREAK LINK REQUIRED: TAP EVIDENCE IN BOTH BIO-BED A & BIO-BED B (${foundCount}/${reqCount})`
-        : `BIOMARKER REQUIRED: TAP SUPPORTING SENTENCE IN CHART (${foundCount}/${reqCount})`;
+      : isTfDirect
+        ? "TRUE / FALSE STATEMENT — CHOOSE ANSWER DIRECTLY (OR TAP CHART EVIDENCE FIRST)"
+        : q.mode === "OUTBREAK_DUAL"
+          ? `OUTBREAK LINK REQUIRED: TAP EVIDENCE IN BOTH BIO-BED A & BIO-BED B (${foundCount}/${reqCount})`
+          : `BIOMARKER REQUIRED: TAP SUPPORTING SENTENCE IN CHART (${foundCount}/${reqCount})`;
     stripLeft.appendChild(stripText);
     strip.appendChild(stripLeft);
     this.rootEl.appendChild(strip);
@@ -66,7 +70,7 @@ export class TreatmentDeck {
     q.options.forEach((optText, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `mc-option-btn${isUnlocked ? " unlocked" : " locked"}`;
+      btn.className = `mc-option-btn${canAnswer ? " unlocked" : " locked"}`;
       if (snapshot.eliminatedOptions.has(idx)) btn.classList.add("eliminated");
       if (isMulti && snapshot.selectedMultiOptions.has(idx)) btn.classList.add("selected-multi");
       btn.dataset.idx = String(idx);
@@ -81,7 +85,7 @@ export class TreatmentDeck {
       labelWrap.append(keyBadge, txt);
       btn.appendChild(labelWrap);
 
-      if (!isUnlocked) {
+      if (!canAnswer) {
         const latch = document.createElement("span");
         latch.className = "mc-latch-badge";
         latch.appendChild(createPixelIcon("lock", 14));
@@ -107,10 +111,10 @@ export class TreatmentDeck {
       const submitBtn = document.createElement("button");
       submitBtn.type = "button";
       submitBtn.className = "clinical-btn emerald";
-      submitBtn.textContent = isUnlocked
+      submitBtn.textContent = canAnswer
         ? `CONFIRM SELECTION (${snapshot.selectedMultiOptions.size} SELECTED)`
         : "EXTRACT BIOMARKER TO CONFIRM";
-      submitBtn.disabled = !isUnlocked || snapshot.selectedMultiOptions.size === 0;
+      submitBtn.disabled = !canAnswer || snapshot.selectedMultiOptions.size === 0;
       submitBtn.addEventListener("click", () => onMultiSubmit());
       this.rootEl.appendChild(submitBtn);
     }

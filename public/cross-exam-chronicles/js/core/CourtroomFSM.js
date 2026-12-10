@@ -183,7 +183,13 @@ export class CourtroomFSM {
   }
 
   handleMcChoice(optionKey, fromZoneAutoSolve = false) {
-    if (this.state.phase !== "REBUTTAL") return;
+    const q = this.currentQuestion;
+    const isTfDirect =
+      q &&
+      (String(q.skill || "").toLowerCase() === "true_false" ||
+        /true\s*(or|\/)\s*false/i.test(String(q.part || "")) ||
+        /which\b.*\b(statement|statements)\b.*\bis\s+(true|false)\b/i.test(String(q.prompt || "")));
+    if (this.state.phase !== "REBUTTAL" && !(this.state.phase === "EVIDENCE" && isTfDirect)) return;
     if (this.antiSpam.isRereadLocked() && !fromZoneAutoSolve) {
       this.emit("reread_blocked", { remainingMs: this.antiSpam.getRemainingRereadMs() });
       return;
@@ -191,8 +197,6 @@ export class CourtroomFSM {
     if (this.state.wrongOptions.includes(optionKey) || this.state.struckOptions.includes(optionKey)) {
       return;
     }
-
-    const q = this.currentQuestion;
     const skillBucket = this.state.skillStats[q.skill] || this.state.skillStats.literal;
     skillBucket.attempts += 1;
 

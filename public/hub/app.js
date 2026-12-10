@@ -19,12 +19,12 @@ import {
   renderHouseExteriorImg
 } from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
-import { createClassPetController } from "./class-pet.js?v=2";
+import { createClassPetController } from "./class-pet.js?v=3";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=2";
-import { initChristmasSideHud } from "./xmas-hud.js?v=7";
-import { startHubNormalDayBgm } from "./hub-bgm.js?v=1";
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
+import { initChristmasSideHud } from "./xmas-hud.js?v=8";
+import { startHubNormalDayBgm } from "./hub-bgm.js?v=2";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=2";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -3094,16 +3094,16 @@ function renderLeaderboard() {
   bTitle.style.fontSize = "12px";
   bTitle.style.color = "var(--neon-gold)";
   bTitle.style.marginBottom = "12px";
-  bTitle.textContent = "⚔️ 3A VS 4A NEON CLASS BATTLE";
+  bTitle.textContent = "⚔️ P.3 VS P.4 NEON CLASS BATTLE";
 
   const labels = document.createElement("div");
   labels.className = "battle-labels";
   const l3 = document.createElement("span");
   l3.style.color = "var(--neon-cyan)";
-  l3.textContent = `${total3A > total4A ? "👑 " : ""}Class 3A (${count3A} players): ${total3A.toLocaleString()} coins (${pct3}%)`;
+  l3.textContent = `${total3A > total4A ? "👑 " : ""}P.3 (3A–3D · ${count3A} players): ${total3A.toLocaleString()} coins (${pct3}%)`;
   const l4 = document.createElement("span");
   l4.style.color = "var(--neon-pink)";
-  l4.textContent = `${total4A > total3A ? "👑 " : ""}Class 4A (${count4A} players): ${total4A.toLocaleString()} coins (${pct4}%)`;
+  l4.textContent = `${total4A > total3A ? "👑 " : ""}P.4 (4A–4C · ${count4A} players): ${total4A.toLocaleString()} coins (${pct4}%)`;
   labels.append(l3, l4);
 
   const track = document.createElement("div");
@@ -3116,6 +3116,21 @@ function renderLeaderboard() {
   fill4.style.width = `${pct4}%`;
   track.append(fill3, fill4);
   battleCard.append(bTitle, labels, track);
+
+  const standings = Array.isArray(data.classStandings) ? data.classStandings : [];
+  if (standings.length > 0) {
+    const sWrap = document.createElement("div");
+    sWrap.style.cssText = "display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;";
+    standings.forEach((st, idx) => {
+      const pill = document.createElement("span");
+      pill.style.cssText =
+        "padding:5px 10px; border-radius:999px; font-size:12px; font-weight:800; background:rgba(15,23,42,0.75); border:1px solid rgba(56,189,248,0.3); color:#e2e8f0;";
+      const medal = idx === 0 ? "🥇 " : idx === 1 ? "🥈 " : idx === 2 ? "🥉 " : "";
+      pill.textContent = `${medal}${st.className} (${st.studentCount}): ${Number(st.totalPoints || 0).toLocaleString()}c`;
+      sWrap.appendChild(pill);
+    });
+    battleCard.appendChild(sWrap);
+  }
 
   const cols = document.getElementById("leaderboardCols");
   cols.innerHTML = "";
@@ -3222,7 +3237,7 @@ async function loadAdminClassActivity(classFilter = "All") {
   const listEl = document.getElementById("adminClassActivityList");
   if (!listEl) return;
 
-  const label = classFilter === "3" ? "CLASS 3A" : classFilter === "4" ? "CLASS 4A" : "ALL CLASSES";
+  const label = !classFilter || classFilter === "All" ? "ALL CLASSES" : `CLASS ${String(classFilter).toUpperCase()}`;
   if (titleEl) titleEl.textContent = `🕒 LATEST ACTIVITY LOG — ${label}`;
   listEl.innerHTML = `<div class="admin-class-activity-empty">Loading latest activity for ${label}...</div>`;
 
@@ -3262,9 +3277,10 @@ async function loadAdminClassActivity(classFilter = "All") {
 }
 
 function getAdminClassDisplayLabel(filterVal) {
-  if (filterVal === "3") return "Class 3A";
-  if (filterVal === "4") return "Class 4A";
-  return "All Students";
+  if (!filterVal || filterVal === "All") return "All Students";
+  if (filterVal === "3") return "Primary 3";
+  if (filterVal === "4") return "Primary 4";
+  return `Class ${String(filterVal).toUpperCase()}`;
 }
 
 function formatAdminTimestamp(ts) {

@@ -5,7 +5,7 @@
  * strictly using the OSRS MIDI Player engine (Old School RuneScape HQ SoundFont).
  */
 
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=2";
 
 export const XMAS_MIDI_URL = "/hub/assets/xmas/scape_santa.mid?v=1";
 export const XMAS_BGM_VOLUME = 0.2; // 20% volume

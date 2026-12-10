@@ -746,8 +746,12 @@ export function createClassPetController({ container, getHudPoints, onPointsChan
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <strong style="color:#e9d5ff;font-size:13px;">🛠️ Teacher Control Drawer · Manage Class Pets</strong>
               <div class="tabs" style="margin:0;">
-                <button type="button" class="tab track-tab${selectedClass === "3A" ? " active" : ""}" data-pet-class="3A">Class 3A</button>
-                <button type="button" class="tab track-tab${selectedClass === "4A" ? " active" : ""}" data-pet-class="4A">Class 4A</button>
+                ${["3A", "3B", "3C", "3D", "4A", "4B", "4C"]
+                  .map(
+                    (cls) =>
+                      `<button type="button" class="tab track-tab${selectedClass === cls ? " active" : ""}" data-pet-class="${cls}">${cls}</button>`
+                  )
+                  .join("")}
               </div>
             </div>
             <div class="pet-teacher-grid">

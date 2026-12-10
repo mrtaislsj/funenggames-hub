@@ -204,8 +204,13 @@
             <div class="controls-row">
               <div class="tabs" id="classmatesFilterBar">
                 <button type="button" class="tab active" data-cm-class="All">All Students</button>
-                <button type="button" class="tab" data-cm-class="3A">Class 3A</button>
-                <button type="button" class="tab" data-cm-class="4A">Class 4A</button>
+                <button type="button" class="tab" data-cm-class="3A">3A</button>
+                <button type="button" class="tab" data-cm-class="3B">3B</button>
+                <button type="button" class="tab" data-cm-class="3C">3C</button>
+                <button type="button" class="tab" data-cm-class="3D">3D</button>
+                <button type="button" class="tab" data-cm-class="4A">4A</button>
+                <button type="button" class="tab" data-cm-class="4B">4B</button>
+                <button type="button" class="tab" data-cm-class="4C">4C</button>
               </div>
               <input type="search" id="classmatesSearchBox" class="search-input" placeholder="Search classmate name or number..." />
             </div>
@@ -280,8 +285,13 @@
             <div class="admin-list-top-header">
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" id="adminClassFilterBar">
                 <button type="button" class="tab active" data-admin-class="All">All Classes</button>
-                <button type="button" class="tab" data-admin-class="3">Class 3A</button>
-                <button type="button" class="tab" data-admin-class="4">Class 4A</button>
+                <button type="button" class="tab" data-admin-class="3A">3A</button>
+                <button type="button" class="tab" data-admin-class="3B">3B</button>
+                <button type="button" class="tab" data-admin-class="3C">3C</button>
+                <button type="button" class="tab" data-admin-class="3D">3D</button>
+                <button type="button" class="tab" data-admin-class="4A">4A</button>
+                <button type="button" class="tab" data-admin-class="4B">4B</button>
+                <button type="button" class="tab" data-admin-class="4C">4C</button>
               </div>
               <div class="admin-bulk-actions" id="adminBulkActionsBar">
                 <button type="button" id="adminBulkTimeoutBtn" class="btn-gold mini-btn" title="Immediately time out and sign out every student in the selected class">⏱️ Timeout All</button>
@@ -426,7 +436,7 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=38"></script>
+  <script type="module" src="/hub/app.js?v=40"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

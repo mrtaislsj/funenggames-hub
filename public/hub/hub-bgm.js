@@ -6,10 +6,10 @@
  * using the OSRS MIDI Player engine (Old School RuneScape HQ SoundFont).
  */
 
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=2";
 import { getSeasonalHudMode } from "./bg-canvas.js?v=4";
 
-export const HUB_BGM_VOLUME = 0.22;
+export const HUB_BGM_VOLUME = 0.2;
 
 export const HUB_NORMAL_TRACKS = [
   { label: "Alone", fileName: "alone.mid", url: "/hub/assets/bgm/alone.mid?v=1" },

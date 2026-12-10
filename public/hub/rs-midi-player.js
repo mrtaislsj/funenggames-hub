@@ -578,8 +578,38 @@ class RuneScapeMidiSuiteEngine {
     }
   }
 
+  _silenceSynth() {
+    if (!this.synth) return;
+    try {
+      this.synth.stopAll(true);
+    } catch {
+      // ignore
+    }
+    try {
+      if (typeof this.synth.resetControllers === "function") {
+        this.synth.resetControllers();
+      }
+    } catch {
+      // ignore
+    }
+    // Explicitly release Sustain (CC 64), Sostenuto (CC 66), All Sound Off (CC 120), All Notes Off (CC 123) on all 16 channels
+    if (typeof this.synth.controllerChange === "function") {
+      for (let ch = 0; ch < 16; ch += 1) {
+        try {
+          this.synth.controllerChange(ch, 64, 0);
+          this.synth.controllerChange(ch, 66, 0);
+          this.synth.controllerChange(ch, 120, 0);
+          this.synth.controllerChange(ch, 123, 0);
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
   async _installSoundBank(buf, bankId, label) {
     if (!this.synth) return;
+    this._silenceSynth();
     await this.synth.soundBankManager.addSoundBank(buf.slice(0), bankId);
     const previous = [...this.loadedSoundBankIds];
     this.loadedSoundBankIds = [bankId];
@@ -592,6 +622,7 @@ class RuneScapeMidiSuiteEngine {
         }
       }
     }
+    this._silenceSynth();
     this.activeSoundFontLabel = label;
     this._emit();
   }
@@ -658,6 +689,7 @@ class RuneScapeMidiSuiteEngine {
           this._emit();
         });
         this.sequencer.eventHandler.addEvent("songEnded", "rs-suite", () => {
+          this._silenceSynth();
           if (!this.loop) {
             this._handleTrackEnded();
           }
@@ -889,7 +921,7 @@ class RuneScapeMidiSuiteEngine {
     if (token !== this.loadToken) return false;
 
     if (this.sequencer) {
-      this.synth?.stopAll(true);
+      this._silenceSynth();
       this.sequencer.loadNewSongList([{ binary: prepared.slice(0), fileName: this.currentFileName || "track.mid" }]);
       this.sequencer.loopCount = this.loop ? Infinity : 0;
     } else if (this.fallback && parsedMidi) {
@@ -924,7 +956,7 @@ class RuneScapeMidiSuiteEngine {
     this.wantPlay = false;
     if (this.sequencer) this.sequencer.pause();
     if (this.fallback) this.fallback.pause();
-    this.synth?.stopAll(false);
+    this._silenceSynth();
     this._stopProgressPoll();
     if (this.rawMidiBuffer) this.status = "paused";
     this._emit();
@@ -937,7 +969,7 @@ class RuneScapeMidiSuiteEngine {
       this.sequencer.currentTime = 0;
     }
     if (this.fallback) this.fallback.stop();
-    this.synth?.stopAll(true);
+    this._silenceSynth();
     this._stopProgressPoll();
     this.status = this.rawMidiBuffer ? "paused" : "idle";
     this._emit();

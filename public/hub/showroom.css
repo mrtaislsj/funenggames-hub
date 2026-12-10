@@ -588,8 +588,8 @@
 }
 
 .shop-card.tier-6 .sprite-preview-box {
-  height: 270px;
-  border-color: rgba(251, 191, 36, 0.45);
+  height: 310px;
+  border-color: rgba(251, 191, 36, 0.55);
 }
 
 .shop-card.tier-6 .shop-item-name {
@@ -603,9 +603,16 @@
 }
 
 .shop-card.tier-6 .sprite-img-pixel,
-.shop-card.tier-6 .sprite-img-anim {
-  max-width: 92%;
-  max-height: 92%;
+.shop-card.tier-6 .sprite-img-anim,
+.shop-card.tier-6 .prism-live-canvas {
+  width: 84%;
+  height: 84%;
+  max-width: 90%;
+  max-height: 90%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 12px 22px rgba(251, 191, 36, 0.38)) drop-shadow(0 0 14px rgba(0, 240, 255, 0.25));
 }
 
 /* Tier 7 Mythical & Divine Relic Celestial Frame */
@@ -618,8 +625,8 @@
 }
 
 .shop-card.tier-7 .sprite-preview-box {
-  height: 290px;
-  border-color: rgba(0, 240, 255, 0.58);
+  height: 350px;
+  border-color: rgba(0, 240, 255, 0.65);
 }
 
 .shop-card.tier-7 .shop-item-name {
@@ -633,9 +640,16 @@
 }
 
 .shop-card.tier-7 .sprite-img-pixel,
-.shop-card.tier-7 .sprite-img-anim {
+.shop-card.tier-7 .sprite-img-anim,
+.shop-card.tier-7 .prism-live-canvas {
+  width: 90%;
+  height: 90%;
   max-width: 94%;
   max-height: 94%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 14px 26px rgba(0, 240, 255, 0.45)) drop-shadow(0 0 20px rgba(255, 42, 133, 0.32));
 }
 
 .shop-card {
@@ -3510,15 +3524,15 @@
   color: #fca5a5;
 }
 .stage-mega-big {
-  min-height: 158px !important;
+  min-height: 210px !important;
 }
 .sprite-mega-big {
-  width: auto !important;
-  height: auto !important;
-  max-width: 92% !important;
-  max-height: 92% !important;
+  width: 88% !important;
+  height: 88% !important;
+  max-width: 94% !important;
+  max-height: 94% !important;
   object-fit: contain;
-  filter: drop-shadow(0 8px 18px rgba(251, 191, 36, 0.45));
+  filter: drop-shadow(0 10px 22px rgba(251, 191, 36, 0.48));
 }
 
 /* REAL CONTINUOUS STREET VIEW (Sunshine Harbour Boulevard) */

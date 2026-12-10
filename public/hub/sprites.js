@@ -6,7 +6,7 @@ import {
 } from "./sprites-student.js";
 import { RASTER_ITEMS } from "./item-manifest.js";
 import { getFurnitureDataUrl, renderFurnitureSprite } from "./city-renderer.js";
-import { ShopSprites } from "../shop-sprites.js?v=4";
+import { ShopSprites } from "../shop-sprites.js?v=5";
 
 export {
   createAnimatedStudentCanvas,
@@ -47,6 +47,14 @@ export function renderItemSprite(itemId, { name = "", tier = 1 } = {}) {
   const resolvedSrc = useCanvas32 ? ShopSprites.getDataUrl(itemId) : entry?.src || ShopSprites.getDataUrl(itemId);
 
   const isMegaBig = tier >= 6 || itemId === "cosmic_kirby";
+  if (itemId === "philosopher_gem") {
+    return `
+      <div class="sprite-stage ${tierClass} stage-mega-big">
+        <div class="stage-aura"></div>
+        <canvas class="sprite-img-pixel sprite-mega-big prism-live-canvas" width="220" height="220" data-live-sprite="philosopher_gem" data-live-tier="${tier}" aria-label="${safeAlt}"></canvas>
+        <div class="stage-sheen"></div>
+      </div>`;
+  }
   if (resolvedSrc) {
     const safeSrc = escapeAttr(resolvedSrc);
     const isAnimGif = !useCanvas32 && entry?.kind === "sprite-anim";

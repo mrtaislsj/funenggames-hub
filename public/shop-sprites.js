@@ -374,6 +374,13 @@ export function upgradePixelImages(root = typeof document !== "undefined" ? docu
   if (!root || typeof root.querySelectorAll !== "function") return;
   const imgs = root.querySelectorAll("img[data-pixelize-item]:not([data-pixelized-done='1'])");
   imgs.forEach(upgradePixelImgElement);
+  const liveCanvases = root.querySelectorAll("canvas[data-live-sprite]:not([data-live-mounted='1'])");
+  liveCanvases.forEach((cvs) => {
+    const id = cvs.dataset.liveSprite;
+    if (!id) return;
+    cvs.dataset.liveMounted = "1";
+    renderToCanvas(id, cvs, true, { tier: Number(cvs.dataset.liveTier || 7) });
+  });
 }
 
 if (typeof window !== "undefined" && typeof MutationObserver !== "undefined") {
@@ -411,6 +418,170 @@ function drawSparkleOverlay(ctx, x, y, size, color, alpha) {
   ctx.restore();
 }
 
+function drawMythicalPrismScene(ctx, w, h, tSec) {
+  const cx = w * 0.5;
+  const bob = Math.sin(tSec * 2.2) * (h * 0.032);
+  const cy = h * 0.49 + bob;
+  const R = Math.min(w, h) * 0.31;
+
+  ctx.save();
+
+  // 1. Volumetric Divine Celestial Halo Behind Prism
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const hueShift = (tSec * 45) % 360;
+  const aura = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.48);
+  aura.addColorStop(0, "rgba(255, 255, 255, 0.65)");
+  aura.addColorStop(0.28, `hsla(${hueShift}, 95%, 65%, 0.42)`);
+  aura.addColorStop(0.62, `hsla(${(hueShift + 110) % 360}, 90%, 58%, 0.22)`);
+  aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 1.48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Counter-Rotating Golden Sacred Alchemy Ring & Runes
+  for (let ringIdx = 0; ringIdx < 2; ringIdx += 1) {
+    const rot = tSec * (ringIdx === 0 ? 0.55 : -0.82);
+    const rx = R * (ringIdx === 0 ? 1.18 : 0.94);
+    const ry = rx * (ringIdx === 0 ? 0.34 : 0.28);
+    ctx.save();
+    ctx.translate(cx, cy + R * 0.08);
+    ctx.rotate(ringIdx === 0 ? -0.18 : 0.22);
+    ctx.strokeStyle = ringIdx === 0 ? "rgba(253, 224, 71, 0.72)" : "rgba(103, 232, 249, 0.75)";
+    ctx.lineWidth = Math.max(1.4, w * 0.012);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Orbiting magic rune nodes on ring
+    for (let k = 0; k < 4; k += 1) {
+      const a = rot + (k * Math.PI) / 2;
+      const nx = Math.cos(a) * rx;
+      const ny = Math.sin(a) * ry;
+      ctx.fillStyle = ringIdx === 0 ? "#fef08a" : "#ffffff";
+      ctx.beginPath();
+      ctx.arc(nx, ny, Math.max(2, w * 0.018), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 3. Winged Aether Crest / Crown Finials flanking the Crystal
+  for (const dir of [-1, 1]) {
+    ctx.save();
+    ctx.translate(cx + dir * R * 0.62, cy - R * 0.12);
+    ctx.rotate(dir * (0.28 + Math.sin(tSec * 2.8) * 0.08));
+    const wingGrad = ctx.createLinearGradient(0, -R * 0.55, dir * R * 0.5, R * 0.3);
+    wingGrad.addColorStop(0, "#fef08a");
+    wingGrad.addColorStop(0.55, "#f59e0b");
+    wingGrad.addColorStop(1, "#78350f");
+    ctx.fillStyle = wingGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(dir * R * 0.35, -R * 0.45, dir * R * 0.56, -R * 0.58);
+    ctx.quadraticCurveTo(dir * R * 0.42, -R * 0.12, dir * R * 0.24, R * 0.18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#fef9c3";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 4. Multi-Faceted Iridescent Octahedral Prism Crystal (Aether Heart)
+  const apex = [cx, cy - R * 1.05];
+  const nadir = [cx, cy + R * 1.08];
+  const leftPt = [cx - R * 0.72, cy - R * 0.04];
+  const rightPt = [cx + R * 0.72, cy - R * 0.04];
+  const midL = [cx - R * 0.26, cy + R * 0.04];
+  const midR = [cx + R * 0.26, cy + R * 0.04];
+
+  const shimmer = (offset) => (Math.sin(tSec * 2.6 + offset) * 0.5 + 0.5);
+  const facets = [
+    // Upper left crown facet (electric cyan -> ice pearl)
+    { pts: [apex, leftPt, midL], c1: "#a5f3fc", c2: "#0284c7", op: 0.96 },
+    // Upper center prism facet (celestial white -> prism violet)
+    { pts: [apex, midL, midR], c1: "#ffffff", c2: `hsl(${(210 + shimmer(0) * 60).toFixed(0)}, 92%, 72%)`, op: 0.98 },
+    // Upper right crown facet (magenta-rose -> royal violet)
+    { pts: [apex, midR, rightPt], c1: "#f9a8d4", c2: "#9333ea", op: 0.95 },
+    // Lower left pavilion facet (deep amethyst -> aqua)
+    { pts: [leftPt, midL, nadir], c1: "#c084fc", c2: "#312e81", op: 0.96 },
+    // Lower center pavilion facet (solar gold -> prism rose)
+    { pts: [midL, midR, nadir], c1: `hsl(${(320 + shimmer(1.6) * 50).toFixed(0)}, 95%, 74%)`, c2: "#fbbf24", op: 0.95 },
+    // Lower right pavilion facet (ruby-crimson -> gold)
+    { pts: [midR, rightPt, nadir], c1: "#fb7185", c2: "#4c1d95", op: 0.96 }
+  ];
+
+  for (const f of facets) {
+    const p0 = f.pts[0];
+    const p2 = f.pts[2];
+    const grad = ctx.createLinearGradient(p0[0], p0[1], p2[0], p2[1]);
+    grad.addColorStop(0, f.c1);
+    grad.addColorStop(1, f.c2);
+    ctx.fillStyle = grad;
+    ctx.globalAlpha = f.op;
+    ctx.beginPath();
+    ctx.moveTo(f.pts[0][0], f.pts[0][1]);
+    ctx.lineTo(f.pts[1][0], f.pts[1][1]);
+    ctx.lineTo(f.pts[2][0], f.pts[2][1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.lineWidth = Math.max(1, w * 0.008);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Inner Glowing White-Hot Aether Heart Star
+  const heartPulse = 0.75 + 0.25 * Math.sin(tSec * 4.5);
+  const coreGrad = ctx.createRadialGradient(cx, cy - R * 0.04, 1, cx, cy - R * 0.04, R * 0.42 * heartPulse);
+  coreGrad.addColorStop(0, "#ffffff");
+  coreGrad.addColorStop(0.45, "rgba(165, 243, 252, 0.85)");
+  coreGrad.addColorStop(1, "rgba(165, 243, 252, 0)");
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy - R * 0.04, R * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer Dark-Indigo Crisp Silhouette Trim
+  ctx.strokeStyle = "#1e1b4b";
+  ctx.lineWidth = Math.max(1.4, w * 0.014);
+  ctx.beginPath();
+  ctx.moveTo(apex[0], apex[1]);
+  ctx.lineTo(rightPt[0], rightPt[1]);
+  ctx.lineTo(nadir[0], nadir[1]);
+  ctx.lineTo(leftPt[0], leftPt[1]);
+  ctx.closePath();
+  ctx.stroke();
+
+  // 5. Continuous Rising Magic Particles & Orbiting Arcane Stars
+  const magicColors = ["#7eeaff", "#f472b6", "#fde047", "#c084fc", "#ffffff"];
+  for (let i = 0; i < 18; i += 1) {
+    const life = (tSec * 0.68 + i * 0.055) % 1;
+    const angle = i * 2.39996 + tSec * 0.9; // golden-angle spiral fountain
+    const spread = Math.sin(life * Math.PI) * R * 1.15;
+    const px = cx + Math.cos(angle) * spread;
+    const py = cy + R * 0.65 - life * (R * 2.1);
+    const alpha = Math.sin(life * Math.PI) * 0.95;
+    const col = magicColors[i % magicColors.length];
+    const sz = Math.max(2, Math.round((w * 0.024) * (1 - life * 0.45)));
+    drawSparkleOverlay(ctx, px, py, sz, col, alpha);
+  }
+
+  // Orbiting Celestial Glints
+  for (let j = 0; j < 6; j += 1) {
+    const ang = tSec * 1.5 + (j / 6) * Math.PI * 2;
+    const px = cx + Math.cos(ang) * R * 1.08;
+    const py = cy + Math.sin(ang * 1.5) * R * 0.68;
+    const pAlpha = 0.45 + 0.55 * Math.abs(Math.sin(tSec * 3.8 + j * 1.4));
+    drawSparkleOverlay(ctx, px, py, Math.max(3, Math.round(w * 0.032)), magicColors[(j + 1) % magicColors.length], pAlpha);
+  }
+
+  ctx.restore();
+}
+
 export function renderToCanvas(itemId, canvas, animated = false, opts = {}) {
   if (!canvas) return { stop() {} };
   const ctx = canvas.getContext("2d");
@@ -418,6 +589,32 @@ export function renderToCanvas(itemId, canvas, animated = false, opts = {}) {
   const tier = Number(opts.tier || 1);
   const w = canvas.width || SPRITE_SIZE;
   const h = canvas.height || SPRITE_SIZE;
+
+  if (itemId === "philosopher_gem") {
+    const drawPrismFrame = (tSec) => {
+      ctx.clearRect(0, 0, w, h);
+      drawMythicalPrismScene(ctx, w, h, tSec);
+    };
+    drawPrismFrame(0);
+    if (!animated || typeof requestAnimationFrame !== "function") {
+      return { stop() {} };
+    }
+    let rafId = 0;
+    let stopped = false;
+    const start = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const loop = (now) => {
+      if (stopped) return;
+      drawPrismFrame(((now || Date.now()) - start) / 1000);
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+    return {
+      stop() {
+        stopped = true;
+        if (rafId && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId);
+      }
+    };
+  }
 
   const isCar = isPreservedCar(itemId);
   const isBespoke = isBespokePixelArt(itemId);

@@ -81,6 +81,26 @@ const _quantizedUrlCache = new Map();
 const _imgPromiseCache = new Map();
 const _rawImgCache = new Map();
 
+export const BESPOKE_PIXEL_IDS = new Set([
+  "siumai",
+  "bag_goldfish",
+  "cardboard_fort",
+  "rusty_trolley",
+  "whoopee_cushion",
+  "plastic_tricycle",
+  "nokia_3310",
+  "tamagotchi",
+  "banana_kart",
+  "electric_eel",
+  "capybara",
+  "iphone_16_pro_max",
+  "planet_mars"
+]);
+
+export function isBespokePixelArt(itemId) {
+  return BESPOKE_PIXEL_IDS.has(itemId) && Boolean(RASTER_ITEMS[itemId]?.src);
+}
+
 export function isPokemon(itemId) {
   return RASTER_ITEMS[itemId]?.kind === "sprite-anim";
 }
@@ -95,7 +115,7 @@ export function hasNativeSprite(itemId) {
 
 export function shouldUseCanvasSprite(itemId) {
   if (!itemId || String(itemId).startsWith("furn_")) return false;
-  if (isPokemon(itemId) || isPreservedCar(itemId)) return false;
+  if (isPokemon(itemId) || isPreservedCar(itemId) || isBespokePixelArt(itemId)) return false;
   return Boolean(RASTER_ITEMS[itemId]?.src || ALL_RENDERERS[itemId]);
 }
 
@@ -309,7 +329,7 @@ export function getCachedCanvas(itemId) {
 
 export function getDataUrl(itemId) {
   if (!itemId) return null;
-  if (isPokemon(itemId) || isPreservedCar(itemId)) {
+  if (isPokemon(itemId) || isPreservedCar(itemId) || isBespokePixelArt(itemId)) {
     return RASTER_ITEMS[itemId]?.src || null;
   }
   if (_quantizedUrlCache.has(itemId)) {
@@ -400,17 +420,18 @@ export function renderToCanvas(itemId, canvas, animated = false, opts = {}) {
   const h = canvas.height || SPRITE_SIZE;
 
   const isCar = isPreservedCar(itemId);
-  let baseCanvas = isCar ? null : (_quantizedCanvasCache.get(itemId) || null);
-  let rawImg = (isCar || !baseCanvas) ? loadRawImage(itemId) : null;
+  const isBespoke = isBespokePixelArt(itemId);
+  let baseCanvas = (isCar || isBespoke) ? null : (_quantizedCanvasCache.get(itemId) || null);
+  let rawImg = (isCar || isBespoke || !baseCanvas) ? loadRawImage(itemId) : null;
 
-  if (!isCar && !baseCanvas && RASTER_ITEMS[itemId]?.src) {
+  if (!isCar && !isBespoke && !baseCanvas && RASTER_ITEMS[itemId]?.src) {
     void getQuantizedCanvasAsync(itemId).then((q) => {
       if (q) {
         baseCanvas = q;
         if (!animated) drawFrame(0);
       }
     });
-  } else if (isCar && rawImg && !rawImg.complete) {
+  } else if ((isCar || isBespoke) && rawImg && !rawImg.complete) {
     rawImg.addEventListener("load", () => { if (!animated) drawFrame(0); }, { once: true });
   }
 

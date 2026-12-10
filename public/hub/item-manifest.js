@@ -1,7 +1,7 @@
 // All 132 Mega Shop 32-bit/16-bit transparent sprites (23 animated Pokemon GIFs + 109 pixel-art PNGs)
 export const RASTER_ITEMS = {
   "siumai": {
-    "src": "/hub/assets/items/siumai.png?v=20",
+    "src": "/hub/assets/items/siumai.png?v=21",
     "kind": "pixel-16bit"
   },
   "gym_sock": {
@@ -9,7 +9,7 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "bag_goldfish": {
-    "src": "/hub/assets/items/bag_goldfish.png?v=20",
+    "src": "/hub/assets/items/bag_goldfish.png?v=21",
     "kind": "pixel-16bit"
   },
   "sardine_tin": {
@@ -37,15 +37,15 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "cardboard_fort": {
-    "src": "/hub/assets/items/cardboard_fort.png?v=20",
+    "src": "/hub/assets/items/cardboard_fort.png?v=21",
     "kind": "pixel-16bit"
   },
   "rusty_trolley": {
-    "src": "/hub/assets/items/rusty_trolley.png?v=20",
+    "src": "/hub/assets/items/rusty_trolley.png?v=21",
     "kind": "pixel-16bit"
   },
   "whoopee_cushion": {
-    "src": "/hub/assets/items/whoopee_cushion.png?v=20",
+    "src": "/hub/assets/items/whoopee_cushion.png?v=21",
     "kind": "pixel-16bit"
   },
   "tsum_tsum": {
@@ -61,7 +61,7 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "plastic_tricycle": {
-    "src": "/hub/assets/items/plastic_tricycle.png?v=20",
+    "src": "/hub/assets/items/plastic_tricycle.png?v=21",
     "kind": "pixel-16bit"
   },
   "clownfish": {
@@ -97,11 +97,11 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "nokia_3310": {
-    "src": "/hub/assets/items/nokia_3310.png?v=20",
+    "src": "/hub/assets/items/nokia_3310.png?v=21",
     "kind": "pixel-16bit"
   },
   "tamagotchi": {
-    "src": "/hub/assets/items/tamagotchi.png?v=20",
+    "src": "/hub/assets/items/tamagotchi.png?v=21",
     "kind": "pixel-16bit"
   },
   "pufferfish": {
@@ -133,7 +133,7 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "banana_kart": {
-    "src": "/hub/assets/items/banana_kart.png?v=20",
+    "src": "/hub/assets/items/banana_kart.png?v=21",
     "kind": "pixel-16bit"
   },
   "eevee": {
@@ -161,7 +161,7 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "electric_eel": {
-    "src": "/hub/assets/items/electric_eel.png?v=20",
+    "src": "/hub/assets/items/electric_eel.png?v=21",
     "kind": "pixel-16bit"
   },
   "seahorse_squad": {
@@ -177,7 +177,7 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "capybara": {
-    "src": "/hub/assets/items/capybara.png?v=20",
+    "src": "/hub/assets/items/capybara.png?v=21",
     "kind": "pixel-16bit"
   },
   "mountain_goat": {
@@ -217,7 +217,7 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "iphone_16_pro_max": {
-    "src": "/hub/assets/items/iphone_16_pro_max.png?v=20",
+    "src": "/hub/assets/items/iphone_16_pro_max.png?v=21",
     "kind": "pixel-16bit"
   },
   "ipad_pro_13": {
@@ -409,7 +409,7 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "planet_mars": {
-    "src": "/hub/assets/items/planet_mars.png?v=20",
+    "src": "/hub/assets/items/planet_mars.png?v=21",
     "kind": "pixel-16bit"
   },
   "emperor_crown": {

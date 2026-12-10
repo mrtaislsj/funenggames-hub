@@ -19,7 +19,7 @@ import {
   renderHouseExteriorImg
 } from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
-import { createClassPetController } from "./class-pet.js?v=3";
+import { createClassPetController } from "./class-pet.js?v=4";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=2";
 import { initChristmasSideHud } from "./xmas-hud.js?v=9";
@@ -3701,8 +3701,8 @@ function renderTeacherPanel() {
   });
   if (prevVal) select.value = prevVal;
 
-async function toggleClassFeatureLock(className, targetKey, locked) {
-  try {
+async function toggleClassFeatureLock(className, targetKey, locked, btn = null) {
+  return withAdminButtonBusy(btn, "Saving...", async () => {
     const res = await fetch("/api/admin/class-lock", {
       method: "POST",
       credentials: "same-origin",
@@ -3711,6 +3711,7 @@ async function toggleClassFeatureLock(className, targetKey, locked) {
     });
     const data = await res.json();
     if (!res.ok || !data.ok) {
+      audio.play("error");
       showBanner(data?.error || "Unable to update class lock.");
       return;
     }
@@ -3721,9 +3722,7 @@ async function toggleClassFeatureLock(className, targetKey, locked) {
     const clsText = className === "ALL" ? "All Classes" : `Class ${className}`;
     showBanner(`${locked ? "🔒 Locked" : "🔓 Unlocked"} for ${clsText}.`);
     renderTeacherPanel();
-  } catch {
-    showBanner("Network error updating class lock.");
-  }
+  });
 }
 
 function renderAdminFeatureLocks() {
@@ -3768,7 +3767,7 @@ function renderAdminFeatureLocks() {
       cls === "ALL"
         ? `${f.icon} ${f.label}: ${isLocked ? "🔒 All Locked" : lockedCount > 0 ? `🔒 ${lockedCount}/7` : "🔓 Open"}`
         : `${f.icon} ${f.label}: ${isLocked ? "🔒 Locked" : "🔓 Open"}`;
-    btn.addEventListener("click", () => toggleClassFeatureLock(cls, f.key, !isLocked));
+    btn.addEventListener("click", () => toggleClassFeatureLock(cls, f.key, !isLocked, btn));
     row.appendChild(btn);
   });
 }
@@ -3813,7 +3812,7 @@ function renderAdminFeatureLocks() {
       pinBtn.type = "button";
       pinBtn.className = `mini-btn ${g.pinned ? "btn-green" : "btn-ghost"}`;
       pinBtn.textContent = g.pinned ? "📌 Pinned" : "Pin";
-      pinBtn.addEventListener("click", () => toggleGameSetting(g.folder, { pinned: !g.pinned }));
+      pinBtn.addEventListener("click", () => toggleGameSetting(g.folder, { pinned: !g.pinned }, pinBtn));
       tdPin.appendChild(pinBtn);
 
       const tdLock = document.createElement("td");
@@ -3823,13 +3822,13 @@ function renderAdminFeatureLocks() {
       if (lockCls === "ALL") {
         lockBtn.className = `mini-btn ${g.locked ? "btn-red" : "btn-ghost"}`;
         lockBtn.textContent = g.locked ? "🔒 Locked (All)" : "Unlocked";
-        lockBtn.addEventListener("click", () => toggleGameSetting(g.folder, { locked: !g.locked }));
+        lockBtn.addEventListener("click", () => toggleGameSetting(g.folder, { locked: !g.locked }, lockBtn));
       } else {
         const clsLocked = Boolean((data.classLocks || {})[lockCls]?.[`game:${g.folder}`]);
         const effLocked = clsLocked || g.locked;
         lockBtn.className = `mini-btn ${effLocked ? "btn-red" : "btn-ghost"}`;
         lockBtn.textContent = clsLocked ? `🔒 Locked (${lockCls})` : g.locked ? "🔒 Global Lock" : "Unlocked";
-        lockBtn.addEventListener("click", () => toggleClassFeatureLock(lockCls, `game:${g.folder}`, !clsLocked));
+        lockBtn.addEventListener("click", () => toggleClassFeatureLock(lockCls, `game:${g.folder}`, !clsLocked, lockBtn));
       }
       tdLock.appendChild(lockBtn);
 
@@ -4017,40 +4016,65 @@ function renderAdminFeatureLocks() {
   });
 }
 
-async function toggleGameSetting(game, patch) {
-  audio.play("click");
-  const res = await fetch("/api/admin/game-setting", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ game, ...patch })
-  });
-  const data = await res.json();
-  if (!res.ok || !data.ok) {
-    audio.play("error");
-    showBanner(data.error || "Could not update game setting.");
-    return;
+async function withAdminButtonBusy(btn, busyLabel, fn) {
+  if (btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.dataset.origLabel = btn.textContent;
+    if (busyLabel) btn.textContent = busyLabel;
   }
-  await Promise.all([loadHubData(), loadAdminOverview()]);
+  try {
+    return await fn();
+  } catch {
+    audio.play("error");
+    showBanner("Network error while saving Teacher Console change.");
+  } finally {
+    if (btn && btn.isConnected) {
+      btn.disabled = false;
+      if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+    }
+  }
 }
 
-async function runAdminPoints(payload) {
-  audio.play("click");
-  const res = await fetch("/api/admin/points", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
+async function toggleGameSetting(game, patch, btn = null) {
+  return withAdminButtonBusy(btn, "Saving...", async () => {
+    audio.play("click");
+    const res = await fetch("/api/admin/game-setting", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game, ...patch })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      audio.play("error");
+      showBanner(data.error || "Could not update game setting.");
+      return;
+    }
+    showBanner(`✅ Updated stage "${game}".`);
+    await Promise.all([loadHubData(), loadAdminOverview()]);
   });
-  const data = await res.json();
-  if (!res.ok || !data.ok) {
-    audio.play("error");
-    showBanner(data.error || "Failed to update points.");
-    return;
-  }
-  audio.play("coin");
-  showBanner("Updated student points.");
-  await loadAdminOverview();
+}
+
+async function runAdminPoints(payload, btn = null) {
+  return withAdminButtonBusy(btn, "Applying...", async () => {
+    audio.play("click");
+    const res = await fetch("/api/admin/points", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      audio.play("error");
+      showBanner(data.error || "Failed to update points.");
+      return;
+    }
+    audio.play("coin");
+    showBanner("✅ Student coin balance updated!");
+    await Promise.all([loadHubData(), loadAdminOverview()]);
+  });
 }
 
 const fishingCtrl = createFishingZoneController({
@@ -4187,6 +4211,13 @@ function switchView(view, opts = {}) {
 
 let sessionHeartbeatTimer = null;
 let sessionRedirecting = false;
+let lastActiveMs = Date.now();
+const markUserActive = () => {
+  lastActiveMs = Date.now();
+};
+["pointerdown", "keydown", "touchstart", "scroll"].forEach((evt) => {
+  window.addEventListener(evt, markUserActive, { passive: true });
+});
 
 function stopSessionHeartbeat() {
   if (sessionHeartbeatTimer) {
@@ -4214,6 +4245,7 @@ function redirectToLoginNow(reason = "timed_out") {
 
 async function checkActiveSessionHeartbeat() {
   if (!state.user || sessionRedirecting) return;
+  if (document.hidden || Date.now() - lastActiveMs > 180000) return;
   try {
     const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
     if (res.status === 401) {
@@ -4234,10 +4266,9 @@ async function checkActiveSessionHeartbeat() {
 function startSessionHeartbeat() {
   stopSessionHeartbeat();
   sessionHeartbeatTimer = setInterval(() => {
-    if (document.visibilityState === "visible") {
-      checkActiveSessionHeartbeat();
-    }
-  }, 1500);
+    if (document.hidden || Date.now() - lastActiveMs > 180000) return;
+    checkActiveSessionHeartbeat();
+  }, 45000);
 }
 
 window.addEventListener("focus", () => {
@@ -4532,23 +4563,23 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-document.getElementById("adminAwardBtn").addEventListener("click", () => {
+document.getElementById("adminAwardBtn").addEventListener("click", (e) => {
   const loginId = document.getElementById("adminStudentSelect").value;
   const delta = Number(document.getElementById("adminDeltaInput").value);
   const reason = document.getElementById("adminReasonInput").value;
   if (!loginId) return;
-  runAdminPoints({ action: "award", loginId, delta, reason });
+  runAdminPoints({ action: "award", loginId, delta, reason }, e.currentTarget);
 });
 
-document.getElementById("adminResetOneBtn").addEventListener("click", () => {
+document.getElementById("adminResetOneBtn").addEventListener("click", (e) => {
   const loginId = document.getElementById("adminStudentSelect").value;
   if (!loginId || !confirm(`Reset points for ${loginId} to 0?`)) return;
-  runAdminPoints({ action: "reset_student", loginId });
+  runAdminPoints({ action: "reset_student", loginId }, e.currentTarget);
 });
 
-document.getElementById("adminResetAllBtn").addEventListener("click", () => {
+document.getElementById("adminResetAllBtn").addEventListener("click", (e) => {
   if (!confirm("Reset ALL student points to 0 for a new term?")) return;
-  runAdminPoints({ action: "reset_all" });
+  runAdminPoints({ action: "reset_all" }, e.currentTarget);
 });
 
 document.getElementById("loginForm").addEventListener("submit", async (e) => {

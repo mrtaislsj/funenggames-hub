@@ -1082,18 +1082,31 @@ export function createClassPetController({ container, getHudPoints, onPointsChan
     });
   }
 
+  let lastActiveMs = Date.now();
+  const markPetActive = () => {
+    lastActiveMs = Date.now();
+  };
+
   return {
     async mount() {
       disposed = false;
+      lastActiveMs = Date.now();
+      ["pointerdown", "keydown", "touchstart"].forEach((evt) => {
+        window.addEventListener(evt, markPetActive, { passive: true });
+      });
       await fetchState();
       lastTs = performance.now();
       rafId = requestAnimationFrame(stepAnimation);
       refreshTimerId = setInterval(() => {
-        if (!disposed && document.visibilityState === "visible") void fetchState();
-      }, 25000);
+        if (disposed || document.hidden || Date.now() - lastActiveMs > 180000) return;
+        void fetchState();
+      }, 45000);
     },
     unmount() {
       disposed = true;
+      ["pointerdown", "keydown", "touchstart"].forEach((evt) => {
+        window.removeEventListener(evt, markPetActive);
+      });
       if (rafId) cancelAnimationFrame(rafId);
       rafId = null;
       if (refreshTimerId) clearInterval(refreshTimerId);

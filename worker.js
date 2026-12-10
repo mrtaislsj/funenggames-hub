@@ -142,6 +142,49 @@ function getClientIp(request) {
   return "";
 }
 
+async function withSharedEdgeCache(cacheKeyPath, maxAgeSec, producer) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cacheReq = cache ? new Request(`https://edge-cache.funenggames.uk${cacheKeyPath}`, { method: "GET" }) : null;
+  if (cache && cacheReq) {
+    try {
+      const hit = await cache.match(cacheReq);
+      if (hit) {
+        return await hit.json();
+      }
+    } catch {
+      // Cache read miss/error: fall through to D1
+    }
+  }
+  const fresh = await producer();
+  if (cache && cacheReq && fresh && fresh.ok !== false) {
+    try {
+      await cache.put(
+        cacheReq,
+        new Response(JSON.stringify(fresh), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": `public, max-age=${maxAgeSec}`
+          }
+        })
+      );
+    } catch {
+      // Ignore cache put errors
+    }
+  }
+  return fresh;
+}
+
+async function purgeSharedEdgeCache(cacheKeyPath) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  if (!cache) return;
+  try {
+    await cache.delete(new Request(`https://edge-cache.funenggames.uk${cacheKeyPath}`, { method: "GET" }));
+  } catch {
+    // ignore
+  }
+}
+
 async function parseJsonBody(request) {
   try {
     const data = await request.json();
@@ -537,6 +580,10 @@ async function handleMe(request, env, url) {
   if (errorResponse) {
     return errorResponse;
   }
+  // Heartbeat checks only need active session validation; avoid extra D1 writes/reads unless full=1
+  if (url.searchParams.get("full") !== "1") {
+    return jsonResponse({ ok: true, user }, 200);
+  }
   await ensureHubTables(env.DB);
   const profile = await getUserProfile(env.DB, user.login_id);
   return jsonResponse(
@@ -653,8 +700,17 @@ async function handleLeaderboard(request, env, url) {
   if (errorResponse) {
     return errorResponse;
   }
-  const data = await getLeaderboardData(env.DB, user);
-  return jsonResponse(data, 200);
+  const data = await withSharedEdgeCache("/shared/leaderboard", 15, () => getLeaderboardData(env.DB, user));
+  const isClass3 = /^3/i.test(user.class || "");
+  return jsonResponse(
+    {
+      ...data,
+      userPoints: user.points ?? 0,
+      className: user.class,
+      classLeaderboard: isClass3 ? data.class3ATop : data.class4ATop
+    },
+    200
+  );
 }
 
 async function handleShopBuy(request, env, url) {
@@ -875,9 +931,22 @@ async function handleClassPetState(request, env, url) {
   }
   const lockedRes = await checkFeatureLockResponse(env, user, "pet", "Class Pet");
   if (lockedRes) return lockedRes;
-  const reqClass = url.searchParams.get("class") || null;
-  const data = await getClassPetState(env.DB, user, reqClass);
-  return jsonResponse(data, 200);
+  const reqClass = url.searchParams.get("class") || "";
+  const isStaff = isStaffUser(user);
+  const rawKey = (isStaff && reqClass ? reqClass : user.class || "4A").trim().toUpperCase();
+  const classKey = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"].includes(rawKey) ? rawKey : "4A";
+  const data = await withSharedEdgeCache(`/shared/pet?class=${encodeURIComponent(classKey)}`, 15, () =>
+    getClassPetState(env.DB, user, reqClass || null)
+  );
+  return jsonResponse(
+    {
+      ...data,
+      userPoints: Number(user.points ?? data.userPoints ?? 0),
+      canSwitchClass: isStaff,
+      isAdmin: isStaff
+    },
+    200
+  );
 }
 
 async function handleClassPetCare(request, env, url) {
@@ -892,6 +961,10 @@ async function handleClassPetCare(request, env, url) {
   const itemId = typeof body.itemId === "string" ? body.itemId.trim() : "";
   const className = typeof body.className === "string" ? body.className.trim() : undefined;
   const result = await careForClassPet(env.DB, user, { itemId, className });
+  if (result.status === 200) {
+    const cls = (result.body?.pet?.className || className || user.class || "4A").trim().toUpperCase();
+    void purgeSharedEdgeCache(`/shared/pet?class=${encodeURIComponent(cls)}`);
+  }
   return jsonResponse(result.body, result.status);
 }
 
@@ -906,6 +979,10 @@ async function handleClassPetDonate(request, env, url) {
     amount: body.amount,
     className: typeof body.className === "string" ? body.className.trim() : undefined
   });
+  if (result.status === 200) {
+    const cls = (result.body?.pet?.className || body.className || user.class || "4A").trim().toUpperCase();
+    void purgeSharedEdgeCache(`/shared/pet?class=${encodeURIComponent(cls)}`);
+  }
   return jsonResponse(result.body, result.status);
 }
 
@@ -921,6 +998,10 @@ async function handleClassPetEquip(request, env, url) {
     costumeId: typeof body.costumeId === "string" ? body.costumeId.trim() : undefined,
     className: typeof body.className === "string" ? body.className.trim() : undefined
   });
+  if (result.status === 200) {
+    const cls = (result.body?.pet?.className || body.className || user.class || "4A").trim().toUpperCase();
+    void purgeSharedEdgeCache(`/shared/pet?class=${encodeURIComponent(cls)}`);
+  }
   return jsonResponse(result.body, result.status);
 }
 
@@ -1279,6 +1360,7 @@ async function handlePohSave(request, env, url) {
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
   const r = await savePohHouse(env.DB, user, (await parseJsonBody(request)) || {});
+  if (r.status === 200) void purgeSharedEdgeCache("/shared/poh-directory");
   return jsonResponse(r.body, r.status);
 }
 
@@ -1286,8 +1368,15 @@ async function handlePohDirectory(request, env, url) {
   if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
-  const r = await getPohDirectory(env.DB, user);
-  return jsonResponse(r.body, r.status);
+  const shared = await withSharedEdgeCache("/shared/poh-directory", 15, async () => {
+    const r = await getPohDirectory(env.DB, user);
+    return { ok: r.status === 200, status: r.status, ...r.body };
+  });
+  const meLower = String(user.login_id || "").toLowerCase();
+  const houses = Array.isArray(shared.houses)
+    ? shared.houses.map((h) => ({ ...h, isSelf: String(h.login_id || "").toLowerCase() === meLower }))
+    : [];
+  return jsonResponse({ ok: true, houses }, shared.status || 200);
 }
 
 async function handlePohLike(request, env, url) {

@@ -1,0 +1,40 @@
+/* Cross-Exam Chronicles — Accessibility Overrides */
+
+/* Dyslexia-Friendly Font & Spacing */
+[data-dyslexia="true"] #passage-content,
+[data-dyslexia="true"] .dossier-passage {
+  font-family: 'Atkinson Hyperlegible', Verdana, Arial, sans-serif;
+  letter-spacing: 0.035em;
+  word-spacing: 0.12em;
+  line-height: 2.0;
+}
+
+/* High-Contrast Mode */
+[data-contrast="high"] {
+  --parchment-bg: #ffffff;
+  --ink-primary: #000000;
+  --brass-mid: #ffea00;
+  --brass-bright: #ffea00;
+  --gold-ink-bg: #ffee00;
+  --gold-ink-border: #000000;
+}
+
+[data-contrast="high"] #document-scroll-wrap {
+  background: #ffffff;
+  color: #000000;
+}
+
+[data-contrast="high"] .mc-option {
+  background: #000000;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+/* Reduced Motion */
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

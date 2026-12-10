@@ -1,0 +1,9 @@
+{
+  "name": "Cross-Exam Chronicles",
+  "short_name": "Cross-Exam",
+  "description": "16-Bit Courtroom RPG for Close Reading & Textual Analysis",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1a110b",
+  "theme_color": "#2b1910"
+}

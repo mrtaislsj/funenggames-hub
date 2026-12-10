@@ -4522,9 +4522,167 @@ document.getElementById("adminStageFilterBar")?.addEventListener("click", (e) =>
 
 document.getElementById("adminStageSearch")?.addEventListener("input", renderTeacherPanel);
 
+function csvCell(value) {
+  if (value === null || value === undefined) return "";
+  let str = String(value);
+  if (/^[=+@\t\r]/.test(str) || (/^-/.test(str) && !/^-\d+(\.\d+)?$/.test(str))) {
+    str = `'${str}`;
+  }
+  return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}
+
+function buildWeeklyExportCsv(data) {
+  const rows = [];
+  const pushRow = (cells) => rows.push(cells.map(csvCell).join(","));
+
+  pushRow([
+    "Weekly Class Activity Export",
+    data.class || "All",
+    "Lookback Days",
+    data.days ?? 7,
+    "Generated At",
+    data.generatedAtHkt || ""
+  ]);
+  pushRow([]);
+
+  const sections = [
+    {
+      title: "SECTION 1: STUDENTS SUMMARY",
+      items: data.studentsSummary,
+      cols: [
+        ["Class", "class"],
+        ["Class #", "class_number"],
+        ["Login ID", "login_id"],
+        ["Display Name", "display_name"],
+        ["Full Name", "full_name"],
+        ["Current Coins", "current_coins"],
+        ["Weekly Coins Earned", "weekly_coins_earned"],
+        ["Weekly Games Played", "weekly_games_played"],
+        ["Weekly Items Bought", "weekly_items_bought"],
+        ["Streak Days", "streak_days"],
+        ["Last Login Date", "last_login_date"],
+        ["Equipped Avatar", "equipped_avatar"],
+        ["Equipped Title", "equipped_title"],
+        ["Equipped Frame", "equipped_frame"],
+        ["Equipped Background", "equipped_background"],
+        ["Equipped Hair", "equipped_hair"],
+        ["Equipped Head", "equipped_head"],
+        ["Equipped Torso", "equipped_torso"],
+        ["Equipped Legs", "equipped_legs"],
+        ["Equipped Shoes", "equipped_shoes"],
+        ["Equipped Gloves", "equipped_gloves"],
+        ["Equipped Neck", "equipped_neck"],
+        ["Equipped Eyewear", "equipped_eyewear"],
+        ["Equipped Rings", "equipped_rings"],
+        ["Equipped Outfit", "equipped_outfit"],
+        ["Equipped Accessory", "equipped_accessory"],
+        ["Equipped Pet", "equipped_pet"],
+        ["Equipped Vehicle", "equipped_vehicle"],
+        ["Equipped Gadget", "equipped_gadget"],
+        ["Plot Name", "plot_name"],
+        ["Luxury Score", "luxury_score"],
+        ["Likes Count", "likes_count"]
+      ]
+    },
+    {
+      title: "SECTION 2: GAMES AND COINS",
+      items: data.gamesAndCoins,
+      cols: [
+        ["Created At (HKT)", "created_at"],
+        ["Class #", "class_number"],
+        ["Display Name", "display_name"],
+        ["Login ID", "login_id"],
+        ["Game", "game"],
+        ["Game Title", "game_title"],
+        ["Score", "score"],
+        ["Points Awarded", "points_awarded"]
+      ]
+    },
+    {
+      title: "SECTION 3: SHOP PURCHASES",
+      items: data.shopPurchases,
+      cols: [
+        ["Purchased At (HKT)", "purchased_at"],
+        ["Class #", "class_number"],
+        ["Display Name", "display_name"],
+        ["Login ID", "login_id"],
+        ["Item ID", "item_id"],
+        ["Item Name", "item_name"]
+      ]
+    },
+    {
+      title: "SECTION 4: PET AND HOUSE ACTIVITY",
+      items: data.petAndHouseActivity,
+      cols: [
+        ["Created At (HKT)", "created_at"],
+        ["Actor Class #", "actor_class_number"],
+        ["Actor Display Name", "actor_display_name"],
+        ["Item / Action", "item_name"],
+        ["Coins Spent", "coins_spent"],
+        ["XP Gained", "xp_gained"]
+      ]
+    }
+  ];
+
+  sections.forEach((sec) => {
+    pushRow([sec.title]);
+    pushRow(sec.cols.map(([label]) => label));
+    const list = Array.isArray(sec.items) ? sec.items : [];
+    if (!list.length) {
+      pushRow(["(No records in this window)"]);
+    } else {
+      list.forEach((item) => pushRow(sec.cols.map(([, key]) => item?.[key])));
+    }
+    pushRow([]);
+  });
+
+  return rows.join("\r\n");
+}
+
+async function exportAdminWeeklyCsv(btn) {
+  const cls = state.adminClassFilter || "All";
+  return withAdminButtonBusy(btn, "Exporting...", async () => {
+    audio.play("click");
+    const res = await fetch(`/api/admin/weekly-export?class=${encodeURIComponent(cls)}&days=7`, {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+    const data = await res.json();
+    if (!res.ok || !data?.ok) {
+      audio.play("error");
+      showBanner(data?.error || "Could not export weekly log.");
+      return;
+    }
+    const csvText = buildWeeklyExportCsv(data);
+    const clsSlug = String(data.class || cls || "All").replace(/[^a-z0-9_-]/gi, "_");
+    const dateStamp =
+      String(data.generatedAtHkt || "").slice(0, 10).replace(/-/g, "") ||
+      new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    const filename = `funenggames-weekly-${clsSlug}-${dateStamp}.csv`;
+    const blob = new Blob(["\uFEFF" + csvText], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(() => {
+      link.remove();
+      URL.revokeObjectURL(url);
+    }, 1000);
+    audio.play("coin");
+    showBanner(`✅ Exported weekly CSV for ${data.class || cls} (${filename}).`);
+  });
+}
+
 document.getElementById("adminGuideToggleBtn")?.addEventListener("click", () => {
   audio.play("click");
   document.getElementById("adminGuideBox")?.classList.toggle("hidden");
+});
+
+document.getElementById("adminExportWeeklyBtn")?.addEventListener("click", (e) => {
+  void exportAdminWeeklyCsv(e.currentTarget);
 });
 
 document.getElementById("adminRefreshBtn")?.addEventListener("click", () => {

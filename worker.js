@@ -44,6 +44,7 @@ import {
   getLeaderboardData,
   getStudentActivityLog,
   getClassActivityLog,
+  getWeeklyClassExport,
   getStudentDirectory,
   getStudentShowroomProfile,
   getUserAuthState,
@@ -71,6 +72,7 @@ import {
   hasSessionSecret,
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
+  timingSafeEqualStrings,
   verifyPassword,
   verifySessionToken
 } from "./lib/session.js";
@@ -569,6 +571,32 @@ async function handleAdminClassActivity(request, env, url) {
   const classFilter = url.searchParams.get("class") || "All";
   const limit = url.searchParams.get("limit") || "25";
   const result = await getClassActivityLog(env.DB, classFilter, limit);
+  return jsonResponse(result.body, result.status);
+}
+
+async function isValidExportKey(env, suppliedKey) {
+  return timingSafeEqualStrings(suppliedKey, env?.EXPORT_SECRET);
+}
+
+async function handleAdminWeeklyExport(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const hasKeyParam = url.searchParams.has("key");
+  const suppliedKey = url.searchParams.get("key") || "";
+  const hasValidKey = hasKeyParam && suppliedKey ? await isValidExportKey(env, suppliedKey) : false;
+  if (!hasValidKey) {
+    if (hasKeyParam) {
+      return jsonResponse({ ok: false, error: "Invalid export key." }, 403);
+    }
+    const { errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) {
+      return errorResponse;
+    }
+  }
+  const classParam = url.searchParams.get("class") || "4A";
+  const daysParam = url.searchParams.get("days") || "7";
+  const result = await getWeeklyClassExport(env.DB, classParam, daysParam);
   return jsonResponse(result.body, result.status);
 }
 
@@ -1432,6 +1460,7 @@ const API_ROUTES = {
   "/api/admin/account-lock": handleAdminAccountLock,
   "/api/admin/student-activity": handleAdminStudentActivity,
   "/api/admin/class-activity": handleAdminClassActivity,
+  "/api/admin/weekly-export": handleAdminWeeklyExport,
   "/api/anti-spam/timeout": handleAntiSpamTimeout,
   "/api/profile/wardrobe-styles": handleSaveWardrobeStyles,
   "/api/mp/ping": handleMpPing,

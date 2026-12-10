@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Code Blue: Xenomed — Clinical Close-Reading RPG</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/clinical-tokens.css" />
+  <link rel="stylesheet" href="./css/triage-grid.css" />
+  <link rel="stylesheet" href="./css/telemetry-fx.css" />
+  <link rel="stylesheet" href="./css/accessibility.css" />
+</head>
+<body data-lighting="stable">
+  <!-- Multi-Layer HTML5 Canvas Stack (ZERO SVG, ZERO Emoji) -->
+  <canvas id="envParallaxCanvas" aria-hidden="true"></canvas>
+  <canvas id="logicThreadCanvas" aria-hidden="true"></canvas>
+  <canvas id="vfxOverlayCanvas" aria-hidden="true"></canvas>
+
+  <div id="appShell" class="app-shell">
+    <!-- Top Clinical Telemetry Bar -->
+    <header class="top-telemetry-bar">
+      <div class="brand-cluster">
+        <canvas id="brandCrestCanvas" width="44" height="44" class="pixel-icon" aria-hidden="true"></canvas>
+        <div>
+          <h1 class="brand-title">CODE BLUE: XENOMED</h1>
+          <div class="brand-sub">FORENSIC CLINICAL TRIAGE &amp; CLOSE-READING RPG</div>
+        </div>
+      </div>
+
+      <div class="hud-pills">
+        <span id="hudRankPill" class="hud-pill">RANK: INTERN</span>
+        <span id="hudStreakPill" class="hud-pill">STREAK: 0x</span>
+        <span id="hudXpPill" class="hud-pill">XP: 0</span>
+      </div>
+
+      <div class="hud-controls">
+        <button type="button" id="btnHomeLobby" class="clinical-btn mini-toggle">SHIFT LOBBY</button>
+        <button type="button" id="btnHyperlegible" class="clinical-btn mini-toggle" aria-pressed="false">HYPERLEGIBLE</button>
+        <button type="button" id="btnHighContrast" class="clinical-btn mini-toggle" aria-pressed="false">HIGH CONTRAST</button>
+        <button type="button" id="btnAudioMute" class="clinical-btn mini-toggle" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- View 1: Shift Select & Specialty Lobby -->
+    <main id="viewLobby" class="shift-lobby"></main>
+
+    <!-- View 2: Split-Pane Clinical Triage Viewport -->
+    <main id="viewTriage" class="triage-viewport hidden">
+      <!-- Left Pane: Holographic Medical Clipboard -->
+      <section class="clipboard-pane" aria-label="Holographic Medical Clipboard">
+        <div class="clipboard-tabs">
+          <div id="chartTabs" class="tab-group"></div>
+          <span id="chartWardLabel" style="font-family:var(--font-mono);font-size:0.74rem;color:var(--ink-muted);"></span>
+        </div>
+        <div id="chartScrollBody" class="chart-scroll-body"></div>
+
+        <!-- Escalating Bio-Scanner Lockout Overlay -->
+        <div id="scannerLockoutOverlay" class="scanner-lockout-overlay hidden" role="alert">
+          <div class="scanner-laser-line"></div>
+          <div class="scanner-lockout-title">BIO-SCANNER RECALIBRATING — CHART LOCKED</div>
+          <div id="scannerLockoutTimer" class="scanner-lockout-timer">2.0s</div>
+          <div style="font-family:var(--font-mono);font-size:0.76rem;color:#cbd5e1;">
+            Read the clinical chart carefully before extracting biomarkers.
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Pane: 60fps Bio-Bay, EKG, Treatment Deck & Diagnostic Charges -->
+      <section class="biobay-pane" aria-label="Bio-Bay Telemetry and Containment Deck">
+        <div class="telemetry-stage-card">
+          <div class="stability-row">
+            <span style="font-family:var(--font-mono);font-size:0.78rem;font-weight:800;color:var(--bio-emerald);">PATIENT STABILITY</span>
+            <div class="stability-bar-wrap">
+              <div id="stabilityBarFill" class="stability-bar-fill"></div>
+            </div>
+            <span id="stabilityPctText" style="font-family:var(--font-mono);font-size:0.86rem;font-weight:900;min-width:44px;text-align:right;">100%</span>
+          </div>
+          <div class="canvas-monitors">
+            <canvas id="holoBayCanvas" width="168" height="152"></canvas>
+            <canvas id="ekgCanvas" width="320" height="152"></canvas>
+          </div>
+        </div>
+
+        <div id="treatmentDeckCard" class="deck-card"></div>
+        <div id="diagnosticBarCard" class="diagnostic-bar"></div>
+      </section>
+    </main>
+
+    <!-- View 3: Post-Op Medical Audit Dossier -->
+    <main id="viewDossier" class="hidden"></main>
+  </div>
+
+  <!-- Kinetic Full-Width Cut-In Banner -->
+  <div id="cutInBanner" class="cutin-banner" aria-live="polite">
+    <div class="cutin-inner">
+      <div class="cutin-headline">BIOMARKER LOCKED!</div>
+      <div class="cutin-sub">SAFETY LATCHES RETRACTED</div>
+    </div>
+  </div>
+
+  <!-- Attending Chief Alert / Rebuttal Toast -->
+  <div id="chiefToast" class="chief-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Code Blue Flatline Modal -->
+  <div id="codeBlueModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="border-color:var(--bio-crimson);">
+      <h2 class="panel-heading" style="color:var(--bio-crimson);margin:0;">CODE BLUE — PATIENT FLATLINE</h2>
+      <p style="margin:0;color:#fecdd3;font-size:0.92rem;line-height:1.5;">
+        Patient Stability reached 0%. Stabilize the chart from your current clinical checkpoint or return to Shift Lobby.
+      </p>
+      <div style="display:flex;gap:10px;margin-top:8px;">
+        <button type="button" id="btnRetryCheckpoint" class="clinical-btn emerald" style="flex:1;">DEFIBRILLATE &amp; RETRY CHECKPOINT</button>
+        <button type="button" id="btnFlatlineLobby" class="clinical-btn">SHIFT LOBBY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Animated 32-Bit Inspection Stage Modal -->
+  <div id="inspectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <h3 id="inspectModalTitle" class="panel-heading" style="margin:0;">SPECIMEN INSPECTION</h3>
+        <button type="button" id="btnCloseInspect" class="clinical-btn mini-toggle">CLOSE</button>
+      </div>
+      <div class="inspect-stage-box">
+        <canvas id="inspectStageCanvas" width="224" height="224"></canvas>
+      </div>
+      <p id="inspectModalDesc" style="margin:0;color:#cbd5e1;font-size:0.88rem;line-height:1.48;text-align:center;"></p>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+{
+  "id": "ward_03_outbreak_omega",
+  "title": "Ward 03: Outbreak Omega — Cryo-Deck Pathogen",
+  "difficulty": "CRITICAL · 3 + BOSS",
+  "brief": "High-stakes cryo-bay thermal anomaly triggering bioluminescent blood chills across orbital crew.",
+  "tabs": [
+    { "id": "cryo", "label": "CRYO TELEMETRY" },
+    { "id": "serum", "label": "SERUM TRIALS" }
+  ],
+  "sections": [
+    {
+      "id": "om_1",
+      "tabId": "cryo",
+      "phase": "onset",
+      "phaseLabel": "ER ARRIVAL",
+      "title": "Cryo-Deck Telemetry Log",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "o1", "text": "Commander Reyes woke from cryo-sleep with a core temperature of 33.1 degrees Celsius and glowing violet veins.", "baselineNote": "NORMAL: 37.0 C" },
+            { "id": "o2", "text": "Sensors traced a microscopic frost-algae bloom multiplying inside coolant loop C whenever temperatures stayed below 4 degrees." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "om_2",
+      "tabId": "serum",
+      "phase": "er",
+      "phaseLabel": "CONTAINMENT",
+      "title": "Thermal Neutralization Protocol",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "o3", "text": "Rapidly warming the patient above 39 degrees risks cardiac shock, so medics must raise core heat slowly by 1 degree per hour." },
+            { "id": "o4", "text": "Ultraviolet light pulses neutralized 99.9% of the frost-algae bloom inside the coolant valves." }
+          ]
+        }
+      ]
+    }
+  ],
+  "outbreakBeds": [
+    {
+      "id": "om_bed_a",
+      "title": "BIO-BED A · COMMANDER REYES",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "oma1", "text": "Reyes slept in Cryo-Pod 1 connected directly to Coolant Loop C." },
+            { "id": "oma2", "text": "His suit oxygen tank passed all routine purity inspections." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "om_bed_b",
+      "title": "BIO-BED B · NAVIGATOR CHEN",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "omb1", "text": "Chen worked in the Cryo-Pod maintenance tunnel flushing Coolant Loop C without gloves." },
+            { "id": "omb2", "text": "Chen never entered the orbital greenhouse or medical lab." }
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "om_q1",
+      "skill": "Cause & Effect",
+      "isExposure": true,
+      "symptomZone": "chest",
+      "prompt": "1. Why must medics avoid warming Commander Reyes too quickly?",
+      "requiredSentenceIds": ["o3"],
+      "redHerrings": { "o1": "That states her starting temperature, not the risk of rapid warming." },
+      "options": [
+        "Because rapid warming above 39 degrees risks cardiac shock",
+        "Because the algae prefers hot rooms",
+        "Because UV lamps stop working when warm",
+        "Because cryo-pods only open in winter"
+      ],
+      "correctIndex": 0,
+      "explanation": "Rapidly warming the patient above 39 degrees risks cardiac shock; core heat must rise slowly."
+    },
+    {
+      "id": "om_q2",
+      "skill": "Literal Recall",
+      "isExposure": true,
+      "symptomZone": "limbs",
+      "prompt": "2. What neutralized 99.9% of the frost-algae bloom inside the coolant valves?",
+      "requiredSentenceIds": ["o4"],
+      "redHerrings": { "o2": "Cold coolant caused the bloom—find what neutralized it." },
+      "options": [
+        "Freezing the deck to -40 degrees",
+        "Ultraviolet light pulses",
+        "Drinking salted fish broth",
+        "Turning off the ship's gravity"
+      ],
+      "correctIndex": 1,
+      "explanation": "Ultraviolet light pulses neutralized 99.9% of the frost-algae bloom inside the coolant valves."
+    },
+    {
+      "id": "om_boss",
+      "mode": "OUTBREAK_DUAL",
+      "skill": "Inference",
+      "isExposure": true,
+      "symptomZone": "chest",
+      "prompt": "OUTBREAK OMEGA BOSS: Link the shared exposure source across BOTH Bio-Bed A and Bio-Bed B.",
+      "requiredSentenceIds": ["oma1", "omb1"],
+      "redHerrings": { "oma2": "Oxygen tanks passed purity inspections!" },
+      "options": [
+        "Contaminated suit oxygen tanks",
+        "Direct exposure to frost-algae inside Coolant Loop C",
+        "Orbital greenhouse pollen",
+        "Low cabin air pressure"
+      ],
+      "correctIndex": 1,
+      "explanation": "Both Commander Reyes and Navigator Chen were exposed directly to Coolant Loop C."
+    }
+  ]
+}

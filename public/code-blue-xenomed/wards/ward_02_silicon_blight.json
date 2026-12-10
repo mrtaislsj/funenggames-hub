@@ -1,0 +1,142 @@
+{
+  "id": "ward_02_silicon_blight",
+  "title": "Ward 02: Silicon Blight — Orbital Quarry Exposure",
+  "difficulty": "XENOMED CASE · 4 + BOSS",
+  "brief": "Crystalline silicate dust infiltrating respiratory alveoli on Lunar Quarry Deck 4, culminating in a Dual-Bed Outbreak Boss.",
+  "tabs": [
+    { "id": "intake", "label": "INTAKE & LABS" },
+    { "id": "quarry", "label": "FIELD EXPOSURE LOG" }
+  ],
+  "sections": [
+    {
+      "id": "sb_1",
+      "tabId": "intake",
+      "phase": "pre",
+      "phaseLabel": "PRE-INCIDENT",
+      "title": "Patient Field Intake",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "s1", "text": "Technician Sato arrived from Lunar Quarry Deck 4 with a metallic cough and bluish fingertips." },
+            { "id": "s2", "text": "His helmet seal cracked during a core-drill tremor 6 hours before ER arrival.", "baselineNote": "SEAL BREACH: 6H" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sb_2",
+      "tabId": "quarry",
+      "phase": "onset",
+      "phaseLabel": "SYMPTOM ONSET",
+      "title": "Xenobiology Lab Panel",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "s3", "text": "Micro-scans detected glowing silicon spores binding to lung moisture at 98.4% oxygen saturation drop.", "baselineNote": "NORMAL O2: >96%" },
+            { "id": "s4", "text": "Standard antibiotics failed because silicon spores have mineral shells instead of living cell walls." },
+            { "id": "s5", "text": "Only warm ultrasonic saline mist dissolves the crystalline shell without injuring lung tissue." }
+          ]
+        }
+      ]
+    }
+  ],
+  "outbreakBeds": [
+    {
+      "id": "sb_bed_a",
+      "title": "BIO-BED A · TECHNICIAN SATO",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "sa1", "text": "Sato drank standard cafeteria electrolyte water after leaving Deck 4." },
+            { "id": "sa2", "text": "Dust samples from Sato's cracked helmet visor matched crystalline silica from Vent Shaft 9." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sb_bed_b",
+      "title": "BIO-BED B · ENGINEER LIN",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "sb1", "text": "Lin reported zero contact with Sato's cafeteria tray or quarters." },
+            { "id": "sb2", "text": "Air filters near Lin's workstation drew unfiltered crystalline silica straight from Vent Shaft 9." }
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "sb_q1",
+      "skill": "Cause & Effect",
+      "isExposure": true,
+      "symptomZone": "head",
+      "prompt": "1. How did silicon spores enter Technician Sato's airway?",
+      "requiredSentenceIds": ["s2"],
+      "redHerrings": { "s1": "Those are his symptoms, not the entry cause." },
+      "options": [
+        "Through a cracked helmet seal during a core-drill tremor",
+        "From contaminated cafeteria food",
+        "From an expired vaccine",
+        "Through a broken arm brace"
+      ],
+      "correctIndex": 0,
+      "explanation": "His helmet seal cracked during a core-drill tremor 6 hours before ER arrival."
+    },
+    {
+      "id": "sb_q2",
+      "skill": "Inference",
+      "isExposure": true,
+      "symptomZone": "chest",
+      "prompt": "2. Why did standard antibiotics fail against Silicon Blight?",
+      "requiredSentenceIds": ["s4"],
+      "redHerrings": { "s3": "That describes binding to moisture, not why antibiotics failed." },
+      "options": [
+        "Because the patient refused medication",
+        "Because silicon spores have mineral shells instead of living cell walls",
+        "Because antibiotics freeze on the Moon",
+        "Because oxygen levels were too high"
+      ],
+      "correctIndex": 1,
+      "explanation": "Standard antibiotics target living cell walls, whereas silicon spores have mineral shells."
+    },
+    {
+      "id": "sb_q3",
+      "skill": "Literal Recall",
+      "isExposure": true,
+      "symptomZone": "chest",
+      "prompt": "3. Which treatment safely dissolves the crystalline spore shells?",
+      "requiredSentenceIds": ["s5"],
+      "redHerrings": { "s4": "Antibiotics failed—check the following sentence for the working cure." },
+      "options": [
+        "Ice-cold saline injection",
+        "High-dose antibiotics",
+        "Warm ultrasonic saline mist",
+        "Pure nitrogen gas"
+      ],
+      "correctIndex": 2,
+      "explanation": "Warm ultrasonic saline mist dissolves the crystalline shell without injuring lung tissue."
+    },
+    {
+      "id": "sb_boss",
+      "mode": "OUTBREAK_DUAL",
+      "skill": "Inference",
+      "isExposure": true,
+      "symptomZone": "chest",
+      "prompt": "OUTBREAK BOSS: Link the shared contamination vector across BOTH Bio-Bed A and Bio-Bed B.",
+      "requiredSentenceIds": ["sa2", "sb2"],
+      "redHerrings": {
+        "sa1": "Bed B explicitly rules out cafeteria contact!"
+      },
+      "options": [
+        "Shared cafeteria electrolyte water",
+        "Unfiltered crystalline silica spreading from Vent Shaft 9",
+        "A computer virus in the Med-Bay",
+        "Solar flares outside the station"
+      ],
+      "correctIndex": 1,
+      "explanation": "Both patients were exposed to crystalline silica originating from Vent Shaft 9."
+    }
+  ]
+}

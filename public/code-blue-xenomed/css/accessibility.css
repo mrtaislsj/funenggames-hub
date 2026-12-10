@@ -1,0 +1,41 @@
+/* Code Blue: Xenomed — Accessibility Overrides (Hyperlegible, High Contrast, Reduced Motion) */
+body.a11y-hyperlegible .chart-paragraph,
+body.a11y-hyperlegible .question-prompt,
+body.a11y-hyperlegible .mc-option-btn {
+  font-family: "Atkinson Hyperlegible", "Verdana", "Trebuchet MS", sans-serif;
+  letter-spacing: 0.03em;
+  word-spacing: 0.08em;
+  line-height: 1.92;
+}
+
+body.a11y-high-contrast {
+  --bg-void: #000000;
+  --bg-deep: #000000;
+  --bg-panel: #04060c;
+  --bg-card: #080c16;
+  --bg-chart: #000000;
+  --bg-chart-paper: #05080f;
+  --ink-primary: #ffffff;
+  --ink-muted: #e2e8f0;
+  --border-steel: #94a3b8;
+  --bio-cyan: #00f0ff;
+  --bio-amber: #ffea00;
+  --bio-crimson: #ff3366;
+}
+
+body.a11y-high-contrast .sentence.biomarker-locked {
+  background: #003844;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px #00f0ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .latch-rattle,
+  .sentence.reread-pulse,
+  .scanner-laser-line {
+    animation: none !important;
+  }
+  .cutin-banner {
+    transition: opacity 0.1s ease !important;
+  }
+}

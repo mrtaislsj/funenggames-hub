@@ -1,0 +1,376 @@
+{
+  "id": "ward_01_orbital_flu",
+  "title": "Ward 01: HK Museum Archive — Life on a Fishing Boat",
+  "difficulty": "P.4 READING · 12 CORE + BOSS",
+  "brief": "Hong Kong Museum of History pamphlet on Aberdeen boat families (12 curriculum questions + Dual-Bed Outbreak Synthesis Finale).",
+  "tabs": [
+    { "id": "intro", "label": "INTRO & VISITOR INFO" },
+    { "id": "boat", "label": "LIFE ON A FISHING BOAT" }
+  ],
+  "sections": [
+    {
+      "id": "sec_intro",
+      "tabId": "intro",
+      "phase": "pre",
+      "phaseLabel": "PRE-INCIDENT",
+      "title": "Introduction",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "i1", "text": "Amy and her classmates visited Hong Kong Museum of History last month.", "baselineNote": "TIME: LAST MONTH" },
+            { "id": "i2", "text": "They learned about the lives of boat people in old Hong Kong." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sec_visitor",
+      "tabId": "intro",
+      "phase": "pre",
+      "phaseLabel": "VISITOR PAMPHLET",
+      "title": "Hong Kong Museum of History — Visitor Information",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "v1", "text": "Special Exhibition: Old Hong Kong Gallery — Zone 3: Life on a Fishing Boat." },
+            { "id": "v2", "text": "Do you want to know how fishing families lived on the sea in the old days? Come and explore!" }
+          ]
+        },
+        {
+          "sentences": [
+            { "id": "v3", "text": "Opening hours: Mon, Wed – Fri: 10 a.m. – 6 p.m. (Closed on Tuesdays).", "baselineNote": "TUE: CLOSED" },
+            { "id": "v4", "text": "Sat, Sun and public holidays: 10 a.m. – 7 p.m." },
+            { "id": "v5", "text": "New Year’s Eve: 10 a.m. – 5 p.m.", "baselineNote": "DEC 31: 5 PM" }
+          ]
+        },
+        {
+          "sentences": [
+            { "id": "v6", "text": "Address: 100 Chatham Road South, Tsim Sha Tsui, Kowloon." },
+            { "id": "v7", "text": "Tel: +852 2724 9042 (General Enquiry)." },
+            { "id": "v8", "text": "Website: http://www.hk.history.museum" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sec_boat_1",
+      "tabId": "boat",
+      "phase": "onset",
+      "phaseLabel": "DAILY LIFE",
+      "title": "Life on a Fishing Boat — Daily Work & Living",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "b1", "text": "Uncle Ming and his family lived on a wooden fishing boat in Aberdeen 150 years ago.", "baselineNote": "ABERDEEN · 150 YRS" },
+            { "id": "b2", "text": "The family made a living by catching fish, crabs and other seafood." },
+            { "id": "b3", "text": "They also dried salted fish and shrimps on the deck under the sun." },
+            { "id": "b4", "text": "Sometimes they rowed their small sampan to the shore to buy rice, vegetables and fresh water." },
+            { "id": "b5", "text": "Unlike today, there were no supermarkets or bridges near the harbour.", "baselineNote": "NO SUPERMARKETS" },
+            { "id": "b6", "text": "Children did not go to school because they had to help their parents mend fishing nets on the boat." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sec_boat_2",
+      "tabId": "boat",
+      "phase": "er",
+      "phaseLabel": "TYPHOON & FESTIVALS",
+      "title": "Life on a Fishing Boat — Storms & Lunar New Year",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "b7", "text": "The most dangerous times of the year were when typhoons hit Hong Kong in summer.", "baselineNote": "HAZARD: TYPHOONS" },
+            { "id": "b8", "text": "At these times, all the fishing boats stayed inside the shelter to keep safe from strong winds." },
+            { "id": "b9", "text": "During Lunar New Year, the fishermen would decorate their boats with red paper and pray for good luck and safe journeys." }
+          ]
+        }
+      ]
+    }
+  ],
+  "outbreakBeds": [
+    {
+      "id": "bed_a",
+      "title": "BIO-BED A · MUSEUM PAMPHLET ARCHIVE",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "oa1", "text": "The Old Hong Kong Gallery exhibition highlights how coastal communities adapted to ocean weather." },
+            { "id": "oa2", "text": "Visitors can check opening hours and contact +852 2724 9042 before planning a trip." },
+            { "id": "oa3", "text": "Historical logs confirm that summer typhoons forced every wooden fishing boat to take refuge inside the harbour shelter." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bed_b",
+      "title": "BIO-BED B · ABERDEEN HARBOUR FIELD REPORT",
+      "paragraphs": [
+        {
+          "sentences": [
+            { "id": "ob1", "text": "Fishing families dried salted fish and shrimps on sunlit decks during calm dry months." },
+            { "id": "ob2", "text": "Children assisted their parents by mending torn fishing nets instead of attending shore schools." },
+            { "id": "ob3", "text": "Because summer typhoons brought violent winds, Aberdeen families relied on sheltered anchorages and Lunar New Year prayers for safe journeys." }
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "partLabel": "PART A · MULTIPLE CHOICE",
+      "skill": "Literal Recall",
+      "symptomZone": "head",
+      "prompt": "1. Where is Hong Kong Museum of History?",
+      "requiredSentenceIds": ["v6"],
+      "redHerrings": {
+        "b1": "Red Herring! Aberdeen is where Uncle Ming's boat was 150 years ago, NOT the museum address. Check Visitor Information!"
+      },
+      "options": [
+        "in Aberdeen",
+        "in Sha Tin",
+        "in Tsim Sha Tsui",
+        "in Central"
+      ],
+      "correctIndex": 2,
+      "explanation": "Visitor Information – Address states: '100 Chatham Road South, Tsim Sha Tsui, Kowloon'."
+    },
+    {
+      "id": "q2",
+      "partLabel": "PART A · MULTIPLE CHOICE",
+      "skill": "Inference",
+      "symptomZone": "chest",
+      "prompt": "2. Amy wants to visit the museum on 31st December. She can stay there until ______.",
+      "requiredSentenceIds": ["v5"],
+      "redHerrings": {
+        "v3": "Check the date! 31st December is New Year's Eve, not a regular weekday.",
+        "v4": "31st December is New Year's Eve, which has its own special closing time!"
+      },
+      "options": [
+        "4:00 p.m.",
+        "5:00 p.m.",
+        "6:00 p.m.",
+        "7:00 p.m."
+      ],
+      "correctIndex": 1,
+      "explanation": "31st December is New Year's Eve. Opening hours state: 'New Year's Eve: 10 a.m. – 5 p.m.'."
+    },
+    {
+      "id": "q3",
+      "partLabel": "PART A · MULTI-SELECT",
+      "skill": "Literal Recall",
+      "symptomZone": "head",
+      "prompt": "3. How can visitors get more information about the museum? (Choose more than one answer.)",
+      "requiredSentenceIds": ["v7", "v8"],
+      "redHerrings": {
+        "v6": "That is the street address for visiting in person, not the two enquiry channels."
+      },
+      "options": [
+        "call 2724 9042",
+        "send a letter",
+        "ask Uncle Ming",
+        "visit the website"
+      ],
+      "correctIndices": [0, 3],
+      "explanation": "Visitor Information lists both Tel: +852 2724 9042 (General Enquiry) and Website: http://www.hk.history.museum."
+    },
+    {
+      "id": "q4",
+      "partLabel": "PART A · MULTIPLE CHOICE",
+      "skill": "Verification",
+      "symptomZone": "chest",
+      "prompt": "4. Which of the following did Uncle Ming’s family NOT do?",
+      "requiredSentenceIds": ["b4"],
+      "redHerrings": {
+        "b2": "They DID catch fish and crabs! Look for what they had to buy instead of growing.",
+        "b3": "They DID dry salted fish on the deck! Check how they got rice."
+      },
+      "options": [
+        "catch fish and crabs",
+        "dry salted fish on the deck",
+        "grow rice on the boat",
+        "mend fishing nets"
+      ],
+      "correctIndex": 2,
+      "explanation": "They rowed their sampan to the shore to BUY rice, vegetables and fresh water—they did not grow rice on the boat."
+    },
+    {
+      "id": "q5",
+      "partLabel": "PART A · VOCABULARY",
+      "skill": "Vocabulary",
+      "isExposure": true,
+      "symptomZone": "chest",
+      "prompt": "5. Read this sentence: ‘At these times, all the fishing boats stayed inside the shelter to keep safe from strong winds.’ What does ‘shelter’ mean?",
+      "requiredSentenceIds": ["b8"],
+      "redHerrings": {
+        "b5": "Supermarkets and bridges are mentioned in Paragraph 1, not as the meaning of 'shelter'."
+      },
+      "options": [
+        "a safe place that protects from bad weather",
+        "a big supermarket near the harbour",
+        "a small wooden bridge over the sea",
+        "a school for fishermen’s children"
+      ],
+      "correctIndex": 0,
+      "explanation": "The context clue 'to keep safe from strong winds' shows that a shelter is a safe place protecting from bad weather."
+    },
+    {
+      "id": "q6",
+      "partLabel": "PART A · VOCABULARY",
+      "skill": "Vocabulary",
+      "isExposure": true,
+      "symptomZone": "limbs",
+      "prompt": "6. Which of the following pairs is an example of seafood?",
+      "requiredSentenceIds": ["b2"],
+      "redHerrings": {
+        "b4": "Rice and vegetables were bought on shore—look at what the family caught from the sea."
+      },
+      "options": [
+        "rice and vegetables",
+        "cows and pigs",
+        "prawns and clams",
+        "apples and oranges"
+      ],
+      "correctIndex": 2,
+      "explanation": "The passage explains catching 'fish, crabs and other seafood'. Prawns and clams are sea animals eaten as food."
+    },
+    {
+      "id": "q7",
+      "partLabel": "PART A · CAUSE & EFFECT",
+      "skill": "Cause & Effect",
+      "symptomZone": "head",
+      "prompt": "7. Why did the children on the fishing boat not go to school?",
+      "requiredSentenceIds": ["b6"],
+      "redHerrings": {
+        "b7": "Typhoons happened in summer, not every day—find the exact sentence about children and school."
+      },
+      "options": [
+        "Because there were typhoons every day.",
+        "Because they had to help their parents mend fishing nets.",
+        "Because they lived in Tsim Sha Tsui.",
+        "Because they had to row the sampan to Aberdeen."
+      ],
+      "correctIndex": 1,
+      "explanation": "The passage states: 'Children did not go to school because they had to help their parents mend fishing nets on the boat.'"
+    },
+    {
+      "id": "q8",
+      "partLabel": "PART A · CAUSE & EFFECT",
+      "skill": "Cause & Effect",
+      "symptomZone": "chest",
+      "prompt": "8. Why did the fishermen decorate their boats with red paper during Lunar New Year?",
+      "requiredSentenceIds": ["b9"],
+      "redHerrings": {
+        "b8": "Staying in the shelter kept them safe from winds, whereas red paper had a festive purpose."
+      },
+      "options": [
+        "to keep safe from strong winds",
+        "to dry salted fish under the sun",
+        "to sell their boats at the market",
+        "to pray for good luck and safe journeys"
+      ],
+      "correctIndex": 3,
+      "explanation": "The passage states: 'During Lunar New Year, the fishermen would decorate their boats with red paper and pray for good luck and safe journeys.'"
+    },
+    {
+      "id": "q9",
+      "partLabel": "PART B · TRUE OR FALSE",
+      "skill": "Verification",
+      "symptomZone": "head",
+      "prompt": "9. Which of the following statements is TRUE about Hong Kong Museum of History?",
+      "requiredSentenceIds": ["v3"],
+      "redHerrings": {
+        "v1": "Notice it says 'Special Exhibition', NOT a permanent exhibition!",
+        "v4": "7 p.m. is only for Sat, Sun and public holidays—check Friday & Tuesday hours."
+      },
+      "options": [
+        "It is open until 7:00 p.m. on Fridays.",
+        "It is closed on Tuesdays.",
+        "‘Life on a Fishing Boat’ is a permanent exhibition.",
+        "The museum is located in Aberdeen."
+      ],
+      "correctIndex": 1,
+      "explanation": "Opening hours explicitly state: '(Closed on Tuesdays)'."
+    },
+    {
+      "id": "q10",
+      "partLabel": "PART B · TRUE OR FALSE",
+      "skill": "Verification",
+      "symptomZone": "limbs",
+      "prompt": "10. Which of the following statements is FALSE about Uncle Ming’s family?",
+      "requiredSentenceIds": ["b5"],
+      "redHerrings": {
+        "b4": "They DID row a small sampan to shore—check the very next sentence about supermarkets!"
+      },
+      "options": [
+        "They lived on a wooden fishing boat 150 years ago.",
+        "They dried salted fish and shrimps under the sun.",
+        "They rowed a small sampan to the shore.",
+        "They bought fresh water from a supermarket near the harbour."
+      ],
+      "correctIndex": 3,
+      "explanation": "The text states: 'Unlike today, there were no supermarkets or bridges near the harbour.'"
+    },
+    {
+      "id": "q11",
+      "partLabel": "PART B · TRUE OR FALSE",
+      "skill": "Verification",
+      "symptomZone": "chest",
+      "prompt": "11. Which of the following statements is TRUE about life on a fishing boat?",
+      "requiredSentenceIds": ["b7"],
+      "redHerrings": {
+        "b9": "Fishermen used RED paper, not yellow paper!"
+      },
+      "options": [
+        "Summer typhoons were the most dangerous times of the year.",
+        "Children went to school on the shore every morning.",
+        "Fishing boats stayed out in the open sea during strong winds.",
+        "Fishermen decorated their boats with yellow paper at Lunar New Year."
+      ],
+      "correctIndex": 0,
+      "explanation": "Paragraph 2 begins: 'The most dangerous times of the year were when typhoons hit Hong Kong in summer.'"
+    },
+    {
+      "id": "q12",
+      "partLabel": "PART B · TRUE OR FALSE",
+      "skill": "Verification",
+      "symptomZone": "head",
+      "prompt": "12. Which of the following statements is FALSE about the pamphlet?",
+      "requiredSentenceIds": ["i1"],
+      "redHerrings": {
+        "v1": "Zone 3 of the Old Hong Kong Gallery is TRUE! Check when Amy visited the museum."
+      },
+      "options": [
+        "The exhibition is in Zone 3 of the Old Hong Kong Gallery.",
+        "Visitors can call 2724 9042 for general enquiries.",
+        "Amy visited the museum two years ago.",
+        "The pamphlet introduces the lives of boat people in old Hong Kong."
+      ],
+      "correctIndex": 2,
+      "explanation": "The introduction states: 'Amy and her classmates visited Hong Kong Museum of History last month'—not two years ago."
+    },
+    {
+      "id": "q13_boss",
+      "mode": "OUTBREAK_DUAL",
+      "partLabel": "OUTBREAK BOSS · DUAL-BED SYNTHESIS",
+      "skill": "Inference",
+      "isExposure": true,
+      "symptomZone": "chest",
+      "prompt": "BOSS SYNTHESIS: Link the shared storm-survival evidence across BOTH Bio-Bed A and Bio-Bed B to authorize final archival clearance.",
+      "requiredSentenceIds": ["oa3", "ob3"],
+      "redHerrings": {
+        "oa2": "Enquiry phone numbers don't explain how boat families survived summer storms!",
+        "ob1": "Drying salted fish happened during calm weather, not storms."
+      },
+      "options": [
+        "Summer typhoons forced fishing boats into harbour shelters for safety from strong winds.",
+        "Boat children sailed to Tsim Sha Tsui supermarkets every Tuesday.",
+        "Fishermen moved permanently into concrete bridges during winter.",
+        "Aberdeen boats only operated on New Year's Eve until 5:00 p.m."
+      ],
+      "correctIndex": 0,
+      "explanation": "Both charts confirm that summer typhoons brought violent winds, requiring fishing families to shelter inside the harbour."
+    }
+  ]
+}

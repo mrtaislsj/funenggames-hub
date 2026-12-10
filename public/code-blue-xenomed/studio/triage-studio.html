@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visual Triage Studio — Code Blue: Xenomed</title>
+  <link rel="stylesheet" href="../css/clinical-tokens.css" />
+  <link rel="stylesheet" href="../css/triage-grid.css" />
+  <style>
+    .studio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+    .studio-textarea, .studio-input {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border-steel); background: #071222; color: #f8fafc;
+      font-family: var(--font-ui); font-size: 0.92rem;
+    }
+    .studio-sentence-node {
+      display: inline-block; padding: 4px 7px; margin: 3px; border-radius: 5px;
+      border: 1px solid var(--border-steel); background: rgba(14, 28, 48, 0.9); cursor: pointer;
+    }
+    .studio-sentence-node.target { border-color: #22d3ee; background: rgba(34, 211, 238, 0.25); }
+    .studio-sentence-node.trap { border-color: #f43f5e; background: rgba(244, 63, 94, 0.25); }
+    @media (max-width: 900px) { .studio-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body data-lighting="stable">
+  <div class="app-shell">
+    <header class="top-telemetry-bar">
+      <div>
+        <h1 class="brand-title">VISUAL TRIAGE STUDIO</h1>
+        <div class="brand-sub">EDUCATOR LEVEL EDITOR · PASTE TEXT, TAG BIOMARKERS &amp; EXPORT WARD JSON</div>
+      </div>
+      <div class="hud-controls">
+        <a href="../index.html" class="clinical-btn mini-toggle" style="text-decoration:none;">RETURN TO XENOMED</a>
+      </div>
+    </header>
+
+    <div class="studio-grid">
+      <section class="panel-box">
+        <h2 class="panel-heading">1. PASTE READING PASSAGE</h2>
+        <label style="display:block;font-size:0.8rem;color:var(--ink-muted);margin-bottom:4px;">Ward Title</label>
+        <input id="studioTitle" class="studio-input" value="Custom Ward: Classroom Reading Case" />
+        <label style="display:block;font-size:0.8rem;color:var(--ink-muted);margin:10px 0 4px;">Raw Passage Text</label>
+        <textarea id="studioRawText" class="studio-textarea" rows="8">Uncle Ming and his family lived on a wooden fishing boat in Aberdeen 150 years ago. The family made a living by catching fish, crabs and other seafood. Children did not go to school because they had to help their parents mend fishing nets on the boat. During Lunar New Year, the fishermen decorated their boats with red paper to pray for good luck.</textarea>
+        <button type="button" id="btnParsePassage" class="clinical-btn primary" style="margin-top:10px;width:100%;">PARSE INTO CLICKABLE SENTENCES</button>
+
+        <h2 class="panel-heading" style="margin-top:18px;">2. CLICK SENTENCES TO TAG</h2>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <button type="button" id="modeBiomarker" class="clinical-btn emerald mini-toggle">MODE: BIOMARKER (CYAN)</button>
+          <button type="button" id="modeTrap" class="clinical-btn crimson mini-toggle">MODE: RED HERRING TRAP</button>
+        </div>
+        <div id="parsedNodesWrap" style="min-height:90px;padding:10px;border-radius:8px;background:#071222;border:1px solid var(--border-steel);"></div>
+      </section>
+
+      <section class="panel-box">
+        <h2 class="panel-heading">3. AUTHOR QUESTION &amp; EXPORT JSON</h2>
+        <label style="display:block;font-size:0.8rem;color:var(--ink-muted);margin-bottom:4px;">Question Prompt</label>
+        <input id="studioPrompt" class="studio-input" value="Why did the children on the fishing boat not go to school?" />
+        <label style="display:block;font-size:0.8rem;color:var(--ink-muted);margin:10px 0 4px;">Red Herring Counter-Hint (for tapped traps)</label>
+        <input id="studioTrapHint" class="studio-input" value="Look closely at the exact sentence mentioning school and fishing nets!" />
+        <label style="display:block;font-size:0.8rem;color:var(--ink-muted);margin:10px 0 4px;">4 Options (one per line; first line marked correct by default)</label>
+        <textarea id="studioOptions" class="studio-textarea" rows="5">Because they had to help their parents mend fishing nets.
+Because there were typhoons every day.
+Because they lived in Tsim Sha Tsui.
+Because they had to sell red paper.</textarea>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button type="button" id="btnAddQuestion" class="clinical-btn emerald" style="flex:1;">ADD QUESTION TO WARD</button>
+          <button type="button" id="btnExportJson" class="clinical-btn gold" style="flex:1;">EXPORT PLAYABLE .JSON</button>
+        </div>
+        <div id="studioQueueInfo" style="margin-top:10px;font-family:var(--font-mono);font-size:0.78rem;color:var(--bio-cyan);">0 QUESTIONS QUEUED</div>
+        <pre id="studioJsonPreview" style="margin-top:10px;max-height:220px;overflow:auto;padding:10px;border-radius:8px;background:#040a14;border:1px solid var(--border-steel);font-size:0.74rem;color:#bae6fd;"></pre>
+      </section>
+    </div>
+  </div>
+  <script type="module" src="./triage-studio.js"></script>
+</body>
+</html>

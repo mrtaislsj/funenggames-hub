@@ -1,0 +1,10 @@
+{
+  "name": "Code Blue: Xenomed",
+  "short_name": "Xenomed",
+  "description": "High-stakes 32-bit sci-fi medical triage & close-reading comprehension RPG.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#060b14",
+  "theme_color": "#0ea5e9",
+  "orientation": "any"
+}

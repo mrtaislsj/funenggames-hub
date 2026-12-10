@@ -26,7 +26,7 @@ import { initChristmasSideHud } from "./xmas-hud.js?v=9";
 import { startHubNormalDayBgm } from "./hub-bgm.js?v=3";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=3";
 
-const ENGLISH_CLASS_CATEGORIES = ["All", "4A", "3A", "Tools"];
+const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
 const SCIHUM_CATEGORIES = ["全部", "人文", "科學"];
 
@@ -383,7 +383,7 @@ function renderSubjectChooser() {
 function selectSubject(subject) {
   state.activeSubject = subject;
   if (subject === "English") {
-    if (isClass3Student()) state.activeClass = "3A";
+    if (isClass3Student()) state.activeClass = "P.3";
     state.activeTrack = "All Tracks";
   } else if (subject === "人文科學") {
     state.activeSciHumFilter = "全部";
@@ -496,7 +496,7 @@ function renderHomeFilters() {
   }
 
   trackBar.classList.remove("hidden");
-  const classTabs = isClass3Student() ? ["3A"] : ENGLISH_CLASS_CATEGORIES;
+  const classTabs = isClass3Student() ? ["P.3"] : ENGLISH_CLASS_CATEGORIES;
   classTabs.forEach((cat) => {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -4229,9 +4229,9 @@ async function loadHubData() {
     if ((state.user.role || "").toLowerCase() === "admin") {
       state.activeClass = "All";
     } else if (/^3/i.test(cls)) {
-      state.activeClass = "3A";
+      state.activeClass = "P.3";
     } else if (/^4/i.test(cls)) {
-      state.activeClass = "4A";
+      state.activeClass = "P.4";
     } else {
       state.activeClass = "All";
     }

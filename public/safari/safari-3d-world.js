@@ -168,7 +168,7 @@ export class Safari3DWorld {
     // 4. World content
     this.layout = generateWorldLayout();
     this.colliders = buildColliderIndex(this.layout.colliders);
-    this.encounterZones = ENCOUNTER_PATCHES.map((p) => ({ ...p }));
+    this.encounterZones = ENCOUNTER_PATCHES.map((p) => ({ ...p, biome: this.activeBiome }));
     this._buildTerrainMesh();
     this._buildWater();
     this.assets = buildSafariWorldAssets({
@@ -430,7 +430,7 @@ export class Safari3DWorld {
     if (!this.expeditionActive || this.inBattle) return;
     for (const f of this.feederMeshes) {
       if (Math.hypot(this.player.x - f.spot.x, this.player.z - f.spot.z) <= 3.6) {
-        this.activatePokeblockFeeder(f.spot.biome);
+        this.activatePokeblockFeeder(this.activeBiome, f);
         return;
       }
     }
@@ -447,12 +447,12 @@ export class Safari3DWorld {
     }
   }
 
-  activatePokeblockFeeder(biomeId = null) {
-    const targetBiome = biomeId || this.currentBiome;
+  activatePokeblockFeeder(biomeId = null, feederRef = null) {
+    const targetBiome = biomeId || this.activeBiome;
     this.feederStepsLeft = 25;
     this.activeFeederBiome = targetBiome;
     this.audio?.playFeederPlace();
-    const f = this.feederMeshes.find((ff) => ff.spot.biome === targetBiome);
+    const f = feederRef || this.feederMeshes.find((ff) => ff.spot.biome === targetBiome) || this.feederMeshes[0];
     if (f) {
       const y = getTerrainHeight(f.spot.x, f.spot.z) + 1.8;
       for (let i = 0; i < 26; i += 1) {
@@ -624,7 +624,7 @@ export class Safari3DWorld {
       const encounterChance = isEnclave ? 0.34 : feederActive ? 0.28 : 0.22;
       if (Math.random() < encounterChance) {
         this.player.encounterGraceSteps = 4;
-        this.onEncounterTriggered({ biome: hitZone.biome, isEnclave, feederActive });
+        this.onEncounterTriggered({ biome: this.activeBiome, isEnclave, feederActive });
       }
     }
   }

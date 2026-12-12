@@ -72,22 +72,42 @@
         const device = pool[tierCursors[tier] % pool.length] || this.deviceList[index % this.deviceList.length];
         tierCursors[tier] = (tierCursors[tier] || 0) + 1;
 
-        const remapped = this.remapOptions(q, index);
-
-        return {
-          ticketNumber: index + 1,
-          totalTickets: orderedQuestions.length,
-          shift: tier,
-          questionId: q.id,
-          topic: q.topic || '中華文化',
-          prompt: q.prompt,
-          explanation: q.explanation,
-          choices: remapped.choices,       // [{ key: 'A', text, isCorrect, icCode }, ...]
-          correctKey: remapped.correctKey, // 'A' | 'B' | 'C' | 'D'
-          correctText: remapped.correctText,
-          device: device
-        };
+        return this._makeTicket(q, device, index, orderedQuestions.length);
       });
+    }
+
+    /**
+     * Generates a focused practice shift containing only missed tickets,
+     * with freshly shuffled order and remapped A/B/C/D options.
+     */
+    buildRetryTickets(missedTickets) {
+      if (!Array.isArray(missedTickets) || !missedTickets.length) return [];
+      const byId = new Map(this.questionBank.map((q) => [q.id, q]));
+      const items = fisherYates(missedTickets).map((t) => ({
+        question: byId.get(t.questionId),
+        device: t.device
+      })).filter((entry) => entry.question && entry.device);
+
+      return items.map((entry, index) => this._makeTicket(entry.question, entry.device, index, items.length));
+    }
+
+    _makeTicket(q, device, index, totalTickets) {
+      const tier = q.difficulty || 1;
+      const remapped = this.remapOptions(q, index);
+
+      return {
+        ticketNumber: index + 1,
+        totalTickets,
+        shift: tier,
+        questionId: q.id,
+        topic: q.topic || '中華文化',
+        prompt: q.prompt,
+        explanation: q.explanation,
+        choices: remapped.choices,       // [{ key: 'A', text, isCorrect, icCode }, ...]
+        correctKey: remapped.correctKey, // 'A' | 'B' | 'C' | 'D'
+        correctText: remapped.correctText,
+        device: device
+      };
     }
 
     remapOptions(question, index) {

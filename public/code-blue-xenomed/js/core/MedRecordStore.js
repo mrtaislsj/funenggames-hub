@@ -70,18 +70,32 @@ export class MedRecordStore {
     return this.profile;
   }
 
-  async syncHubPoints(coinsEarned, wardId) {
+  async syncHubPoints(coinsEarned, wardId, score = 0) {
     try {
-      const currentUser = sessionStorage.getItem("currentUser");
-      if (!currentUser || !coinsEarned) return { synced: false };
+      const clampedPoints = Math.max(1, Math.min(100, Math.round(Number(coinsEarned) || 0)));
+      if (!clampedPoints) return { synced: false };
+      const runId = `code-blue-xenomed-${wardId || "ward"}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const hub = window.FunEngHub;
+      if (hub && typeof hub.awardPoints === "function") {
+        const data = await hub.awardPoints({
+          points: clampedPoints,
+          score: Math.max(0, Math.round(Number(score) || 0)),
+          runId,
+          reason: wardId ? `Ward ${wardId} Cleared` : "Ward Cleared",
+          kind: "complete"
+        });
+        return { synced: !!(data && data.ok !== false), data };
+      }
       const res = await fetch("/api/points", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           game: "code-blue-xenomed",
-          ward: wardId,
-          points: coinsEarned
+          points: clampedPoints,
+          score: Math.max(0, Math.round(Number(score) || 0)),
+          runId,
+          kind: "complete"
         })
       });
       return { synced: res.ok };

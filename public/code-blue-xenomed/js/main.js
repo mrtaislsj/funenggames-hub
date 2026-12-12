@@ -325,6 +325,7 @@ function handleMultiSubmit() {
 }
 
 function handleSubmissionOutcome(res) {
+  window.FunEngHub?.reportAnswer?.(!!res.correct);
   if (res.correct) {
     comms.playCorrectTreatment(res.snapshot.streak);
     const deckRect = document.getElementById("treatmentDeckCard").getBoundingClientRect();
@@ -403,7 +404,7 @@ async function finishWardShift() {
     bestScore: Math.max(store.profile.bestScore || 0, report.xpEarned),
     completedWards
   });
-  store.syncHubPoints(report.coinsEarned, report.wardId);
+  store.syncHubPoints(report.coinsEarned, report.wardId, report.xpEarned);
 
   showView("dossier");
   updateTopHud(fsm.getSnapshot());

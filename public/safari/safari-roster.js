@@ -1,4 +1,4 @@
-// Isomorphic 200-Species Gen 1-4 Emerald Safari Zone Roster & Spawn Math
+// Isomorphic 275-Species Gen 1-4 Emerald Safari Zone Roster & Spawn Math
 // Shared by Cloudflare Worker (worker.js / lib/db.js / lib/poh.js) and Three.js Client.
 // Strictly ZERO emojis and ZERO SVG.
 
@@ -11,8 +11,7 @@ export const SAFARI_CONFIG = {
   shinyOdds: 64, // 1 / 64 encounter chance
   shinyBonusCoins: 25,
   feederDurationSteps: 25,
-  totalSpecies: 275,
-  speciesPerBiome: 55
+  totalSpecies: 275
 };
 
 /* Weekly biome rotation: one biome open at a time, rotating every Monday 00:00 Singapore time
@@ -207,12 +206,14 @@ export function getPokemonSpriteUrls(dexId, isShiny = false) {
   };
 }
 
-function sp(dexId, name, biome, rarity, catchAdj = 0, fleeAdj = 0) {
+function sp(dexId, name, biomes, rarity, catchAdj = 0, fleeAdj = 0) {
   const r = SAFARI_RARITIES[rarity];
+  const biomeList = Array.isArray(biomes) ? biomes : [biomes];
   return {
     dexId,
     name,
-    biome,
+    biome: biomeList[0],
+    biomes: biomeList,
     rarity,
     spawnWeight: r.spawnWeight,
     baseCatchRate: Math.max(0.06, Math.min(0.78, Number((r.baseCatchRate + catchAdj).toFixed(3)))),
@@ -221,10 +222,15 @@ function sp(dexId, name, biome, rarity, catchAdj = 0, fleeAdj = 0) {
   };
 }
 
-// 275 Distinct Gen 1-4 Species (55 strictly unique species per biome; 22 Common, 16 Uncommon, 10 Rare, 5 Epic, 2 Apex)
+export function speciesInBiome(species, biomeId) {
+  if (!species || !biomeId) return false;
+  return Array.isArray(species.biomes) ? species.biomes.includes(biomeId) : species.biome === biomeId;
+}
+
+// 275 Distinct Gen 1-4 Species assigned to natural habitats (species may inhabit 1 or more biomes)
 export const SAFARI_ROSTER = [
   // =========================================================================
-  // 1. EMERALD TALL-GRASS SAVANNA (55 Species)
+  // 1. EMERALD TALL-GRASS SAVANNA (Primary)
   // Habitat: Sunlit open grasslands, rolling plains, clover meadows, oak groves
   // =========================================================================
   sp(10, "Caterpie", "savanna", "common", 0.06, -0.02),
@@ -235,10 +241,10 @@ export const SAFARI_ROSTER = [
   sp(29, "Nidoran-F", "savanna", "common", 0.01, 0),
   sp(32, "Nidoran-M", "savanna", "common", 0.01, 0),
   sp(39, "Jigglypuff", "savanna", "common", 0.02, 0),
-  sp(43, "Oddish", "savanna", "common", 0.03, -0.01),
+  sp(43, "Oddish", ["savanna", "wetlands"], "common", 0.03, -0.01),
   sp(52, "Meowth", "savanna", "common", 0.03, 0.01),
-  sp(56, "Mankey", "savanna", "common", 0.01, 0.01),
-  sp(69, "Bellsprout", "savanna", "common", 0.03, -0.01),
+  sp(56, "Mankey", ["savanna", "crater"], "common", 0.01, 0.01),
+  sp(69, "Bellsprout", ["savanna", "wetlands"], "common", 0.03, -0.01),
   sp(84, "Doduo", "savanna", "common", -0.01, 0.02),
   sp(161, "Sentret", "savanna", "common", 0.05, 0),
   sp(165, "Ledyba", "savanna", "common", 0.04, -0.01),
@@ -253,8 +259,8 @@ export const SAFARI_ROSTER = [
   sp(12, "Butterfree", "savanna", "uncommon", 0.01, 0.01),
   sp(17, "Pidgeotto", "savanna", "uncommon", 0, 0.01),
   sp(25, "Pikachu", "savanna", "uncommon", -0.03, 0.02),
-  sp(58, "Growlithe", "savanna", "uncommon", -0.01, 0.01),
-  sp(77, "Ponyta", "savanna", "uncommon", -0.01, 0.02),
+  sp(58, "Growlithe", ["savanna", "crater"], "uncommon", -0.01, 0.01),
+  sp(77, "Ponyta", ["savanna", "crater"], "uncommon", -0.01, 0.02),
   sp(108, "Lickitung", "savanna", "uncommon", -0.02, 0),
   sp(123, "Scyther", "savanna", "uncommon", -0.05, 0.03),
   sp(128, "Tauros", "savanna", "uncommon", -0.05, 0.04),
@@ -262,13 +268,13 @@ export const SAFARI_ROSTER = [
   sp(180, "Flaaffy", "savanna", "uncommon", 0.01, 0),
   sp(203, "Girafarig", "savanna", "uncommon", -0.01, 0.01),
   sp(241, "Miltank", "savanna", "uncommon", -0.02, 0),
-  sp(252, "Treecko", "savanna", "uncommon", -0.02, 0.01),
+  sp(252, "Treecko", ["savanna", "wetlands"], "uncommon", -0.02, 0.01),
   sp(309, "Electrike", "savanna", "uncommon", 0, 0.02),
-  sp(387, "Turtwig", "savanna", "uncommon", -0.02, -0.01),
+  sp(387, "Turtwig", ["savanna", "wetlands"], "uncommon", -0.02, -0.01),
   sp(404, "Luxio", "savanna", "uncommon", -0.02, 0.01),
 
-  sp(1, "Bulbasaur", "savanna", "rare", 0, 0),
-  sp(78, "Rapidash", "savanna", "rare", -0.02, 0.03),
+  sp(1, "Bulbasaur", ["savanna", "wetlands"], "rare", 0, 0),
+  sp(78, "Rapidash", ["savanna", "crater"], "rare", -0.02, 0.03),
   sp(85, "Dodrio", "savanna", "rare", -0.02, 0.03),
   sp(115, "Kangaskhan", "savanna", "rare", -0.03, 0.03),
   sp(127, "Pinsir", "savanna", "rare", -0.03, 0.02),
@@ -276,169 +282,169 @@ export const SAFARI_ROSTER = [
   sp(135, "Jolteon", "savanna", "rare", -0.02, 0.03),
   sp(212, "Scizor", "savanna", "rare", -0.04, 0.02),
   sp(214, "Heracross", "savanna", "rare", -0.03, 0.02),
-  sp(470, "Leafeon", "savanna", "rare", -0.02, 0.01),
+  sp(470, "Leafeon", ["savanna", "wetlands"], "rare", -0.02, 0.01),
 
-  sp(3, "Venusaur", "savanna", "epic", 0, -0.01),
-  sp(59, "Arcanine", "savanna", "epic", -0.01, 0.02),
+  sp(3, "Venusaur", ["savanna", "wetlands"], "epic", 0, -0.01),
+  sp(59, "Arcanine", ["savanna", "crater"], "epic", -0.01, 0.02),
   sp(143, "Snorlax", "savanna", "epic", 0.01, -0.05),
-  sp(254, "Sceptile", "savanna", "epic", -0.01, 0.02),
-  sp(389, "Torterra", "savanna", "epic", 0.01, -0.03),
+  sp(254, "Sceptile", ["savanna", "wetlands"], "epic", -0.01, 0.02),
+  sp(389, "Torterra", ["savanna", "wetlands"], "epic", 0.01, -0.03),
 
   sp(243, "Raikou", "savanna", "apex", -0.02, 0.03),
-  sp(492, "Shaymin", "savanna", "apex", 0, 0.01),
+  sp(492, "Shaymin", ["savanna", "wetlands"], "apex", 0, 0.01),
 
   // =========================================================================
-  // 2. MISTY LOTUS WETLANDS (55 Species)
+  // 2. MISTY LOTUS WETLANDS (Primary)
   // Habitat: Freshwater marshes, lotus ponds, cypress swamps, misty bayous
   // =========================================================================
-  sp(23, "Ekans", "wetlands", "common", 0.03, 0),
+  sp(23, "Ekans", ["wetlands", "savanna"], "common", 0.03, 0),
   sp(46, "Paras", "wetlands", "common", 0.03, -0.01),
-  sp(48, "Venonat", "wetlands", "common", 0.02, 0),
-  sp(54, "Psyduck", "wetlands", "common", 0.02, -0.01),
+  sp(48, "Venonat", ["wetlands", "savanna"], "common", 0.02, 0),
+  sp(54, "Psyduck", ["wetlands", "lagoon"], "common", 0.02, -0.01),
   sp(60, "Poliwag", "wetlands", "common", 0.04, 0.01),
-  sp(79, "Slowpoke", "wetlands", "common", 0.05, -0.03),
+  sp(79, "Slowpoke", ["wetlands", "lagoon"], "common", 0.05, -0.03),
   sp(88, "Grimer", "wetlands", "common", 0.03, -0.02),
-  sp(118, "Goldeen", "wetlands", "common", 0.03, 0.01),
+  sp(118, "Goldeen", ["wetlands", "lagoon"], "common", 0.03, 0.01),
   sp(194, "Wooper", "wetlands", "common", 0.05, -0.02),
-  sp(265, "Wurmple", "wetlands", "common", 0.06, -0.02),
+  sp(265, "Wurmple", ["wetlands", "savanna"], "common", 0.06, -0.02),
   sp(270, "Lotad", "wetlands", "common", 0.04, -0.01),
   sp(283, "Surskit", "wetlands", "common", 0.01, 0.02),
-  sp(285, "Shroomish", "wetlands", "common", 0.02, -0.01),
-  sp(313, "Volbeat", "wetlands", "common", 0.02, 0.01),
+  sp(285, "Shroomish", ["wetlands", "savanna"], "common", 0.02, -0.01),
+  sp(313, "Volbeat", ["wetlands", "savanna"], "common", 0.02, 0.01),
   sp(316, "Gulpin", "wetlands", "common", 0.03, -0.01),
-  sp(341, "Corphish", "wetlands", "common", 0.02, 0),
-  sp(349, "Feebas", "wetlands", "common", 0.04, 0.01),
-  sp(399, "Bidoof", "wetlands", "common", 0.06, -0.02),
-  sp(406, "Budew", "wetlands", "common", 0.03, 0.01),
-  sp(451, "Skorupi", "wetlands", "common", 0, 0.01),
+  sp(341, "Corphish", ["wetlands", "lagoon"], "common", 0.02, 0),
+  sp(349, "Feebas", ["wetlands", "lagoon"], "common", 0.04, 0.01),
+  sp(399, "Bidoof", ["wetlands", "savanna"], "common", 0.06, -0.02),
+  sp(406, "Budew", ["wetlands", "savanna"], "common", 0.03, 0.01),
+  sp(451, "Skorupi", ["wetlands", "crater"], "common", 0, 0.01),
   sp(453, "Croagunk", "wetlands", "common", 0, 0.01),
-  sp(167, "Spinarak", "wetlands", "common", 0.04, -0.01),
+  sp(167, "Spinarak", ["wetlands", "savanna"], "common", 0.04, -0.01),
 
   sp(47, "Parasect", "wetlands", "uncommon", 0, -0.01),
-  sp(55, "Golduck", "wetlands", "uncommon", -0.01, 0.01),
+  sp(55, "Golduck", ["wetlands", "lagoon"], "uncommon", -0.01, 0.01),
   sp(61, "Poliwhirl", "wetlands", "uncommon", 0.01, 0),
-  sp(80, "Slowbro", "wetlands", "uncommon", 0.01, -0.03),
-  sp(114, "Tangela", "wetlands", "uncommon", -0.01, 0.01),
-  sp(158, "Totodile", "wetlands", "uncommon", -0.02, 0),
-  sp(183, "Marill", "wetlands", "uncommon", 0.03, 0),
+  sp(80, "Slowbro", ["wetlands", "lagoon"], "uncommon", 0.01, -0.03),
+  sp(114, "Tangela", ["wetlands", "savanna"], "uncommon", -0.01, 0.01),
+  sp(158, "Totodile", ["wetlands", "lagoon"], "uncommon", -0.02, 0),
+  sp(183, "Marill", ["wetlands", "savanna"], "uncommon", 0.03, 0),
   sp(193, "Yanma", "wetlands", "uncommon", -0.03, 0.03),
   sp(195, "Quagsire", "wetlands", "uncommon", 0.02, -0.02),
   sp(258, "Mudkip", "wetlands", "uncommon", -0.02, 0),
   sp(271, "Lombre", "wetlands", "uncommon", 0.01, 0),
-  sp(286, "Breloom", "wetlands", "uncommon", -0.03, 0.01),
+  sp(286, "Breloom", ["wetlands", "savanna"], "uncommon", -0.03, 0.01),
   sp(339, "Barboach", "wetlands", "uncommon", 0.02, 0.01),
-  sp(400, "Bibarel", "wetlands", "uncommon", 0.02, -0.01),
-  sp(418, "Buizel", "wetlands", "uncommon", 0, 0.02),
+  sp(400, "Bibarel", ["wetlands", "savanna"], "uncommon", 0.02, -0.01),
+  sp(418, "Buizel", ["wetlands", "lagoon"], "uncommon", 0, 0.02),
   sp(455, "Carnivine", "wetlands", "uncommon", -0.02, 0),
 
   sp(62, "Poliwrath", "wetlands", "rare", -0.01, 0),
   sp(186, "Politoed", "wetlands", "rare", -0.01, 0.01),
-  sp(199, "Slowking", "wetlands", "rare", 0, -0.02),
+  sp(199, "Slowking", ["wetlands", "lagoon"], "rare", 0, -0.02),
   sp(272, "Ludicolo", "wetlands", "rare", 0, 0),
   sp(340, "Whiscash", "wetlands", "rare", 0.01, -0.01),
-  sp(342, "Crawdaunt", "wetlands", "rare", -0.01, 0.01),
-  sp(407, "Roserade", "wetlands", "rare", -0.02, 0.01),
+  sp(342, "Crawdaunt", ["wetlands", "lagoon"], "rare", -0.01, 0.01),
+  sp(407, "Roserade", ["wetlands", "savanna"], "rare", -0.02, 0.01),
   sp(454, "Toxicroak", "wetlands", "rare", -0.02, 0.02),
-  sp(465, "Tangrowth", "wetlands", "rare", -0.02, -0.01),
+  sp(465, "Tangrowth", ["wetlands", "savanna"], "rare", -0.02, -0.01),
   sp(469, "Yanmega", "wetlands", "rare", -0.03, 0.03),
 
-  sp(160, "Feraligatr", "wetlands", "epic", 0, 0),
+  sp(160, "Feraligatr", ["wetlands", "lagoon"], "epic", 0, 0),
   sp(260, "Swampert", "wetlands", "epic", 0, -0.01),
-  sp(350, "Milotic", "wetlands", "epic", -0.02, 0.02),
-  sp(357, "Tropius", "wetlands", "epic", 0, -0.01),
-  sp(452, "Drapion", "wetlands", "epic", -0.01, 0.01),
+  sp(350, "Milotic", ["wetlands", "lagoon"], "epic", -0.02, 0.02),
+  sp(357, "Tropius", ["wetlands", "savanna", "lagoon"], "epic", 0, -0.01),
+  sp(452, "Drapion", ["wetlands", "crater"], "epic", -0.01, 0.01),
 
-  sp(245, "Suicune", "wetlands", "apex", -0.02, 0.02),
-  sp(251, "Celebi", "wetlands", "apex", -0.01, 0.02),
+  sp(245, "Suicune", ["wetlands", "lagoon"], "apex", -0.02, 0.02),
+  sp(251, "Celebi", ["wetlands", "ruins"], "apex", -0.01, 0.02),
 
   // =========================================================================
-  // 3. SCORCHED OBSIDIAN CRATER (55 Species)
+  // 3. SCORCHED OBSIDIAN CRATER (Primary)
   // Habitat: Volcanic basalt cliffs, magma pools, obsidian spires, arid badlands
   // =========================================================================
   sp(27, "Sandshrew", "crater", "common", 0.03, 0),
-  sp(37, "Vulpix", "crater", "common", 0.01, 0.02),
-  sp(50, "Diglett", "crater", "common", 0.02, 0.03),
+  sp(37, "Vulpix", ["crater", "savanna"], "common", 0.01, 0.02),
+  sp(50, "Diglett", ["crater", "savanna"], "common", 0.02, 0.03),
   sp(66, "Machop", "crater", "common", 0.02, -0.01),
   sp(74, "Geodude", "crater", "common", 0.04, -0.02),
-  sp(104, "Cubone", "crater", "common", 0.01, 0),
+  sp(104, "Cubone", ["crater", "ruins"], "common", 0.01, 0),
   sp(109, "Koffing", "crater", "common", 0.02, 0),
-  sp(111, "Rhyhorn", "crater", "common", -0.02, -0.01),
-  sp(207, "Gligar", "crater", "common", 0, 0.02),
+  sp(111, "Rhyhorn", ["crater", "savanna"], "common", -0.02, -0.01),
+  sp(207, "Gligar", ["crater", "ruins"], "common", 0, 0.02),
   sp(213, "Shuckle", "crater", "common", 0.02, -0.03),
   sp(218, "Slugma", "crater", "common", 0.03, -0.02),
-  sp(228, "Houndour", "crater", "common", -0.01, 0.02),
-  sp(231, "Phanpy", "crater", "common", 0.02, 0),
+  sp(228, "Houndour", ["crater", "ruins"], "common", -0.01, 0.02),
+  sp(231, "Phanpy", ["crater", "savanna"], "common", 0.02, 0),
   sp(240, "Magby", "crater", "common", 0, 0.01),
   sp(299, "Nosepass", "crater", "common", 0.02, -0.02),
   sp(304, "Aron", "crater", "common", 0.02, -0.02),
   sp(322, "Numel", "crater", "common", 0.03, -0.02),
   sp(328, "Trapinch", "crater", "common", 0, -0.01),
   sp(331, "Cacnea", "crater", "common", 0.02, 0),
-  sp(343, "Baltoy", "crater", "common", 0.02, 0),
+  sp(343, "Baltoy", ["crater", "ruins"], "common", 0.02, 0),
   sp(390, "Chimchar", "crater", "common", -0.02, 0.02),
-  sp(449, "Hippopotas", "crater", "common", 0, -0.01),
+  sp(449, "Hippopotas", ["crater", "savanna"], "common", 0, -0.01),
 
   sp(28, "Sandslash", "crater", "uncommon", 0, 0),
-  sp(38, "Ninetales", "crater", "uncommon", -0.02, 0.02),
+  sp(38, "Ninetales", ["crater", "savanna"], "uncommon", -0.02, 0.02),
   sp(75, "Graveler", "crater", "uncommon", 0.02, -0.02),
   sp(95, "Onix", "crater", "uncommon", -0.03, -0.01),
-  sp(105, "Marowak", "crater", "uncommon", -0.01, 0),
+  sp(105, "Marowak", ["crater", "ruins"], "uncommon", -0.01, 0),
   sp(110, "Weezing", "crater", "uncommon", 0, -0.01),
   sp(126, "Magmar", "crater", "uncommon", -0.03, 0.01),
-  sp(155, "Cyndaquil", "crater", "uncommon", -0.02, 0.01),
+  sp(155, "Cyndaquil", ["crater", "savanna"], "uncommon", -0.02, 0.01),
   sp(219, "Magcargo", "crater", "uncommon", 0.01, -0.02),
-  sp(229, "Houndoom", "crater", "uncommon", -0.03, 0.02),
-  sp(232, "Donphan", "crater", "uncommon", -0.01, -0.01),
-  sp(255, "Torchic", "crater", "uncommon", -0.02, 0.01),
+  sp(229, "Houndoom", ["crater", "ruins"], "uncommon", -0.03, 0.02),
+  sp(232, "Donphan", ["crater", "savanna"], "uncommon", -0.01, -0.01),
+  sp(255, "Torchic", ["crater", "savanna"], "uncommon", -0.02, 0.01),
   sp(305, "Lairon", "crater", "uncommon", 0, -0.02),
   sp(323, "Camerupt", "crater", "uncommon", 0, -0.02),
   sp(324, "Torkoal", "crater", "uncommon", 0, -0.02),
   sp(408, "Cranidos", "crater", "uncommon", -0.02, 0.01),
 
   sp(4, "Charmander", "crater", "rare", 0, 0.01),
-  sp(112, "Rhydon", "crater", "rare", -0.02, -0.01),
+  sp(112, "Rhydon", ["crater", "savanna"], "rare", -0.02, -0.01),
   sp(136, "Flareon", "crater", "rare", -0.02, 0.01),
-  sp(142, "Aerodactyl", "crater", "rare", -0.04, 0.04),
+  sp(142, "Aerodactyl", ["crater", "ruins"], "rare", -0.04, 0.04),
   sp(208, "Steelix", "crater", "rare", -0.03, -0.02),
   sp(246, "Larvitar", "crater", "rare", -0.01, 0),
   sp(330, "Flygon", "crater", "rare", -0.03, 0.02),
   sp(443, "Gible", "crater", "rare", -0.02, 0.01),
   sp(467, "Magmortar", "crater", "rare", -0.03, 0.01),
-  sp(472, "Gliscor", "crater", "rare", -0.02, 0.02),
+  sp(472, "Gliscor", ["crater", "ruins"], "rare", -0.02, 0.02),
 
   sp(6, "Charizard", "crater", "epic", -0.01, 0.01),
   sp(248, "Tyranitar", "crater", "epic", -0.02, -0.01),
-  sp(257, "Blaziken", "crater", "epic", -0.01, 0.01),
+  sp(257, "Blaziken", ["crater", "savanna"], "epic", -0.01, 0.01),
   sp(306, "Aggron", "crater", "epic", -0.01, -0.02),
   sp(445, "Garchomp", "crater", "epic", -0.02, 0.02),
 
-  sp(250, "Ho-Oh", "crater", "apex", -0.02, 0.02),
+  sp(250, "Ho-Oh", ["crater", "ruins"], "apex", -0.02, 0.02),
   sp(383, "Groudon", "crater", "apex", -0.02, 0.01),
 
   // =========================================================================
-  // 4. CRYSTAL TIDE CORAL LAGOON (55 Species)
+  // 4. CRYSTAL TIDE CORAL LAGOON (Primary)
   // Habitat: Turquoise tidal ocean, coral reefs, white-sand palm beaches
   // =========================================================================
   sp(72, "Tentacool", "lagoon", "common", 0.04, 0),
   sp(86, "Seel", "lagoon", "common", 0.03, -0.01),
   sp(90, "Shellder", "lagoon", "common", 0.03, -0.01),
   sp(98, "Krabby", "lagoon", "common", 0.04, 0),
-  sp(102, "Exeggcute", "lagoon", "common", 0.01, 0),
+  sp(102, "Exeggcute", ["lagoon", "savanna"], "common", 0.01, 0),
   sp(116, "Horsea", "lagoon", "common", 0.02, 0.01),
   sp(120, "Staryu", "lagoon", "common", 0.02, 0.01),
-  sp(129, "Magikarp", "lagoon", "common", 0.12, -0.02),
+  sp(129, "Magikarp", ["lagoon", "wetlands"], "common", 0.12, -0.02),
   sp(170, "Chinchou", "lagoon", "common", 0.03, 0),
   sp(222, "Corsola", "lagoon", "common", 0.01, -0.01),
   sp(223, "Remoraid", "lagoon", "common", 0.03, 0.01),
   sp(278, "Wingull", "lagoon", "common", 0.04, 0.01),
-  sp(318, "Carvanha", "lagoon", "common", 0, 0.01),
+  sp(318, "Carvanha", ["lagoon", "wetlands"], "common", 0, 0.01),
   sp(320, "Wailmer", "lagoon", "common", 0.02, -0.02),
   sp(345, "Lileep", "lagoon", "common", 0.01, -0.02),
   sp(347, "Anorith", "lagoon", "common", 0.01, 0),
   sp(363, "Spheal", "lagoon", "common", 0.05, -0.02),
   sp(366, "Clamperl", "lagoon", "common", 0.03, -0.02),
   sp(370, "Luvdisc", "lagoon", "common", 0.04, 0.01),
-  sp(422, "Shellos", "lagoon", "common", 0.04, -0.01),
+  sp(422, "Shellos", ["lagoon", "wetlands"], "common", 0.04, -0.01),
   sp(456, "Finneon", "lagoon", "common", 0.03, 0.01),
   sp(458, "Mantyke", "lagoon", "common", 0.02, 0),
 
@@ -446,7 +452,7 @@ export const SAFARI_ROSTER = [
   sp(87, "Dewgong", "lagoon", "uncommon", 0.01, -0.01),
   sp(91, "Cloyster", "lagoon", "uncommon", -0.01, -0.01),
   sp(99, "Kingler", "lagoon", "uncommon", 0, 0),
-  sp(103, "Exeggutor", "lagoon", "uncommon", -0.01, -0.01),
+  sp(103, "Exeggutor", ["lagoon", "savanna"], "uncommon", -0.01, -0.01),
   sp(117, "Seadra", "lagoon", "uncommon", -0.01, 0.01),
   sp(121, "Starmie", "lagoon", "uncommon", -0.02, 0.02),
   sp(171, "Lanturn", "lagoon", "uncommon", 0.01, -0.01),
@@ -456,12 +462,12 @@ export const SAFARI_ROSTER = [
   sp(279, "Pelipper", "lagoon", "uncommon", 0.01, 0.01),
   sp(319, "Sharpedo", "lagoon", "uncommon", -0.02, 0.02),
   sp(393, "Piplup", "lagoon", "uncommon", -0.02, 0),
-  sp(423, "Gastrodon", "lagoon", "uncommon", 0.01, -0.02),
+  sp(423, "Gastrodon", ["lagoon", "wetlands"], "uncommon", 0.01, -0.02),
   sp(457, "Lumineon", "lagoon", "uncommon", 0, 0.01),
 
-  sp(7, "Squirtle", "lagoon", "rare", 0, 0),
+  sp(7, "Squirtle", ["lagoon", "wetlands"], "rare", 0, 0),
   sp(131, "Lapras", "lagoon", "rare", -0.03, -0.01),
-  sp(134, "Vaporeon", "lagoon", "rare", -0.02, 0.01),
+  sp(134, "Vaporeon", ["lagoon", "wetlands"], "rare", -0.02, 0.01),
   sp(138, "Omanyte", "lagoon", "rare", 0, -0.01),
   sp(140, "Kabuto", "lagoon", "rare", 0, 0),
   sp(230, "Kingdra", "lagoon", "rare", -0.03, 0.02),
@@ -470,8 +476,8 @@ export const SAFARI_ROSTER = [
   sp(369, "Relicanth", "lagoon", "rare", -0.03, -0.02),
   sp(471, "Glaceon", "lagoon", "rare", -0.02, 0.01),
 
-  sp(9, "Blastoise", "lagoon", "epic", 0, -0.01),
-  sp(130, "Gyarados", "lagoon", "epic", -0.01, 0.01),
+  sp(9, "Blastoise", ["lagoon", "wetlands"], "epic", 0, -0.01),
+  sp(130, "Gyarados", ["lagoon", "wetlands"], "epic", -0.01, 0.01),
   sp(141, "Kabutops", "lagoon", "epic", -0.01, 0.01),
   sp(348, "Armaldo", "lagoon", "epic", -0.01, -0.01),
   sp(395, "Empoleon", "lagoon", "epic", -0.01, -0.01),
@@ -480,25 +486,25 @@ export const SAFARI_ROSTER = [
   sp(382, "Kyogre", "lagoon", "apex", -0.02, 0.01),
 
   // =========================================================================
-  // 5. MOONLIT SKY PILLAR RUINS (55 Species)
+  // 5. MOONLIT SKY PILLAR RUINS (Primary)
   // Habitat: Ancient runic limestone ruins, starry night sky, Sky Pillar sanctuary
   // =========================================================================
   sp(35, "Clefairy", "ruins", "common", 0, 0.01),
-  sp(41, "Zubat", "ruins", "common", 0.05, 0.01),
+  sp(41, "Zubat", ["ruins", "crater"], "common", 0.05, 0.01),
   sp(63, "Abra", "ruins", "common", -0.04, 0.08),
-  sp(81, "Magnemite", "ruins", "common", 0.02, -0.01),
+  sp(81, "Magnemite", ["ruins", "crater"], "common", 0.02, -0.01),
   sp(92, "Gastly", "ruins", "common", 0.02, 0.02),
-  sp(96, "Drowzee", "ruins", "common", 0.03, -0.01),
-  sp(163, "Hoothoot", "ruins", "common", 0.04, 0),
+  sp(96, "Drowzee", ["ruins", "savanna"], "common", 0.03, -0.01),
+  sp(163, "Hoothoot", ["ruins", "savanna"], "common", 0.04, 0),
   sp(173, "Cleffa", "ruins", "common", 0.03, 0.01),
   sp(177, "Natu", "ruins", "common", 0.02, 0.02),
-  sp(198, "Murkrow", "ruins", "common", -0.02, 0.02),
+  sp(198, "Murkrow", ["ruins", "wetlands"], "common", -0.02, 0.02),
   sp(200, "Misdreavus", "ruins", "common", -0.02, 0.02),
   sp(201, "Unown", "ruins", "common", 0.03, 0),
-  sp(280, "Ralts", "ruins", "common", -0.01, 0.03),
-  sp(302, "Sableye", "ruins", "common", -0.02, 0),
-  sp(307, "Meditite", "ruins", "common", 0.02, 0),
-  sp(333, "Swablu", "ruins", "common", 0.03, 0.01),
+  sp(280, "Ralts", ["ruins", "savanna"], "common", -0.01, 0.03),
+  sp(302, "Sableye", ["ruins", "crater"], "common", -0.02, 0),
+  sp(307, "Meditite", ["ruins", "crater"], "common", 0.02, 0),
+  sp(333, "Swablu", ["ruins", "savanna"], "common", 0.03, 0.01),
   sp(353, "Shuppet", "ruins", "common", 0.02, 0.01),
   sp(355, "Duskull", "ruins", "common", 0.02, 0.01),
   sp(358, "Chimecho", "ruins", "common", 0, 0.01),
@@ -507,38 +513,38 @@ export const SAFARI_ROSTER = [
   sp(436, "Bronzor", "ruins", "common", 0.01, -0.01),
 
   sp(36, "Clefable", "ruins", "uncommon", -0.01, 0),
-  sp(42, "Golbat", "ruins", "uncommon", 0, 0.02),
+  sp(42, "Golbat", ["ruins", "crater"], "uncommon", 0, 0.02),
   sp(64, "Kadabra", "ruins", "uncommon", -0.02, 0.04),
-  sp(82, "Magneton", "ruins", "uncommon", -0.01, -0.01),
+  sp(82, "Magneton", ["ruins", "crater"], "uncommon", -0.01, -0.01),
   sp(93, "Haunter", "ruins", "uncommon", -0.01, 0.02),
-  sp(164, "Noctowl", "ruins", "uncommon", 0.01, 0),
-  sp(175, "Togepi", "ruins", "uncommon", 0, 0.01),
+  sp(164, "Noctowl", ["ruins", "savanna"], "uncommon", 0.01, 0),
+  sp(175, "Togepi", ["ruins", "savanna"], "uncommon", 0, 0.01),
   sp(178, "Xatu", "ruins", "uncommon", -0.01, 0.02),
   sp(215, "Sneasel", "ruins", "uncommon", -0.03, 0.03),
-  sp(303, "Mawile", "ruins", "uncommon", -0.01, 0),
+  sp(303, "Mawile", ["ruins", "crater"], "uncommon", -0.01, 0),
   sp(337, "Lunatone", "ruins", "uncommon", -0.01, 0),
-  sp(338, "Solrock", "ruins", "uncommon", -0.01, 0),
-  sp(344, "Claydol", "ruins", "uncommon", -0.01, -0.01),
+  sp(338, "Solrock", ["crater", "ruins"], "uncommon", -0.01, 0),
+  sp(344, "Claydol", ["ruins", "crater"], "uncommon", -0.01, -0.01),
   sp(354, "Banette", "ruins", "uncommon", -0.01, 0.01),
-  sp(359, "Absol", "ruins", "uncommon", -0.04, 0.02),
-  sp(447, "Riolu", "ruins", "uncommon", -0.02, 0.01),
+  sp(359, "Absol", ["ruins", "crater"], "uncommon", -0.04, 0.02),
+  sp(447, "Riolu", ["ruins", "crater"], "uncommon", -0.02, 0.01),
 
   sp(65, "Alakazam", "ruins", "rare", -0.02, 0.04),
   sp(94, "Gengar", "ruins", "rare", -0.02, 0.02),
-  sp(196, "Espeon", "ruins", "rare", -0.02, 0.02),
+  sp(196, "Espeon", ["ruins", "savanna"], "rare", -0.02, 0.02),
   sp(197, "Umbreon", "ruins", "rare", -0.02, 0),
-  sp(282, "Gardevoir", "ruins", "rare", -0.02, 0.01),
-  sp(334, "Altaria", "ruins", "rare", -0.01, 0.01),
+  sp(282, "Gardevoir", ["ruins", "savanna"], "rare", -0.02, 0.01),
+  sp(334, "Altaria", ["ruins", "savanna"], "rare", -0.01, 0.01),
   sp(437, "Bronzong", "ruins", "rare", -0.01, -0.02),
   sp(442, "Spiritomb", "ruins", "rare", -0.03, 0),
   sp(461, "Weavile", "ruins", "rare", -0.03, 0.03),
   sp(477, "Dusknoir", "ruins", "rare", -0.01, 0),
 
-  sp(149, "Dragonite", "ruins", "epic", -0.02, 0.01),
-  sp(373, "Salamence", "ruins", "epic", -0.02, 0.02),
-  sp(376, "Metagross", "ruins", "epic", -0.03, -0.01),
-  sp(448, "Lucario", "ruins", "epic", -0.01, 0.01),
-  sp(468, "Togekiss", "ruins", "epic", -0.02, 0.02),
+  sp(149, "Dragonite", ["ruins", "lagoon"], "epic", -0.02, 0.01),
+  sp(373, "Salamence", ["ruins", "crater"], "epic", -0.02, 0.02),
+  sp(376, "Metagross", ["ruins", "crater"], "epic", -0.03, -0.01),
+  sp(448, "Lucario", ["ruins", "crater"], "epic", -0.01, 0.01),
+  sp(468, "Togekiss", ["ruins", "savanna"], "epic", -0.02, 0.02),
 
   sp(384, "Rayquaza", "ruins", "apex", -0.02, 0.02),
   sp(150, "Mewtwo", "ruins", "apex", -0.02, 0.02)
@@ -547,7 +553,7 @@ export const SAFARI_ROSTER = [
 export const SAFARI_BY_DEX_ID = Object.fromEntries(SAFARI_ROSTER.map((p) => [p.dexId, p]));
 
 export const SAFARI_BY_BIOME = Object.fromEntries(
-  SAFARI_BIOMES.map((b) => [b.id, SAFARI_ROSTER.filter((p) => p.biome === b.id)])
+  SAFARI_BIOMES.map((b) => [b.id, SAFARI_ROSTER.filter((p) => p.biomes.includes(b.id))])
 );
 
 /**
@@ -620,14 +626,16 @@ export function rollSafariEncounter(biomeId, { isEnclave = false, feederActive =
   const nature = SAFARI_NATURES[Math.floor(rng() * SAFARI_NATURES.length)] || SAFARI_NATURES[6];
   const urls = getPokemonSpriteUrls(chosen.dexId, isShiny);
 
+  const resolvedBiome = SAFARI_BIOME_BY_ID[biomeId] ? biomeId : chosen.biome;
   return {
     ...chosen,
+    biome: resolvedBiome,
     isShiny,
     isEnclave,
     feederActive,
     nature,
     rarityMeta: SAFARI_RARITIES[chosen.rarity],
-    biomeMeta: SAFARI_BIOME_BY_ID[chosen.biome],
+    biomeMeta: SAFARI_BIOME_BY_ID[resolvedBiome],
     urls
   };
 }

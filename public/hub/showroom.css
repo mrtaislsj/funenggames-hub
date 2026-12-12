@@ -946,7 +946,7 @@
   left: 49%;
   bottom: 11%;
   width: 22%;
-  height: 58%;
+  height: 66%;
   transform: translateX(-50%);
   z-index: 5;
 }
@@ -955,7 +955,7 @@
   max-height: 100%;
   max-width: 100%;
   width: auto !important;
-  height: 88% !important;
+  height: 92% !important;
   object-fit: contain;
   filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.65));
 }

@@ -85,6 +85,10 @@ html, body {
   padding: 8px;
 }
 
+body.has-hub-bar .app-shell {
+  padding-top: 52px;
+}
+
 .hidden {
   display: none !important;
 }
@@ -264,6 +268,10 @@ html, body {
 .btn-primary,
 .btn-secondary {
   border: none;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 12px;
   font-family: var(--font-ui);
   font-weight: 800;
@@ -647,6 +655,9 @@ html, body {
 
 .shelf-slot {
   position: relative;
+  appearance: none;
+  font-family: inherit;
+  color: inherit;
   background: rgba(8, 12, 20, 0.72);
   border: 1px solid rgba(148, 178, 210, 0.14);
   border-radius: 6px;
@@ -677,11 +688,14 @@ html, body {
   cursor: pointer;
 }
 
-.shelf-slot.unlocked:hover {
+.shelf-slot.unlocked:hover,
+.shelf-slot.unlocked:focus-visible {
   transform: scale(1.1);
   z-index: 3;
   border-color: #ffe88a;
   box-shadow: 0 0 12px rgba(255, 224, 145, 0.5);
+  outline: 2px solid #ffe88a;
+  outline-offset: 1px;
 }
 
 .shelf-slot.gold-foil {
@@ -798,6 +812,16 @@ html, body {
   border-color: #ffd700;
   background: linear-gradient(180deg, #eab308, #b47806);
   color: #1c1202;
+}
+
+.bench-quick-btn.probe-btn {
+  border-color: rgba(0, 229, 255, 0.65);
+  background: rgba(6, 26, 42, 0.92);
+  color: #7ee8ff;
+}
+
+.bench-quick-btn.probe-btn:hover {
+  background: rgba(12, 42, 66, 0.96);
 }
 
 /* ---------- Bottom Stage: Anti-Static Parts Tray (4 DIP Microchips) ---------- */
@@ -1120,6 +1144,9 @@ html, body {
 }
 
 .shelf-dex-card {
+  appearance: none;
+  font-family: inherit;
+  color: inherit;
   background: rgba(14, 21, 35, 0.86);
   border: 1px solid rgba(148, 178, 210, 0.2);
   border-radius: 12px;
@@ -1139,9 +1166,12 @@ html, body {
   cursor: pointer;
 }
 
-.shelf-dex-card.unlocked:hover {
+.shelf-dex-card.unlocked:hover,
+.shelf-dex-card.unlocked:focus-visible {
   transform: translateY(-2px);
   border-color: #ffe066;
+  outline: 2px solid #ffe066;
+  outline-offset: 1px;
 }
 
 .shelf-dex-card.gold-foil {

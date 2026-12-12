@@ -317,8 +317,13 @@
     }
   }
 
+  let lastExplicitAwardAt = 0;
+
   async function awardPoints({ points = 15, score = 0, runId, reason, kind = "complete" } = {}) {
     if (blindGuessTriggered || sessionRedirecting) return null;
+    if (kind !== "practice") {
+      lastExplicitAwardAt = Date.now();
+    }
     const clampedPoints = Math.max(1, Math.min(100, Math.round(Number(points) || 15)));
     const normalizedScore = Math.max(0, Math.round(Number(score) || 0));
     const finalRunId = runId || `${gameFolder}-${pageNonce}-${Date.now()}`;
@@ -576,7 +581,9 @@
       if (typeof orig === "function" && !orig.__funengWrapped) {
         const wrapped = function (...args) {
           const result = orig.apply(this, args);
-          recordCompletion("Completed", 0, 25);
+          if (Date.now() - lastExplicitAwardAt >= 10000) {
+            recordCompletion("Completed", 0);
+          }
           return result;
         };
         wrapped.__funengWrapped = true;
@@ -610,11 +617,13 @@
   function scanCompletionModals() {
     for (const sel of MODAL_SELECTORS) {
       const el = document.querySelector(sel);
-      if (!el) continue;
+      if (!el || el.dataset.hubExplicit === "1") continue;
       const visible = isElementVisible(el);
       if (visible && !seenVisibleModals.has(sel)) {
         seenVisibleModals.add(sel);
-        recordCompletion("Stage complete", 0, 25);
+        if (Date.now() - lastExplicitAwardAt >= 10000) {
+          recordCompletion("Stage complete", 0);
+        }
       } else if (!visible && seenVisibleModals.has(sel)) {
         seenVisibleModals.delete(sel);
       }

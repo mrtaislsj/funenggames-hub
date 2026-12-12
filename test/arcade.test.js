@@ -1387,12 +1387,26 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect((await dupRes.json()).coinsAwarded).toBe(0);
   });
 
-  it("supports 3D Emerald Safari Zone: 200 Gen 1-4 roster, 40-coin entry, catch_count & shiny upsert, profile-picture pet equip validation, public caught-only dex, and POH Menagerie", async () => {
-    expect(SAFARI_ROSTER).toHaveLength(200);
-    expect(new Set(SAFARI_ROSTER.map((p) => p.dexId)).size).toBe(200);
-    for (const b of SAFARI_BIOMES) {
-      expect(SAFARI_BY_BIOME[b.id]).toHaveLength(40);
+  it("supports 3D Emerald Safari Zone: 275 Gen 1-4 multi-biome roster, 40-coin entry, catch_count & shiny upsert, profile-picture pet equip validation, public caught-only dex, and POH Menagerie", async () => {
+    expect(SAFARI_ROSTER).toHaveLength(275);
+    expect(new Set(SAFARI_ROSTER.map((p) => p.dexId)).size).toBe(275);
+    const validBiomeIds = new Set(SAFARI_BIOMES.map((b) => b.id));
+    for (const p of SAFARI_ROSTER) {
+      expect(Array.isArray(p.biomes) && p.biomes.length >= 1).toBe(true);
+      for (const bId of p.biomes) {
+        expect(validBiomeIds.has(bId)).toBe(true);
+      }
     }
+    for (const b of SAFARI_BIOMES) {
+      expect(SAFARI_BY_BIOME[b.id].length).toBeGreaterThan(0);
+    }
+    // Wailord (#321) must only appear in Lagoon, never Savanna
+    const wailord = SAFARI_ROSTER.find((p) => p.dexId === 321);
+    expect(wailord?.biomes).toEqual(["lagoon"]);
+    expect(SAFARI_BY_BIOME.savanna.some((p) => p.dexId === 321)).toBe(false);
+    // Multi-biome species appear in all of their assigned biomes
+    expect(SAFARI_BY_BIOME.savanna.some((p) => p.dexId === 1)).toBe(true);
+    expect(SAFARI_BY_BIOME.wetlands.some((p) => p.dexId === 1)).toBe(true);
     expect(SAFARI_CONFIG.admissionCoins).toBe(40);
     expect(SAFARI_CONFIG.durationMs).toBe(120_000);
     expect(SAFARI_CONFIG.initialBalls).toBe(30);

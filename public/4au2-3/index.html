@@ -829,8 +829,7 @@
                 <img 
                   id="kbdFighterImg" 
                   class="kbd-boss-img" 
-                  src="kbd.png" 
-                  onerror="this.onerror=null; this.src='https://oldschool.runescape.wiki/images/thumb/King_Black_Dragon.png/320px-King_Black_Dragon.png';" 
+                  src="kbd.svg" 
                   alt="King Black Dragon" 
                 />
               </div>
@@ -1148,11 +1147,7 @@
     const kbdOverworld = { col: 12.5, row: 1.5 };
 
     const kbdOverworldImg = new Image();
-    kbdOverworldImg.crossOrigin = "anonymous";
-    kbdOverworldImg.src = "kbd.png";
-    kbdOverworldImg.onerror = () => {
-      kbdOverworldImg.src = "https://oldschool.runescape.wiki/images/thumb/King_Black_Dragon.png/320px-King_Black_Dragon.png";
-    };
+    kbdOverworldImg.src = "kbd.svg";
 
     let defeatedGuardians = new Set();
     let currentEncounter = null;

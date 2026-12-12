@@ -60,6 +60,7 @@
       <div class="title-actions">
         <button type="button" id="btn-start-shift" class="btn-primary">⚡ 開始值班維修（20 台）</button>
         <button type="button" id="btn-open-title-shelf" class="btn-secondary">🏛️ 玻璃展示櫃（<span id="title-shelf-count">0</span>/20）</button>
+        <a href="/" class="btn-secondary hub-back-link">← 返回遊戲大廳</a>
       </div>
 
       <div class="title-footer-stats">
@@ -108,10 +109,10 @@
           </div>
 
           <div class="crt-prompt-area">
-            <p id="crt-prompt-text" class="crt-prompt-text standby">請先點擊工作台上的發光黃銅螺絲，拆開機殼檢修 PCB！</p>
+            <p id="crt-prompt-text" class="crt-prompt-text standby" aria-live="polite">請先點擊工作台上的發光黃銅螺絲，拆開機殼檢修 PCB！</p>
 
             <div id="crt-diagnostic-box" class="crt-diagnostic-box hidden">
-              <div id="crt-diagnostic-text" class="crt-diagnostic-text"></div>
+              <div id="crt-diagnostic-text" class="crt-diagnostic-text" aria-live="polite"></div>
               <button type="button" id="btn-crt-next" class="crt-next-btn hidden">下一台 →</button>
             </div>
           </div>
@@ -141,6 +142,7 @@
 
         <div class="bench-action-overlay">
           <button type="button" id="btn-pop-cover" class="bench-quick-btn">🪛 拆開背蓋</button>
+          <button type="button" id="btn-pcb-probe" class="bench-quick-btn probe-btn hidden" title="使用示波器探針排除一顆錯誤晶片（本題不計金箔連擊）">🔍 探針排除 1 錯晶片</button>
           <button type="button" id="btn-skip-boot" class="bench-quick-btn gold-btn hidden">下一台工單 →</button>
         </div>
       </section>
@@ -212,7 +214,7 @@
   <!-- ===================================================================
        MODAL 3: END-OF-SHIFT DEBRIEF + DIAGNOSTIC STUDY LOG
        =================================================================== -->
-  <div id="debrief-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="值班結算與診斷學習日誌">
+  <div id="debrief-modal" class="modal-backdrop hidden" data-hub-explicit="1" role="dialog" aria-modal="true" aria-label="值班結算與診斷學習日誌">
     <div class="modal-card">
       <div class="modal-header">
         <h2 class="modal-title">🏆 秋葉原值班結算報告</h2>
@@ -252,6 +254,7 @@
         <div id="debrief-shelf-pane" class="shelf-modal-grid hidden"></div>
 
         <div class="title-actions" style="margin-top: 6px;">
+          <button type="button" id="btn-retry-missed" class="btn-primary hidden">🎯 重做錯題</button>
           <button type="button" id="btn-play-again" class="btn-primary">🔁 再次值班（重新洗牌）</button>
           <button type="button" id="btn-debrief-home" class="btn-secondary">🏠 返回店面首頁</button>
         </div>

@@ -15,6 +15,7 @@ import {
   rollSafariEncounter,
   SAFARI_BIOME_BY_ID,
   SAFARI_BIOMES,
+  SAFARI_BY_BIOME,
   SAFARI_CONFIG,
   SAFARI_RARITIES,
   SAFARI_RARITY_ORDER,
@@ -1325,10 +1326,11 @@ export function createSafariZoneController({
       opensOn[getWeeklySafariBiome(startMs + 3600000)] = startMs;
     }
 
+    const weeklyCount = SAFARI_BY_BIOME[weekly]?.length ?? 0;
     const desc = el(
       "p",
       "",
-      `This week the whole reserve is the ${weeklyMeta.name}. Only its ${SAFARI_CONFIG.speciesPerBiome} species can be caught until the biome rotates (every Monday 00:00 SGT). Ride the Mach Bike up mud slopes or bunny-hop the Acro Bike across white rails to reach rare enclaves!`
+      `This week the whole reserve is the ${weeklyMeta.name}. Only its ${weeklyCount} species can be caught until the biome rotates (every Monday 00:00 SGT). Ride the Mach Bike up mud slopes or bunny-hop the Acro Bike across white rails to reach rare enclaves!`
     );
     desc.style.fontSize = "13px";
     desc.style.color = "#cbd5e1";
@@ -1359,7 +1361,8 @@ export function createSafariZoneController({
       bName.style.color = b.accent;
       bTop.append(createSafariIconCanvas(`biome_${b.id}`, 2), bName);
       const bCnt = dex.byBiome?.[b.id]?.caughtUnique ?? 0;
-      const bSub = el("span", "", `${bCnt}/${SAFARI_CONFIG.speciesPerBiome} Species`);
+      const bTotal = dex.byBiome?.[b.id]?.totalSpecies ?? SAFARI_BY_BIOME[b.id]?.length ?? 0;
+      const bSub = el("span", "", `${bCnt}/${bTotal} Species`);
       bSub.style.fontSize = "11px";
       bSub.style.color = "#94a3b8";
       bSub.style.fontWeight = "800";
@@ -2002,9 +2005,10 @@ export function renderProfileSafariPokedexSection({
       })
     );
     for (const b of SAFARI_BIOMES) {
-      const cnt = SAFARI_ROSTER.filter((s) => s.biome === b.id && caughtMap.has(s.dexId)).length;
+      const biomeTotal = SAFARI_BY_BIOME[b.id]?.length ?? 0;
+      const cnt = SAFARI_ROSTER.filter((s) => (s.biomes || [s.biome]).includes(b.id) && caughtMap.has(s.dexId)).length;
       if (isPublicVisitor && cnt === 0) continue;
-      const lbl = isPublicVisitor ? `${b.shortName} (${cnt})` : `${b.shortName} (${cnt}/${SAFARI_CONFIG.speciesPerBiome})`;
+      const lbl = isPublicVisitor ? `${b.shortName} (${cnt})` : `${b.shortName} (${cnt}/${biomeTotal})`;
       biomeRow.appendChild(
         makeFilterBtn(
           _dexUiFilterState.biome === b.id,
@@ -2065,7 +2069,7 @@ export function renderProfileSafariPokedexSection({
     const visibleList = SAFARI_ROSTER.filter((sp) => {
       const caught = caughtMap.get(sp.dexId);
       if (isPublicVisitor && !caught) return false;
-      if (_dexUiFilterState.biome !== "all" && sp.biome !== _dexUiFilterState.biome) return false;
+      if (_dexUiFilterState.biome !== "all" && !(sp.biomes || [sp.biome]).includes(_dexUiFilterState.biome)) return false;
       if (_dexUiFilterState.rarity !== "all" && sp.rarity !== _dexUiFilterState.rarity) return false;
       if (!isPublicVisitor) {
         if (_dexUiFilterState.status === "caught" && !caught) return false;
@@ -2129,13 +2133,23 @@ export function renderProfileSafariPokedexSection({
       );
 
       const metaRow = el("div", "safari-dex-meta-row");
-      const bSpan = el("span", "", bMeta.shortName);
-      bSpan.style.color = bMeta.accent;
-      bSpan.style.fontWeight = "800";
+      const spBiomes = (sp.biomes || [sp.biome]).map((id) => SAFARI_BIOME_BY_ID[id]).filter(Boolean);
+      const bWrap = el("span", "");
+      bWrap.style.fontWeight = "800";
+      spBiomes.forEach((bm, idx) => {
+        if (idx > 0) {
+          const sep = el("span", "", " / ");
+          sep.style.color = "#64748b";
+          bWrap.appendChild(sep);
+        }
+        const s = el("span", "", bm.shortName);
+        s.style.color = bm.accent;
+        bWrap.appendChild(s);
+      });
       const rSpan = el("span", "", rMeta.label);
       rSpan.style.color = rMeta.color;
       rSpan.style.fontWeight = "800";
-      metaRow.append(bSpan, rSpan);
+      metaRow.append(bWrap, rSpan);
 
       card.append(topBar, stage, nm, metaRow);
 

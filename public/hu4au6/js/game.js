@@ -28,6 +28,8 @@
       this.tickets = [];
       this.currentIndex = 0;
       this.currentShift = 1;
+      this.isRetryPractice = false;
+      this.lastMissedTickets = [];
       this.combo = 0;
       this.maxCombo = 0;
       this.goldEarnedThisRun = 0;
@@ -54,6 +56,7 @@
       this.elapsedTime = 0;
 
       this._cacheDom();
+      this._syncHubBarClass();
       this._initRenderers();
       this._bindUI();
       this._updateTitleStats();
@@ -144,6 +147,7 @@
         deviceNameZh: document.getElementById('device-name-zh'),
         deviceSymptomZh: document.getElementById('device-symptom-zh'),
         btnPopCover: document.getElementById('btn-pop-cover'),
+        btnPcbProbe: document.getElementById('btn-pcb-probe'),
         btnSkipBoot: document.getElementById('btn-skip-boot'),
 
         trayHintText: document.getElementById('tray-hint-text'),
@@ -180,6 +184,7 @@
         tabDebriefShelf: document.getElementById('tab-debrief-shelf'),
         debriefLogPane: document.getElementById('debrief-log-pane'),
         debriefShelfPane: document.getElementById('debrief-shelf-pane'),
+        btnRetryMissed: document.getElementById('btn-retry-missed'),
         btnPlayAgain: document.getElementById('btn-play-again'),
         btnDebriefHome: document.getElementById('btn-debrief-home')
       };
@@ -245,6 +250,7 @@
 
       // Bench quick actions
       this.dom.btnPopCover.addEventListener('click', () => this.handlePopCover());
+      this.dom.btnPcbProbe.addEventListener('click', () => this.usePcbProbe());
       this.dom.btnSkipBoot.addEventListener('click', () => this.advanceToNextTicket());
       this.dom.btnCrtNext.addEventListener('click', () => this.advanceToNextTicket());
 
@@ -283,6 +289,10 @@
         this.dom.debriefShelfPane.classList.remove('hidden');
         this.dom.debriefLogPane.classList.add('hidden');
       });
+      this.dom.btnRetryMissed.addEventListener('click', () => {
+        this.closeModal('debrief-modal');
+        this.startMissedRetry();
+      });
       this.dom.btnPlayAgain.addEventListener('click', () => {
         this.closeModal('debrief-modal');
         this.startNewShift();
@@ -313,13 +323,28 @@
     // SHIFT START & TICKET LIFECYCLE
     // =========================================================================
     startNewShift() {
+      this._beginShiftWithTickets(this.questionEngine.buildShiftTickets(), false);
+    }
+
+    startMissedRetry() {
+      const retryTickets = this.questionEngine.buildRetryTickets(this.lastMissedTickets);
+      if (!retryTickets.length) {
+        this.startNewShift();
+        return;
+      }
+      this._beginShiftWithTickets(retryTickets, true);
+    }
+
+    _beginShiftWithTickets(tickets, isRetryPractice) {
       this.audio.init();
       this.audio.ensureBgmPlaying();
-      this.audio.playShiftTransition(1);
+      const firstShift = tickets[0] ? tickets[0].shift : 1;
+      this.audio.playShiftTransition(firstShift);
 
-      this.tickets = this.questionEngine.buildShiftTickets();
+      this.tickets = tickets;
       this.currentIndex = 0;
-      this.currentShift = 1;
+      this.currentShift = firstShift;
+      this.isRetryPractice = !!isRetryPractice;
       this.combo = 0;
       this.maxCombo = 0;
       this.goldEarnedThisRun = 0;
@@ -334,7 +359,7 @@
         this.backdrop.resize();
         this.oscilloscope.resize();
         this.workbench.resize();
-        this._applyShiftTheme(1, false);
+        this._applyShiftTheme(firstShift, false);
         this._renderLiveShelf();
         this._loadCurrentTicket();
       });
@@ -349,9 +374,15 @@
       this._updateTitleStats();
     }
 
+    _syncHubBarClass() {
+      const hasHubBar = !!document.getElementById('funeng-hub-bar');
+      this.dom.body.classList.toggle('has-hub-bar', hasHubBar);
+    }
+
     _applyShiftTheme(shiftNum, announce = true) {
       this.currentShift = shiftNum;
-      this.dom.body.className = 'shift-' + shiftNum;
+      const hasHubBar = !!document.getElementById('funeng-hub-bar');
+      this.dom.body.className = 'shift-' + shiftNum + (hasHubBar ? ' has-hub-bar' : '');
       this.backdrop.setShift(shiftNum);
       this.oscilloscope.setShift(shiftNum);
       this.workbench.setShift(shiftNum);
@@ -393,6 +424,7 @@
         ticket,
         coverOpened: false,
         solved: false,
+        usedProbe: false,
         attempts: 0,
         wrongChoices: [],
         shortedKeys: new Set(),
@@ -423,6 +455,7 @@
 
       // Bench quick buttons
       this.dom.btnPopCover.classList.remove('hidden');
+      this.dom.btnPcbProbe.classList.add('hidden');
       this.dom.btnSkipBoot.classList.add('hidden');
       this.dom.trayHintText.textContent = 'STEP 1：請先拆開背蓋';
 
@@ -477,6 +510,45 @@
     handlePcbRevealed() {
       if (!this.ticketState) return;
       this._unlockChipTray();
+      this._updateProbeButtonVisibility();
+    }
+
+    _updateProbeButtonVisibility() {
+      const ts = this.ticketState;
+      if (!ts || !ts.coverOpened || ts.solved || ts.usedProbe) {
+        this.dom.btnPcbProbe.classList.add('hidden');
+        return;
+      }
+      const remainingWrong = ts.ticket.choices.filter(
+        (c) => !c.isCorrect && !ts.shortedKeys.has(c.key)
+      );
+      this.dom.btnPcbProbe.classList.toggle('hidden', remainingWrong.length < 2);
+    }
+
+    usePcbProbe() {
+      const ts = this.ticketState;
+      if (!ts || !ts.coverOpened || ts.solved || ts.usedProbe || this.isBusy) return;
+      if (this.workbench.state !== 'PCB_READY') return;
+
+      const remainingWrong = ts.ticket.choices.filter(
+        (c) => !c.isCorrect && !ts.shortedKeys.has(c.key)
+      );
+      if (remainingWrong.length < 2) return;
+
+      const eliminated = remainingWrong[Math.floor(Math.random() * remainingWrong.length)];
+      ts.usedProbe = true;
+      ts.shortedKeys.add(eliminated.key);
+      this.dom.btnPcbProbe.classList.add('hidden');
+
+      const cardEl = this.dom.chipGrid.querySelector(`[data-key="${eliminated.key}"]`);
+      if (cardEl) cardEl.classList.add('chip-shorted');
+
+      this.audio.playChipHover();
+      this.oscilloscope.setMode('snap_ready');
+      setTimeout(() => {
+        if (this.ticketState === ts && !ts.solved) this.oscilloscope.setMode('pcb');
+      }, 420);
+      this._showToast(`🔍 探針已排除錯誤晶片 ${eliminated.key}（本題不計金箔連擊）`);
     }
 
     // =========================================================================
@@ -610,8 +682,13 @@
           !this.dom.inspectorModal.classList.contains('hidden') ||
           !this.dom.debriefModal.classList.contains('hidden')) {
         if (e.key === 'Escape') {
-          this.closeModal('inspector-modal');
-          this.closeModal('shelf-modal');
+          if (!this.dom.inspectorModal.classList.contains('hidden')) {
+            this.closeModal('inspector-modal');
+          } else if (!this.dom.shelfModal.classList.contains('hidden')) {
+            this.closeModal('shelf-modal');
+          } else if (!this.dom.debriefModal.classList.contains('hidden')) {
+            this.closeModal('debrief-modal');
+          }
         }
         return;
       }
@@ -646,6 +723,7 @@
     submitChip(choice, startX, startY) {
       if (this.isBusy || !this.ticketState || this.ticketState.solved) return;
       this.isBusy = true;
+      this.dom.btnPcbProbe.classList.add('hidden');
       this.ticketState.attempts += 1;
 
       this.workbench.launchChipToSocket(startX, startY, choice, () => {
@@ -658,6 +736,7 @@
     }
 
     _handleCorrectChip(choice) {
+      window.FunEngHub?.reportAnswer?.(true);
       const ts = this.ticketState;
       const ticket = ts.ticket;
       const device = ticket.device;
@@ -671,8 +750,8 @@
         this.combo = 0;
       }
 
-      // 2x Soldering Combo unlocks gleaming Gold Foil Collector Variant!
-      const isGoldEdition = isFirstPass && this.combo >= 2;
+      // 2x Soldering Combo unlocks gleaming Gold Foil Collector Variant (unless diagnostic probe was used)
+      const isGoldEdition = isFirstPass && !ts.usedProbe && this.combo >= 2;
       ts.gold = isGoldEdition;
       ts.patched = !isFirstPass;
       if (isGoldEdition) this.goldEarnedThisRun += 1;
@@ -729,6 +808,7 @@
     }
 
     _handleWrongChip(choice) {
+      window.FunEngHub?.reportAnswer?.(false);
       const ts = this.ticketState;
       const ticket = ts.ticket;
       const device = ticket.device;
@@ -736,9 +816,11 @@
       ts.wrongChoices.push(`${choice.key}. ${choice.text}`);
       ts.shortedKeys.add(choice.key);
 
-      // Shift 1 forgiveness note: combo resets only if not forgiven, wait—let's keep combo accurate while clearly reassuring zero penalty on Shift 1!
-      this.combo = 0;
-      this._updateComboHUD();
+      // Shift 1 forgiveness: mistakes on Shift 1 do not reset combo or penalize final rank
+      if (ticket.shift !== 1) {
+        this.combo = 0;
+        this._updateComboHUD();
+      }
 
       // Mark chip card as shorted
       const cardEl = this.dom.chipGrid.querySelector(`[data-key="${choice.key}"]`);
@@ -766,6 +848,7 @@
           this.workbench.resetToPcbReady();
           this.oscilloscope.setMode('pcb');
           this.isBusy = false;
+          this._updateProbeButtonVisibility();
         }, 900);
       } else {
         // Advance mode: Mark ticket as Patched, reveal correct chip, let student inspect explanation and advance
@@ -820,12 +903,16 @@
 
       window.RETRO_DEVICES.forEach((dev) => {
         const rec = this.storage.unlocked[dev.id];
-        const slot = document.createElement('div');
+        const slot = document.createElement('button');
+        slot.type = 'button';
         slot.className = 'shelf-slot';
         slot.dataset.slot = dev.slot;
-        slot.title = rec
+        slot.disabled = !rec;
+        const label = rec
           ? `${dev.nameZh} (${dev.nameEn})${rec.gold ? ' ★金箔限定版' : ''} — 點擊賞玩`
           : `#${dev.slot} 尚未修復：${dev.nameZh}`;
+        slot.title = label;
+        slot.setAttribute('aria-label', label);
 
         if (dev.slot === activeSlot) slot.classList.add('current-target');
         if (rec) {
@@ -849,6 +936,7 @@
     }
 
     openShelfModal() {
+      this._clearAutoAdvance();
       this.audio.init();
       this.audio.playChipHover();
       this._populateShelfGridContainer(this.dom.shelfModalGrid);
@@ -859,7 +947,9 @@
       container.innerHTML = '';
       window.RETRO_DEVICES.forEach((dev) => {
         const rec = this.storage.unlocked[dev.id];
-        const card = document.createElement('div');
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.disabled = !rec;
         card.className = 'shelf-dex-card' + (rec ? ' unlocked' : '') + (rec && rec.gold ? ' gold-foil' : '');
 
         const c = document.createElement('canvas');
@@ -919,7 +1009,9 @@
     _finishShift() {
       const total = this.sessionLog.length || 20;
       const firstPassCount = this.sessionLog.filter((item) => item.firstPass).length;
-      const accuracy = Math.round((firstPassCount / total) * 100);
+      // Shift 1 forgiveness: Shift 1 mistakes do not penalize rank accuracy
+      const rankPassCount = this.sessionLog.filter((item) => item.firstPass || item.ticket.shift === 1).length;
+      const accuracy = Math.round((rankPassCount / total) * 100);
 
       let rank = 'C';
       let rankTitle = 'Apprentice Tinkerer · 見習電器學徒';
@@ -934,8 +1026,38 @@
         rankTitle = 'Licensed Radio Tech · 認證無線電技師';
       }
 
-      this._updateBestRank(rank);
+      if (!this.isRetryPractice) {
+        this._updateBestRank(rank);
+      }
       this.audio.playShelfChime(rank === 'S');
+
+      // Explicitly report performance-scaled score & coins to the Hub
+      const hub = window.FunEngHub;
+      if (hub && typeof hub.awardPoints === 'function') {
+        const rankCoins = { S: 30, A: 25, B: 20, C: 15 };
+        const kind = this.isRetryPractice ? 'practice' : 'complete';
+        const pts = this.isRetryPractice
+          ? Math.max(5, Math.min(15, firstPassCount * 3))
+          : (rankCoins[rank] || 15);
+        const scoreVal = firstPassCount * 100 + this.goldEarnedThisRun * 25;
+        const runId = `hu4au6-${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        hub.awardPoints({
+          points: pts,
+          score: scoreVal,
+          runId,
+          reason: this.isRetryPractice ? `錯題複習 (${accuracy}%)` : `${rank}-Rank (${accuracy}%)`,
+          kind
+        });
+      }
+
+      const missedEntries = this.sessionLog.filter((item) => !item.firstPass);
+      this.lastMissedTickets = missedEntries.map((item) => item.ticket);
+      if (this.lastMissedTickets.length > 0) {
+        this.dom.btnRetryMissed.textContent = `🎯 重做錯題（${this.lastMissedTickets.length} 題）`;
+        this.dom.btnRetryMissed.classList.remove('hidden');
+      } else {
+        this.dom.btnRetryMissed.classList.add('hidden');
+      }
 
       this.dom.debriefRankLetter.textContent = rank + '-RANK';
       this.dom.debriefRankTitle.textContent = rankTitle;

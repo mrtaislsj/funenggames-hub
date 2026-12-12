@@ -58,7 +58,8 @@ function escapeHtmlAttr(str) {
 }
 
 const SPRITE_W = 96;
-const SPRITE_H = 128;
+const SPRITE_TOP_PAD = 20; // Headroom so tall hats & jump arcs (up to -14px) never clip at y=0
+const SPRITE_H = 128 + SPRITE_TOP_PAD;
 
 // Reusable offscreen buffer for crisp 32-bit pixel quantization + outline pass
 let _workCanvas = null;
@@ -2196,13 +2197,14 @@ export function drawStudentFrame(ctx, opts = {}) {
   // Ground contact shadow (drawn directly on destination canvas so it isn't outlined)
   if (drawShadow) {
     const sw = isJumping ? 28 : 42;
+    const shadowY = 118 + SPRITE_TOP_PAD;
     ctx.fillStyle = "rgba(4, 8, 24, 0.45)";
     ctx.beginPath();
-    ctx.ellipse(48, 118, sw * 0.5, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(48, shadowY, sw * 0.5, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "rgba(0, 240, 255, 0.22)";
     ctx.beginPath();
-    ctx.ellipse(48, 118, sw * 0.36, 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(48, shadowY, sw * 0.36, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -2215,6 +2217,8 @@ export function drawStudentFrame(ctx, opts = {}) {
   // Render character layers onto offscreen work canvas, then run 32-bit pixel quantization + outline pass!
   const { canvas: workCanvas, ctx: wctx } = getWorkBuffer();
   wctx.clearRect(0, 0, SPRITE_W, SPRITE_H);
+  wctx.save();
+  wctx.translate(0, SPRITE_TOP_PAD);
 
   drawBackExtras(wctx, { outfit, accessory, tick, bodyY, isJumping, accStyle: capeStyle });
   drawCapeBackLayer(wctx, { cape: accessory, fullOutfit: outfit, bodyY, tick, style: capeStyle });
@@ -2247,12 +2251,15 @@ export function drawStudentFrame(ctx, opts = {}) {
   drawEyewearLayer(wctx, { eyewear, headY, tick, style: wardrobeStyles?.eyewear });
   drawHeadwearLayer(wctx, { head, headY, tick, style: wardrobeStyles?.head });
   drawFrontAccessories(wctx, { accessory, hasEmperorCrown, headY, bodyY, tick, accStyle: capeStyle });
+  wctx.restore();
 
   quantizeAndOutline(wctx, 26, 18, 48);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(workCanvas, 0, 0);
 
   // Post-outline luminous 32-bit FX (Rings, sparkles, music notes, galaxy stars!)
+  ctx.save();
+  ctx.translate(0, SPRITE_TOP_PAD);
   drawRingFX(ctx, { rings, bodyY, tick, isJumping });
   if (hair === "hair_galaxy") {
     if (tick % 10 < 5) drawSparkle(ctx, 36, headY + 21, "#fef08a", 2);
@@ -2287,11 +2294,12 @@ export function drawStudentFrame(ctx, opts = {}) {
       const ang = (i / 6) * Math.PI * 2 + actionFrame * 0.22;
       const sx = Math.round(48 + Math.cos(ang) * (14 + spread));
       const sy = Math.round(58 + Math.sin(ang) * (14 + spread * 0.8) + jumpArc);
-      if (sx > 4 && sx < SPRITE_W - 4 && sy > 4 && sy < SPRITE_H - 4) {
+      if (sx > 4 && sx < SPRITE_W - 4 && sy > 4 - SPRITE_TOP_PAD && sy < SPRITE_H - SPRITE_TOP_PAD - 4) {
         drawSparkle(ctx, sx, sy, colors[i % colors.length], actionFrame % 4 < 2 ? 4 : 2);
       }
     }
   }
+  ctx.restore();
 }
 
 // =========================================================================
@@ -2433,8 +2441,8 @@ export function renderMiniAvatar(gender = "girl", hasCrown = false, look = {}) {
   mctx.fillStyle = bg;
   mctx.fillRect(0, 0, 68, 68);
 
-  // Crop sculpted head & shoulders from 96x128
-  mctx.drawImage(full, 14, 4, 68, 68, 0, 0, 68, 68);
+  // Crop sculpted head & shoulders from 96x(128+pad)
+  mctx.drawImage(full, 14, 4 + SPRITE_TOP_PAD, 68, 68, 0, 0, 68, 68);
 
   const baseImg = `<img class="mini-avatar-pixel" src="${mini.toDataURL("image/png")}" alt="${isBoy ? "Boy" : "Girl"} 32-bit Avatar" />`;
   const petToken = look.pet || look.equipped_pet || null;
@@ -2503,7 +2511,7 @@ export function renderWardrobePreview(item, baseLook = {}) {
   zoom.height = 96;
   const zctx = zoom.getContext("2d");
   zctx.imageSmoothingEnabled = false;
-  zctx.drawImage(full, crop[0], crop[1], crop[2], crop[3], 0, 0, 96, 96);
+  zctx.drawImage(full, crop[0], crop[1] + SPRITE_TOP_PAD, crop[2], crop[3], 0, 0, 96, 96);
   return `<img class="wardrobe-preview-img zoomed" src="${zoom.toDataURL("image/png")}" alt="${item.name}" />`;
 }
 

@@ -4,10 +4,36 @@ if [ "$CHANGELOG_HOOK_RUNNING" = "1" ]; then
   exit 0
 fi
 
+GIT_DIR_PATH="$(git rev-parse --git-dir 2>/dev/null || true)"
+if [ -n "$GIT_DIR_PATH" ]; then
+  if [ -d "$GIT_DIR_PATH/rebase-merge" ] || [ -d "$GIT_DIR_PATH/rebase-apply" ]; then
+    exit 0
+  fi
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$REPO_ROOT" || exit 0
+
+NODE_BIN="$(command -v node 2>/dev/null || true)"
+if [ -z "$NODE_BIN" ] && [ -x "/c/Program Files/nodejs/node.exe" ]; then
+  NODE_BIN="/c/Program Files/nodejs/node.exe"
+elif [ -z "$NODE_BIN" ] && [ -x "/opt/homebrew/bin/node" ]; then
+  NODE_BIN="/opt/homebrew/bin/node"
+elif [ -z "$NODE_BIN" ] && [ -x "/usr/local/bin/node" ]; then
+  NODE_BIN="/usr/local/bin/node"
+fi
+
+if [ -z "$NODE_BIN" ]; then
+  echo "update-changelog: node executable not found; skipping changelog update." >&2
+  exit 0
+fi
+
 export CHANGELOG_HOOK_RUNNING=1
-python3 scripts/update-changelog.py || exit 0
+"$NODE_BIN" scripts/update-changelog.mjs || exit 0
 
 if ! git diff --quiet -- lib/changelog.js; then
   git add lib/changelog.js
-  git commit --amend --no-edit --no-verify >/dev/null 2>&1 || true
+  if ! git commit --amend --no-edit --no-verify >/dev/null; then
+    echo "warning: lib/changelog.js was updated, but auto-amend failed." >&2
+  fi
 fi

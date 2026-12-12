@@ -7,7 +7,9 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "vitest run",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "prepare": "node scripts/setup-hooks.mjs",
+    "changelog": "node scripts/update-changelog.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.10.4",

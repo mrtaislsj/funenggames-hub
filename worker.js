@@ -1571,9 +1571,20 @@ async function handleWarfareGet(request, env, url) {
 
   const reqClass = url.searchParams.get("class") || "";
   const classKey = resolveWarfareClass(user, reqClass);
-  const shared = await withSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(classKey)}`, 15, () =>
+  const cachePath = `/shared/warfare?class=${encodeURIComponent(classKey)}`;
+  let shared = await withSharedEdgeCache(cachePath, 15, () =>
     getClassWarfareState(env.DB, user, classKey)
   );
+  const nowMs = Date.now();
+  const wf = shared?.warfare;
+  if (
+    wf &&
+    ((wf.status === "rebuilding" && wf.rebuildEndMs > 0 && nowMs >= wf.rebuildEndMs) ||
+      (wf.status === "grace_period" && wf.invasionStartMs > 0 && nowMs >= wf.invasionStartMs))
+  ) {
+    await purgeSharedEdgeCache(cachePath);
+    shared = await getClassWarfareState(env.DB, user, classKey, nowMs);
+  }
   const myBondsContributed = shared?.warfare?.campaignKey
     ? await getUserWarfareContribution(env.DB, shared.warfare.campaignKey, classKey, user.login_id)
     : 0;

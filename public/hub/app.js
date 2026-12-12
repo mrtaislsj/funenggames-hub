@@ -3833,10 +3833,12 @@ async function loadAdminDefendOverview() {
       card.style.cssText = "background:rgba(15,23,42,0.88); border:1.5px solid rgba(56,189,248,0.35); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:6px;";
       const head = document.createElement("div");
       head.style.cssText = "display:flex; justify-content:space-between; font-weight:900; color:#fef08a;";
-      head.textContent = `${clsRow.className.toUpperCase()} - ${clsRow.mapName}`;
+      const phaseTag = String(clsRow.status || "active").toUpperCase();
+      head.textContent = `${clsRow.className.toUpperCase()} - ${clsRow.mapName} [${phaseTag}]`;
       const stats = document.createElement("div");
       stats.style.cssText = "font-size:12px; color:#cbd5e1; font-weight:700;";
-      stats.textContent = `Wave ${clsRow.waveNumber} (Best ${clsRow.highestWave}) | ${clsRow.bondPool} Bonds | Keep ${clsRow.citadelHp}/${clsRow.maxCitadelHp} | ${clsRow.buildingCount} Buildings (top metal: ${clsRow.topMetalName})`;
+      const champInfo = clsRow.championLabel ? ` | Hero: ${clsRow.championLabel}` : "";
+      stats.textContent = `Wave ${clsRow.waveNumber}/${clsRow.maxWaves || 15} (Best ${clsRow.highestWave}) | ${clsRow.bondPool} Bonds | Keep ${clsRow.citadelHp}/${clsRow.maxCitadelHp} | Metal: ${clsRow.topMetalName}${champInfo}`;
       const btns = document.createElement("div");
       btns.style.cssText = "display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;";
 
@@ -3877,13 +3879,13 @@ async function loadAdminDefendOverview() {
       const bossBtn = document.createElement("button");
       bossBtn.type = "button";
       bossBtn.className = "mini-btn btn-red";
-      bossBtn.textContent = "Boss Wave";
+      bossBtn.textContent = "Wave 15 Boss";
       bossBtn.addEventListener("click", async () => {
         await fetch("/api/warfare/admin", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ className: clsRow.className, action: "set_wave", waveNumber: Math.ceil((clsRow.waveNumber + 1) / 5) * 5 })
+          body: JSON.stringify({ className: clsRow.className, action: "set_wave", waveNumber: 15 })
         });
         void loadAdminDefendOverview();
       });

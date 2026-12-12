@@ -10,11 +10,7 @@ import * as THREE from "three";
 import { SafariGifBillboard } from "./safari-gif-billboard.js";
 import { getTerrainHeight } from "./safari-3d-world.js";
 import { POKEBLOCK_TYPES } from "./safari-roster.js";
-import { PARTICLE_TILES, getContactShadowTexture, getSafariBallCamoTexture } from "./safari-textures.js";
-import { boulderGeometry, fernGeometry } from "./safari-assets.js";
-
-const CLEARING_TUFTS = 44;
-const BIOME_BOULDER_TINT = { savanna: 0xffffff, wetlands: 0xd1fae5, crater: 0x6b5a5a, lagoon: 0xfff7e0, ruins: 0xdbe4ff };
+import { PARTICLE_TILES, getSafariBallCamoTexture } from "./safari-textures.js";
 
 function starGeometry() {
   const s = new THREE.Shape();
@@ -41,36 +37,7 @@ export class Safari3DBattle {
     this.stageGroup.visible = false;
     this.world.scene.add(this.stageGroup);
 
-    // Big-production biome battle diorama: trampled clearing decal, dense ring of swaying
-    // tall grass, biome boulders & ferns, rarity-tinted rim light and floating motes.
-    this.clearingDecal = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.6, 3.6),
-      new THREE.MeshBasicMaterial({ map: getContactShadowTexture(), transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
-    );
-    this.clearingDecal.rotation.x = -Math.PI / 2;
-    this.clearingDecal.position.y = 0.04;
-    this.clearingDecal.renderOrder = 1;
-    this.stageGroup.add(this.clearingDecal);
-
-    const assets = this.world.assets;
-    this.clearingGrass = new THREE.InstancedMesh(assets.grassGeo, assets.grassMat, CLEARING_TUFTS);
-    this.clearingGrass.frustumCulled = false;
-    this.clearingGrass.receiveShadow = true;
-    this.world.scene.add(this.clearingGrass);
-    this.clearingGrass.visible = false;
-
-    this.clearingBoulderMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
-    this.clearingBoulders = new THREE.InstancedMesh(boulderGeometry(true, 12), this.clearingBoulderMat, 3);
-    this.clearingBoulders.castShadow = true;
-    this.clearingBoulders.receiveShadow = true;
-    this.clearingBoulders.frustumCulled = false;
-    this.clearingBoulders.visible = false;
-    this.world.scene.add(this.clearingBoulders);
-    this.clearingFerns = new THREE.InstancedMesh(fernGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), 6);
-    this.clearingFerns.frustumCulled = false;
-    this.clearingFerns.visible = false;
-    this.world.scene.add(this.clearingFerns);
-
+    // Rarity-tinted rim light and floating motes; natural grass plot clears in a circle via shader.
     this.rimLight = new THREE.SpotLight(0xffffff, 0, 14, 0.65, 0.6, 1.4);
     this.world.scene.add(this.rimLight);
     this.world.scene.add(this.rimLight.target);
@@ -188,66 +155,6 @@ export class Safari3DBattle {
     const wx = this.wildAnchor.x;
     const wy = this.wildAnchor.y;
     const wz = this.wildAnchor.z;
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const s = new THREE.Vector3();
-    const p = new THREE.Vector3();
-    const tint = {
-      savanna: [0.46, 0.8, 0.3], wetlands: [0.34, 0.72, 0.56], crater: [0.82, 0.58, 0.3], lagoon: [0.3, 0.78, 0.66], ruins: [0.66, 0.74, 0.84]
-    }[encounter.biome] || [0.46, 0.8, 0.3];
-    const c = new THREE.Color();
-    for (let i = 0; i < CLEARING_TUFTS; i += 1) {
-      // Dense ring behind & beside the Pokemon; leave the camera-facing front open.
-      const a = Math.PI * 0.5 + (i / CLEARING_TUFTS) * Math.PI * 2;
-      const front = Math.sin(a) > 0.55;
-      const r = (front ? 2.6 : 1.55) + Math.random() * 0.9;
-      const x = wx + Math.cos(a) * r;
-      const z = wz + Math.sin(a) * r;
-      p.set(x, getTerrainHeight(x, z) - 0.03, z);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
-      const sc = (front ? 0.7 : 1.15) + Math.random() * 0.4;
-      s.set(sc, sc, sc);
-      m.compose(p, q, s);
-      this.clearingGrass.setMatrixAt(i, m);
-      const v = 0.85 + Math.random() * 0.3;
-      c.setRGB(tint[0] * v, tint[1] * v, tint[2] * v);
-      this.clearingGrass.setColorAt(i, c);
-    }
-    this.clearingGrass.instanceMatrix.needsUpdate = true;
-    if (this.clearingGrass.instanceColor) this.clearingGrass.instanceColor.needsUpdate = true;
-    this.clearingGrass.visible = true;
-
-    const bt = new THREE.Color(BIOME_BOULDER_TINT[encounter.biome] || 0xffffff);
-    for (let i = 0; i < 3; i += 1) {
-      const a = -Math.PI * 0.5 + (i - 1) * 0.95;
-      const x = wx + Math.cos(a) * 2.4;
-      const z = wz + Math.sin(a) * 2.4;
-      p.set(x, getTerrainHeight(x, z) - 0.1, z);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.1);
-      const sc = 0.45 + i * 0.18;
-      s.set(sc, sc, sc);
-      m.compose(p, q, s);
-      this.clearingBoulders.setMatrixAt(i, m);
-      this.clearingBoulders.setColorAt(i, bt);
-    }
-    this.clearingBoulders.instanceMatrix.needsUpdate = true;
-    if (this.clearingBoulders.instanceColor) this.clearingBoulders.instanceColor.needsUpdate = true;
-    this.clearingBoulders.visible = true;
-
-    for (let i = 0; i < 6; i += 1) {
-      const a = -Math.PI * 0.5 + (i - 2.5) * 0.55;
-      const x = wx + Math.cos(a) * 1.8;
-      const z = wz + Math.sin(a) * 1.8;
-      p.set(x, getTerrainHeight(x, z), z);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.3);
-      const sc = 0.8 + Math.random() * 0.5;
-      s.set(sc, sc, sc);
-      m.compose(p, q, s);
-      this.clearingFerns.setMatrixAt(i, m);
-    }
-    this.clearingFerns.instanceMatrix.needsUpdate = true;
-    this.clearingFerns.visible = true;
-
     const isDramatic = encounter.isShiny || encounter.rarity === "apex" || encounter.rarity === "epic";
     this.rimLight.color.set(encounter.isShiny ? "#fde047" : encounter.rarityMeta?.color || "#ffffff");
     this.rimLight.position.set(wx - 1.2, wy + 3.4, wz - 3.2);
@@ -257,9 +164,6 @@ export class Safari3DBattle {
   }
 
   _hideClearing() {
-    this.clearingGrass.visible = false;
-    this.clearingBoulders.visible = false;
-    this.clearingFerns.visible = false;
     this.rimLight.intensity = 0;
     this.world.setBattleStagePosition?.(null);
   }

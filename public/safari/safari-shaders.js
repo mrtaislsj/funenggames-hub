@@ -278,11 +278,10 @@ export function patchGrassMaterial(material, shared) {
         vec3 pushW = vec3(toP.x / dP, -0.45, toP.y / dP) * push * 0.6;
         vec2 toB = sfIP.xz - uBattlePos.xz;
         float dB = length(toB) + 1e-4;
-        float pb = uBattlePos.w * (1.0 - smoothstep(0.5, 1.7, dB)) * sfBend;
-        pushW += vec3(toB.x / dB, -0.35, toB.y / dB) * pb * 0.6;
+        float sfClear = mix(1.0, smoothstep(1.9, 2.35, dB) * smoothstep(0.85, 1.25, dP), uBattlePos.w);
         mat3 sfIm = mat3(instanceMatrix);
         float sfS2 = max(dot(sfIm[0], sfIm[0]), 1e-4);
-        transformed += (transpose(sfIm) * (windW + pushW)) / sfS2;
+        transformed = (transformed + (transpose(sfIm) * (windW + pushW)) / sfS2) * sfClear;
       }
       #else
         vSfTip = clamp(position.y / 0.9, 0.0, 1.0);

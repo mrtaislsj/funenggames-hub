@@ -1,13 +1,13 @@
 // Pure Math Enlarged Tabletop Diorama Maps for DEFEND! (ZERO Three.js, ZERO DOM, ZERO Emojis, ZERO SVG).
 // 7 detailed battlefields rotate weekly (Monday 00:00 HKT) and are shared by every class.
-// Each map: ~1.8x enlarged 62 x 44 terrain, multi-lane roads + flank routes, bridges, high-ground
-// archer cliffs, 16 procedurally placed build pads, and deterministic HD-2D world dressing.
+// Each map: ~1.8x enlarged 62 x 44 padless terrain, multi-lane roads + flank routes, bridges,
+// high-ground cliffs, Keep Gatehouse rally & Trebuchet courtyard anchors, and deterministic HD-2D dressing.
+import { getMapFaction } from "./defend-units.js";
 
 export const MAP_SCALE = 1.82;
 export const MAP_HALF_X = 31;
 export const MAP_HALF_Z = 22;
 export const WATER_LEVEL = -0.22;
-export const PADS_PER_MAP = 16;
 
 function smoothstep(e0, e1, x) {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -307,7 +307,7 @@ const BASE_MAPS = {
       { x: 5.5, z: -8.4, hw: 2.8, hd: 1.8, h: 1.35 },
       { x: 5.5, z: 8.4, hw: 2.8, hd: 1.8, h: 1.35 }
     ],
-    modifier: { id: "starlight_starfall", title: "Observatory Starfall", desc: "While an Archery Range stands, a glowing starfall strikes clustered invaders every 7s.", intervalSec: 7.0, baseDamage: 45, radius: 3.0 },
+    modifier: { id: "starlight_starfall", title: "Observatory Starfall", desc: "When Archers & Ranged are unlocked in the War Council, a glowing starfall strikes clustered invaders every 7s.", intervalSec: 7.0, baseDamage: 45, radius: 3.0 },
     dressStyle: "starlight"
   }
 };
@@ -338,13 +338,21 @@ function scaleBaseMap(id, raw) {
 export const DEFEND_MAPS = {};
 for (const [id, raw] of Object.entries(BASE_MAPS)) {
   const scaled = scaleBaseMap(id, raw);
+  const faction = getMapFaction(id);
   scaled.lanes = scaled.laneControls.map((ctrl) => sampleSpline(ctrl, 0.9));
   scaled.airLane = sampleSpline(
     [[scaled.spawnGates[0].x - 0.5, 0], [-12, 0], [8, 0], [scaled.citadel.x, scaled.citadel.z]],
     1.2
   );
-  scaled.pads = [];
-  scaled.padsById = {};
+  scaled.keepGate = { x: scaled.citadel.x - 3.9, z: scaled.citadel.z };
+  scaled.keepTrebuchetSpots = [
+    { x: scaled.citadel.x - 1.9, z: scaled.citadel.z - 5.2 },
+    { x: scaled.citadel.x - 1.9, z: scaled.citadel.z + 5.2 }
+  ];
+  scaled.factionId = faction.id;
+  scaled.factionName = faction.factionName;
+  scaled.factionStyle = faction.style;
+  scaled.finalBossName = faction.roster.megabot;
   DEFEND_MAPS[id] = scaled;
 }
 
@@ -444,12 +452,6 @@ export function getMapHeight(mapId, x, z, roadDistOpt) {
     if (dm < m.r + 1.2) h -= (1 - smoothstep(m.r * 0.45, m.r + 1.2, dm)) * 0.4;
   }
 
-  for (const pad of map.pads) {
-    if (pad.highGround) continue;
-    const dp = Math.hypot(x - pad.x, z - pad.z);
-    if (dp < 1.8) h = Math.max(h, (1 - smoothstep(0.9, 1.8, dp)) * 0.14);
-  }
-
   return h;
 }
 
@@ -509,71 +511,6 @@ export function getMapSplatWeights(mapId, x, z, hOpt, slopeOpt, roadDistOpt) {
 }
 
 /* ------------------------------------------------------------------------- */
-/* 16 deterministic build pads per map                                        */
-/* ------------------------------------------------------------------------- */
-
-function generatePads(map) {
-  const accepted = [];
-  const tryAdd = (x, z, tag) => {
-    if (accepted.length >= PADS_PER_MAP) return;
-    if (Math.abs(x) > MAP_HALF_X - 2.2 || Math.abs(z) > MAP_HALF_Z - 2.2) return;
-    if (getMapRoadDist(map.id, x, z) < 2.5) return;
-    if (Math.hypot(x - map.citadel.x, z - map.citadel.z) < 7.5) return;
-    for (const g of map.spawnGates) if (Math.hypot(x - g.x, z - g.z) < 5.5) return;
-    for (const m of map.magmaZones || []) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.8) return;
-    for (const wm of map.windmills || []) if (Math.hypot(x - wm.x, z - wm.z) < 2.6) return;
-    if (isOnBridge(map, x, z)) return;
-    if (getMapHeight(map.id, x, z) < WATER_LEVEL + 0.2) return;
-    for (const p of accepted) if (Math.hypot(x - p.x, z - p.z) < 3.8) return;
-    accepted.push({ x, z, tag });
-  };
-
-  // Rear siege pads beside the Keep (ideal for Trebuchets)
-  tryAdd(map.citadel.x - 9, -8.5, "rear");
-  tryAdd(map.citadel.x - 9, 8.5, "rear");
-  // High-ground archer cliffs (center first, then off-center ledges)
-  for (const pl of map.plateaus || []) {
-    const before = accepted.length;
-    for (const [ox, oz] of [[0, 0], [pl.hw * 0.72, 0], [-pl.hw * 0.72, 0], [0, pl.hd * 0.55], [0, -pl.hd * 0.55]]) {
-      if (accepted.length > before) break;
-      tryAdd(pl.x + ox, pl.z + oz, "cliff");
-    }
-  }
-  // Frontline & flank pads flanking every lane
-  const fracs = [0.62, 0.46, 0.76, 0.32, 0.54, 0.22, 0.86];
-  for (const f of fracs) {
-    for (const lane of map.lanes) {
-      const i = Math.min(lane.length - 2, Math.max(1, Math.floor(lane.length * f)));
-      const [lx, lz] = lane[i];
-      const [nx, nz] = lane[i + 1];
-      const len = Math.hypot(nx - lx, nz - lz) || 1;
-      const px = -(nz - lz) / len;
-      const pz = (nx - lx) / len;
-      tryAdd(lx + px * 3.6, lz + pz * 3.6, "front");
-      tryAdd(lx - px * 3.6, lz - pz * 3.6, "front");
-    }
-  }
-  // Grid fallback
-  for (let gx = -24; gx <= 16 && accepted.length < PADS_PER_MAP; gx += 4) {
-    for (let gz = -16; gz <= 16 && accepted.length < PADS_PER_MAP; gz += 4) tryAdd(gx, gz, "grid");
-  }
-
-  accepted.sort((a, b) => a.x - b.x || a.z - b.z);
-  return accepted.map((p, idx) => ({
-    id: `pad_${idx + 1}`,
-    x: Math.round(p.x * 100) / 100,
-    z: Math.round(p.z * 100) / 100,
-    highGround: isOnPlateau(map.id, p.x, p.z),
-    rear: p.tag === "rear"
-  }));
-}
-
-for (const map of Object.values(DEFEND_MAPS)) {
-  map.pads = generatePads(map);
-  map.padsById = Object.fromEntries(map.pads.map((p) => [p.id, p]));
-}
-
-/* ------------------------------------------------------------------------- */
 /* Deterministic world dressing                                               */
 /* ------------------------------------------------------------------------- */
 
@@ -581,11 +518,10 @@ export function generateMapProps(mapId) {
   const map = getMapById(mapId);
   const rand = mulberry32(mapId.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 1337));
 
-  const isClear = (x, z, minPadDist = 2.8, minRoadDist = 2.6) => {
+  const isClear = (x, z, _minClearDist = 2.8, minRoadDist = 2.6) => {
     if (Math.abs(x) > MAP_HALF_X - 1.2 || Math.abs(z) > MAP_HALF_Z - 1.2) return false;
     if (getMapRoadDist(mapId, x, z) < minRoadDist) return false;
     if (Math.hypot(x - map.citadel.x, z - map.citadel.z) < 9.5) return false;
-    for (const p of map.pads) if (Math.hypot(x - p.x, z - p.z) < minPadDist) return false;
     for (const wm of map.windmills || []) if (Math.hypot(x - wm.x, z - wm.z) < 3.0) return false;
     for (const g of map.spawnGates) if (Math.hypot(x - g.x, z - g.z) < 3.5) return false;
     if (getMapHeight(mapId, x, z) < WATER_LEVEL + 0.05) return false;

@@ -19,7 +19,7 @@ import {
   renderHouseExteriorImg
 } from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
-import { createClassPetController } from "./class-pet.js?v=5";
+import { createClassPetController } from "./class-pet.js?v=6";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=3";
 import {
@@ -4490,7 +4490,31 @@ function syncFeatureLockBadges() {
   }
 }
 
+const activityZoneDropdown = document.getElementById("activityZoneDropdown");
+const activityZoneBtn = document.getElementById("activityZoneBtn");
+const activityZoneMenu = document.getElementById("activityZoneMenu");
+
+function closeActivityZoneMenu() {
+  if (!activityZoneDropdown || !activityZoneBtn || !activityZoneMenu) return;
+  activityZoneDropdown.classList.remove("open");
+  activityZoneMenu.classList.add("hidden");
+  activityZoneMenu.classList.remove("align-right");
+  activityZoneBtn.setAttribute("aria-expanded", "false");
+}
+
+function openActivityZoneMenu() {
+  if (!activityZoneDropdown || !activityZoneBtn || !activityZoneMenu) return;
+  activityZoneDropdown.classList.add("open");
+  activityZoneMenu.classList.remove("hidden", "align-right");
+  activityZoneBtn.setAttribute("aria-expanded", "true");
+  const rect = activityZoneMenu.getBoundingClientRect();
+  if (rect.right > window.innerWidth - 12) {
+    activityZoneMenu.classList.add("align-right");
+  }
+}
+
 function switchView(view, opts = {}) {
+  closeActivityZoneMenu();
   const lockableViews = {
     safari: "Safari Zone",
     defend: "DEFEND!",
@@ -4527,9 +4551,13 @@ function switchView(view, opts = {}) {
     renderSubjectChooser();
   }
   state.activeView = view;
-  document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
+  document.querySelectorAll("#mainNav .nav-btn[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
+  document.getElementById("activityZoneBtn")?.classList.toggle(
+    "active",
+    ["safari", "defend", "fishing"].includes(view)
+  );
   ["home", "shop", "city", "poh", "safari", "defend", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`)?.classList.toggle("hidden", v !== view);
   });
@@ -4802,10 +4830,35 @@ document.getElementById("subjectChooser").addEventListener("click", (e) => {
 });
 
 document.getElementById("mainNav").addEventListener("click", (e) => {
+  const toggleBtn = e.target.closest("#activityZoneBtn");
+  if (toggleBtn) {
+    e.stopPropagation();
+    audio.play("click");
+    if (activityZoneMenu?.classList.contains("hidden")) {
+      openActivityZoneMenu();
+    } else {
+      closeActivityZoneMenu();
+    }
+    return;
+  }
   const btn = e.target.closest("[data-view]");
   if (!btn) return;
   audio.play("click");
+  closeActivityZoneMenu();
   switchView(btn.dataset.view);
+});
+
+document.addEventListener("pointerdown", (e) => {
+  if (activityZoneDropdown && !activityZoneDropdown.contains(e.target)) {
+    closeActivityZoneMenu();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && activityZoneDropdown?.classList.contains("open")) {
+    closeActivityZoneMenu();
+    activityZoneBtn?.focus();
+  }
 });
 
 document.getElementById("shopGoProfileBtn")?.addEventListener("click", () => {

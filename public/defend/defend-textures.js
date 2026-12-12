@@ -1058,8 +1058,13 @@ export function getOsrsMetalMaterial(tier = 1) {
     emissive: new THREE.Color(spec.emissive || 0x000000),
     emissiveIntensity: spec.emissive ? 0.55 : 0
   });
+  patchMiniatureRimMaterial(mat, {
+    key: `osrsRim:${t}`,
+    rimHex: t === 7 ? 0xfde047 : 0xfff7ed,
+    rimStrength: t === 7 ? 0.42 : 0.26,
+    rimPower: 2.5
+  });
   if (spec.emissive) {
-    // Subtle Dragon shimmer pulse driven by the shared time uniform once registered
     mat.userData.dragonShimmer = true;
   }
   _cache.set(key, mat);
@@ -1201,4 +1206,164 @@ export function getMetalCrestTexture(tier = 1, buildingLabel = "") {
   tex.needsUpdate = true;
   _cache.set(key, tex);
   return tex;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Tabletop Miniature Fresnel Rim, Inverted-Hull Ink Outline & Nameplates     */
+/* ------------------------------------------------------------------------- */
+
+export function patchMiniatureRimMaterial(
+  material,
+  { key = "miniRim", rimHex = 0xfff4d2, rimStrength = 0.28, rimPower = 2.6 } = {}
+) {
+  const rimVec = new THREE.Color(rimHex);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uDfRimColor = { value: rimVec };
+    shader.uniforms.uDfRimStrength = { value: rimStrength };
+    shader.uniforms.uDfRimPower = { value: rimPower };
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+         uniform vec3 uDfRimColor;
+         uniform float uDfRimStrength;
+         uniform float uDfRimPower;`
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+         {
+           float dfNdotV = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+           float dfRim = pow(1.0 - dfNdotV, uDfRimPower);
+           totalEmissiveRadiance += uDfRimColor * (dfRim * uDfRimStrength);
+         }`
+      );
+  };
+  material.customProgramCacheKey = () => `dfRim:${key}`;
+  return material;
+}
+
+export function getInkOutlineMaterial(hex = 0x0b1020, push = 0.022) {
+  const key = `ink:${hex}:${push.toFixed(4)}`;
+  if (_cache.has(key)) return _cache.get(key);
+  const mat = new THREE.MeshBasicMaterial({
+    color: hex,
+    side: THREE.BackSide
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uInkPush = { value: push };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+         uniform float uInkPush;`
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+         transformed += normalize(objectNormal) * uInkPush;`
+      );
+  };
+  mat.customProgramCacheKey = () => `dfInk:${key}`;
+  _cache.set(key, mat);
+  return mat;
+}
+
+export function getChampionNameplateTexture(label = "CHAMPION", bannerColor = "#facc15") {
+  const safeLabel = String(label || "CHAMPION").trim().slice(0, 34);
+  const key = `champPlate:${safeLabel}:${bannerColor}`;
+  if (_cache.has(key)) return _cache.get(key);
+
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = 64;
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  // Outer pixel frame
+  ctx.fillStyle = "#081020";
+  ctx.fillRect(4, 10, 312, 44);
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(6, 12, 308, 40);
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(10, 16, 300, 32);
+
+  // Class color left ribbon
+  ctx.fillStyle = bannerColor || "#facc15";
+  ctx.fillRect(10, 16, 40, 32);
+
+  // Pixel crown emblem on left ribbon (strictly canvas rectangles, zero emoji, zero SVG)
+  const crownRows = [
+    "............",
+    ".Y...YY...Y.",
+    ".YY..YY..YY.",
+    ".YYY.YY.YYY.",
+    ".YYYYYYYYYY.",
+    ".YYRYYYYBYY.",
+    ".YYYYYYYYYY.",
+    ".KKKKKKKKKK."
+  ];
+  const crownPal = { Y: "#fef08a", R: "#ef4444", B: "#38bdf8", K: "#081020" };
+  for (let ry = 0; ry < crownRows.length; ry += 1) {
+    const row = crownRows[ry];
+    for (let rx = 0; rx < row.length; rx += 1) {
+      const col = crownPal[row[rx]];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(18 + rx * 2, 24 + ry * 2, 2, 2);
+    }
+  }
+
+  ctx.fillStyle = "#fef08a";
+  ctx.font = "900 15px Nunito, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(safeLabel.toUpperCase(), 180, 33);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  _cache.set(key, tex);
+  return tex;
+}
+
+export function createPortcullisShockwaveMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uProgress: { value: 0.0 },
+      uColorA: { value: new THREE.Color(0x38bdf8) },
+      uColorB: { value: new THREE.Color(0xfacc15) }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uProgress;
+      uniform vec3 uColorA;
+      uniform vec3 uColorB;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float ang = atan(p.y, p.x);
+        float hex = 0.92 + 0.08 * cos(ang * 6.0 + uProgress * 8.0);
+        float front = smoothstep(0.66, 0.92, r / hex) * (1.0 - smoothstep(0.92, 1.0, r / hex));
+        float inner = smoothstep(0.32, 0.55, r) * (1.0 - smoothstep(0.55, 0.65, r)) * 0.55;
+        float alpha = (front + inner) * (1.0 - uProgress);
+        if (alpha < 0.01) discard;
+        vec3 col = mix(uColorA, uColorB, front);
+        gl_FragColor = vec4(col * 2.1, alpha);
+      }`
+  });
 }

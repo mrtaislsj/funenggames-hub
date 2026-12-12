@@ -1,6 +1,7 @@
 // Pure JS canonical data for DEFEND! (ZERO Three.js, ZERO DOM, ZERO Emojis, ZERO SVG).
-// Age of Empires II military production buildings x Old School RuneScape metals & weapons.
-// All classes share one battlefield per week, rotating every Monday 00:00:00 HKT (UTC+8).
+// Padless War Council Armory: OSRS Metals (Bronze -> Dragon), OSRS Weapons, and AoE2 Troop Rosters.
+// All classes share one enlarged battlefield per week, rotating every Monday 00:00:00 HKT (UTC+8),
+// facing map-specific Enemy Factions across a 15-Wave Campaign.
 
 export const WARFARE_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "staff"];
 export const STUDENT_WARFARE_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
@@ -26,6 +27,20 @@ export const CLASS_BANNER_COLORS = {
   "4C": "#818cf8",
   staff: "#f43f5e"
 };
+
+/* ------------------------------------------------------------------------- */
+/* Campaign, Timers & Victory Rewards                                        */
+/* ------------------------------------------------------------------------- */
+
+export const MAX_CAMPAIGN_WAVES = 15;
+export const REBUILD_DURATION_MS = 3600 * 1000; // 1 hour Keep rebuild
+export const GRACE_DURATION_MS = 300 * 1000; // 5 minute rally grace period
+export const VICTORY_CLASS_COINS = 300;
+export const VICTORY_CHAMPION_BONUS_COINS = 200;
+
+export const CITADEL_REPAIR_COST = 35;
+export const CITADEL_REPAIR_PCT = 0.3;
+export const BASE_CITADEL_HP = 100;
 
 /* ------------------------------------------------------------------------- */
 /* Monday 00:00 HKT synchronized weekly map rotation                          */
@@ -79,18 +94,25 @@ export function formatCampaignCountdown(remainingMs) {
   return `${String(hours).padStart(2, "0")}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
 }
 
+export function formatClockMmSs(remainingMs) {
+  const secTotal = Math.max(0, Math.ceil((Number(remainingMs) || 0) / 1000));
+  const mins = Math.floor(secTotal / 60);
+  const secs = secTotal % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 /* ------------------------------------------------------------------------- */
-/* 7 OSRS Metal Tiers                                                         */
+/* Category 1: 7 OSRS Metal Tiers                                             */
 /* ------------------------------------------------------------------------- */
 
 export const OSRS_METALS = [
   { tier: 1, id: "bronze", name: "Bronze", hex: "#9c643b", metalness: 0.72, roughness: 0.36, hpMult: 1.0, dmgMult: 1.0, armor: 2, upgradeCost: 0 },
-  { tier: 2, id: "iron", name: "Iron", hex: "#7a7e85", metalness: 0.78, roughness: 0.34, hpMult: 1.25, dmgMult: 1.22, armor: 5, upgradeCost: 45 },
-  { tier: 3, id: "steel", name: "Steel", hex: "#b8c0c8", metalness: 0.86, roughness: 0.24, hpMult: 1.55, dmgMult: 1.48, armor: 9, upgradeCost: 65 },
-  { tier: 4, id: "mithril", name: "Mithril", hex: "#3b5ba5", metalness: 0.85, roughness: 0.22, hpMult: 1.92, dmgMult: 1.8, armor: 14, upgradeCost: 90 },
-  { tier: 5, id: "adamant", name: "Adamant", hex: "#387c54", metalness: 0.85, roughness: 0.22, hpMult: 2.38, dmgMult: 2.18, armor: 20, upgradeCost: 125 },
-  { tier: 6, id: "rune", name: "Rune", hex: "#38b6d8", metalness: 0.88, roughness: 0.18, hpMult: 2.95, dmgMult: 2.65, armor: 27, upgradeCost: 165 },
-  { tier: 7, id: "dragon", name: "Dragon", hex: "#c81d25", metalness: 0.84, roughness: 0.2, hpMult: 3.7, dmgMult: 3.3, armor: 36, upgradeCost: 220, goldTrim: true, emissive: true }
+  { tier: 2, id: "iron", name: "Iron", hex: "#7a7e85", metalness: 0.78, roughness: 0.34, hpMult: 1.26, dmgMult: 1.24, armor: 5, upgradeCost: 55 },
+  { tier: 3, id: "steel", name: "Steel", hex: "#b8c0c8", metalness: 0.86, roughness: 0.24, hpMult: 1.56, dmgMult: 1.5, armor: 9, upgradeCost: 85 },
+  { tier: 4, id: "mithril", name: "Mithril", hex: "#3b5ba5", metalness: 0.85, roughness: 0.22, hpMult: 1.95, dmgMult: 1.82, armor: 14, upgradeCost: 125 },
+  { tier: 5, id: "adamant", name: "Adamant", hex: "#387c54", metalness: 0.85, roughness: 0.22, hpMult: 2.42, dmgMult: 2.22, armor: 20, upgradeCost: 175 },
+  { tier: 6, id: "rune", name: "Rune", hex: "#38b6d8", metalness: 0.88, roughness: 0.18, hpMult: 3.0, dmgMult: 2.7, armor: 27, upgradeCost: 230 },
+  { tier: 7, id: "dragon", name: "Dragon", hex: "#c81d25", metalness: 0.84, roughness: 0.2, hpMult: 3.75, dmgMult: 3.35, armor: 36, upgradeCost: 300, goldTrim: true, emissive: true }
 ];
 export const MAX_METAL_TIER = OSRS_METALS.length;
 
@@ -106,95 +128,617 @@ export function getMetalUpgradeCost(nextTier) {
 }
 
 /* ------------------------------------------------------------------------- */
-/* 5 OSRS Weapons                                                             */
+/* Category 2: 5 OSRS Weapons (Unlock & Switch)                               */
 /* ------------------------------------------------------------------------- */
 
 export const OSRS_WEAPONS = [
-  { id: "dagger", name: "Dagger", speedMult: 1.45, dmgMult: 0.82, crit: 0.28, cleave: 0, reach: 0, armorPierce: 0, bonusVs: {}, desc: "Rapid stabs with a 28% critical chance." },
-  { id: "scimitar", name: "Scimitar", speedMult: 1.22, dmgMult: 1.0, crit: 0.08, cleave: 0, reach: 0, armorPierce: 0, bonusVs: {}, desc: "Iconic curved OSRS blade with fast, balanced slash DPS." },
-  { id: "longsword", name: "Longsword", speedMult: 0.85, dmgMult: 1.42, crit: 0.05, cleave: 1.35, reach: 0.15, armorPierce: 0, bonusVs: {}, desc: "Heavy two-handed sweeps with high single-target damage and cleave." },
-  { id: "mace", name: "Mace", speedMult: 0.95, dmgMult: 1.12, crit: 0.04, cleave: 0, reach: 0, armorPierce: 1, bonusVs: {}, desc: "Crushing warhammer blows that ignore robot armor plating." },
-  { id: "battleaxe", name: "Battleaxe", speedMult: 0.8, dmgMult: 1.35, crit: 0.04, cleave: 1.75, reach: 0.75, armorPierce: 0, bonusVs: { scout: 1.3, brute: 1.3 }, desc: "Halberd-length sweeping cleave with extra reach versus rushers and brutes." }
+  {
+    id: "scimitar",
+    name: "Scimitar",
+    shortName: "Scimitar",
+    unlockCost: 0,
+    starter: true,
+    speedMult: 1.24,
+    dmgMult: 1.0,
+    crit: 0.08,
+    cleave: 0,
+    reach: 0,
+    armorPierce: 0,
+    bonusVs: {},
+    desc: "Curved OSRS blade with fast, balanced slash DPS."
+  },
+  {
+    id: "dagger",
+    name: "Dagger",
+    shortName: "Dagger",
+    unlockCost: 35,
+    starter: false,
+    speedMult: 1.48,
+    dmgMult: 0.84,
+    crit: 0.3,
+    cleave: 0,
+    reach: 0,
+    armorPierce: 0,
+    bonusVs: {},
+    desc: "Rapid stabs with a 30% critical strike chance."
+  },
+  {
+    id: "longsword",
+    name: "Longsword / 2H",
+    shortName: "Longsword",
+    unlockCost: 50,
+    starter: false,
+    speedMult: 0.86,
+    dmgMult: 1.45,
+    crit: 0.06,
+    cleave: 1.45,
+    reach: 0.18,
+    armorPierce: 0,
+    bonusVs: {},
+    desc: "Heavy two-handed cleave with high single-target impact."
+  },
+  {
+    id: "mace",
+    name: "Mace / Warhammer",
+    shortName: "Warhammer",
+    unlockCost: 60,
+    starter: false,
+    speedMult: 0.96,
+    dmgMult: 1.15,
+    crit: 0.05,
+    cleave: 0,
+    reach: 0,
+    armorPierce: 1,
+    bonusVs: {},
+    desc: "Crushing blows that ignore heavy armor plating."
+  },
+  {
+    id: "battleaxe",
+    name: "Battleaxe / Halberd",
+    shortName: "Battleaxe",
+    unlockCost: 75,
+    starter: false,
+    speedMult: 0.82,
+    dmgMult: 1.38,
+    crit: 0.05,
+    cleave: 1.8,
+    reach: 0.8,
+    armorPierce: 0,
+    bonusVs: { scout: 1.35, brute: 1.35 },
+    desc: "Wide sweeping cleave + anti-rush reach against rushers and brutes."
+  }
 ];
 export const OSRS_WEAPONS_BY_ID = Object.fromEntries(OSRS_WEAPONS.map((w) => [w.id, w]));
 
 /* ------------------------------------------------------------------------- */
-/* AoE2 unit lines                                                            */
+/* Category 3: AoE2 Troop Rosters & Unit Lines                                */
 /* ------------------------------------------------------------------------- */
 
 export const AOE2_UNIT_LINES = {
-  // Barracks
-  swordsman: { id: "swordsman", building: "barracks", role: "infantry", names: ["Militia", "Man-at-Arms", "Champion"], hp: 120, dmg: 14, cooldown: 1.0, speed: 2.1, range: 0.95, holdFrac: 0.56, usesWeapon: true, garrisonable: true, popCap: 4, desc: "Cheap frontline infantry that holds choke points and garrisons the Keep and Rams." },
-  spearman: { id: "spearman", building: "barracks", role: "infantry", names: ["Spearman", "Pikeman", "Halberdier"], hp: 105, dmg: 11, cooldown: 1.05, speed: 2.1, range: 1.4, holdFrac: 0.58, garrisonable: true, popCap: 4, bonusVs: { scout: 1.45, heavy: 1.45 }, weaponForm: "polearm", desc: "Long polearms with bonus damage against rushing Scouts and heavy walkers." },
-  eagle: { id: "eagle", building: "barracks", role: "infantry", names: ["Eagle Scout", "Eagle Warrior", "Elite Eagle Warrior"], hp: 95, dmg: 12, cooldown: 0.9, speed: 3.1, range: 0.95, holdFrac: 0.42, usesWeapon: true, garrisonable: true, popCap: 4, baseArmor: 3, desc: "Fast armored raiders that strike far up the road." },
-  // Stable
-  knight: { id: "knight", building: "stable", role: "cavalry", names: ["Knight", "Cavalier", "Paladin"], hp: 240, dmg: 18, cooldown: 1.1, speed: 3.6, range: 1.2, holdFrac: 0.34, usesWeapon: true, popCap: 3, mount: "horse", desc: "Armored warhorses with OSRS barding that intercept waves far from the Keep." },
-  scout_cav: { id: "scout_cav", building: "stable", role: "cavalry", names: ["Scout Cavalry", "Light Cavalry", "Hussar"], hp: 150, dmg: 10, cooldown: 0.95, speed: 4.6, range: 1.05, holdFrac: 0.26, usesWeapon: true, popCap: 3, mount: "horse", bonusVs: { scout: 1.3 }, desc: "Lightning-fast road interceptors." },
-  camel: { id: "camel", building: "stable", role: "cavalry", names: ["Camel Rider", "Heavy Camel", "Imperial Camel"], hp: 200, dmg: 14, cooldown: 1.0, speed: 3.8, range: 1.15, holdFrac: 0.32, usesWeapon: true, popCap: 3, mount: "camel", bonusVs: { heavy: 1.6 }, desc: "Desert mounts with bonus damage against heavy mechanical walkers." },
-  elephant: { id: "elephant", building: "stable", role: "cavalry", names: ["Battle Elephant", "Elite Battle Elephant", "Elite Battle Elephant"], hp: 520, dmg: 24, cooldown: 1.6, speed: 2.0, range: 1.5, holdFrac: 0.4, popCap: 2, mount: "elephant", trample: 1.8, spawnMult: 1.5, desc: "Massive high-HP tanks that trample every bot around them." },
-  cav_archer: { id: "cav_archer", building: "stable", role: "ranged", names: ["Cavalry Archer", "Heavy Cavalry Archer", "Heavy Cavalry Archer"], hp: 130, dmg: 10, cooldown: 1.4, speed: 3.8, range: 6.0, holdFrac: 0.44, popCap: 3, mount: "horse", projectile: "arrow", canHitAir: true, desc: "Mounted skirmishers firing on the move." },
-  // Archery Range
-  archer: { id: "archer", building: "archery_range", role: "ranged", names: ["Archer", "Crossbowman", "Arbalester"], hp: 70, dmg: 11, cooldown: 1.5, speed: 2.0, range: 7.5, holdFrac: 0.66, popCap: 4, projectile: "arrow", canHitAir: true, desc: "Backline bows and crossbows raining arrows over the infantry." },
-  skirmisher: { id: "skirmisher", building: "archery_range", role: "ranged", names: ["Skirmisher", "Elite Skirmisher", "Imperial Skirmisher"], hp: 80, dmg: 8, cooldown: 1.3, speed: 2.2, range: 6.5, holdFrac: 0.62, popCap: 4, projectile: "javelin", canHitAir: true, bonusVs: { air: 1.65 }, desc: "Anti-air javelins that shred hovering Saucer Drones." },
-  hand_cannoneer: { id: "hand_cannoneer", building: "archery_range", role: "ranged", names: ["Hand Cannoneer", "Hand Cannoneer", "Elite Hand Cannoneer"], hp: 75, dmg: 30, cooldown: 2.6, speed: 1.9, range: 6.0, holdFrac: 0.62, popCap: 3, projectile: "bullet", canHitAir: true, armorPierce: 0.5, desc: "High-damage gunpowder bursts that punch through armor." },
-  slinger: { id: "slinger", building: "archery_range", role: "ranged", names: ["Slinger", "Genitour", "Elite Genitour"], hp: 75, dmg: 9, cooldown: 1.1, speed: 2.4, range: 6.0, holdFrac: 0.6, popCap: 4, projectile: "stone", canHitAir: true, knockback: 0.45, desc: "Rapid sling stones that nudge invaders backward." },
-  // Siege Workshop & Castle
-  battering_ram: { id: "battering_ram", building: "siege_workshop", role: "siege", names: ["Battering Ram", "Capped Ram", "Siege Ram"], hp: 420, dmg: 34, cooldown: 2.0, speed: 1.25, range: 1.3, holdFrac: 0.38, popCap: 2, bonusVs: { heavy: 2.5 }, ramGarrison: 3, baseArmor: 6, desc: "Covered rams that smash heavy walkers; garrisoned infantry speed them up." },
-  scorpion: { id: "scorpion", building: "siege_workshop", role: "siege", names: ["Scorpion", "Heavy Scorpion", "Heavy Scorpion"], hp: 160, dmg: 22, cooldown: 2.2, speed: 1.4, range: 9.0, holdFrac: 0.66, popCap: 2, projectile: "bolt", pierce: 4, canHitAir: true, desc: "Heavy ballistae firing bolts that pierce through lines of bots." },
-  mangonel: { id: "mangonel", building: "siege_workshop", role: "siege", names: ["Mangonel", "Onager", "Siege Onager"], hp: 170, dmg: 30, cooldown: 3.2, speed: 1.3, range: 9.5, minRange: 2.0, holdFrac: 0.68, popCap: 2, projectile: "boulder", aoe: 2.0, groundOnly: true, desc: "Torsion catapults lobbing explosive boulders for crowd control." },
-  siege_tower: { id: "siege_tower", building: "siege_workshop", role: "siege", names: ["Siege Tower", "Siege Tower", "Siege Tower"], hp: 600, dmg: 9, cooldown: 1.0, speed: 1.3, range: 6.5, holdFrac: 0.48, popCap: 1, projectile: "arrow", volley: 3, canHitAir: true, baseArmor: 8, desc: "Armored rolling bastion firing arrow volleys while soaking damage." },
-  trebuchet: { id: "trebuchet", building: "siege_workshop", role: "siege", names: ["Trebuchet", "Trebuchet", "Trebuchet"], hp: 300, dmg: 55, cooldown: 5.5, speed: 0, range: 60, minRange: 4.0, holdFrac: 0, popCap: 1, projectile: "boulder", aoe: 2.6, groundOnly: true, stationary: true, spawnMult: 1.6, desc: "Packs and unpacks beside its workshop, hurling boulders across the whole map." }
+  // Infantry
+  swordsman: {
+    id: "swordsman",
+    category: "infantry",
+    unlockTier: 1,
+    role: "infantry",
+    names: ["Militia", "Man-at-Arms", "Champion"],
+    hp: 125,
+    dmg: 14,
+    cooldown: 1.0,
+    speed: 2.15,
+    range: 0.95,
+    holdFrac: 0.56,
+    usesWeapon: true,
+    garrisonable: true,
+    popCap: 5,
+    desc: "Frontline swordsmen that hold choke points and garrison Rams and the Keep."
+  },
+  spearman: {
+    id: "spearman",
+    category: "infantry",
+    unlockTier: 2,
+    role: "infantry",
+    names: ["Spearman", "Pikeman", "Halberdier"],
+    hp: 112,
+    dmg: 12,
+    cooldown: 1.05,
+    speed: 2.15,
+    range: 1.45,
+    holdFrac: 0.58,
+    garrisonable: true,
+    popCap: 4,
+    bonusVs: { scout: 1.5, heavy: 1.5 },
+    weaponForm: "polearm",
+    desc: "Long polearms with bonus damage against fast scouts and heavy walkers."
+  },
+  eagle: {
+    id: "eagle",
+    category: "infantry",
+    unlockTier: 3,
+    role: "infantry",
+    names: ["Eagle Scout", "Eagle Warrior", "Elite Eagle Warrior"],
+    hp: 105,
+    dmg: 13,
+    cooldown: 0.88,
+    speed: 3.15,
+    range: 0.95,
+    holdFrac: 0.42,
+    usesWeapon: true,
+    garrisonable: true,
+    popCap: 4,
+    baseArmor: 3,
+    desc: "Fast armored raiders striking far down the road."
+  },
+  // Cavalry & Mounted
+  scout_cav: {
+    id: "scout_cav",
+    category: "cavalry",
+    unlockTier: 1,
+    role: "cavalry",
+    names: ["Scout Cavalry", "Light Cavalry", "Hussar"],
+    hp: 160,
+    dmg: 12,
+    cooldown: 0.92,
+    speed: 4.5,
+    range: 1.05,
+    holdFrac: 0.28,
+    usesWeapon: true,
+    popCap: 3,
+    mount: "horse",
+    bonusVs: { scout: 1.35 },
+    desc: "Fast mounted interceptors charging down the road."
+  },
+  knight: {
+    id: "knight",
+    category: "cavalry",
+    unlockTier: 2,
+    role: "cavalry",
+    names: ["Knight", "Cavalier", "Paladin"],
+    hp: 255,
+    dmg: 19,
+    cooldown: 1.08,
+    speed: 3.65,
+    range: 1.2,
+    holdFrac: 0.34,
+    usesWeapon: true,
+    popCap: 3,
+    mount: "horse",
+    desc: "Armored warhorses with OSRS barding intercepting waves early."
+  },
+  camel: {
+    id: "camel",
+    category: "cavalry",
+    unlockTier: 3,
+    role: "cavalry",
+    names: ["Camel Rider", "Heavy Camel", "Imperial Camel"],
+    hp: 215,
+    dmg: 15,
+    cooldown: 0.98,
+    speed: 3.85,
+    range: 1.15,
+    holdFrac: 0.32,
+    usesWeapon: true,
+    popCap: 3,
+    mount: "camel",
+    bonusVs: { heavy: 1.65 },
+    desc: "Swift desert mounts specializing in dismantling heavy mechs."
+  },
+  cav_archer: {
+    id: "cav_archer",
+    category: "cavalry",
+    unlockTier: 4,
+    role: "ranged",
+    names: ["Cavalry Archer", "Heavy Cavalry Archer", "Imperial Cavalry Archer"],
+    hp: 140,
+    dmg: 11,
+    cooldown: 1.35,
+    speed: 3.8,
+    range: 6.2,
+    holdFrac: 0.44,
+    popCap: 3,
+    mount: "horse",
+    projectile: "arrow",
+    canHitAir: true,
+    desc: "Mounted ranged skirmishers firing arrows on the move."
+  },
+  elephant: {
+    id: "elephant",
+    category: "cavalry",
+    unlockTier: 5,
+    role: "cavalry",
+    names: ["Battle Elephant", "Elite Battle Elephant", "Royal Battle Elephant"],
+    hp: 540,
+    dmg: 26,
+    cooldown: 1.55,
+    speed: 2.0,
+    range: 1.55,
+    holdFrac: 0.4,
+    popCap: 2,
+    mount: "elephant",
+    trample: 1.85,
+    spawnMult: 1.45,
+    desc: "Armored trampling tanks crushing clusters of enemy units."
+  },
+  // Archers & Ranged
+  archer: {
+    id: "archer",
+    category: "archers",
+    unlockTier: 1,
+    role: "ranged",
+    names: ["Archer", "Crossbowman", "Arbalester"],
+    hp: 75,
+    dmg: 12,
+    cooldown: 1.42,
+    speed: 2.05,
+    range: 7.6,
+    holdFrac: 0.66,
+    popCap: 5,
+    projectile: "arrow",
+    canHitAir: true,
+    desc: "Backline bows and crossbows raining volleys over infantry."
+  },
+  skirmisher: {
+    id: "skirmisher",
+    category: "archers",
+    unlockTier: 2,
+    role: "ranged",
+    names: ["Skirmisher", "Elite Skirmisher", "Imperial Skirmisher"],
+    hp: 85,
+    dmg: 9,
+    cooldown: 1.25,
+    speed: 2.2,
+    range: 6.8,
+    holdFrac: 0.62,
+    popCap: 4,
+    projectile: "javelin",
+    canHitAir: true,
+    bonusVs: { air: 1.75 },
+    desc: "Anti-air javelin throwers deadly against flying drones."
+  },
+  slinger: {
+    id: "slinger",
+    category: "archers",
+    unlockTier: 3,
+    role: "ranged",
+    names: ["Slinger", "Genitour", "Elite Genitour"],
+    hp: 80,
+    dmg: 10,
+    cooldown: 1.08,
+    speed: 2.4,
+    range: 6.2,
+    holdFrac: 0.6,
+    popCap: 4,
+    projectile: "stone",
+    canHitAir: true,
+    knockback: 0.48,
+    desc: "Rapid sling projectiles that stagger and push enemies back."
+  },
+  hand_cannoneer: {
+    id: "hand_cannoneer",
+    category: "archers",
+    unlockTier: 4,
+    role: "ranged",
+    names: ["Hand Cannoneer", "Elite Hand Cannoneer", "Royal Cannoneer"],
+    hp: 82,
+    dmg: 32,
+    cooldown: 2.45,
+    speed: 1.95,
+    range: 6.2,
+    holdFrac: 0.62,
+    popCap: 3,
+    projectile: "bullet",
+    canHitAir: true,
+    armorPierce: 0.6,
+    desc: "High-impact gunpowder blasts punching through heavy plating."
+  },
+  // Siege
+  battering_ram: {
+    id: "battering_ram",
+    category: "siege",
+    unlockTier: 1,
+    role: "siege",
+    names: ["Battering Ram", "Capped Ram", "Siege Ram"],
+    hp: 430,
+    dmg: 36,
+    cooldown: 1.95,
+    speed: 1.3,
+    range: 1.35,
+    holdFrac: 0.38,
+    popCap: 2,
+    bonusVs: { heavy: 2.5 },
+    ramGarrison: 3,
+    baseArmor: 6,
+    desc: "Covered rolling rams; garrisoned infantry boost ram speed and armor."
+  },
+  scorpion: {
+    id: "scorpion",
+    category: "siege",
+    unlockTier: 2,
+    role: "siege",
+    names: ["Scorpion", "Heavy Scorpion", "Imperial Scorpion"],
+    hp: 170,
+    dmg: 24,
+    cooldown: 2.15,
+    speed: 1.42,
+    range: 9.2,
+    holdFrac: 0.66,
+    popCap: 2,
+    projectile: "bolt",
+    pierce: 4,
+    canHitAir: true,
+    desc: "Heavy ballistae firing bolts that pierce lines of invaders."
+  },
+  mangonel: {
+    id: "mangonel",
+    category: "siege",
+    unlockTier: 3,
+    role: "siege",
+    names: ["Mangonel", "Onager", "Siege Onager"],
+    hp: 180,
+    dmg: 32,
+    cooldown: 3.1,
+    speed: 1.32,
+    range: 9.6,
+    minRange: 2.0,
+    holdFrac: 0.68,
+    popCap: 2,
+    projectile: "boulder",
+    aoe: 2.1,
+    groundOnly: true,
+    desc: "Torsion catapults lobbing area-splash boulders."
+  },
+  siege_tower: {
+    id: "siege_tower",
+    category: "siege",
+    unlockTier: 4,
+    role: "siege",
+    names: ["Siege Tower", "Reinforced Siege Tower", " Bastion Siege Tower"],
+    hp: 620,
+    dmg: 10,
+    cooldown: 0.98,
+    speed: 1.32,
+    range: 6.6,
+    holdFrac: 0.48,
+    popCap: 1,
+    projectile: "arrow",
+    volley: 3,
+    canHitAir: true,
+    baseArmor: 9,
+    desc: "Rolling armored tower soaking hits while firing triple arrow volleys."
+  },
+  trebuchet: {
+    id: "trebuchet",
+    category: "siege",
+    unlockTier: 5,
+    role: "siege",
+    names: ["Trebuchet", "Warwolf Trebuchet", "Royal Trebuchet"],
+    hp: 340,
+    dmg: 58,
+    cooldown: 5.0,
+    speed: 0,
+    range: 64,
+    minRange: 4.0,
+    holdFrac: 0,
+    popCap: 2,
+    projectile: "boulder",
+    aoe: 2.7,
+    groundOnly: true,
+    stationary: true,
+    spawnMult: 1.5,
+    desc: "Deployed beside the Keep courtyard to hurl boulders across the map."
+  }
 };
 
-export const AOE2_BUILDINGS = [
-  { id: "barracks", name: "Barracks", shortName: "Barracks", cost: 40, color: "#b45309", spawnInterval: 6.0, lines: ["swordsman", "spearman", "eagle"], desc: "Infantry: cheap frontline swords, polearms, and Eagle raiders that garrison the Keep and Rams." },
-  { id: "stable", name: "Stable", shortName: "Stable", cost: 65, color: "#92400e", spawnInterval: 8.0, lines: ["knight", "scout_cav", "camel", "elephant", "cav_archer"], desc: "Cavalry: fast shock charges, raiders, camels, Battle Elephants, and mounted archers." },
-  { id: "archery_range", name: "Archery Range", shortName: "Archery", cost: 55, color: "#15803d", spawnInterval: 6.5, lines: ["archer", "skirmisher", "hand_cannoneer", "slinger"], desc: "Ranged: backline archers, anti-air skirmishers, hand cannons, and slingers." },
-  { id: "siege_workshop", name: "Siege Workshop & Castle", shortName: "Siege", cost: 95, color: "#475569", spawnInterval: 13.0, lines: ["battering_ram", "scorpion", "mangonel", "siege_tower", "trebuchet"], desc: "Siege: rams, scorpions, mangonels, siege towers, and map-spanning trebuchets." }
+export const AOE2_TROOP_CATEGORIES = [
+  {
+    id: "infantry",
+    name: "Infantry",
+    icon: "barracks",
+    color: "#b45309",
+    starterTier: 1,
+    maxTier: 5,
+    baseInterval: 4.8,
+    tierCosts: [0, 45, 70, 100, 135],
+    lines: ["swordsman", "spearman", "eagle"],
+    tierLabels: [
+      "Locked",
+      "Tier 1: Militia Rally",
+      "Tier 2: Pikemen & Man-at-Arms",
+      "Tier 3: Eagle Warriors & Keep Garrison",
+      "Tier 4: Champions & Halberdiers",
+      "Tier 5: Imperial Guard Drills"
+    ],
+    garrisonNote: "Garrisons Battering Rams (+speed/armor) and reinforces the Keep."
+  },
+  {
+    id: "cavalry",
+    name: "Cavalry & Mounted",
+    icon: "stable",
+    color: "#92400e",
+    starterTier: 0,
+    maxTier: 5,
+    baseInterval: 6.8,
+    tierCosts: [55, 75, 95, 120, 155],
+    lines: ["scout_cav", "knight", "camel", "cav_archer", "elephant"],
+    tierLabels: [
+      "Not Unlocked",
+      "Tier 1: Scout Cavalry -> Hussar",
+      "Tier 2: Knights -> Paladins",
+      "Tier 3: Camel Riders",
+      "Tier 4: Cavalry Archers",
+      "Tier 5: Armored Battle Elephants"
+    ],
+    garrisonNote: "Charges rapidly from the Keep Gatehouse to intercept waves early."
+  },
+  {
+    id: "archers",
+    name: "Archers & Ranged",
+    icon: "archery_range",
+    color: "#15803d",
+    starterTier: 0,
+    maxTier: 5,
+    baseInterval: 5.4,
+    tierCosts: [50, 70, 90, 115, 145],
+    lines: ["archer", "skirmisher", "slinger", "hand_cannoneer"],
+    tierLabels: [
+      "Not Unlocked",
+      "Tier 1: Archers + 2 Keep Watchtower Archers",
+      "Tier 2: Anti-Air Skirmishers + 4 Watchtower Archers",
+      "Tier 3: Slingers & Genitours",
+      "Tier 4: Hand Cannoneers",
+      "Tier 5: Arbalesters + Rapid Watchtower Volleys"
+    ],
+    garrisonNote: "Stations miniature archers atop the Keep's 4 corner watchtowers."
+  },
+  {
+    id: "siege",
+    name: "Siege Engines",
+    icon: "siege_workshop",
+    color: "#475569",
+    starterTier: 0,
+    maxTier: 5,
+    baseInterval: 10.5,
+    tierCosts: [65, 90, 115, 140, 175],
+    lines: ["battering_ram", "scorpion", "mangonel", "siege_tower", "trebuchet"],
+    tierLabels: [
+      "Not Unlocked",
+      "Tier 1: Battering Rams",
+      "Tier 2: Scorpions + Rooftop Keep Scorpions",
+      "Tier 3: Mangonels & Onagers",
+      "Tier 4: Siege Towers + Arcane Portcullis",
+      "Tier 5: Courtyard & Battlement Trebuchets"
+    ],
+    garrisonNote: "Mounts rooftop Scorpions and deploys Trebuchets beside the Keep."
+  }
 ];
-export const AOE2_BUILDINGS_BY_ID = Object.fromEntries(AOE2_BUILDINGS.map((b) => [b.id, b]));
+export const AOE2_TROOP_CATEGORIES_BY_ID = Object.fromEntries(AOE2_TROOP_CATEGORIES.map((c) => [c.id, c]));
 
-export const LOADOUT_SWAP_COST = 15;
-export const CITADEL_REPAIR_COST = 35;
-export const CITADEL_REPAIR_PCT = 0.3;
-export const BASE_CITADEL_HP = 100;
+/* ------------------------------------------------------------------------- */
+/* Padless War Council Armory State Helpers (stored in grid_json)             */
+/* ------------------------------------------------------------------------- */
 
-export function getAgeIndex(metalTier = 1) {
-  const t = Number(metalTier) || 1;
-  if (t >= 6) return 2;
-  if (t >= 3) return 1;
+export function createDefaultArmory() {
+  return {
+    v: 3,
+    metalTier: 1,
+    unlockedWeapons: ["scimitar"],
+    activeWeapon: "scimitar",
+    troops: {
+      infantry: { tier: 1, activeLine: "swordsman" },
+      cavalry: { tier: 0, activeLine: "scout_cav" },
+      archers: { tier: 0, activeLine: "archer" },
+      siege: { tier: 0, activeLine: "battering_ram" }
+    }
+  };
+}
+
+export function normalizeArmoryState(raw) {
+  const base = createDefaultArmory();
+  let parsed = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw || "{}");
+    } catch {
+      return base;
+    }
+  }
+  if (!parsed || typeof parsed !== "object") return base;
+
+  // Gracefully migrate legacy Rev-2 pad array if encountered
+  if (Array.isArray(parsed)) {
+    let bestMetal = 1;
+    const weapons = new Set(["scimitar"]);
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      bestMetal = Math.max(bestMetal, Number(item.metalTier) || 1);
+      if (OSRS_WEAPONS_BY_ID[item.weaponType]) weapons.add(item.weaponType);
+      if (item.buildingType === "barracks") base.troops.infantry.tier = Math.max(base.troops.infantry.tier, 2);
+      if (item.buildingType === "stable") base.troops.cavalry.tier = Math.max(base.troops.cavalry.tier, 1);
+      if (item.buildingType === "archery_range") base.troops.archers.tier = Math.max(base.troops.archers.tier, 1);
+      if (item.buildingType === "siege_workshop") base.troops.siege.tier = Math.max(base.troops.siege.tier, 1);
+    }
+    base.metalTier = Math.max(1, Math.min(MAX_METAL_TIER, bestMetal));
+    base.unlockedWeapons = Array.from(weapons);
+    return base;
+  }
+
+  base.metalTier = Math.max(1, Math.min(MAX_METAL_TIER, Math.round(Number(parsed.metalTier) || 1)));
+  const unlocked = Array.isArray(parsed.unlockedWeapons)
+    ? parsed.unlockedWeapons.filter((w) => Boolean(OSRS_WEAPONS_BY_ID[w]))
+    : [];
+  if (!unlocked.includes("scimitar")) unlocked.unshift("scimitar");
+  base.unlockedWeapons = Array.from(new Set(unlocked));
+  base.activeWeapon = base.unlockedWeapons.includes(parsed.activeWeapon) ? parsed.activeWeapon : "scimitar";
+
+  const srcTroops = parsed.troops && typeof parsed.troops === "object" ? parsed.troops : {};
+  for (const cat of AOE2_TROOP_CATEGORIES) {
+    const entry = srcTroops[cat.id] || {};
+    const minT = cat.starterTier;
+    const tier = Math.max(minT, Math.min(cat.maxTier, Math.round(Number(entry.tier) ?? minT)));
+    const unlockedLines = getUnlockedLinesForCategory(cat.id, tier);
+    const reqLine = String(entry.activeLine || "");
+    const activeLine = unlockedLines.includes(reqLine) ? reqLine : unlockedLines[unlockedLines.length - 1] || cat.lines[0];
+    base.troops[cat.id] = { tier, activeLine };
+  }
+  return base;
+}
+
+export function getUnlockedLinesForCategory(catId, tier = 0) {
+  const cat = AOE2_TROOP_CATEGORIES_BY_ID[catId];
+  if (!cat || tier <= 0) return [];
+  return cat.lines.filter((lineId) => (AOE2_UNIT_LINES[lineId]?.unlockTier || 1) <= tier);
+}
+
+export function getTroopCategoryUpgradeCost(catId, nextTier) {
+  const cat = AOE2_TROOP_CATEGORIES_BY_ID[catId];
+  if (!cat) return 0;
+  const t = Math.round(Number(nextTier) || 0);
+  if (t < 1 || t > cat.maxTier) return 0;
+  if (t <= cat.starterTier) return 0;
+  return cat.tierCosts[t - 1] || 0;
+}
+
+export function getKeepGarrisonConfig(armoryInput) {
+  const armory = normalizeArmoryState(armoryInput);
+  const archTier = armory.troops.archers.tier;
+  const siegeTier = armory.troops.siege.tier;
+  const infTier = armory.troops.infantry.tier;
+  return {
+    watchtowerArchers: archTier >= 2 ? 4 : archTier >= 1 ? 2 : 0,
+    watchtowerDoubleVolley: archTier >= 5,
+    watchtowerRangeBonus: archTier >= 3 ? 2.5 : 0,
+    rooftopScorpions: siegeTier >= 2 ? 2 : 0,
+    courtyardTrebuchet: siegeTier >= 5,
+    portcullisShockwaveDmg: Math.round((28 + siegeTier * 10 + infTier * 5) * getMetal(armory.metalTier).dmgMult),
+    portcullisCooldown: siegeTier >= 4 ? 7.5 : 10.5
+  };
+}
+
+export function getAgeIndex(metalTier = 1, categoryTier = 1) {
+  const score = (Number(metalTier) || 1) + Math.max(0, (Number(categoryTier) || 1) - 1) * 0.7;
+  if (score >= 6.2) return 2;
+  if (score >= 3.2) return 1;
   return 0;
 }
 
-export function getUnitDisplayName(lineId, metalTier = 1) {
+export function getUnitDisplayName(lineId, metalTier = 1, categoryTier = 1) {
   const line = AOE2_UNIT_LINES[lineId];
   if (!line) return "Soldier";
-  return line.names[Math.min(line.names.length - 1, getAgeIndex(metalTier))];
+  return line.names[Math.min(line.names.length - 1, getAgeIndex(metalTier, categoryTier))].trim();
 }
 
-export function getBuildingInvestedBonds(entry) {
-  const b = AOE2_BUILDINGS_BY_ID[entry?.buildingType];
-  if (!b) return 0;
-  let total = b.cost;
-  const tier = Math.max(1, Math.min(MAX_METAL_TIER, Number(entry.metalTier) || 1));
-  for (let t = 2; t <= tier; t += 1) total += getMetalUpgradeCost(t);
-  return total;
-}
-
-export function getBuildingRefund(entry) {
-  return Math.floor(getBuildingInvestedBonds(entry) * 0.5);
-}
-
-export function computeUnitStats(lineId, metalTier = 1, weaponId = "scimitar") {
+export function computeUnitStats(lineId, metalTier = 1, weaponId = "scimitar", categoryTier = 1) {
   const line = AOE2_UNIT_LINES[lineId] || AOE2_UNIT_LINES.swordsman;
   const metal = getMetal(metalTier);
-  const age = getAgeIndex(metal.tier);
-  const ageMult = [1, 1.12, 1.25][age];
-  let hp = line.hp * metal.hpMult * ageMult;
-  let dmg = line.dmg * metal.dmgMult * ageMult;
+  const catTier = Math.max(1, Number(categoryTier) || 1);
+  const age = getAgeIndex(metal.tier, catTier);
+  const ageMult = [1, 1.14, 1.28][age];
+  const tierMult = 1 + (catTier - 1) * 0.08;
+  let hp = line.hp * metal.hpMult * ageMult * tierMult;
+  let dmg = line.dmg * metal.dmgMult * ageMult * tierMult;
   let cooldown = line.cooldown;
   let range = line.range;
-  const armor = (line.role === "siege" ? Math.round(metal.armor * 0.6) : metal.armor) + (line.baseArmor || 0);
+  const armor = (line.role === "siege" ? Math.round(metal.armor * 0.65) : metal.armor) + (line.baseArmor || 0);
   let crit = 0;
   let cleave = 0;
   let armorPierce = line.armorPierce || 0;
@@ -211,9 +755,9 @@ export function computeUnitStats(lineId, metalTier = 1, weaponId = "scimitar") {
   }
   return {
     lineId: line.id,
-    building: line.building,
+    category: line.category,
     role: line.role,
-    name: line.names[Math.min(line.names.length - 1, age)],
+    name: line.names[Math.min(line.names.length - 1, age)].trim(),
     ageIndex: age,
     metalTier: metal.tier,
     weaponId: line.usesWeapon ? weapon.id : null,
@@ -249,41 +793,204 @@ export function computeUnitStats(lineId, metalTier = 1, weaponId = "scimitar") {
   };
 }
 
+export function computeChampionStats(metalTier = 1, weaponId = "scimitar") {
+  const base = computeUnitStats("knight", metalTier, weaponId, 5);
+  return {
+    ...base,
+    lineId: "royal_champion",
+    role: "champion",
+    name: "Royal Paladin Champion",
+    mount: "horse",
+    isChampion: true,
+    hp: Math.round(base.hp * 2.35),
+    dmg: Math.round(base.dmg * 1.95 * 10) / 10,
+    armor: base.armor + 10,
+    speed: 3.75,
+    range: Math.max(1.45, base.range + 0.25),
+    cleave: Math.max(1.6, base.cleave),
+    crit: Math.max(0.18, base.crit),
+    holdFrac: 0.3
+  };
+}
+
 /* ------------------------------------------------------------------------- */
-/* Alien / Robot invaders & constant wave pacing                              */
+/* 7 Map-Specific Enemy Factions & Wave 15 Final Bosses                       */
 /* ------------------------------------------------------------------------- */
 
 export const INVADER_ARCHETYPES = {
-  scout: { id: "scout", name: "Sprocket Scout", hp: 60, armor: 0, speed: 2.7, dmg: 6, cooldown: 0.8, citadelDmg: 2, flying: false, heavy: false, radius: 0.45 },
-  saucer: { id: "saucer", name: "Saucer Drone", hp: 75, armor: 2, speed: 2.0, dmg: 0, cooldown: 1, citadelDmg: 3, flying: true, heavy: false, radius: 0.52 },
-  brute: { id: "brute", name: "Tin-Can Brute", hp: 220, armor: 8, speed: 1.2, dmg: 16, cooldown: 1.2, citadelDmg: 5, flying: false, heavy: true, radius: 0.65 },
-  siege_walker: { id: "siege_walker", name: "Siege Walker", hp: 300, armor: 10, speed: 0.95, dmg: 14, cooldown: 2.2, range: 5.0, citadelDmg: 6, flying: false, heavy: true, ranged: true, radius: 0.8 },
-  megabot: { id: "megabot", name: "Mothership Megabot", hp: 1600, armor: 14, speed: 0.75, dmg: 32, cooldown: 1.8, citadelDmg: 10, flying: false, heavy: true, isBoss: true, radius: 1.1 }
+  scout: { id: "scout", hp: 58, armor: 0, speed: 2.65, dmg: 6, cooldown: 0.85, citadelDmg: 2, flying: false, heavy: false, radius: 0.48 },
+  saucer: { id: "saucer", hp: 74, armor: 2, speed: 2.0, dmg: 0, cooldown: 1.0, citadelDmg: 3, flying: true, heavy: false, radius: 0.54 },
+  brute: { id: "brute", hp: 215, armor: 8, speed: 1.18, dmg: 16, cooldown: 1.25, citadelDmg: 5, flying: false, heavy: true, radius: 0.68 },
+  siege_walker: { id: "siege_walker", hp: 290, armor: 10, speed: 0.94, dmg: 14, cooldown: 2.2, range: 5.2, citadelDmg: 6, flying: false, heavy: true, ranged: true, radius: 0.82 },
+  megabot: { id: "megabot", hp: 1650, armor: 14, speed: 0.72, dmg: 34, cooldown: 1.75, citadelDmg: 12, flying: false, heavy: true, isBoss: true, radius: 1.2 }
 };
 
+export const MAP_ENEMY_FACTIONS = {
+  river_valley: {
+    id: "amphibious_raiders",
+    factionName: "Amphibious Clockwork Raiders",
+    style: "amphibious",
+    primaryHex: 0x0ea5e9,
+    secondaryHex: 0xb45309,
+    glowHex: 0x38bdf8,
+    roster: {
+      scout: "Aqua-Tread Scout",
+      saucer: "Sub-Drone",
+      brute: "Steam Brute",
+      siege_walker: "Depth-Charge Strider",
+      vanguard: "Tidal Ironclad Captain",
+      megabot: "Leviathan Dread-Walker"
+    }
+  },
+  ember_pass: {
+    id: "magma_automatons",
+    factionName: "Magma Forge Automatons",
+    style: "magma",
+    primaryHex: 0x3f3f46,
+    secondaryHex: 0xea580c,
+    glowHex: 0xf97316,
+    roster: {
+      scout: "Cinder Wheel-Bot",
+      saucer: "Obsidian Jet-Drone",
+      brute: "Molten Golem",
+      siege_walker: "Slag Bombard",
+      vanguard: "Crucible Forge-Warden",
+      megabot: "Vulcan Colossus"
+    }
+  },
+  bamboo_grove: {
+    id: "bramble_biomechs",
+    factionName: "Bramble-Tech Bio-Mechs",
+    style: "biomech",
+    primaryHex: 0x166534,
+    secondaryHex: 0x854d0e,
+    glowHex: 0x4ade80,
+    roster: {
+      scout: "Vine-Runner",
+      saucer: "Canopy Ninja-Drone",
+      brute: "Timber Mech",
+      siege_walker: "Thorn Mortar-Rig",
+      vanguard: "Ronin Saw-Stalker",
+      megabot: "Shogun Cyber-Mantis"
+    }
+  },
+  crystal_cavern: {
+    id: "prism_constructs",
+    factionName: "Prism Construct Bloc",
+    style: "prism",
+    primaryHex: 0x0f766e,
+    secondaryHex: 0x6366f1,
+    glowHex: 0x2dd4bf,
+    roster: {
+      scout: "Quartz Strider",
+      saucer: "Laser-Prism Saucer",
+      brute: "Geode Juggernaut",
+      siege_walker: "Refractor Beam-Rig",
+      vanguard: "Crystal Spire Archon",
+      megabot: "Aether Prism Overlord"
+    }
+  },
+  windmill_highlands: {
+    id: "sky_pirates",
+    factionName: "Aero-Zeppelin Sky Pirates",
+    style: "airship",
+    primaryHex: 0xb45309,
+    secondaryHex: 0x991b1b,
+    glowHex: 0xfacc15,
+    roster: {
+      scout: "Propeller Skiff",
+      saucer: "Gyro-Bomber",
+      brute: "Brass Airship Bruiser",
+      siege_walker: "Broadside Cannon-Rig",
+      vanguard: "Corsair Dread-Dirigible",
+      megabot: "Sky-Galleon Flagship"
+    }
+  },
+  clockwork_ruins: {
+    id: "relic_guardians",
+    factionName: "Ancient Relic Guardians",
+    style: "relic",
+    primaryHex: 0x78716c,
+    secondaryHex: 0x92400e,
+    glowHex: 0xc084fc,
+    roster: {
+      scout: "Rusted Sentinel",
+      saucer: "Glyph-Core Orb",
+      brute: "Stone-Gear Titan",
+      siege_walker: "Obelisk Arc-Walker",
+      vanguard: "Pendulum Warden",
+      megabot: "Chronos Prime Titan"
+    }
+  },
+  starlight_ridge: {
+    id: "nebula_invaders",
+    factionName: "Cosmic Nebula Invaders",
+    style: "cosmic",
+    primaryHex: 0x312e81,
+    secondaryHex: 0x475569,
+    glowHex: 0x818cf8,
+    roster: {
+      scout: "Star-Dart Scout",
+      saucer: "Plasma-Ring UFO",
+      brute: "Gravity Mech",
+      siege_walker: "Singularity Pod",
+      vanguard: "Nova Star-Cruiser",
+      megabot: "Astral Mothership Omega"
+    }
+  }
+};
+
+export function getMapFaction(mapId) {
+  return MAP_ENEMY_FACTIONS[mapId] || MAP_ENEMY_FACTIONS.river_valley;
+}
+
+export function getFactionEnemySpec(mapId, typeId, waveNumber = 1) {
+  const faction = getMapFaction(mapId);
+  const base = INVADER_ARCHETYPES[typeId] || INVADER_ARCHETYPES.scout;
+  const isFinalBoss = typeId === "megabot" && Number(waveNumber) >= MAX_CAMPAIGN_WAVES;
+  const isVanguardBoss = typeId === "megabot" && !isFinalBoss;
+  const name = isFinalBoss
+    ? faction.roster.megabot
+    : isVanguardBoss
+      ? faction.roster.vanguard
+      : faction.roster[typeId] || faction.roster.scout;
+  return {
+    ...base,
+    name,
+    factionId: faction.id,
+    factionName: faction.factionName,
+    factionStyle: faction.style,
+    primaryHex: faction.primaryHex,
+    secondaryHex: faction.secondaryHex,
+    glowHex: faction.glowHex,
+    isFinalBoss,
+    hpMult: isFinalBoss ? 1.45 : isVanguardBoss ? 0.85 : 1.0
+  };
+}
+
 export function getWaveQuota(waveNumber = 1) {
-  const w = Math.max(1, Math.round(Number(waveNumber) || 1));
-  return Math.min(60, 10 + w * 2);
+  const w = Math.max(1, Math.min(MAX_CAMPAIGN_WAVES, Math.round(Number(waveNumber) || 1)));
+  return 10 + w * 2;
 }
 
 export function getWaveStartCumulative(waveNumber = 1) {
-  const w = Math.max(1, Math.round(Number(waveNumber) || 1));
+  const w = Math.max(1, Math.min(MAX_CAMPAIGN_WAVES + 1, Math.round(Number(waveNumber) || 1)));
   let total = 0;
   for (let i = 1; i < w; i += 1) total += getWaveQuota(i);
   return total;
 }
 
 export function getWaveHpScale(waveNumber = 1) {
-  return 1 + (Math.max(1, Number(waveNumber) || 1) - 1) * 0.18;
+  return 1 + (Math.max(1, Number(waveNumber) || 1) - 1) * 0.17;
 }
 
 export function pickInvaderTypeForWave(waveNumber, rand = Math.random) {
   const w = Math.max(1, Number(waveNumber) || 1);
   const weights = [
     ["scout", 5],
-    ["saucer", w >= 2 ? 2 + w * 0.2 : 0],
-    ["brute", w >= 2 ? 1.5 + w * 0.25 : 0.6],
-    ["siege_walker", w >= 4 ? 0.8 + w * 0.15 : 0]
+    ["saucer", w >= 2 ? 2 + w * 0.22 : 0],
+    ["brute", w >= 2 ? 1.5 + w * 0.26 : 0.6],
+    ["siege_walker", w >= 4 ? 0.8 + w * 0.18 : 0]
   ];
   const total = weights.reduce((a, [, v]) => a + v, 0);
   let r = rand() * total;
@@ -308,6 +1015,5 @@ export function computeBondsFromGameScore({ score = 0, pointsAwarded = 20, kind 
 
 export function computeWaveMilestoneBonds(waveNumber = 1) {
   const w = Math.max(1, Math.round(Number(waveNumber) || 1));
-  const base = 12 + Math.min(30, w * 2);
-  return w % 5 === 0 ? base * 2 : base;
+  return Math.min(90, 15 + w * 4 + (w % 5 === 0 ? 20 : 0));
 }

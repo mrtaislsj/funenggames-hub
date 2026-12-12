@@ -1,5 +1,5 @@
 /* DEFEND! 3D WebGL Cooperative Class Auto-Battler Styles
-   Strictly ZERO SVG and ZERO Unicode Emojis. */
+   Strictly ZERO SVG elements and ZERO Unicode Emojis. */
 
 .defend-shell {
   display: flex;
@@ -17,9 +17,9 @@
 .defend-viewport-card {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  min-height: 430px;
-  max-height: 670px;
+  aspect-ratio: 16 / 10;
+  min-height: 480px;
+  max-height: 760px;
   border-radius: 18px;
   overflow: hidden;
   background: #081224;
@@ -34,6 +34,7 @@
   width: 100%;
   height: 100%;
   display: block;
+  cursor: grab;
 }
 
 .defend-hud-top {
@@ -58,13 +59,32 @@
   pointer-events: auto;
 }
 
+.defend-hud-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.defend-week-banner {
+  max-width: 100%;
+  height: auto;
+}
+
+.defend-wave-bar {
+  border-radius: 6px;
+  max-width: 100%;
+  height: auto;
+}
+
 .defend-hud-pill {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 6px 11px;
   border-radius: 12px;
-  background: rgba(8, 17, 34, 0.86);
+  background: rgba(8, 17, 34, 0.88);
   border: 1.5px solid rgba(56, 189, 248, 0.45);
   color: #f8fafc;
   font-size: 12px;
@@ -76,13 +96,13 @@
 .defend-hud-pill.bonds-pill {
   border-color: #facc15;
   color: #fef08a;
-  background: rgba(46, 26, 4, 0.88);
+  background: rgba(46, 26, 4, 0.9);
 }
 
-.defend-hud-pill.final-stand {
-  border-color: #f97316;
-  color: #fed7aa;
-  background: rgba(67, 20, 7, 0.9);
+.defend-hud-pill.champion-pill {
+  border-color: #facc15;
+  color: #fef08a;
+  background: rgba(66, 32, 6, 0.88);
 }
 
 .defend-hud-btn {
@@ -91,7 +111,7 @@
   gap: 6px;
   padding: 6px 12px;
   border-radius: 11px;
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   border: 1.5px solid rgba(56, 189, 248, 0.55);
   color: #e2e8f0;
   font-size: 12px;
@@ -102,30 +122,41 @@
 
 .defend-hud-btn:hover:not(:disabled) {
   border-color: #facc15;
-  background: rgba(23, 43, 74, 0.95);
+  background: rgba(23, 43, 74, 0.96);
   transform: translateY(-1px);
 }
 
 .defend-hud-btn.primary {
   border-color: #22c55e;
-  background: rgba(20, 83, 45, 0.92);
+  background: rgba(20, 83, 45, 0.94);
   color: #dcfce7;
+}
+
+.defend-hud-btn.gold {
+  border-color: #facc15;
+  background: rgba(113, 63, 18, 0.94);
+  color: #fef08a;
 }
 
 .defend-hud-btn.active {
   border-color: #facc15;
-  background: rgba(113, 63, 18, 0.9);
+  background: rgba(113, 63, 18, 0.92);
   color: #fef08a;
+}
+
+.defend-hud-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
 .defend-boss-bar-wrap {
   position: absolute;
-  top: 56px;
+  top: 84px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 7;
   pointer-events: none;
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   border: 1.5px solid #f43f5e;
   border-radius: 12px;
   padding: 6px 12px;
@@ -134,19 +165,64 @@
   gap: 8px;
 }
 
+.defend-phase-banner-wrap {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  pointer-events: none;
+  width: min(600px, 92%);
+  display: flex;
+  justify-content: center;
+}
+
+.defend-phase-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.82);
+}
+
+.defend-wave-flash {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, 90%);
+  height: auto;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.defend-zoom-cluster {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 6;
+}
+
+.defend-zoom-cluster .defend-hud-btn {
+  padding: 6px;
+  justify-content: center;
+}
+
 .defend-toast {
   position: absolute;
-  bottom: 14px;
+  top: 122px;
   left: 50%;
   transform: translateX(-50%);
   padding: 7px 15px;
   border-radius: 999px;
-  background: rgba(8, 15, 36, 0.94);
+  background: rgba(8, 15, 36, 0.95);
   border: 1.5px solid #38bdf8;
   color: #fef08a;
   font-size: 12.5px;
   font-weight: 800;
-  z-index: 8;
+  z-index: 9;
   pointer-events: none;
   white-space: nowrap;
   max-width: 92%;
@@ -154,53 +230,6 @@
   text-overflow: ellipsis;
 }
 
-/* Pad Inspector Dock floating at bottom-left inside viewport */
-.defend-inspector-dock {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  z-index: 7;
-  background: rgba(8, 17, 34, 0.92);
-  border: 1.5px solid rgba(250, 204, 21, 0.55);
-  border-radius: 14px;
-  padding: 10px 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  backdrop-filter: blur(8px);
-}
-
-.defend-inspector-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 220px;
-}
-
-.defend-inspector-title {
-  font-size: 13.5px;
-  font-weight: 900;
-  color: #fef08a;
-}
-
-.defend-inspector-sub {
-  font-size: 12px;
-  color: #cbd5e1;
-  font-weight: 700;
-}
-
-.defend-inspector-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-/* Campaign Clock + Modifier Banner */
 .defend-campaign-strip {
   display: flex;
   flex-wrap: wrap;
@@ -209,99 +238,208 @@
   gap: 10px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.86);
   border: 1.5px solid rgba(56, 189, 248, 0.35);
 }
 
 .defend-campaign-meta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-/* 15-Item Armory Panel */
-.defend-armory-panel {
-  background: rgba(8, 15, 36, 0.84);
-  border: 1.5px solid rgba(56, 189, 248, 0.34);
+/* 32-Bit Canvas War Council Dock (3 Categories: Metals, Weapons, Troops) */
+.defend-council-panel {
+  background: rgba(8, 15, 36, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.38);
   border-radius: 16px;
-  padding: 12px 14px;
+  padding: 13px 15px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
-.defend-armory-head {
+.defend-council-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 
-.defend-armory-tabs {
+.defend-council-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.defend-armory-title,
+.defend-ticker-head {
+  font-weight: 900;
+  font-size: 13.5px;
+  color: #38bdf8;
+  letter-spacing: 0.03em;
+}
+
+.defend-garrison-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.defend-council-tabs {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.defend-armory-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: 9px;
-}
-
-.defend-item-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 9px 10px;
+.defend-council-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.88);
-  border: 1.5px solid rgba(71, 85, 105, 0.6);
-  color: #f8fafc;
-  text-align: left;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(71, 85, 105, 0.65);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 900;
   cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.15s ease;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
 }
 
-.defend-item-card:hover {
+.defend-council-tab:hover {
   border-color: #38bdf8;
   transform: translateY(-1px);
 }
 
-.defend-item-card.selected {
+.defend-council-tab.active {
   border-color: #facc15;
-  background: rgba(66, 32, 6, 0.65);
+  background: rgba(66, 32, 6, 0.82);
+  color: #fef08a;
 }
 
-.defend-item-card.forged {
-  border-color: #4ade80;
+.defend-metals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 9px;
 }
 
-.defend-item-card-top {
+.defend-weapons-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+
+.defend-troops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 10px;
+}
+
+.defend-council-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(71, 85, 105, 0.62);
+  color: #f8fafc;
+}
+
+.defend-council-card.unlocked {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.defend-council-card.active-tier {
+  border-color: #facc15;
+  background: rgba(66, 32, 6, 0.52);
+  box-shadow: inset 0 0 18px rgba(250, 204, 21, 0.12);
+}
+
+.defend-card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 
-.defend-item-name {
-  font-size: 12.5px;
+.defend-card-title {
+  font-size: 13px;
   font-weight: 900;
   color: #f8fafc;
   line-height: 1.2;
 }
 
-.defend-item-cost {
+.defend-card-sub {
   font-size: 11.5px;
   font-weight: 800;
   color: #fde047;
 }
 
-.defend-item-desc {
-  font-size: 11px;
-  color: #94a3b8;
+.defend-card-desc {
+  font-size: 11.5px;
+  color: #cbd5e1;
   line-height: 1.35;
+}
+
+.defend-card-stats {
+  font-size: 11px;
+  font-weight: 800;
+  color: #93c5fd;
+}
+
+.defend-card-garrison {
+  font-size: 11px;
+  font-weight: 800;
+  color: #86efac;
+}
+
+.defend-line-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.defend-line-pill {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(8, 15, 36, 0.85);
+  border: 1px solid rgba(71, 85, 105, 0.7);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.defend-line-pill.active {
+  border-color: #facc15;
+  background: rgba(113, 63, 18, 0.88);
+  color: #fef08a;
+}
+
+.defend-line-pill.locked {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.defend-badge-tag {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  text-align: center;
+  background: rgba(20, 83, 45, 0.65);
+  border: 1px solid #4ade80;
+  color: #dcfce7;
 }
 
 /* Social Row: Canvas Top Defenders Plaque + Live Activity Ticker */
@@ -377,136 +515,6 @@
   border: 1.5px solid rgba(244, 63, 94, 0.55);
 }
 
-.defend-verdict-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: rgba(46, 26, 4, 0.85);
-  border: 1.5px solid #facc15;
-  color: #fef08a;
-  font-size: 12.5px;
-  font-weight: 800;
-}
-
-/* ---------------- AoE2 x OSRS overhaul additions ---------------- */
-
-.defend-viewport-card {
-  aspect-ratio: 16 / 10;
-  min-height: 480px;
-  max-height: 760px;
-}
-
-.defend-hud-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  pointer-events: none;
-}
-
-.defend-week-banner {
-  max-width: 100%;
-  height: auto;
-}
-
-.defend-wave-bar {
-  border-radius: 6px;
-}
-
-.defend-boss-bar-wrap {
-  top: 84px;
-}
-
-.defend-wave-flash {
-  position: absolute;
-  top: 34%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(520px, 90%);
-  height: auto;
-  pointer-events: none;
-  z-index: 8;
-}
-
-.defend-zoom-cluster {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  z-index: 6;
-}
-
-.defend-zoom-cluster .defend-hud-btn {
-  padding: 6px;
-  justify-content: center;
-}
-
-.defend-inspector-dock {
-  right: 64px;
-  flex-direction: column;
-  align-items: stretch;
-  max-height: 46%;
-  overflow-y: auto;
-}
-
-.defend-inspector-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.defend-inspector-label {
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #94a3b8;
-  margin-right: 4px;
-}
-
-.defend-armory-title,
-.defend-ticker-head {
-  font-weight: 900;
-  font-size: 13px;
-  color: #38bdf8;
-}
-
-.defend-armory-hint {
-  font-size: 12px;
-  color: #94a3b8;
-  font-weight: 700;
-}
-
-.defend-item-lines {
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #fde68a;
-}
-
-.defend-metal-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.defend-metal-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border-radius: 10px;
-  background: rgba(15, 23, 42, 0.88);
-  border: 1.5px solid rgba(71, 85, 105, 0.7);
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #e2e8f0;
-}
-
 .defend-staff-label {
   font-size: 12px;
   font-weight: 900;
@@ -522,18 +530,9 @@
   font-weight: 800;
 }
 
-.defend-hud-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 @media (max-width: 900px) {
   .defend-hud-center {
     order: 3;
     width: 100%;
-  }
-  .defend-inspector-dock {
-    right: 12px;
-    bottom: 70px;
   }
 }

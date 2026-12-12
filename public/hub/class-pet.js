@@ -206,6 +206,30 @@ function ensureSanctuaryStyles() {
       width: 100%; height: 76px; object-fit: cover; border-radius: 8px; image-rendering: pixelated; background: #020617;
     }
     .pet-cosmetic-preview.contain { object-fit: contain; padding: 4px; }
+    .pet-feed-list {
+      display: flex; flex-direction: column; gap: 7px; max-height: 260px; overflow-y: auto;
+    }
+    .pet-feed-row {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+      border-radius: 10px; background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.18); font-size: 12.5px;
+    }
+    .pet-feed-row .leader-mini-avatar {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; flex: 0 0 28px;
+    }
+    .pet-feed-row .avatar-portrait-wrap,
+    .pet-feed-row .mini-avatar-pixel {
+      width: 28px; height: 28px;
+    }
+    .pet-feed-row .avatar-pet-badge,
+    .pet-leader-row .avatar-pet-badge {
+      width: 15px; height: 15px; min-width: 15px; min-height: 15px; right: -4px; bottom: -4px;
+    }
+    .pet-feed-row .avatar-pet-shiny-star,
+    .pet-leader-row .avatar-pet-shiny-star {
+      width: 8px; height: 8px; top: -2px; right: -2px;
+    }
     @media (max-width: 640px) {
       .pet-stage-roadmap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
@@ -1021,8 +1045,8 @@ export function createClassPetController({
                           equipped_pet: lg.equipped_pet
                         })}</span>
                         <strong>${esc(lg.actor_display_name)}</strong>
-                        <span>${esc(lg.item_name)}</span>
-                        ${lg.xp_gained > 0 ? `<span style="color:#4ade80;font-weight:700;">+${lg.xp_gained} XP</span>` : ""}
+                        <span style="flex:1;min-width:0;color:#cbd5e1;">${esc(lg.item_name)}</span>
+                        ${lg.xp_gained > 0 ? `<span style="color:#4ade80;font-weight:700;white-space:nowrap;margin-left:auto;">+${lg.xp_gained} XP</span>` : ""}
                       </div>
                     `
                         )

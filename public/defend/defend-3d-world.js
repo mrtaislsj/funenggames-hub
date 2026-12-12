@@ -1,10 +1,11 @@
-// HD-2D 3D Diorama Renderer & EffectComposer World for DEFEND! (AoE2 x OSRS overhaul)
-// - Enlarged 62 x 44 tabletop at a locked ~52 deg overhead angle (never rotates)
-// - Smooth bounded pan (drag / one-finger) and zoom (wheel / pinch / HUD buttons); taps still pick pads
-// - AoE2 buildings, articulated OSRS-equipped troops & siege engines, constant invader stream
-// - 4-stage destructible Castle Keep: cracks & smoke, crumbled parapets & embers, burning breach, repair scaffolding
-// - THREE.InstancedMesh pools for arrows, bolts, javelins, boulders, smoke, embers, stone chunks, gears, springs,
-//   stars, and contact AO discs. devicePixelRatio capped at 2; automatic quality tiers.
+// HD-2D 3D Diorama Renderer & EffectComposer World for DEFEND! (Padless War Council Overhaul)
+// - Enlarged 62 x 44 padless tabletop at a locked ~52 deg overhead angle (never rotates)
+// - Smooth bounded pan (drag / one-finger) and zoom (wheel / pinch / HUD buttons)
+// - Multi-jointed articulated AoE2 x OSRS miniatures, Royal Paladin Hero Champion with Canvas nameplate & golden cape,
+//   and 7 unique Map-Specific Enemy Factions + Wave 15 Final Bosses
+// - 4-stage destructible Castle Keep with Active Keep Garrison (4 corner watchtower archers, rooftop Scorpions,
+//   courtyard/battlement Trebuchet, GLSL portcullis shockwaves) and 1-hour rebuild timber scaffolding
+// - Wave 15 Campaign Victory 3D Fireworks & Golden Coin Shower celebration
 // Strictly ZERO Emojis and ZERO SVG.
 
 import * as THREE from "three";
@@ -13,6 +14,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { getKeepGarrisonConfig } from "./defend-units.js";
 import {
   generateMapProps,
   getMapById,
@@ -29,14 +31,14 @@ import {
   createDefendTerrainMaterial,
   createDefendWaterMaterial,
   createLightShaftMaterial,
+  createPortcullisShockwaveMaterial,
   getContactShadowTexture,
   getDefendTerrainTextureArrays,
+  getOsrsGoldTrimMaterial,
   updateDragonShimmer
 } from "./defend-textures.js";
 import {
-  buildAoe2BuildingMesh,
   buildBridgeMesh,
-  buildBuildPadMesh,
   buildDestructibleCitadel,
   buildInvaderMesh,
   buildParachuteSoldierMesh,
@@ -48,9 +50,9 @@ import {
 } from "./defend-models.js";
 
 const QUALITY_TIERS = {
-  high: { id: "high", composer: true, bloom: true, dprCap: 2, shadowMap: 2048, samples: 4, tiltShift: true, shafts: true },
-  medium: { id: "medium", composer: true, bloom: true, dprCap: 1.5, shadowMap: 1024, samples: 0, tiltShift: true, shafts: true },
-  low: { id: "low", composer: false, bloom: false, dprCap: 1.25, shadowMap: 1024, samples: 0, tiltShift: false, shafts: false }
+  high: { id: "high", composer: true, bloom: true, dprCap: 2, shadowMap: 2048, samples: 4, tiltShift: true, shafts: true, inkOutlines: true },
+  medium: { id: "medium", composer: true, bloom: true, dprCap: 1.5, shadowMap: 1024, samples: 0, tiltShift: true, shafts: true, inkOutlines: true },
+  low: { id: "low", composer: false, bloom: false, dprCap: 1.25, shadowMap: 1024, samples: 0, tiltShift: false, shafts: false, inkOutlines: false }
 };
 const TIER_ORDER = ["high", "medium", "low"];
 const CAM_PITCH = Math.atan2(42, 32.8); // ~52.0 deg
@@ -144,9 +146,8 @@ function makePool(geo, mat, cap, { colored = false } = {}) {
 }
 
 export class Defend3DWorld {
-  constructor({ canvas, onSelectSlot = null } = {}) {
+  constructor({ canvas } = {}) {
     this.canvas = canvas;
-    this.onSelectSlot = onSelectSlot || (() => {});
     this.tierId = guessInitialTier();
     this.tier = QUALITY_TIERS[this.tierId];
 
@@ -204,14 +205,13 @@ export class Defend3DWorld {
     this.contactTex = getContactShadowTexture();
 
     this.mapGroup = new THREE.Group();
-    this.structureGroup = new THREE.Group();
     this.entityGroup = new THREE.Group();
     this.vfxGroup = new THREE.Group();
-    this.scene.add(this.mapGroup, this.structureGroup, this.entityGroup, this.vfxGroup);
+    this.scene.add(this.mapGroup, this.entityGroup, this.vfxGroup);
 
     this.map = null;
-    this.padMeshes = new Map();
-    this.pickables = [];
+    this.bannerColor = "#38bdf8";
+    this.worldPhase = "active";
     this.windmills = [];
     this.spawnGates = [];
     this.lightShafts = [];
@@ -220,17 +220,22 @@ export class Defend3DWorld {
     this.citadelRatio = 1;
     this.repairTimer = 0;
     this.archerDrawTimer = 0;
+    this.scorpionRecoilTimer = 0;
+    this.trebuchetSwingTimer = 0;
+    this.celebrationTimer = 0;
+    this._fireworkAcc = 0;
     this.flames = [];
-    this.builtMap = new Map();
     this.invaderMeshes = new Map();
     this.allyMeshes = new Map();
     this.parachutes = [];
     this.debris = [];
+    this.coins = [];
     this.smoke = [];
     this.embers = [];
     this.stones = [];
     this.bolts = [];
     this.rings = [];
+    this.shockwaves = [];
     this.starfalls = [];
     this.staticAo = [];
 
@@ -245,9 +250,6 @@ export class Defend3DWorld {
     this.warmupUntil = 0;
     this.tierLocked = false;
     this._applyQualityTier();
-
-    this.raycaster = new THREE.Raycaster();
-    this.ndc = new THREE.Vector2();
     this._bindInput();
   }
 
@@ -261,24 +263,52 @@ export class Defend3DWorld {
     this.boulderInst = makePool(this.dressGeos.boulder3d, this.bank.stone, 80);
     this.gearInst = makePool(this.dressGeos.gear, this.bank.brass, 180);
     this.springInst = makePool(this.dressGeos.spring, this.bank.iron, 120);
-    const starMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xfacc15), emissiveIntensity: 1.5, roughness: 0.3 });
-    this.starInst = makePool(this.dressGeos.star, starMat, 240, { colored: true });
-    const smokeMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, transparent: true, opacity: 0.55, depthWrite: false, roughness: 1 });
+    const starMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: new THREE.Color(0xfacc15),
+      emissiveIntensity: 1.65,
+      roughness: 0.28
+    });
+    this.starInst = makePool(this.dressGeos.star, starMat, 300, { colored: true });
+    this.coinInst = makePool(this.dressGeos.coin, getOsrsGoldTrimMaterial(), 220);
+    const smokeMat = new THREE.MeshStandardMaterial({
+      color: 0x4b5563,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      roughness: 1
+    });
     this.smokeInst = makePool(this.dressGeos.smoke, smokeMat, 140);
     const emberMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.4, 0.35) });
     this.emberInst = makePool(this.dressGeos.ember, emberMat, 120);
     this.stoneInst = makePool(this.dressGeos.stoneChunk, this.bank.stone, 70);
     const aoGeo = new THREE.PlaneGeometry(1.1, 1.1);
     aoGeo.rotateX(-Math.PI / 2);
-    this.aoInst = makePool(aoGeo, new THREE.MeshBasicMaterial({ map: this.contactTex, transparent: true, depthWrite: false, opacity: 0.72 }), 360);
-    for (const im of [this.arrowInst, this.boulderInst, this.gearInst, this.springInst, this.starInst, this.smokeInst, this.emberInst, this.stoneInst, this.aoInst]) {
+    this.aoInst = makePool(
+      aoGeo,
+      new THREE.MeshBasicMaterial({ map: this.contactTex, transparent: true, depthWrite: false, opacity: 0.72 }),
+      360
+    );
+    for (const im of [
+      this.arrowInst,
+      this.boulderInst,
+      this.gearInst,
+      this.springInst,
+      this.starInst,
+      this.coinInst,
+      this.smokeInst,
+      this.emberInst,
+      this.stoneInst,
+      this.aoInst
+    ]) {
       this.scene.add(im);
     }
     this.boulderInst.castShadow = true;
+    this.coinInst.castShadow = true;
   }
 
   /* ----------------------------------------------------------------------- */
-  /* Input: tap-to-pick, drag pan, pinch & wheel zoom                        */
+  /* Input: drag pan, pinch & wheel zoom                                     */
   /* ----------------------------------------------------------------------- */
 
   _bindInput() {
@@ -287,22 +317,13 @@ export class Defend3DWorld {
     this.pinchDist = 0;
     this.downPos = null;
 
-    const pick = (clientX, clientY) => {
-      const rect = this.canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return null;
-      this.ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      this.ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      this.raycaster.setFromCamera(this.ndc, this.camera);
-      const hits = this.raycaster.intersectObjects(this.pickables, false);
-      return hits.length ? hits[0].object.userData.slotId : null;
-    };
-
     this._onDown = (e) => {
       this.canvas.setPointerCapture?.(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 1) {
         this.downPos = { x: e.clientX, y: e.clientY };
         this.panning = false;
+        this.canvas.style.cursor = "grabbing";
       } else if (this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];
         this.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -312,12 +333,14 @@ export class Defend3DWorld {
     this._onMove = (e) => {
       const prev = this.pointers.get(e.pointerId);
       if (!prev) {
-        if (e.pointerType === "mouse") this.canvas.style.cursor = pick(e.clientX, e.clientY) ? "pointer" : "grab";
+        if (e.pointerType === "mouse") this.canvas.style.cursor = "grab";
         return;
       }
       const cur = { x: e.clientX, y: e.clientY };
       if (this.pointers.size === 1) {
-        if (!this.panning && Math.hypot(cur.x - this.downPos.x, cur.y - this.downPos.y) > 8) this.panning = true;
+        if (!this.panning && this.downPos && Math.hypot(cur.x - this.downPos.x, cur.y - this.downPos.y) > 5) {
+          this.panning = true;
+        }
         if (this.panning) this._panByPixels(cur.x - prev.x, cur.y - prev.y);
       } else if (this.pointers.size === 2) {
         this.pointers.set(e.pointerId, cur);
@@ -330,14 +353,11 @@ export class Defend3DWorld {
       this.pointers.set(e.pointerId, cur);
     };
     this._onUp = (e) => {
-      const wasSingle = this.pointers.size === 1;
       this.pointers.delete(e.pointerId);
-      if (wasSingle && !this.panning && this.downPos) {
-        this.onSelectSlot(pick(e.clientX, e.clientY));
-      }
       if (this.pointers.size === 0) {
         this.panning = false;
         this.downPos = null;
+        this.canvas.style.cursor = "grab";
       }
       this.pinchDist = 0;
     };
@@ -353,7 +373,7 @@ export class Defend3DWorld {
   }
 
   _panByPixels(dx, dy) {
-    const dist = this.baseCamOffset.length() * this._aspectScale() / Math.max(0.5, this.camZoom);
+    const dist = (this.baseCamOffset.length() * this._aspectScale()) / Math.max(0.5, this.camZoom);
     const wpp = (2 * dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5))) / Math.max(1, this.height);
     this.camTargetFocus.x -= dx * wpp;
     this.camTargetFocus.z -= (dy * wpp) / Math.sin(CAM_PITCH);
@@ -404,17 +424,29 @@ export class Defend3DWorld {
   _buildComposer() {
     this._disposeComposer();
     const pr = this.renderer.getPixelRatio();
-    const rt = new THREE.WebGLRenderTarget(Math.max(1, this.width * pr), Math.max(1, this.height * pr), { type: THREE.HalfFloatType, samples: this.tier.samples });
+    const rt = new THREE.WebGLRenderTarget(Math.max(1, this.width * pr), Math.max(1, this.height * pr), {
+      type: THREE.HalfFloatType,
+      samples: this.tier.samples
+    });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.setPixelRatio(pr);
     this.composer.setSize(this.width, this.height);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    if (this.tier.bloom) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(this.width, this.height), 0.58, 0.42, 1.42));
+    if (this.tier.bloom) {
+      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(this.width, this.height), 0.58, 0.42, 1.42));
+    }
     this.composer.addPass(new OutputPass());
     this.dioramaPass = new ShaderPass(DioramaTiltShiftShader);
     this.dioramaPass.uniforms.uTiltOn.value = this.tier.tiltShift ? 1 : 0;
     this.composer.addPass(this.dioramaPass);
     this.dioramaPass.uniforms.uResolution.value.set(this.width * pr, this.height * pr);
+  }
+
+  _syncInkOutlineQuality() {
+    const show = Boolean(this.tier.inkOutlines);
+    this.entityGroup.traverse((o) => {
+      if (o.userData?.isInkOutline) o.visible = show;
+    });
   }
 
   _applyQualityTier() {
@@ -429,6 +461,7 @@ export class Defend3DWorld {
     if (this.tier.composer) this._buildComposer();
     else this._disposeComposer();
     for (const s of this.lightShafts) s.visible = this.tier.shafts;
+    this._syncInkOutlineQuality();
     this.warmupUntil = performance.now() + 1800;
     this.sampleStart = 0;
     this.sampleFrames = 0;
@@ -436,7 +469,7 @@ export class Defend3DWorld {
 
   _monitorFps(now) {
     if (this.tierLocked || now < this.warmupUntil) return;
-    if (document.hidden) {
+    if (typeof document !== "undefined" && document.hidden) {
       this.sampleStart = 0;
       return;
     }
@@ -478,7 +511,7 @@ export class Defend3DWorld {
   }
 
   /* ----------------------------------------------------------------------- */
-  /* Map construction                                                        */
+  /* Map construction (Zero Build Pads)                                      */
   /* ----------------------------------------------------------------------- */
 
   _clearGroup(group) {
@@ -492,13 +525,11 @@ export class Defend3DWorld {
 
   loadMap(mapId, className = "4A", bannerColor = "#38bdf8") {
     this.map = getMapById(mapId);
+    this.bannerColor = bannerColor;
     const map = this.map;
-    for (const g of [this.mapGroup, this.structureGroup, this.entityGroup, this.vfxGroup]) this._clearGroup(g);
-    this.padMeshes.clear();
-    this.builtMap.clear();
+    for (const g of [this.mapGroup, this.entityGroup, this.vfxGroup]) this._clearGroup(g);
     this.invaderMeshes.clear();
     this.allyMeshes.clear();
-    this.pickables = [];
     this.windmills = [];
     this.spawnGates = [];
     this.lightShafts = [];
@@ -506,13 +537,16 @@ export class Defend3DWorld {
     this.staticAo = [];
     this.parachutes = [];
     this.debris = [];
+    this.coins = [];
     this.smoke = [];
     this.embers = [];
     this.stones = [];
     this.bolts = [];
     this.rings = [];
+    this.shockwaves = [];
     this.starfalls = [];
     this.citadelStage = -1;
+    this.celebrationTimer = 0;
 
     this.fog.color.setHex(map.fogHex);
     this.fog.density = map.fogDensity * 0.62;
@@ -525,7 +559,7 @@ export class Defend3DWorld {
     this.sharedUniforms.uSunColor.value.setHex(map.sunColor);
     this.sharedUniforms.uSkyColor.value.setHex(map.skyHex);
 
-    // 1. Sculpted terrain (heights, slopes & splats computed once per vertex)
+    // 1. Sculpted terrain
     const segX = this.tierId === "low" ? 124 : 180;
     const segZ = this.tierId === "low" ? 88 : 128;
     const w = MAP_HALF_X * 2 + 4;
@@ -566,7 +600,13 @@ export class Defend3DWorld {
     geo.computeBoundingSphere();
     const terrain = new THREE.Mesh(
       geo,
-      createDefendTerrainMaterial({ arrays: getDefendTerrainTextureArrays(), shared: this.sharedUniforms, texScale: 0.36, waterLevel: WATER_LEVEL, hasWater: map.hasWater })
+      createDefendTerrainMaterial({
+        arrays: getDefendTerrainTextureArrays(),
+        shared: this.sharedUniforms,
+        texScale: 0.36,
+        waterLevel: WATER_LEVEL,
+        hasWater: map.hasWater
+      })
     );
     terrain.receiveShadow = true;
     terrain.castShadow = this.tierId !== "low";
@@ -577,7 +617,7 @@ export class Defend3DWorld {
     plinth.receiveShadow = true;
     this.mapGroup.add(plinth);
 
-    // 2. GLSL water (rivers, moats, pools)
+    // 2. GLSL water
     if (map.hasWater) {
       const N = 160;
       const data = new Uint8Array(N * N * 4);
@@ -618,14 +658,21 @@ export class Defend3DWorld {
       this.mapGroup.add(mMesh);
     }
 
-    // 3. Destructible Castle Keep
+    // 3. Destructible Castle Keep + Active Garrison
     const citY = getMapHeight(map.id, map.citadel.x, map.citadel.z);
     this.citadel = buildDestructibleCitadel(className, bannerColor, this.sharedUniforms, this.bank);
     this.citadel.position.set(map.citadel.x, citY, map.citadel.z);
     this.mapGroup.add(this.citadel);
     this.citadelBase = this.citadel.position.clone();
-    this._pushAo(map.citadel.x, citY + 0.03, map.citadel.z, 7.5);
-    const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.6, 1.7, 1.1), transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    this._pushAo(map.citadel.x, citY + 0.03, map.citadel.z, 7.6);
+    const flameMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      color: new THREE.Color(2.6, 1.7, 1.1),
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
     for (const [fx, fy, fz] of this.citadel.userData.flameAnchors) {
       const f = new THREE.Mesh(this.dressGeos.flame, flameMat);
       f.position.set(fx, fy, fz);
@@ -654,22 +701,7 @@ export class Defend3DWorld {
       this._pushAo(wm.x, wy + 0.03, wm.z, 2.4);
     }
 
-    // 4. Build pads (raycast pickable)
-    for (const pad of map.pads) {
-      const py = getMapHeight(map.id, pad.x, pad.z);
-      const pm = buildBuildPadMesh(pad, this.bank);
-      pm.position.set(pad.x, py, pad.z);
-      this.mapGroup.add(pm);
-      this.padMeshes.set(pad.id, pm);
-      const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 2.4, 10), new THREE.MeshBasicMaterial({ visible: false }));
-      hit.position.set(pad.x, py + 1.0, pad.z);
-      hit.userData.slotId = pad.id;
-      this.mapGroup.add(hit);
-      this.pickables.push(hit);
-      this._pushAo(pad.x, py + 0.02, pad.z, 2.6);
-    }
-
-    // 5. Instanced dressing
+    // 4. Instanced dressing
     const props = generateMapProps(map.id);
     this._instanced(this.dressGeos.trunk, this.bank.timber, props.trees, true);
     this._instanced(this.dressGeos.canopy, this.bank.leaf, props.trees, true);
@@ -683,9 +715,13 @@ export class Defend3DWorld {
     this._instanced(this.dressGeos.fence, this.bank.timber, props.fences, true);
     this._instanced(this.dressGeos.lantern, this.bank.stone, props.lanterns, true);
 
-    // 6. Light shafts & point lights
+    // 5. Light shafts & point lights
     const shaftMat = createLightShaftMaterial(this.sharedUniforms, map.isNight ? 0x818cf8 : 0xfff3c4, map.isNight ? 0.2 : 0.24);
-    for (const [sx, sz] of [[-14, -6], [0, 4], [14, -3]]) {
+    for (const [sx, sz] of [
+      [-14, -6],
+      [0, 4],
+      [14, -3]
+    ]) {
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 20), shaftMat);
       sh.position.set(sx, 8.5, sz);
       sh.rotation.set(0, 0.25, -0.35);
@@ -697,8 +733,11 @@ export class Defend3DWorld {
       { x: map.citadel.x - 3.8, y: citY + 2.2, z: map.citadel.z, color: 0xffb347, intensity: 3.0 },
       { x: map.spawnGates[0].x, y: 2.0, z: map.spawnGates[0].z, color: 0xf43f5e, intensity: 2.4 }
     ];
-    if (map.magmaZones?.[0]) emitters.push({ x: map.magmaZones[0].x, y: 1.0, z: map.magmaZones[0].z, color: 0xf97316, intensity: 3.0 });
-    else if (props.crystals?.[0]) emitters.push({ x: props.crystals[0].x, y: 1.4, z: props.crystals[0].z, color: 0x22d3ee, intensity: 2.4 });
+    if (map.magmaZones?.[0]) {
+      emitters.push({ x: map.magmaZones[0].x, y: 1.0, z: map.magmaZones[0].z, color: 0xf97316, intensity: 3.0 });
+    } else if (props.crystals?.[0]) {
+      emitters.push({ x: props.crystals[0].x, y: 1.4, z: props.crystals[0].z, color: 0x22d3ee, intensity: 2.4 });
+    }
     this.pointLights.forEach((pl, i) => {
       if (i === 4) return;
       const em = emitters[i];
@@ -744,50 +783,64 @@ export class Defend3DWorld {
   }
 
   /* ----------------------------------------------------------------------- */
-  /* Buildings & selection                                                   */
+  /* War Council Armory -> Active Keep Garrison & World Phase                */
   /* ----------------------------------------------------------------------- */
 
-  selectSlot(slotId) {
-    for (const [id, pm] of this.padMeshes.entries()) {
-      const ring = pm.userData.highlightRing;
-      if (!ring) continue;
-      ring.material.opacity = id === slotId ? 0.95 : 0.42;
-      ring.scale.setScalar(id === slotId ? 1.18 : 1.0);
+  syncArmory(armory) {
+    if (!this.citadel) return;
+    const cfg = getKeepGarrisonConfig(armory);
+    const u = this.citadel.userData;
+    const hideGarrison = this.worldPhase === "rebuilding";
+    u.watchtowerArchers?.forEach((arch, idx) => {
+      arch.g.visible = !hideGarrison && idx < cfg.watchtowerArchers;
+    });
+    u.rooftopScorpions?.forEach((sc, idx) => {
+      sc.visible = !hideGarrison && idx < cfg.rooftopScorpions;
+    });
+    if (u.rooftopTrebuchet) {
+      u.rooftopTrebuchet.visible = !hideGarrison && Boolean(cfg.courtyardTrebuchet);
+    }
+    if (u.portcullisRuneRing) {
+      u.portcullisRuneRing.visible = !hideGarrison;
+      u.portcullisRuneRing.material.opacity = cfg.portcullisCooldown < 9 ? 0.68 : 0.4;
     }
   }
 
-  syncBuildings(grid = []) {
-    if (!this.map) return;
-    const wanted = new Map();
-    for (const e of grid || []) {
-      const pad = this.map.padsById[e.padId];
-      if (!pad) continue;
-      wanted.set(pad.id, { e, pad, key: `${e.buildingType}:${e.metalTier || 1}` });
+  setWorldPhase(phase, armory = null) {
+    const next = ["active", "rebuilding", "grace_period", "victory"].includes(phase) ? phase : "active";
+    const changed = this.worldPhase !== next;
+    this.worldPhase = next;
+    if (next === "rebuilding") {
+      this.updateCitadelVisuals(0, true);
+      if (this.citadel) this.citadel.userData.scaffold.visible = true;
+    } else if (changed && next === "grace_period") {
+      this.updateCitadelVisuals(1, true);
+      this.triggerRepair();
+    } else if (changed && next === "victory") {
+      this.triggerVictoryCelebration();
+    } else if (this.citadel && this.repairTimer <= 0) {
+      this.citadel.userData.scaffold.visible = false;
     }
-    for (const [padId, rec] of this.builtMap.entries()) {
-      const w = wanted.get(padId);
-      if (!w || w.key !== rec.key) {
-        this.structureGroup.remove(rec.mesh);
-        this.builtMap.delete(padId);
-      }
-    }
-    for (const [padId, w] of wanted.entries()) {
-      if (this.builtMap.has(padId)) continue;
-      const mesh = buildAoe2BuildingMesh(w.e.buildingType, w.e.metalTier || 1, w.e.unitLine, this.sharedUniforms, this.bank);
-      mesh.position.set(w.pad.x, getMapHeight(this.map.id, w.pad.x, w.pad.z) + 0.2, w.pad.z);
-      this.structureGroup.add(mesh);
-      this.builtMap.set(padId, { key: w.key, mesh, pop: 0 });
-      this._spawnRing(w.pad.x, mesh.position.y, w.pad.z, 1.6, 0xfacc15);
+    if (armory) this.syncArmory(armory);
+  }
+
+  triggerVictoryCelebration() {
+    this.celebrationTimer = Math.max(this.celebrationTimer, 11.0);
+    this._spawnCoinShower(65);
+    if (this.citadelBase) {
+      this._spawnFireworkBurst(this.citadelBase.x - 2, this.citadelBase.y + 8.5, this.citadelBase.z, 0xfacc15);
+      this._spawnFireworkBurst(this.citadelBase.x - 6, this.citadelBase.y + 7.5, this.citadelBase.z - 5, 0x38bdf8);
+      this._spawnFireworkBurst(this.citadelBase.x - 6, this.citadelBase.y + 7.5, this.citadelBase.z + 5, 0xf43f5e);
     }
   }
 
   /* ----------------------------------------------------------------------- */
-  /* Destructible Citadel                                                    */
+  /* 4-Stage Destructible Citadel & Rebuilding Scaffolding                   */
   /* ----------------------------------------------------------------------- */
 
   updateCitadelVisuals(ratio, force = false) {
     this.citadelRatio = Math.max(0, Math.min(1, ratio));
-    const stage = this.citadelRatio > 0.75 ? 0 : this.citadelRatio > 0.5 ? 1 : this.citadelRatio > 0.25 ? 2 : 3;
+    const stage = this.worldPhase === "rebuilding" ? 3 : this.citadelRatio > 0.75 ? 0 : this.citadelRatio > 0.5 ? 1 : this.citadelRatio > 0.25 ? 2 : 3;
     if (!this.citadel || (!force && stage === this.citadelStage)) return;
     const prevStage = this.citadelStage;
     this.citadelStage = stage;
@@ -802,7 +855,7 @@ export class Defend3DWorld {
     u.breachRubble.visible = stage === 3;
     u.goldTrim.visible = stage <= 1;
     u.nwRoof.rotation.set(stage >= 2 ? 0.45 : 0, 0, stage >= 2 ? -0.35 : 0);
-    u.nwRoof.position.y = stage >= 2 ? 4.35 : 4.75;
+    u.nwRoof.position.y = stage >= 2 ? 3.95 : 4.3;
     const tattered = stage >= 2;
     u.bannerMat.map = tattered ? u.tatteredTex : u.intactTex;
     u.bannerMat.needsUpdate = true;
@@ -810,8 +863,9 @@ export class Defend3DWorld {
       b.rotation.z = tattered ? 0.55 : 0;
       b.scale.y = tattered ? 0.82 : 1;
     }
-    for (const f of this.flames) f.visible = stage === 3;
-    if (prevStage >= 0 && stage > prevStage) {
+    const showFlames = stage === 3 && this.worldPhase === "active";
+    for (const f of this.flames) f.visible = showFlames;
+    if (prevStage >= 0 && stage > prevStage && this.worldPhase === "active") {
       this.camShake = Math.max(this.camShake, 0.6);
       this._spawnStones(10);
     }
@@ -845,9 +899,11 @@ export class Defend3DWorld {
     const u = this.citadel.userData;
     const t = this.sharedUniforms.uTime.value;
     const stage = this.citadelStage;
+    const rebuilding = this.worldPhase === "rebuilding";
+
     // Smoke emission rates per stage
-    const rate = [0, 1.6, 4.5, 7][stage] || 0;
-    const anchors = u.smokeAnchors.slice(0, [0, 1, 3, 4][stage] || 0);
+    const rate = rebuilding ? 1.2 : [0, 1.6, 4.5, 7][stage] || 0;
+    const anchors = u.smokeAnchors.slice(0, rebuilding ? 2 : [0, 1, 3, 4][stage] || 0);
     if (rate > 0 && anchors.length) {
       this._smokeAcc = (this._smokeAcc || 0) + dt * rate * anchors.length;
       while (this._smokeAcc >= 1) {
@@ -865,7 +921,7 @@ export class Defend3DWorld {
         });
       }
     }
-    if (stage >= 2) {
+    if (stage >= 2 && !rebuilding) {
       this._emberAcc = (this._emberAcc || 0) + dt * (stage === 3 ? 18 : 7);
       while (this._emberAcc >= 1) {
         this._emberAcc -= 1;
@@ -882,7 +938,6 @@ export class Defend3DWorld {
         });
       }
     }
-    // Flames flicker
     for (let i = 0; i < this.flames.length; i += 1) {
       const f = this.flames[i];
       if (!f.visible) continue;
@@ -890,20 +945,47 @@ export class Defend3DWorld {
       f.scale.set(k * 1.1, k * (1.1 + 0.25 * Math.sin(t * 9 + i)), k * 1.1);
       f.rotation.y = t * 0.8 + i;
     }
-    // Torches flicker
     u.torches.forEach((tc, i) => tc.scale.setScalar(0.9 + 0.2 * Math.sin(t * 11 + i * 2.1)));
-    // Garrisoned archers draw bows when the Keep fires
+
+    // Active Keep Garrison animations
     this.archerDrawTimer = Math.max(0, this.archerDrawTimer - dt);
-    u.archers.forEach((a, i) => {
-      a.rightArm.rotation.x = -1.2 - (this.archerDrawTimer > 0 ? 0.35 * Math.sin((this.archerDrawTimer * 6 + i) * Math.PI) : 0);
+    u.watchtowerArchers?.forEach((a, i) => {
+      if (!a.g.visible) return;
+      const pull = this.archerDrawTimer > 0 ? 0.38 * Math.sin((this.archerDrawTimer * 6 + i) * Math.PI) : 0;
+      a.rightArm.rotation.x = -1.18 - pull;
+      a.elbowR.rotation.x = -0.2 - pull * 0.7;
     });
-    // Critical alarm light
-    this.alarmLight.intensity = stage === 3 ? 2.5 + 2.0 * Math.sin(t * 6) : 0;
-    if (this.dioramaPass) this.dioramaPass.uniforms.uDanger.value = stage === 3 ? 0.5 + 0.3 * Math.sin(t * 6) : 0;
-    // Repair scaffolding & golden hammer sparks
-    if (this.repairTimer > 0) {
-      this.repairTimer -= dt;
-      this._sparkAcc = (this._sparkAcc || 0) + dt * 14;
+    this.scorpionRecoilTimer = Math.max(0, this.scorpionRecoilTimer - dt);
+    u.rooftopScorpions?.forEach((sc, i) => {
+      if (!sc.visible) return;
+      sc.rotation.y = -Math.PI / 2 + Math.sin(t * 1.1 + i * 1.8) * 0.18;
+      if (sc.userData.arm) sc.userData.arm.position.z = -this.scorpionRecoilTimer * 0.45;
+    });
+    this.trebuchetSwingTimer = Math.max(0, this.trebuchetSwingTimer - dt);
+    if (u.rooftopTrebuchet?.visible && u.rooftopTrebuchet.userData.arm) {
+      const sw = this.trebuchetSwingTimer / 0.85;
+      u.rooftopTrebuchet.userData.arm.rotation.x = -0.5 + Math.sin(sw * Math.PI) * 2.1;
+    }
+    if (u.portcullisRuneRing?.visible) {
+      u.portcullisRuneRing.rotation.z = t * 0.8;
+    }
+
+    // Critical alarm light (active invasion only)
+    const criticalActive = stage === 3 && this.worldPhase === "active";
+    this.alarmLight.intensity = criticalActive ? 2.5 + 2.0 * Math.sin(t * 6) : 0;
+    if (this.dioramaPass) {
+      this.dioramaPass.uniforms.uDanger.value = criticalActive ? 0.5 + 0.3 * Math.sin(t * 6) : 0;
+    }
+
+    // Rebuilding scaffolding, swinging builder hammers & golden hammer sparks
+    const showScaffold = rebuilding || this.repairTimer > 0;
+    u.scaffold.visible = showScaffold;
+    if (showScaffold) {
+      if (this.repairTimer > 0) this.repairTimer = Math.max(0, this.repairTimer - dt);
+      u.builderHammers?.forEach((hm, i) => {
+        hm.rotation.z = Math.sin(t * 8.5 + i * 2.1) * 0.75;
+      });
+      this._sparkAcc = (this._sparkAcc || 0) + dt * (rebuilding ? 11 : 15);
       while (this._sparkAcc >= 1) {
         this._sparkAcc -= 1;
         const a = u.hammerAnchors[Math.floor(Math.random() * u.hammerAnchors.length)];
@@ -912,8 +994,8 @@ export class Defend3DWorld {
           x: this.citadelBase.x + a[0],
           y: this.citadelBase.y + a[1],
           z: this.citadelBase.z + a[2],
-          vx: -1 - Math.random() * 1.5,
-          vy: 1.5 + Math.random() * 2,
+          vx: -0.8 - Math.random() * 1.4,
+          vy: 1.5 + Math.random() * 2.1,
           vz: (Math.random() - 0.5) * 2,
           rx: 0,
           ry: 0,
@@ -923,38 +1005,38 @@ export class Defend3DWorld {
           small: true
         });
       }
-      if (this.repairTimer <= 0) u.scaffold.visible = false;
     }
   }
 
   /* ----------------------------------------------------------------------- */
-  /* Sim sync                                                                */
+  /* Sim sync (Multi-Jointed Miniatures & Royal Paladin Champion)            */
   /* ----------------------------------------------------------------------- */
 
   syncSimState(sim, dt) {
     if (!sim || !this.map) return;
     const t = this.sharedUniforms.uTime.value;
+    this.syncArmory(sim.armory);
 
-    for (const b of sim.buildings) {
-      const rec = this.builtMap.get(b.padId);
-      if (rec?.mesh.userData.spinner) rec.mesh.userData.spinner.rotation.z += dt * 1.2;
-    }
-
-    // Invaders
+    // Invaders (7 map-specific sculpted factions)
     const liveInv = new Set();
     for (const inv of sim.invaders) {
       liveInv.add(inv.id);
       let m = this.invaderMeshes.get(inv.id);
       if (!m) {
-        m = buildInvaderMesh(inv.type, this.bank);
+        m = buildInvaderMesh(inv, this.bank);
+        m.userData.baseScale = m.scale.x || 1;
+        if (!this.tier.inkOutlines) {
+          m.traverse((o) => {
+            if (o.userData?.isInkOutline) o.visible = false;
+          });
+        }
         this.entityGroup.add(m);
         this.invaderMeshes.set(inv.id, m);
       }
       const bob = inv.flying ? Math.sin(t * 4.5 + inv.dist) * 0.14 : 0;
       m.position.set(inv.x, inv.y + bob, inv.z);
       m.rotation.y = inv.yaw;
-      const baseScale = inv.isBoss ? 1.3 : 1;
-      m.scale.setScalar(baseScale * (inv.hitFlash > 0 ? 1.08 : 1));
+      m.scale.setScalar((m.userData.baseScale || 1) * (inv.hitFlash > 0 ? 1.08 : 1));
       const ud = m.userData;
       if (ud.wheelL) {
         ud.wheelL.rotation.x += dt * 10;
@@ -963,16 +1045,20 @@ export class Defend3DWorld {
       }
       if (ud.rim) ud.rim.rotation.z += dt * 4;
       if (ud.legL) {
-        const stride = inv.attacking ? 0 : Math.sin(inv.dist * 3.5) * 0.35;
+        const stride = inv.attacking ? 0 : Math.sin((inv.walkPhase || inv.dist * 3.2)) * 0.38;
         ud.legL.rotation.x = stride;
         ud.legR.rotation.x = -stride;
       }
       if (ud.armL) {
-        const punch = inv.attacking ? Math.sin(t * 9) * 0.7 : Math.sin(t * 3 + inv.dist) * 0.2;
+        const punch = inv.attacking ? Math.sin(t * 9.5) * 0.78 : Math.sin(t * 3 + inv.dist) * 0.22;
         ud.armL.rotation.x = punch;
         ud.armR.rotation.x = -punch;
       }
-      if (ud.walkerLegs) ud.walkerLegs.forEach((lg, i) => (lg.rotation.x = Math.sin(inv.dist * 2.6 + i * Math.PI * 0.5) * 0.3));
+      if (ud.walkerLegs) {
+        ud.walkerLegs.forEach((lg, i) => {
+          lg.rotation.x = Math.sin((inv.walkPhase || inv.dist * 2.6) + i * Math.PI * 0.5) * 0.34;
+        });
+      }
       if (ud.radar) ud.radar.rotation.y += dt * 3.5;
     }
     for (const [id, m] of this.invaderMeshes.entries()) {
@@ -982,42 +1068,87 @@ export class Defend3DWorld {
       }
     }
 
-    // Allied troops & siege
+    // Allied troops, siege engines & Royal Paladin Hero Champion
     const liveAlly = new Set();
     for (const a of sim.allies) {
       liveAlly.add(a.id);
-      const key = `${a.stats.lineId}:${a.stats.metalTier}:${a.stats.weaponId || ""}`;
+      const key = `${a.isChampion ? "CHAMP" : a.stats.lineId}:${a.stats.metalTier}:${a.stats.weaponId || ""}:${a.championLabel || ""}`;
       let rec = this.allyMeshes.get(a.id);
       if (!rec || rec.key !== key) {
         if (rec) this.entityGroup.remove(rec.mesh);
-        const mesh = buildTroopMesh(a.stats, this.bank);
+        const mesh = buildTroopMesh(a.stats, this.bank, {
+          championLabel: a.championLabel,
+          bannerColor: this.bannerColor
+        });
+        if (!this.tier.inkOutlines) {
+          mesh.traverse((o) => {
+            if (o.userData?.isInkOutline) o.visible = false;
+          });
+        }
         this.entityGroup.add(mesh);
         rec = { mesh, key };
         this.allyMeshes.set(a.id, rec);
       }
       const m = rec.mesh;
-      m.position.set(a.x, a.y, a.z);
+      const celebrateHop = this.worldPhase === "victory" ? Math.abs(Math.sin(t * 5.5 + a.walkPhase)) * 0.22 : 0;
+      m.position.set(a.x, a.y + celebrateHop, a.z);
       m.rotation.y = a.yaw;
       const ud = m.userData;
-      const stride = a.moving ? Math.sin(a.walkPhase) * 0.55 : 0;
+
+      // Multi-jointed hip + knee stride
+      const ph = a.walkPhase || 0;
+      const stride = a.moving ? Math.sin(ph) * 0.56 : 0;
       if (ud.legs?.length) {
         ud.legs[0].rotation.x = stride;
         ud.legs[1].rotation.x = -stride;
+        if (ud.knees?.length) {
+          ud.knees[0].rotation.x = a.moving ? Math.max(0, -Math.cos(ph)) * 0.65 : 0;
+          ud.knees[1].rotation.x = a.moving ? Math.max(0, Math.cos(ph)) * 0.65 : 0;
+        }
       }
+      // Multi-jointed 4-leg mount gallop
       if (ud.quadLegs?.length) {
-        ud.quadLegs.forEach((lg, i) => (lg.rotation.x = a.moving ? Math.sin(a.walkPhase * 1.3 + (i % 2 ? Math.PI : 0) + (i > 1 ? 0.6 : 0)) * 0.5 : 0));
+        ud.quadLegs.forEach((lg, i) => {
+          const gph = ph * 1.3 + (i % 2 ? Math.PI : 0) + (i > 1 ? 0.65 : 0);
+          lg.rotation.x = a.moving ? Math.sin(gph) * 0.52 : 0;
+          if (ud.quadKnees?.[i]) {
+            ud.quadKnees[i].rotation.x = a.moving ? Math.max(0, -Math.cos(gph)) * 0.58 : 0;
+          }
+        });
       }
-      if (ud.weaponArm) ud.weaponArm.rotation.x = -0.25 - Math.sin(a.swing * Math.PI) * 1.4;
-      if (ud.bowArm) ud.bowArm.rotation.x = -1.2 - a.swing * 0.25;
-      if (ud.wheels?.length && a.moving) ud.wheels.forEach((wh) => (wh.rotation.x += dt * 4));
-      if (ud.ramHead) ud.ramHead.position.z = -Math.sin(a.swing * Math.PI) * 0.35;
+      // Multi-jointed shoulder + elbow weapon slash & bow draw
+      if (ud.weaponArm) {
+        const sw = Math.sin(a.swing * Math.PI);
+        const cheer = this.worldPhase === "victory" ? Math.abs(Math.sin(t * 6 + ph)) * 0.9 : 0;
+        ud.weaponArm.rotation.x = -0.25 - sw * 1.35 - cheer;
+        if (ud.weaponElbow) ud.weaponElbow.rotation.x = -0.15 - sw * 0.55;
+      }
+      if (ud.bowArm) {
+        ud.bowArm.rotation.x = -1.15 - a.swing * 0.25;
+        if (ud.bowElbow) ud.bowElbow.rotation.x = -0.2 - a.swing * 0.45;
+      }
+      // Royal Paladin Champion flowing golden cape & aura
+      if (ud.capeSegs?.length) {
+        const flutter = a.moving ? 1.45 : 0.7;
+        ud.capeSegs.forEach((seg, i) => {
+          const base = i === 0 ? (a.moving ? 0.55 : 0.34) : 0.12;
+          seg.rotation.x = base + Math.sin(t * 6.5 - i * 0.85) * 0.18 * flutter;
+        });
+      }
+      if (ud.auraRing) {
+        ud.auraRing.rotation.z = t * 1.4;
+        ud.auraRing.scale.setScalar(0.95 + 0.08 * Math.sin(t * 4.2));
+      }
+      // Siege wheels & artillery arms
+      if (ud.wheels?.length && a.moving) ud.wheels.forEach((wh) => (wh.rotation.x += dt * 4.2));
+      if (ud.ramHead) ud.ramHead.position.z = -Math.sin(a.swing * Math.PI) * 0.38;
       if (ud.garrisonFlags) ud.garrisonFlags.forEach((f, i) => (f.visible = i < (a.garrison?.length || 0)));
       if (ud.frame) {
         const pack = a.pack ?? 0;
         ud.frame.scale.y = 0.45 + 0.55 * pack;
         ud.arm.rotation.x = pack < 1 ? 1.25 * (1 - pack) - 0.5 * pack : -0.5 + Math.sin(a.swing * Math.PI) * 2.2;
       } else if (ud.arm) {
-        ud.arm.rotation.x = (ud.armRest || 0) + Math.sin(a.swing * Math.PI) * (ud.armRest ? 1.6 : 0.12);
+        ud.arm.rotation.x = (ud.armRest || 0) + Math.sin(a.swing * Math.PI) * (ud.armRest ? 1.6 : 0.14);
       }
     }
     for (const [id, rec] of this.allyMeshes.entries()) {
@@ -1066,8 +1197,10 @@ export class Defend3DWorld {
       _scale.set(s, 1, s);
       this.aoInst.setMatrixAt(ao++, _m4.compose(_pos, _quat, _scale));
     };
-    for (const inv of sim.invaders) pushDyn(inv.x, inv.z, inv.isBoss ? 2.6 : inv.type === "siege_walker" ? 1.7 : 0.95);
-    for (const a of sim.allies) pushDyn(a.x, a.z, a.stats.mount === "elephant" ? 2.0 : a.stats.role === "siege" ? 1.8 : a.stats.mount ? 1.3 : 0.75);
+    for (const inv of sim.invaders) pushDyn(inv.x, inv.z, inv.isFinalBoss ? 3.2 : inv.isBoss ? 2.6 : inv.type === "siege_walker" ? 1.7 : 0.95);
+    for (const a of sim.allies) {
+      pushDyn(a.x, a.z, a.isChampion ? 1.9 : a.stats.mount === "elephant" ? 2.0 : a.stats.role === "siege" ? 1.8 : a.stats.mount ? 1.3 : 0.78);
+    }
     this.aoInst.count = ao;
     this.aoInst.instanceMatrix.needsUpdate = true;
   }
@@ -1082,11 +1215,11 @@ export class Defend3DWorld {
   }
 
   /* ----------------------------------------------------------------------- */
-  /* Sim events -> VFX                                                       */
+  /* Sim events -> VFX (Portcullis Shockwave, Fireworks & Coin Shower)       */
   /* ----------------------------------------------------------------------- */
 
   _spawnBurst(x, y, z, isBoss) {
-    const count = isBoss ? 40 : 14;
+    const count = isBoss ? 44 : 14;
     const palette = [0xfacc15, 0x38bdf8, 0xf472b6, 0x4ade80];
     for (let i = 0; i < count; i += 1) {
       const ang = Math.random() * Math.PI * 2;
@@ -1108,6 +1241,60 @@ export class Defend3DWorld {
     }
   }
 
+  _spawnFireworkBurst(x, y, z, primaryHex = 0xfacc15) {
+    const palette = [primaryHex, 0xfef08a, 0x38bdf8, 0xf43f5e, 0x4ade80, 0xc084fc];
+    for (let i = 0; i < 34; i += 1) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const spd = 4.0 + Math.random() * 4.8;
+      this.debris.push({
+        kind: "star",
+        x,
+        y,
+        z,
+        vx: Math.sin(phi) * Math.cos(theta) * spd,
+        vy: Math.cos(phi) * spd + 2.5,
+        vz: Math.sin(phi) * Math.sin(theta) * spd,
+        rx: Math.random() * 6,
+        ry: Math.random() * 6,
+        life: 0,
+        maxLife: 1.35 + Math.random() * 0.5,
+        color: palette[i % palette.length],
+        noBounce: true
+      });
+    }
+  }
+
+  _spawnCoinShower(count = 45) {
+    const cx = this.citadelBase ? this.citadelBase.x - 4 : 12;
+    const cz = this.citadelBase ? this.citadelBase.z : 0;
+    for (let i = 0; i < count && this.coins.length < 220; i += 1) {
+      this.coins.push({
+        x: cx + (Math.random() - 0.5) * 26,
+        y: 12 + Math.random() * 9,
+        z: cz + (Math.random() - 0.5) * 18,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: -1.5 - Math.random() * 2.5,
+        vz: (Math.random() - 0.5) * 1.4,
+        rx: Math.random() * 6,
+        ry: Math.random() * 6,
+        life: 0,
+        maxLife: 3.6 + Math.random() * 1.4
+      });
+    }
+  }
+
+  _spawnPortcullisShockwave(x, y, z) {
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    const mat = createPortcullisShockwaveMaterial();
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y + 0.12, z);
+    this.vfxGroup.add(m);
+    this.shockwaves.push({ mesh: m, mat, life: 0, maxLife: 0.68, maxRadius: 14.0 });
+    this.camShake = Math.max(this.camShake, 0.35);
+  }
+
   _spawnBolt(points, colorHex) {
     if (!points || points.length < 2) return;
     const pts = [];
@@ -1115,10 +1302,19 @@ export class Defend3DWorld {
       const a = points[i];
       const b = points[i + 1];
       pts.push(new THREE.Vector3(a.x, a.y, a.z));
-      pts.push(new THREE.Vector3((a.x + b.x) * 0.5 + (Math.random() - 0.5) * 0.5, (a.y + b.y) * 0.5 + 0.4, (a.z + b.z) * 0.5 + (Math.random() - 0.5) * 0.5));
+      pts.push(
+        new THREE.Vector3(
+          (a.x + b.x) * 0.5 + (Math.random() - 0.5) * 0.5,
+          (a.y + b.y) * 0.5 + 0.4,
+          (a.z + b.z) * 0.5 + (Math.random() - 0.5) * 0.5
+        )
+      );
       pts.push(new THREE.Vector3(b.x, b.y, b.z));
     }
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 1 }));
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 1 })
+    );
     this.vfxGroup.add(line);
     this.bolts.push({ line, life: 0, maxLife: 0.22 });
   }
@@ -1127,7 +1323,10 @@ export class Defend3DWorld {
     if (this.rings.length > 40) return;
     const geo = new THREE.RingGeometry(0.18, 0.32, 24);
     geo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
+    );
     mesh.position.set(x, y + 0.08, z);
     this.vfxGroup.add(mesh);
     this.rings.push({ mesh, target: Math.max(1.5, radius * 3), life: 0, maxLife: 0.42 });
@@ -1135,7 +1334,16 @@ export class Defend3DWorld {
 
   _puff(x, y, z, n = 3) {
     for (let i = 0; i < n; i += 1) {
-      this.smoke.push({ x: x + (Math.random() - 0.5) * 0.4, y, z: z + (Math.random() - 0.5) * 0.4, vx: (Math.random() - 0.5) * 0.4, vy: 0.6 + Math.random() * 0.5, life: 0, max: 0.9 + Math.random() * 0.4, s: 0.32 });
+      this.smoke.push({
+        x: x + (Math.random() - 0.5) * 0.4,
+        y,
+        z: z + (Math.random() - 0.5) * 0.4,
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: 0.6 + Math.random() * 0.5,
+        life: 0,
+        max: 0.9 + Math.random() * 0.4,
+        s: 0.32
+      });
     }
   }
 
@@ -1144,20 +1352,35 @@ export class Defend3DWorld {
       switch (ev.type) {
         case "bot_gear_burst":
           this._spawnBurst(ev.x, ev.y, ev.z, ev.isBoss);
-          if (ev.isBoss) this.camShake = 0.9;
+          if (ev.isBoss) this.camShake = ev.isFinalBoss ? 1.2 : 0.9;
           break;
         case "soldier_parachute": {
-          const para = buildParachuteSoldierMesh();
+          const para = buildParachuteSoldierMesh(Boolean(ev.isChampion));
           para.position.set(ev.x, ev.y, ev.z);
           this.vfxGroup.add(para);
           this.parachutes.push({ mesh: para, sx: ev.x, sz: ev.z, life: 0, maxLife: 2.4 });
           break;
         }
+        case "champion_rally":
+          this._spawnRing(ev.x, ev.y, ev.z, 1.8, 0xfacc15);
+          break;
+        case "portcullis_shockwave":
+          this._spawnPortcullisShockwave(ev.x, ev.y, ev.z);
+          break;
+        case "keep_scorpion_fire":
+          this.scorpionRecoilTimer = 0.45;
+          break;
+        case "keep_trebuchet_fire":
+          this.trebuchetSwingTimer = 0.85;
+          break;
+        case "campaign_victory":
+          this.triggerVictoryCelebration();
+          break;
         case "chain_lightning":
           this._spawnBolt(ev.points, ev.color || 0xfacc15);
           break;
         case "plasma_shot":
-          this._spawnBolt([ev.from, ev.to], 0xc084fc);
+          this._spawnBolt([ev.from, ev.to], ev.color || 0xc084fc);
           break;
         case "boulder_impact":
           this._spawnRing(ev.x, ev.y, ev.z, ev.radius || 2, 0xd6a77a);
@@ -1189,16 +1412,14 @@ export class Defend3DWorld {
           this._spawnRing(ev.x, ev.y, ev.z, 0.6, 0x38bdf8);
           break;
         case "boss_arrival":
-          this.bossDollyTimer = 2.6;
-          this.bossFocusPos.set(ev.x * 0.6, ev.y + 0.8, ev.z * 0.6);
-          this.camShake = 0.7;
+          this.bossDollyTimer = ev.isFinalBoss ? 3.2 : 2.5;
+          this.bossFocusPos.set(ev.x * 0.6, ev.y + 0.9, ev.z * 0.6);
+          this.camShake = ev.isFinalBoss ? 0.95 : 0.7;
           break;
         case "citadel_hit":
           this.camShake = Math.max(this.camShake, ev.ratio < 0.5 ? 0.55 : 0.25);
           if (ev.ratio <= 0.5) this._spawnStones(3);
-          if (this.citadel) {
-            this.citadelHitKick = 0.25;
-          }
+          if (this.citadel) this.citadelHitKick = 0.25;
           break;
         case "citadel_volley":
           this.archerDrawTimer = 0.5;
@@ -1218,6 +1439,20 @@ export class Defend3DWorld {
     for (const wm of this.windmills) wm.userData.sailGroup.rotation.z += dt * 1.45;
     for (const sg of this.spawnGates) sg.userData.portalRing.rotation.x += dt * 2.2;
 
+    //Ongoing Wave 15 Campaign Victory fireworks & coin shower
+    if (this.celebrationTimer > 0 || this.worldPhase === "victory") {
+      if (this.celebrationTimer > 0) this.celebrationTimer = Math.max(0, this.celebrationTimer - dt);
+      this._fireworkAcc += dt * (this.celebrationTimer > 0 ? 1.8 : 0.7);
+      while (this._fireworkAcc >= 1) {
+        this._fireworkAcc -= 1;
+        const fx = (Math.random() - 0.3) * 28;
+        const fz = (Math.random() - 0.5) * 18;
+        const hues = [0xfacc15, 0x38bdf8, 0xf43f5e, 0x4ade80, 0xc084fc];
+        this._spawnFireworkBurst(fx, 7.5 + Math.random() * 4.5, fz, hues[Math.floor(Math.random() * hues.length)]);
+        this._spawnCoinShower(12);
+      }
+    }
+
     // Parachuting soldiers float home to the Keep
     const cx = this.map?.citadel?.x ?? 20;
     const cz = this.map?.citadel?.z ?? 0;
@@ -1230,18 +1465,18 @@ export class Defend3DWorld {
       return k < 1;
     });
 
-    // Gears, springs & stars
+    // Gears, springs & stars (including fireworks)
     let gc = 0;
     let sc = 0;
     let stc = 0;
     this.debris = this.debris.filter((d) => {
       d.life += dt;
       if (d.life >= d.maxLife) return false;
-      d.vy -= 11.5 * dt;
+      d.vy -= (d.noBounce ? 6.2 : 11.5) * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       d.z += d.vz * dt;
-      if (d.y < 0.15) {
+      if (!d.noBounce && d.y < 0.15) {
         d.y = 0.15;
         d.vy = Math.abs(d.vy) * 0.5;
       }
@@ -1251,11 +1486,11 @@ export class Defend3DWorld {
       _pos.set(d.x, d.y, d.z);
       _euler.set(d.rx, d.ry, 0);
       _quat.setFromEuler(_euler);
-      _scale.setScalar(Math.max(0.08, fade * (d.small ? 0.4 : 1)));
+      _scale.setScalar(Math.max(0.08, fade * (d.small ? 0.4 : d.noBounce ? 1.35 : 1)));
       _m4.compose(_pos, _quat, _scale);
       if (d.kind === "gear" && gc < 180) this.gearInst.setMatrixAt(gc++, _m4);
       else if (d.kind === "spring" && sc < 120) this.springInst.setMatrixAt(sc++, _m4);
-      else if (d.kind === "star" && stc < 240) {
+      else if (d.kind === "star" && stc < 300) {
         this.starInst.setColorAt(stc, _color.setHex(d.color));
         this.starInst.setMatrixAt(stc++, _m4);
       }
@@ -1266,6 +1501,51 @@ export class Defend3DWorld {
     this.starInst.count = stc;
     for (const im of [this.gearInst, this.springInst, this.starInst]) im.instanceMatrix.needsUpdate = true;
     if (this.starInst.instanceColor) this.starInst.instanceColor.needsUpdate = true;
+
+    // Golden Coin Shower
+    let cc = 0;
+    this.coins = this.coins.filter((c) => {
+      c.life += dt;
+      if (c.life >= c.maxLife || cc >= 220) return false;
+      c.vy -= 9.5 * dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.z += c.vz * dt;
+      const gy = this.map ? getMapHeight(this.map.id, c.x, c.z) + 0.22 : 0.22;
+      if (c.y < gy) {
+        c.y = gy;
+        c.vy = Math.abs(c.vy) * 0.52;
+        c.vx *= 0.78;
+        c.vz *= 0.78;
+      }
+      c.rx += dt * 8.5;
+      c.ry += dt * 11;
+      const fade = c.life > c.maxLife - 0.6 ? Math.max(0.05, (c.maxLife - c.life) / 0.6) : 1;
+      _pos.set(c.x, c.y, c.z);
+      _euler.set(c.rx, c.ry, 0);
+      _quat.setFromEuler(_euler);
+      _scale.setScalar(1.15 * fade);
+      this.coinInst.setMatrixAt(cc++, _m4.compose(_pos, _quat, _scale));
+      return true;
+    });
+    this.coinInst.count = cc;
+    this.coinInst.instanceMatrix.needsUpdate = true;
+
+    // Portcullis arcane GLSL shockwaves
+    this.shockwaves = this.shockwaves.filter((sw) => {
+      sw.life += dt;
+      const k = Math.min(1, sw.life / sw.maxLife);
+      if (k >= 1) {
+        this.vfxGroup.remove(sw.mesh);
+        sw.mesh.geometry.dispose();
+        sw.mat.dispose();
+        return false;
+      }
+      sw.mat.uniforms.uProgress.value = k;
+      const rad = 1.5 + k * sw.maxRadius;
+      sw.mesh.scale.set(rad, 1, rad);
+      return true;
+    });
 
     // Smoke
     let smc = 0;
@@ -1370,11 +1650,14 @@ export class Defend3DWorld {
       return true;
     });
 
-    // Keep impact kick
     if (this.citadel && this.citadelBase) {
       this.citadelHitKick = Math.max(0, (this.citadelHitKick || 0) - dt);
       const k = this.citadelHitKick * (this.citadelStage >= 2 ? 0.25 : 0.1);
-      this.citadel.position.set(this.citadelBase.x + (Math.random() - 0.5) * k, this.citadelBase.y, this.citadelBase.z + (Math.random() - 0.5) * k);
+      this.citadel.position.set(
+        this.citadelBase.x + (Math.random() - 0.5) * k,
+        this.citadelBase.y,
+        this.citadelBase.z + (Math.random() - 0.5) * k
+      );
     }
   }
 
@@ -1425,7 +1708,7 @@ export class Defend3DWorld {
     this.canvas.removeEventListener("pointercancel", this._onUp);
     this.canvas.removeEventListener("wheel", this._onWheel);
     this._disposeComposer();
-    for (const g of [this.mapGroup, this.structureGroup, this.entityGroup, this.vfxGroup]) this._clearGroup(g);
+    for (const g of [this.mapGroup, this.entityGroup, this.vfxGroup]) this._clearGroup(g);
     this.renderer.dispose();
   }
 }

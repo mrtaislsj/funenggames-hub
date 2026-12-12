@@ -298,6 +298,22 @@ export function createDefendAudio() {
     },
     playWaveCleared() {
       [659.25, 783.99, 987.77, 1318.5].forEach((hz, i) => tone(sfxGain, hz, 0.14, "square", 0.06, i * 0.07));
+    },
+    playPortcullisShockwave() {
+      tone(sfxGain, 130, 0.36, "sawtooth", 0.095, 0, 52);
+      tone(sfxGain, 660, 0.28, "sine", 0.08, 0.02, 1480);
+      noise(sfxGain, 0.22, 0.06, 1600, 1.4, 0.02);
+    },
+    playChampionRally() {
+      [392.0, 523.25, 659.25, 783.99].forEach((hz, i) => {
+        tone(sfxGain, hz, 0.2, "sawtooth", 0.06, i * 0.065);
+        tone(sfxGain, hz * 0.5, 0.22, "triangle", 0.055, i * 0.065);
+      });
+    },
+    playVictoryFirework() {
+      tone(sfxGain, 480, 0.18, "sine", 0.055, 0, 1380);
+      noise(sfxGain, 0.16, 0.06, 2600, 1.3, 0.16);
+      [1046.5, 1318.5, 1568.0, 2093.0].forEach((hz, i) => tone(sfxGain, hz, 0.14, "triangle", 0.06, 0.18 + i * 0.045));
     }
   };
 }

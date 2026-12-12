@@ -1,30 +1,35 @@
-// Pure HTML5 <canvas> HUD, AoE2 x OSRS Armory, Pad Inspector, Top Defenders Plaque & Teacher Controls for DEFEND!
+// Pure HTML5 Canvas HUD, Padless 3-Category War Council Dock, Phase Timers & Top Defenders Plaque for DEFEND!
 // Strictly ZERO Unicode Emojis and ZERO SVG elements anywhere.
-// Every icon, metal crest, weapon badge, weekly banner, wave bar, and meter is drawn on HTML5 canvas
-// with ctx.imageSmoothingEnabled = false.
+// Every icon, OSRS metal crest, weapon badge, Hero Champion crown, countdown banner, and meter is drawn
+// natively on HTML5 canvas with ctx.imageSmoothingEnabled = false.
 
 import { createDefendAudio } from "./defend-audio.js";
 import { Defend3DWorld } from "./defend-3d-world.js";
 import { getMapById } from "./defend-maps.js";
 import { DefendBattleSim } from "./defend-sim.js";
 import {
-  AOE2_BUILDINGS,
-  AOE2_BUILDINGS_BY_ID,
+  AOE2_TROOP_CATEGORIES,
   AOE2_UNIT_LINES,
   CITADEL_REPAIR_COST,
   CLASS_BANNER_COLORS,
   computeUnitStats,
   formatCampaignCountdown,
-  getBuildingRefund,
+  formatClockMmSs,
+  getKeepGarrisonConfig,
   getMetal,
   getMetalUpgradeCost,
+  getTroopCategoryUpgradeCost,
   getUnitDisplayName,
+  getUnlockedLinesForCategory,
   getWeeklyMapWindow,
-  LOADOUT_SWAP_COST,
+  MAX_CAMPAIGN_WAVES,
   MAX_METAL_TIER,
+  normalizeArmoryState,
   OSRS_METALS,
   OSRS_WEAPONS,
   OSRS_WEAPONS_BY_ID,
+  VICTORY_CHAMPION_BONUS_COINS,
+  VICTORY_CLASS_COINS,
   WARFARE_CLASSES
 } from "./defend-units.js";
 
@@ -53,9 +58,8 @@ const PAL = {
 const PIXEL_ICONS = {
   defend_crest: [".KKKKKKKKKK.", "KBBBBYYBBBBK", "KBBYYYYYYBBK", "KBYWBBBBWYBK", "KBYBBWWBBYBK", "KBBBBWWBBBBK", "KBBYYYYYYBBK", ".KBBYYYYBBK.", "..KBBBBBBK..", "...KBBBBK...", "....KKKK....", "............"],
   bond: ["...KKKKKK...", "..KYYYYYYK..", ".KYYWWWWYYK.", "KYYWYYYYWYYK", "KYYYYYYYYYYK", "KYYTTTTTTYYK", ".KYYTTTTYYK.", "..KYYYYYYK..", "...KKKKKK...", "............", "............", "............"],
-  wave_flag: [".KK.........", ".KRKKKKKK...", ".KRRRRRRRK..", ".KRRYYYYRK..", ".KRRRRRRRK..", ".KRKKKKKK...", ".KK.........", ".KK.........", ".KK.........", "KKKK........", "............", "............"],
+  crown: ["............", ".K...KK...K.", "KYK.KYYK.KYK", "KYYKKYYKKYYK", "KYYYYYYYYYYK", "KYYRYYYYCYYK", "KYYYYYYYYYYK", "KTTTTTTTTTTK", "KKKKKKKKKKKK", "............", "............", "............"],
   citadel_hp: ["K.K.KKKK.K.K", "KSKKSSSSKKSK", "KSSSSSSSSSSK", "KSSGGGGGGSSK", "KSSGGGGGGSSK", "KSSSSKKSSSSK", "KSSSKMMKSSSK", "KSSSKMMKSSSK", "KSSSKMMKSSSK", "KKKKKKKKKKKK", "............", "............"],
-  clock_hkt: ["...KKKKKK...", "..KCCCCCCK..", ".KCWWWWWWCK.", "KCWWWKWWWWCK", "KCWWWKWWWWCK", "KCWWWKKKWWCK", "KCWWWWWWWWCK", ".KCWWWWWWCK.", "..KCCCCCCK..", "...KKKKKK...", "............", "............"],
   trophy: ["KKKKKKKKKKKK", "KYYYYYYYYYYK", "KYYWYYYYWYYK", ".KYYYYYYYYK.", "..KYYYYYYK..", "...KYYYYK...", "....KYYK....", "....KYYK....", "..KKTTTTKK..", ".KKKKKKKKKK.", "............", "............"],
   audio_on: ["....KK..C...", "...KWWK..C..", ".KKWWWK.C.C.", "KWWWWWK.C.C.", "KWWWWWK.C.C.", ".KKWWWK.C.C.", "...KWWK..C..", "....KK..C...", "............", "............", "............", "............"],
   audio_off: ["....KK......", "...KWWK.R.R.", ".KKWWWK..R..", "KWWWWWK.R.R.", "KWWWWWK.....", ".KKWWWK.....", "...KWWK.....", "....KK......", "............", "............", "............", "............"],
@@ -65,14 +69,11 @@ const PIXEL_ICONS = {
   zoom_out: ["...KKKK.....", "..KWWWWK....", ".KWWWWWWK...", ".KWKKKKWK...", ".KWWWWWWK...", "..KWWWWK....", "...KKKKKK...", ".......KMK..", "........KMK.", ".........KK.", "............", "............"],
   overview: ["KKKKKKKKKKKK", "KGGGGEGGGGGK", "KGGEEEGGTTGK", "KGGGEGGGTTGK", "KMMMMMMMMMMK", "KGGGGGGEGGGK", "KGCCGGGEEGGK", "KGCCGGGGGGGK", "KKKKKKKKKKKK", "............", "............", "............"],
   keep_focus: ["..K..KK..K..", "..KKKSSKKK..", "..KSSSSSSK..", "..KSSKKSSK..", "..KSSKKSSK..", ".KKKKKKKKKK.", ".KSSSSSSSSK.", ".KSSSMMSSSK.", ".KSSSMMSSSK.", ".KKKKKKKKKK.", "............", "............"],
-  // 4 AoE2 buildings
   barracks: [".....KK.....", "...KKRRKK...", "..KRRRRRRK..", ".KRRRRRRRRK.", "KKKKKKKKKKKK", ".KTTTTTTTTK.", ".KTXKTTKXTK.", ".KTXKMMKXTK.", ".KTTKMMKTTK.", "KKKKKKKKKKKK", "............", "............"],
   stable: ["....KKKKKK..", "...KMMMMMMK.", "..KMMMMMMMMK", ".KKKKKKKKKKK", ".KTTTTTTTTK.", "KTKTKTMMTTK.", "KTKTKTMMTTK.", "KKKKKKKKKKK.", "..YY..YY....", "............", "............", "............"],
   archery_range: ["KK.......KK.", "KMKKKKKKKMK.", "KMEEEEEEEMK.", "KM.......MK.", "KM..KWWK.MK.", "KM.KWRRWKMK.", "KM.KWRYWKMK.", "KM..KWWK.MK.", "KKKKKKKKKKK.", "............", "............", "............"],
   siege_workshop: ["......KKK...", ".....KMMK...", "..KKKKMK....", ".KNNNNNNK...", "KNNNNNNNNK..", "KNKXXKNNNK..", "KNKXXKNKKKK.", "KNNNNNNKXXK.", "KKKKKKKKXXK.", ".......KKKK.", "............", "............"],
-  // OSRS metal shield
   metal_shield: [".KKKKKKKKKK.", "KXXXXXXXXXXK", "KXWWXXXXXXXK", "KXWXXXXXXXXK", "KXXXXXXXXXXK", "KXXXXXXXXXXK", ".KXXXXXXXXK.", "..KXXXXXXK..", "...KXXXXK...", "....KKKK....", "............", "............"],
-  // 5 OSRS weapons
   dagger: ["..........K.", ".........KXK", "........KXK.", ".......KXK..", "......KXK...", ".....KXK....", "..KKKXK.....", "...KYK......", "..KMKK......", ".KMK........", ".KK.........", "............"],
   scimitar: ["........KK..", ".......KXXK.", "......KXXK..", ".....KXXK...", "....KXXK....", "...KXXK.....", "..KXXK......", ".KYKK.......", "KYKYK.......", ".KMK........", "KMK.........", "KK.........."],
   longsword: ["..........KK", ".........KXK", "........KXK.", ".......KXK..", "......KXK...", ".....KXK....", "....KXK.....", ".KKKXK......", "..KYYK......", "..KMK.......", ".KMK........", "KYK........."],
@@ -129,12 +130,11 @@ function drawMeter(cvs, cur, max, label, fill, pulse = 0) {
   ctx.fillText(label, w / 2, h / 2 + 0.5);
 }
 
-function drawWeeklyBanner(cvs, mapName, bannerColor, win) {
+function drawWeeklyBanner(cvs, mapName, factionName, bannerColor, win) {
   const ctx = cvs.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   const { width: w, height: h } = cvs;
   ctx.clearRect(0, 0, w, h);
-  // Ribbon banner with notched ends
   ctx.fillStyle = "rgba(8, 15, 36, 0.92)";
   ctx.beginPath();
   ctx.moveTo(0, 0);
@@ -153,45 +153,128 @@ function drawWeeklyBanner(cvs, mapName, bannerColor, win) {
   ctx.fillRect(w - 22, 5, 4, h - 10);
   ctx.textAlign = "center";
   ctx.fillStyle = "#fef08a";
-  ctx.font = "900 12px Nunito, sans-serif";
-  ctx.fillText(`WEEKLY BATTLEFIELD: ${String(mapName).toUpperCase()}`, w / 2, 16);
+  ctx.font = "900 11.5px Nunito, sans-serif";
+  ctx.fillText(`WEEKLY MAP: ${String(mapName).toUpperCase()} (${String(factionName || "").toUpperCase()})`, w / 2, 15);
   ctx.fillStyle = "#cbd5e1";
-  ctx.font = "800 11px Nunito, sans-serif";
-  ctx.fillText(`Same map for every class | Rotates Mon 00:00 HKT in ${formatCampaignCountdown(win.remainingMs)}`, w / 2, 32);
+  ctx.font = "800 10.5px Nunito, sans-serif";
+  ctx.fillText(`Shared by all classes | Rotates Mon 00:00 HKT in ${formatCampaignCountdown(win.remainingMs)}`, w / 2, 31);
 }
 
-function drawWaveBar(cvs, prog, flash) {
+function drawWaveBar(cvs, prog, phase, flash) {
   const ctx = cvs.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   const { width: w, height: h } = cvs;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "rgba(8, 15, 36, 0.9)";
+  ctx.fillStyle = "rgba(8, 15, 36, 0.92)";
   ctx.fillRect(0, 0, w, h);
-  const ratio = prog.quota > 0 ? prog.defeated / prog.quota : 0;
-  const boss = prog.waveNumber % 5 === 0;
-  ctx.fillStyle = boss ? "#f43f5e" : "#38bdf8";
+
+  let ratio = prog.quota > 0 ? prog.defeated / prog.quota : 0;
+  let barCol = prog.waveNumber === MAX_CAMPAIGN_WAVES ? "#f43f5e" : prog.waveNumber % 5 === 0 ? "#fb923c" : "#38bdf8";
+  let label = `WAVE ${prog.waveNumber}/${MAX_CAMPAIGN_WAVES}: ${prog.defeated}/${prog.quota} ENEMIES DEFEATED`;
+
+  if (phase === "rebuilding") {
+    ratio = 0;
+    barCol = "#ef4444";
+    label = `KEEP FALLEN AT WAVE ${prog.waveNumber}/${MAX_CAMPAIGN_WAVES} - REBUILDING`;
+  } else if (phase === "grace_period") {
+    ratio = 1;
+    barCol = "#22c55e";
+    label = `KEEP RESTORED - RALLYING FOR WAVE ${prog.waveNumber}/${MAX_CAMPAIGN_WAVES}`;
+  } else if (phase === "victory") {
+    ratio = 1;
+    barCol = "#facc15";
+    label = `ALL ${MAX_CAMPAIGN_WAVES} WAVES CLEARED - CAMPAIGN VICTORY!`;
+  }
+
+  ctx.fillStyle = barCol;
   ctx.fillRect(2, 2, Math.round((w - 4) * ratio), h - 4);
   if (flash > 0) {
     ctx.fillStyle = `rgba(250, 204, 21, ${flash * 0.55})`;
     ctx.fillRect(0, 0, w, h);
   }
-  ctx.strokeStyle = boss ? "#f43f5e" : "#facc15";
+  ctx.strokeStyle = phase === "victory" ? "#facc15" : prog.waveNumber === MAX_CAMPAIGN_WAVES ? "#f43f5e" : "#facc15";
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, w - 2, h - 2);
-  ctx.fillStyle = "#f8fafc";
+  ctx.fillStyle = phase === "victory" ? "#081020" : "#f8fafc";
   ctx.font = "900 11px Nunito, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`${boss ? "BOSS " : ""}WAVE ${prog.waveNumber}: ${prog.defeated}/${prog.quota} ENEMIES DEFEATED`, w / 2, h / 2 + 0.5);
+  ctx.fillText(label, w / 2, h / 2 + 0.5);
+}
+
+function drawPhaseOverlayBanner(cvs, wf, champion, nowMs = Date.now()) {
+  const ctx = cvs.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  const { width: w, height: h } = cvs;
+  ctx.clearRect(0, 0, w, h);
+  const phase = wf?.status || "active";
+  if (phase === "active") return false;
+
+  let border = "#facc15";
+  let title = "";
+  let line1 = "";
+  let line2 = "";
+
+  if (phase === "rebuilding") {
+    border = "#f97316";
+    const rem = Math.max(0, (Number(wf.rebuildEndMs) || 0) - nowMs);
+    title = `REBUILDING KEEP: ${formatClockMmSs(rem)}`;
+    line1 = "Wooden scaffolding raised around the Castle Keep!";
+    line2 = "Play English games now to deposit Class Bonds and upgrade the War Council.";
+  } else if (phase === "grace_period") {
+    border = "#22c55e";
+    const rem = Math.max(0, (Number(wf.invasionStartMs) || 0) - nowMs);
+    title = `KEEP RESTORED - INVASION RESUMES IN ${formatClockMmSs(rem)}`;
+    line1 = "Your Keep is back at 100% strength and troops are rallying at the Gatehouse!";
+    line2 = "Spend your pooled Class Bonds on OSRS Metals, Weapons, and Troops before 00:00.";
+  } else if (phase === "victory") {
+    border = "#facc15";
+    const cls = String(wf.className || "4A").toUpperCase();
+    title = `WAVE ${MAX_CAMPAIGN_WAVES} BOSS DEFEATED - CAMPAIGN VICTORY!`;
+    line1 =
+      wf.className === "staff"
+        ? "Sandbox Victory! Student classes earn +300 Coins each (+500 Coins for Top Contributor)."
+        : `+${VICTORY_CLASS_COINS} COINS AWARDED TO EVERY CLASS ${cls} STUDENT!`;
+    line2 = champion?.label
+      ? `HERO CHAMPION SPOTLIGHT: ${champion.label} (+${VICTORY_CLASS_COINS + VICTORY_CHAMPION_BONUS_COINS} COINS TOTAL!)`
+      : "New weekly battlefield rotates Monday 00:00 HKT!";
+  } else {
+    return false;
+  }
+
+  ctx.fillStyle = "rgba(8, 15, 36, 0.94)";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(2, 2, w - 4, h - 4);
+  ctx.fillStyle = border;
+  ctx.fillRect(8, 8, 6, h - 16);
+  ctx.fillRect(w - 14, 8, 6, h - 16);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#fef08a";
+  ctx.font = "900 18px Nunito, sans-serif";
+  ctx.fillText(title, w / 2, 24);
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "800 12.5px Nunito, sans-serif";
+  ctx.fillText(line1, w / 2, 48);
+
+  ctx.fillStyle = phase === "victory" ? "#4ade80" : "#93c5fd";
+  ctx.font = "900 12px Nunito, sans-serif";
+  ctx.fillText(line2, w / 2, 68);
+  return true;
 }
 
 function drawWaveFlash(cvs, text, sub, alpha) {
   const ctx = cvs.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
   const { width: w, height: h } = cvs;
   ctx.clearRect(0, 0, w, h);
   if (alpha <= 0) return;
   ctx.globalAlpha = Math.min(1, alpha);
-  ctx.fillStyle = "rgba(8, 15, 36, 0.85)";
+  ctx.fillStyle = "rgba(8, 15, 36, 0.88)";
   ctx.fillRect(0, 10, w, h - 20);
   ctx.fillStyle = "#facc15";
   ctx.fillRect(0, 10, w, 4);
@@ -199,10 +282,10 @@ function drawWaveFlash(cvs, text, sub, alpha) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#fef08a";
-  ctx.font = "900 30px Nunito, sans-serif";
+  ctx.font = "900 28px Nunito, sans-serif";
   ctx.fillText(text, w / 2, h / 2 - 8);
   ctx.fillStyle = "#e2e8f0";
-  ctx.font = "800 14px Nunito, sans-serif";
+  ctx.font = "800 13.5px Nunito, sans-serif";
   ctx.fillText(sub, w / 2, h / 2 + 20);
   ctx.globalAlpha = 1;
 }
@@ -234,31 +317,33 @@ function drawTopDefendersPlaque(cvs, state) {
   ctx.fillText(String(cls).toUpperCase(), 41, 34);
   ctx.textAlign = "left";
   ctx.fillStyle = "#fef08a";
-  ctx.font = "900 15px Nunito, sans-serif";
-  ctx.fillText(`TOP DEFENDERS - CLASS ${String(cls).toUpperCase()}`, 78, 26);
+  ctx.font = "900 14.5px Nunito, sans-serif";
+  ctx.fillText(`TOP DEFENDERS - CLASS ${String(cls).toUpperCase()} (+200 CHAMP BONUS)`, 76, 26);
   ctx.fillStyle = "#94a3b8";
   ctx.font = "700 11.5px Nunito, sans-serif";
-  ctx.fillText(`This week (resets Mon 00:00 HKT) | Your Bonds: ${state.myBondsContributed || 0}`, 78, 44);
+  const champTxt = state.champion?.label ? `Hero: ${state.champion.label}` : "Earn Bonds to become Royal Paladin Hero!";
+  ctx.fillText(`${champTxt} | Your Bonds: ${state.myBondsContributed || 0}`, 76, 44);
   const list = state.topDefenders || [];
   if (!list.length) {
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "700 13px Nunito, sans-serif";
-    ctx.fillText("Finish any English game to deposit +10 to +25 Bonds for your class!", 20, 96);
+    ctx.fillText("Finish any English game to deposit +10 to +25 Bonds and lead the rally!", 20, 96);
     return;
   }
   const rankColors = ["#facc15", "#e2e8f0", "#fb923c", "#38bdf8", "#a855f7"];
   list.slice(0, 5).forEach((row, i) => {
     const y = 64 + i * 32;
-    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    const isChamp = state.champion && String(row.login_id).toLowerCase() === String(state.champion.loginId).toLowerCase();
+    ctx.fillStyle = isChamp ? "rgba(66, 32, 6, 0.85)" : "rgba(15, 23, 42, 0.85)";
     ctx.fillRect(16, y, w - 32, 26);
     ctx.fillStyle = rankColors[i];
     ctx.fillRect(16, y, 6, 26);
-    ctx.font = "900 12.5px Nunito, sans-serif";
-    ctx.fillText(`#${i + 1}`, 30, y + 14);
+    ctx.font = "900 12px Nunito, sans-serif";
+    ctx.fillText(isChamp ? "CHAMP" : `#${i + 1}`, 28, y + 14);
     ctx.fillStyle = "#f8fafc";
     ctx.font = "800 12.5px Nunito, sans-serif";
     const num = Number(row.class_number) > 0 ? `No.${row.class_number} ` : "";
-    ctx.fillText(`${num}${row.display_name || row.login_id}`, 64, y + 14);
+    ctx.fillText(`${num}${row.display_name || row.login_id}`, 80, y + 14);
     ctx.textAlign = "right";
     ctx.fillStyle = "#4ade80";
     ctx.font = "900 12.5px Nunito, sans-serif";
@@ -302,22 +387,22 @@ export function createDefendController({ container, getUser, onNotify = () => {}
   let flashText = "";
   let flashSub = "";
   let waveBarFlash = 0;
-  let defeatPause = 0;
   const sfxLast = {};
   const reportQueue = [];
   let reporting = false;
   let lastStage = 0;
+  let lastPhasePollMs = 0;
   let lastRotationFetch = 0;
 
   const state = {
     warfare: null,
+    champion: null,
     logs: [],
     topDefenders: [],
     myBondsContributed: 0,
     isAdmin: false,
     activeClass: "",
-    selectedSlotId: null,
-    buildIntent: "barracks",
+    councilTab: "metals",
     speed: 1
   };
   let dom = {};
@@ -327,13 +412,13 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     dom.toast.textContent = msg;
     dom.toast.classList.remove("hidden");
     clearTimeout(dom.toastTimer);
-    dom.toastTimer = setTimeout(() => dom.toast?.classList.add("hidden"), 3200);
+    dom.toastTimer = setTimeout(() => dom.toast?.classList.add("hidden"), 3400);
   }
 
   function flash(text, sub) {
     flashText = text;
     flashSub = sub;
-    flashT = 2.4;
+    flashT = 2.6;
   }
 
   function sfx(name, fn) {
@@ -373,7 +458,7 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     const hpPill = el("div", "defend-hud-pill");
     hpPill.appendChild(createDefendIconCanvas("citadel_hp", 2));
     const hpMeter = el("canvas", "defend-pixel-canvas");
-    hpMeter.width = 150;
+    hpMeter.width = 156;
     hpMeter.height = 18;
     hpPill.appendChild(hpMeter);
     const repairBtn = btn(`Repair (-${CITADEL_REPAIR_COST})`, "", createDefendIconCanvas("repair_hammer", 2));
@@ -381,10 +466,10 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     hudLeft.append(bondsPill, hpPill);
 
     const bannerCanvas = el("canvas", "defend-pixel-canvas defend-week-banner");
-    bannerCanvas.width = 430;
+    bannerCanvas.width = 450;
     bannerCanvas.height = 42;
     const waveCanvas = el("canvas", "defend-pixel-canvas defend-wave-bar");
-    waveCanvas.width = 360;
+    waveCanvas.width = 380;
     waveCanvas.height = 20;
     hudCenter.append(bannerCanvas, waveCanvas);
 
@@ -393,7 +478,7 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     muteIcon.appendChild(createDefendIconCanvas("audio_on", 2));
     const muteBtn = btn("Sound");
     muteBtn.prepend(muteIcon);
-    const earnBtn = btn("+ Earn Bonds");
+    const earnBtn = btn("+ Earn Bonds", "gold");
     hudRight.append(speedBtn, muteBtn, earnBtn);
     hudTop.append(hudLeft, hudCenter, hudRight);
     vp.appendChild(hudTop);
@@ -401,10 +486,17 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     const bossWrap = el("div", "defend-boss-bar-wrap hidden");
     bossWrap.appendChild(createDefendIconCanvas("boss_mech", 2));
     const bossMeter = el("canvas", "defend-pixel-canvas");
-    bossMeter.width = 240;
+    bossMeter.width = 270;
     bossMeter.height = 20;
     bossWrap.appendChild(bossMeter);
     vp.appendChild(bossWrap);
+
+    const phaseWrap = el("div", "defend-phase-banner-wrap hidden");
+    const phaseCanvas = el("canvas", "defend-pixel-canvas defend-phase-canvas");
+    phaseCanvas.width = 600;
+    phaseCanvas.height = 84;
+    phaseWrap.appendChild(phaseCanvas);
+    vp.appendChild(phaseWrap);
 
     const flashCanvas = el("canvas", "defend-wave-flash");
     flashCanvas.width = 520;
@@ -423,12 +515,12 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     zoomCluster.append(zIn, zOut, zAll, zKeep);
     vp.appendChild(zoomCluster);
 
-    const inspector = el("div", "defend-inspector-dock hidden");
-    vp.appendChild(inspector);
     const toastEl = el("div", "defend-toast hidden");
     vp.appendChild(toastEl);
 
-    const armory = el("div", "defend-armory-panel");
+    // 3-Category Padless War Council Dock
+    const council = el("div", "defend-council-panel");
+
     const social = el("div", "defend-social-grid");
     const plaqueBox = el("div", "defend-panel-box");
     const plaqueCanvas = el("canvas", "defend-plaque-canvas");
@@ -441,13 +533,33 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     tickerBox.append(tickerHead, tickerList);
     social.append(plaqueBox, tickerBox);
 
-    shell.append(staffBar, strip, vp, armory, social);
+    shell.append(staffBar, strip, vp, council, social);
     container.appendChild(shell);
 
     dom = {
-      vp, glCanvas, staffBar, stripLeft, stripRight, bondsTxt, hpMeter, repairBtn, bannerCanvas, waveCanvas,
-      speedBtn, muteBtn, muteIcon, earnBtn, bossWrap, bossMeter, flashCanvas, inspector, toast: toastEl,
-      armory, plaqueCanvas, tickerList
+      vp,
+      glCanvas,
+      staffBar,
+      stripLeft,
+      stripRight,
+      bondsTxt,
+      hpMeter,
+      repairBtn,
+      bannerCanvas,
+      waveCanvas,
+      speedBtn,
+      muteBtn,
+      muteIcon,
+      earnBtn,
+      bossWrap,
+      bossMeter,
+      phaseWrap,
+      phaseCanvas,
+      flashCanvas,
+      toast: toastEl,
+      council,
+      plaqueCanvas,
+      tickerList
     };
 
     speedBtn.addEventListener("click", () => {
@@ -465,7 +577,9 @@ export function createDefendController({ container, getUser, onNotify = () => {}
       muteBtn.querySelector("span").textContent = next ? "Muted" : "Sound";
     });
     earnBtn.addEventListener("click", () => onGoHomeGames());
-    repairBtn.addEventListener("click", () => sendBuild({ action: "repair_citadel", citadelHp: sim ? Math.ceil(sim.citadelHp) : undefined }));
+    repairBtn.addEventListener("click", () =>
+      sendCouncilOrder({ action: "repair_citadel", citadelHp: sim ? Math.ceil(sim.citadelHp) : undefined })
+    );
     zIn.addEventListener("click", () => world?.adjustZoom(1.25));
     zOut.addEventListener("click", () => world?.adjustZoom(0.8));
     zAll.addEventListener("click", () => world?.resetView());
@@ -480,45 +594,103 @@ export function createDefendController({ container, getUser, onNotify = () => {}
   function renderStrip() {
     if (!state.warfare) return;
     const wf = state.warfare;
+    const map = getMapById(wf.mapId);
     dom.stripLeft.innerHTML = "";
     dom.stripRight.innerHTML = "";
+
     const clsPill = el("span", "defend-hud-pill", `Class ${String(wf.className).toUpperCase()} Keep`);
     clsPill.style.borderColor = CLASS_BANNER_COLORS[wf.className] || "#38bdf8";
     const mod = el("span", "defend-hud-pill", wf.modifier?.title || "Tactical Arena");
     mod.title = wf.modifier?.desc || "";
-    dom.stripLeft.append(clsPill, mod);
-    const rec = el("span", "defend-hud-pill", `Best Wave ${wf.highestWave} | Wins ${wf.winsCount} | Falls ${wf.lossesCount}`);
+    const bossTag = el("span", "defend-hud-pill", `Wave 15 Boss: ${map.finalBossName}`);
+    dom.stripLeft.append(clsPill, mod, bossTag);
+
+    if (state.champion?.label) {
+      const champPill = el("span", "defend-hud-pill champion-pill", `Hero: ${state.champion.label}`);
+      champPill.prepend(createDefendIconCanvas("crown", 2));
+      dom.stripRight.appendChild(champPill);
+    }
+    const rec = el(
+      "span",
+      "defend-hud-pill",
+      `Best Wave ${wf.highestWave}/${MAX_CAMPAIGN_WAVES} | Campaigns Won ${wf.seasonsWon || 0}`
+    );
     rec.prepend(createDefendIconCanvas("trophy", 2));
     dom.stripRight.appendChild(rec);
   }
 
   function renderBanner() {
     if (!state.warfare || !dom.bannerCanvas) return;
-    const win = getWeeklyMapWindow(Date.now());
-    drawWeeklyBanner(dom.bannerCanvas, state.warfare.mapName, getMapById(state.warfare.mapId).bannerColor, win);
-    if (win.mapId !== state.warfare.mapId && mounted && Date.now() - lastRotationFetch > 30000) {
-      lastRotationFetch = Date.now();
+    const now = Date.now();
+    const win = getWeeklyMapWindow(now);
+    const map = getMapById(state.warfare.mapId);
+    drawWeeklyBanner(dom.bannerCanvas, state.warfare.mapName, map.factionName, map.bannerColor, win);
+
+    // Check Monday 00:00 HKT rollover or Rebuild/Grace timer completion
+    if (win.mapId !== state.warfare.mapId && mounted && now - lastRotationFetch > 15000) {
+      lastRotationFetch = now;
+      void loadWarfare();
+    }
+    const st = state.warfare.status;
+    if (
+      mounted &&
+      now - lastPhasePollMs > 2500 &&
+      ((st === "rebuilding" && state.warfare.rebuildEndMs && now >= state.warfare.rebuildEndMs) ||
+        (st === "grace_period" && state.warfare.invasionStartMs && now >= state.warfare.invasionStartMs))
+    ) {
+      lastPhasePollMs = now;
       void loadWarfare();
     }
   }
 
   function renderHud(dt = 0) {
     if (!state.warfare) return;
-    dom.bondsTxt.textContent = `${state.warfare.bondPool} Bonds`;
-    const hp = sim ? Math.ceil(sim.citadelHp) : state.warfare.citadelHp;
-    const max = sim ? sim.maxCitadelHp : state.warfare.maxCitadelHp;
+    const wf = state.warfare;
+    const phase = wf.status || "active";
+    dom.bondsTxt.textContent = `${wf.bondPool} Bonds`;
+
+    const hp = phase === "rebuilding" ? 0 : sim ? Math.ceil(sim.citadelHp) : wf.citadelHp;
+    const max = sim ? sim.maxCitadelHp : wf.maxCitadelHp;
     const r = hp / Math.max(1, max);
-    const pulse = r <= 0.25 ? 0.5 + 0.5 * Math.sin(performance.now() / 160) : 0;
-    const stageName = r > 0.75 ? "Pristine" : r > 0.5 ? "Cracked" : r > 0.25 ? "Crumbling" : "BURNING";
-    drawMeter(dom.hpMeter, hp, max, `KEEP ${hp}/${max} ${stageName}`, r > 0.5 ? "#22c55e" : r > 0.25 ? "#f59e0b" : "#ef4444", pulse);
-    dom.repairBtn.disabled = state.warfare.bondPool < CITADEL_REPAIR_COST || hp >= max;
+    const pulse = phase === "active" && r <= 0.25 ? 0.5 + 0.5 * Math.sin(performance.now() / 160) : 0;
+    const stageName =
+      phase === "rebuilding"
+        ? "REBUILDING"
+        : r > 0.75
+          ? "Pristine"
+          : r > 0.5
+            ? "Cracked"
+            : r > 0.25
+              ? "Crumbling"
+              : "BURNING";
+    drawMeter(
+      dom.hpMeter,
+      hp,
+      max,
+      `KEEP ${hp}/${max} ${stageName}`,
+      r > 0.5 ? "#22c55e" : r > 0.25 ? "#f59e0b" : "#ef4444",
+      pulse
+    );
+    dom.repairBtn.disabled = phase !== "active" || wf.bondPool < CITADEL_REPAIR_COST || hp >= max;
+
     if (sim) {
       waveBarFlash = Math.max(0, waveBarFlash - dt);
-      drawWaveBar(dom.waveCanvas, sim.getWaveProgress(), waveBarFlash);
-      const boss = sim.invaders.find((i) => i.isBoss);
+      drawWaveBar(dom.waveCanvas, sim.getWaveProgress(), phase, waveBarFlash);
+      const boss = phase === "active" ? sim.invaders.find((i) => i.isBoss && i.alive) : null;
       dom.bossWrap.classList.toggle("hidden", !boss);
-      if (boss) drawMeter(dom.bossMeter, Math.ceil(boss.hp), boss.maxHp, `MEGABOT ${Math.ceil(boss.hp)}/${boss.maxHp}`, "#f43f5e");
+      if (boss) {
+        drawMeter(
+          dom.bossMeter,
+          Math.ceil(boss.hp),
+          boss.maxHp,
+          `${String(boss.name).toUpperCase()} ${Math.ceil(boss.hp)}/${boss.maxHp}`,
+          "#f43f5e"
+        );
+      }
     }
+
+    const showPhaseBanner = drawPhaseOverlayBanner(dom.phaseCanvas, wf, state.champion, Date.now());
+    dom.phaseWrap.classList.toggle("hidden", !showPhaseBanner);
     drawWaveFlash(dom.flashCanvas, flashText, flashSub, flashT);
   }
 
@@ -539,193 +711,264 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     }
     sel.addEventListener("change", () => loadWarfare(sel.value, true));
     dom.staffBar.appendChild(sel);
-    const add = (text, fn) => {
+
+    const addCmd = (text, fn) => {
       const b = btn(text);
       b.addEventListener("click", fn);
       dom.staffBar.appendChild(b);
     };
-    add("+100 Bonds", () => sendAdmin("grant_bonds", { delta: 100 }));
-    add("Boss Wave", () => sendAdmin("set_wave", { waveNumber: Math.ceil(((sim?.waveNumber || 1) + 1) / 5) * 5 }));
-    add("Restore Keep", () => sendAdmin("restore_citadel"));
-    add("Damage Keep -30% (Test)", () => {
-      if (sim) sim.setCitadelHp(Math.max(1, sim.citadelHp - sim.maxCitadelHp * 0.3));
-    });
-    add("Clear Buildings", () => sendAdmin("clear_grid"));
-    add("Reset Week", () => sendAdmin("rotate_map"));
+    addCmd("+200 Bonds", () => sendAdmin("grant_bonds", { delta: 200 }));
+    addCmd("Wave 15 Boss", () => sendAdmin("set_wave", { waveNumber: MAX_CAMPAIGN_WAVES }));
+    addCmd("Restore / Skip Timer", () => sendAdmin("restore_citadel"));
+    addCmd("Test 1h Rebuild", () => sendAdmin("trigger_rebuild"));
+    addCmd("Reset Armory", () => sendAdmin("clear_grid"));
+    addCmd("Reset Week", () => sendAdmin("rotate_map"));
   }
 
-  function inspectorRow(label) {
-    const row = el("div", "defend-inspector-row");
-    if (label) row.appendChild(el("span", "defend-inspector-label", label));
-    return row;
-  }
+  /* ---------------------------------------------------------------------- */
+  /* 32-Bit Canvas War Council Dock (Metals | Weapons | Troops)             */
+  /* ---------------------------------------------------------------------- */
 
-  function renderInspector() {
-    const slotId = state.selectedSlotId;
-    if (!slotId || !state.warfare) {
-      dom.inspector.classList.add("hidden");
-      return;
-    }
-    const wf = state.warfare;
-    const map = getMapById(wf.mapId);
-    const pad = map.padsById[slotId];
-    if (!pad) {
-      dom.inspector.classList.add("hidden");
-      return;
-    }
-    dom.inspector.classList.remove("hidden");
-    dom.inspector.innerHTML = "";
-    const head = el("div", "defend-inspector-info");
-    const textWrap = el("div");
-    const title = el("div", "defend-inspector-title");
-    const sub = el("div", "defend-inspector-sub");
-    textWrap.append(title, sub);
-    const close = btn("Close");
-    close.addEventListener("click", () => {
-      state.selectedSlotId = null;
-      world?.selectSlot(null);
-      renderInspector();
-    });
-    const padTag = pad.highGround ? " [Cliff: +25% archer range]" : pad.rear ? " [Rear siege pad]" : "";
-    const entry = (wf.grid || []).find((g) => g.padId === slotId);
-
-    if (!entry) {
-      head.appendChild(createDefendIconCanvas(state.buildIntent, 3));
-      title.textContent = `Empty Build Pad ${slotId.replace("pad_", "#")}${padTag}`;
-      sub.textContent = "Construct an AoE2 production building. It starts at Bronze and auto-trains troops.";
-      head.appendChild(textWrap);
-      const row = inspectorRow();
-      for (const b of AOE2_BUILDINGS) {
-        const bb = btn(`${b.name} (${b.cost})`, b.id === state.buildIntent ? "primary" : "", createDefendIconCanvas(b.id, 2));
-        bb.disabled = wf.bondPool < b.cost;
-        bb.addEventListener("click", () => sendBuild({ action: "build", padId: slotId, buildingType: b.id, unitLine: b.lines[0], weaponType: "scimitar" }));
-        row.appendChild(bb);
-      }
-      row.appendChild(close);
-      dom.inspector.append(head, row);
-      return;
-    }
-
-    const def = AOE2_BUILDINGS_BY_ID[entry.buildingType];
-    const metal = getMetal(entry.metalTier || 1);
-    const stats = computeUnitStats(entry.unitLine, metal.tier, entry.weaponType || "scimitar");
-    head.appendChild(createDefendIconCanvas(def.id, 3));
-    head.appendChild(createDefendIconCanvas("metal_shield", 3, metal.hex));
-    title.textContent = `${def.name} - ${metal.name} (Tier ${metal.tier}/${MAX_METAL_TIER})${padTag}`;
-    sub.textContent = `Training ${stats.name}: HP ${stats.hp} | DMG ${stats.dmg} | Armor ${stats.armor} | Range ${stats.range.toFixed(1)}${stats.weaponId ? ` | ${OSRS_WEAPONS_BY_ID[stats.weaponId].name}` : ""}`;
-    head.appendChild(textWrap);
-
-    const row1 = inspectorRow();
-    if (metal.tier < MAX_METAL_TIER) {
-      const next = getMetal(metal.tier + 1);
-      const cost = getMetalUpgradeCost(next.tier);
-      const fb = btn(`Forge ${next.name} (-${cost})`, "primary", createDefendIconCanvas("metal_shield", 2, next.hex));
-      fb.disabled = wf.bondPool < cost;
-      fb.addEventListener("click", () => sendBuild({ action: "upgrade_metal", padId: slotId }));
-      row1.appendChild(fb);
-    } else {
-      row1.appendChild(el("span", "defend-hud-pill bonds-pill", "MAX: Dragon metal forged"));
-    }
-    const refund = getBuildingRefund(entry);
-    const db = btn(`Demolish (+${refund})`);
-    db.addEventListener("click", () => sendBuild({ action: "demolish", padId: slotId }));
-    row1.append(db, close);
-
-    const row2 = inspectorRow(`Troop line (${LOADOUT_SWAP_COST} to switch):`);
-    for (const lineId of def.lines) {
-      const lb = btn(getUnitDisplayName(lineId, metal.tier), lineId === entry.unitLine ? "active" : "");
-      lb.title = AOE2_UNIT_LINES[lineId].desc;
-      lb.disabled = lineId !== entry.unitLine && wf.bondPool < LOADOUT_SWAP_COST;
-      lb.addEventListener("click", () => {
-        if (lineId !== entry.unitLine) sendBuild({ action: "set_loadout", padId: slotId, unitLine: lineId });
-      });
-      row2.appendChild(lb);
-    }
-    dom.inspector.append(head, row1, row2);
-
-    if (AOE2_UNIT_LINES[entry.unitLine]?.usesWeapon) {
-      const row3 = inspectorRow(`OSRS weapon (${LOADOUT_SWAP_COST} to switch):`);
-      for (const wpn of OSRS_WEAPONS) {
-        const current = (entry.weaponType || "scimitar") === wpn.id;
-        const wb = btn(wpn.name, current ? "active" : "", createDefendIconCanvas(wpn.id, 2, metal.hex));
-        wb.title = wpn.desc;
-        wb.disabled = !current && wf.bondPool < LOADOUT_SWAP_COST;
-        wb.addEventListener("click", () => {
-          if (!current) sendBuild({ action: "set_loadout", padId: slotId, weaponType: wpn.id });
-        });
-        row3.appendChild(wb);
-      }
-      dom.inspector.appendChild(row3);
-    }
-  }
-
-  function renderArmory() {
+  function renderWarCouncil() {
     if (!state.warfare) return;
-    dom.armory.innerHTML = "";
-    const head = el("div", "defend-armory-head");
-    head.append(el("div", "defend-armory-title", "AoE2 x OSRS ARMORY"), el("span", "defend-armory-hint", "Tap a glowing pad on the battlefield (or a building card) to construct. Forge metals to promote troops: Age I (Bronze-Iron), Age II (Steel-Adamant), Age III (Rune-Dragon)."));
-    dom.armory.appendChild(head);
+    const wf = state.warfare;
+    const armory = normalizeArmoryState(wf.armory || wf.grid);
+    const activeMetal = getMetal(armory.metalTier);
+    const activeWpn = OSRS_WEAPONS_BY_ID[armory.activeWeapon] || OSRS_WEAPONS[0];
+    const garrison = getKeepGarrisonConfig(armory);
 
-    const grid = el("div", "defend-armory-grid");
-    for (const b of AOE2_BUILDINGS) {
-      const card = el("button", `defend-item-card ${state.buildIntent === b.id ? "selected" : ""}`);
-      card.type = "button";
-      const top = el("div", "defend-item-card-top");
-      top.appendChild(createDefendIconCanvas(b.id, 3));
-      const meta = el("div");
-      meta.append(el("div", "defend-item-name", b.name), el("div", "defend-item-cost", `${b.cost} Bonds`));
-      top.appendChild(meta);
-      card.append(top, el("div", "defend-item-desc", b.desc), el("div", "defend-item-lines", b.lines.map((l) => AOE2_UNIT_LINES[l].names[0]).join(" / ")));
-      card.addEventListener("click", () => {
-        state.buildIntent = b.id;
-        const used = new Set((state.warfare.grid || []).map((g) => g.padId));
-        const map = getMapById(state.warfare.mapId);
-        const prefer = b.id === "siege_workshop" ? map.pads.filter((p) => p.rear) : b.id === "archery_range" ? map.pads.filter((p) => p.highGround) : [];
-        const free = [...prefer, ...map.pads].find((p) => !used.has(p.id));
-        if (free) {
-          state.selectedSlotId = free.id;
-          world?.selectSlot(free.id);
-        }
-        renderArmory();
-        renderInspector();
+    dom.council.innerHTML = "";
+
+    // Header + Active Keep Garrison Summary
+    const head = el("div", "defend-council-head");
+    const titleWrap = el("div", "defend-council-title-wrap");
+    titleWrap.append(
+      createDefendIconCanvas("metal_shield", 2, activeMetal.hex),
+      el("div", "defend-armory-title", "WAR COUNCIL ARMORY"),
+      el("span", "defend-hud-pill", `Metal: ${activeMetal.name} | Weapon: ${activeWpn.shortName}`)
+    );
+
+    const garSummary = el(
+      "div",
+      "defend-garrison-summary",
+      `Keep Garrison -> Watchtower Archers: ${garrison.watchtowerArchers}/4 | Rooftop Scorpions: ${garrison.rooftopScorpions}/2 | Courtyard Trebuchet: ${garrison.courtyardTrebuchet ? "DEPLOYED" : "Tier 5 Siege"}`
+    );
+    head.append(titleWrap, garSummary);
+    dom.council.appendChild(head);
+
+    // Strictly 3 Clean Category Tabs
+    const tabs = el("div", "defend-council-tabs");
+    const tabDefs = [
+      { id: "metals", label: `1. OSRS Metals (${activeMetal.name})`, icon: "metal_shield", hex: activeMetal.hex },
+      {
+        id: "weapons",
+        label: `2. OSRS Weapons (${armory.unlockedWeapons.length}/${OSRS_WEAPONS.length})`,
+        icon: activeWpn.id,
+        hex: activeMetal.hex
+      },
+      { id: "troops", label: "3. AoE2 Troop Rosters", icon: "barracks", hex: activeMetal.hex }
+    ];
+    for (const td of tabDefs) {
+      const tb = el("button", `defend-council-tab ${state.councilTab === td.id ? "active" : ""}`);
+      tb.type = "button";
+      tb.append(createDefendIconCanvas(td.icon, 2, td.hex), el("span", "", td.label));
+      tb.addEventListener("click", () => {
+        state.councilTab = td.id;
+        renderWarCouncil();
       });
+      tabs.appendChild(tb);
+    }
+    dom.council.appendChild(tabs);
+
+    // Tab 1: OSRS Metals (Bronze -> Dragon)
+    if (state.councilTab === "metals") {
+      const grid = el("div", "defend-metals-grid");
+      for (const m of OSRS_METALS) {
+        const isCurrent = m.tier === armory.metalTier;
+        const isForged = m.tier <= armory.metalTier;
+        const isNext = m.tier === armory.metalTier + 1;
+        const card = el(
+          "div",
+          `defend-council-card ${isCurrent ? "active-tier" : isForged ? "unlocked" : ""}`.trim()
+        );
+        const top = el("div", "defend-card-head");
+        top.appendChild(createDefendIconCanvas("metal_shield", 3, m.hex));
+        const meta = el("div");
+        meta.append(
+          el("div", "defend-card-title", `${m.tier}. ${m.name}`),
+          el("div", "defend-card-sub", isCurrent ? "ACTIVE METAL" : isForged ? "FORGED" : `${m.upgradeCost} Bonds`)
+        );
+        top.appendChild(meta);
+
+        const stats = el(
+          "div",
+          "defend-card-stats",
+          `HP x${m.hpMult.toFixed(2)} | DMG x${m.dmgMult.toFixed(2)} | Armor +${m.armor}`
+        );
+
+        let actionNode;
+        if (isCurrent) {
+          actionNode = el("div", "defend-badge-tag", "EQUIPPED ON ALL TROOPS");
+        } else if (isForged) {
+          actionNode = el("div", "defend-badge-tag", "FORGED");
+        } else if (isNext) {
+          const cost = getMetalUpgradeCost(m.tier);
+          const b = btn(`Forge ${m.name} (-${cost})`, "primary", createDefendIconCanvas("metal_shield", 2, m.hex));
+          b.disabled = wf.bondPool < cost;
+          b.addEventListener("click", () => sendCouncilOrder({ action: "upgrade_metal" }));
+          actionNode = b;
+        } else {
+          actionNode = el("div", "defend-card-desc", `Forge ${getMetal(m.tier - 1).name} first`);
+        }
+
+        card.append(top, stats, actionNode);
+        grid.appendChild(card);
+      }
+      dom.council.appendChild(grid);
+      return;
+    }
+
+    // Tab 2: OSRS Weapons (Unlock & Switch)
+    if (state.councilTab === "weapons") {
+      const grid = el("div", "defend-weapons-grid");
+      for (const wpn of OSRS_WEAPONS) {
+        const unlocked = armory.unlockedWeapons.includes(wpn.id);
+        const equipped = armory.activeWeapon === wpn.id;
+        const card = el(
+          "div",
+          `defend-council-card ${equipped ? "active-tier" : unlocked ? "unlocked" : ""}`.trim()
+        );
+        const top = el("div", "defend-card-head");
+        top.appendChild(createDefendIconCanvas(wpn.id, 3, activeMetal.hex));
+        const meta = el("div");
+        meta.append(
+          el("div", "defend-card-title", `${activeMetal.name} ${wpn.name}`),
+          el("div", "defend-card-sub", equipped ? "ACTIVE LOADOUT" : unlocked ? "UNLOCKED" : `${wpn.unlockCost} Bonds`)
+        );
+        top.appendChild(meta);
+
+        const desc = el("div", "defend-card-desc", wpn.desc);
+        const stats = el(
+          "div",
+          "defend-card-stats",
+          `Spd x${wpn.speedMult.toFixed(2)} | Dmg x${wpn.dmgMult.toFixed(2)} | Crit ${Math.round(wpn.crit * 100)}%`
+        );
+
+        let actionNode;
+        if (equipped) {
+          actionNode = el("div", "defend-badge-tag", "ACTIVE WEAPON");
+        } else if (unlocked) {
+          const eb = btn(`Equip ${wpn.shortName} (Free)`, "gold");
+          eb.addEventListener("click", () => sendCouncilOrder({ action: "equip_weapon", weaponType: wpn.id }));
+          actionNode = eb;
+        } else {
+          const ub = btn(`Unlock (-${wpn.unlockCost} Bonds)`, "primary");
+          ub.disabled = wf.bondPool < wpn.unlockCost;
+          ub.addEventListener("click", () => sendCouncilOrder({ action: "unlock_weapon", weaponType: wpn.id }));
+          actionNode = ub;
+        }
+
+        card.append(top, desc, stats, actionNode);
+        grid.appendChild(card);
+      }
+      dom.council.appendChild(grid);
+      return;
+    }
+
+    // Tab 3: AoE2 Troop Types (Infantry, Cavalry, Archers, Siege)
+    const grid = el("div", "defend-troops-grid");
+    for (const cat of AOE2_TROOP_CATEGORIES) {
+      const catState = armory.troops[cat.id];
+      const tier = catState.tier;
+      const unlockedLines = getUnlockedLinesForCategory(cat.id, tier);
+      const card = el(
+        "div",
+        `defend-council-card ${tier >= cat.maxTier ? "active-tier" : tier > 0 ? "unlocked" : ""}`.trim()
+      );
+      const top = el("div", "defend-card-head");
+      top.appendChild(createDefendIconCanvas(cat.icon, 3, activeMetal.hex));
+      const meta = el("div");
+      meta.append(
+        el("div", "defend-card-title", `${cat.name} (Tier ${tier}/${cat.maxTier})`),
+        el("div", "defend-card-sub", cat.tierLabels[tier] || "")
+      );
+      top.appendChild(meta);
+
+      const garNote = el("div", "defend-card-garrison", cat.garrisonNote);
+
+      // Troop line priority selector pills
+      const pillRow = el("div", "defend-line-pills");
+      for (const lineId of cat.lines) {
+        const isOpen = unlockedLines.includes(lineId);
+        const isSelected = isOpen && catState.activeLine === lineId;
+        const unitName = getUnitDisplayName(lineId, armory.metalTier, Math.max(1, tier));
+        const p = el(
+          "button",
+          `defend-line-pill ${isSelected ? "active" : ""} ${!isOpen ? "locked" : ""}`.trim(),
+          isOpen ? unitName : `${AOE2_UNIT_LINES[lineId].names[0]} (T${AOE2_UNIT_LINES[lineId].unlockTier})`
+        );
+        p.type = "button";
+        p.title = AOE2_UNIT_LINES[lineId].desc;
+        if (isOpen && !isSelected) {
+          p.addEventListener("click", () =>
+            sendCouncilOrder({ action: "select_troop_line", category: cat.id, unitLine: lineId })
+          );
+        }
+        pillRow.appendChild(p);
+      }
+
+      if (tier > 0 && catState.activeLine) {
+        const sample = computeUnitStats(catState.activeLine, armory.metalTier, armory.activeWeapon, tier);
+        card.append(
+          top,
+          garNote,
+          el(
+            "div",
+            "defend-card-stats",
+            `Lead Rally: ${sample.name} (HP ${sample.hp} | DMG ${sample.dmg} | Arm ${sample.armor})`
+          ),
+          pillRow
+        );
+      } else {
+        card.append(top, garNote, pillRow);
+      }
+
+      if (tier < cat.maxTier) {
+        const nextTier = tier + 1;
+        const cost = getTroopCategoryUpgradeCost(cat.id, nextTier);
+        const label = tier === 0 ? `Unlock ${cat.name} (-${cost})` : `Upgrade Tier ${nextTier} (-${cost})`;
+        const ub = btn(label, "primary");
+        ub.disabled = wf.bondPool < cost;
+        ub.addEventListener("click", () => sendCouncilOrder({ action: "upgrade_troop_tier", category: cat.id }));
+        card.appendChild(ub);
+      } else {
+        card.appendChild(el("div", "defend-badge-tag", "MAX IMPERIAL TIER"));
+      }
       grid.appendChild(card);
     }
-    dom.armory.appendChild(grid);
-
-    const metalStrip = el("div", "defend-metal-strip");
-    for (const m of OSRS_METALS) {
-      const chip = el("div", "defend-metal-chip");
-      chip.appendChild(createDefendIconCanvas("metal_shield", 2, m.hex));
-      chip.appendChild(el("span", "", `${m.tier}. ${m.name}${m.upgradeCost ? ` (${m.upgradeCost})` : ""}`));
-      chip.style.borderColor = m.hex;
-      metalStrip.appendChild(chip);
-    }
-    dom.armory.appendChild(metalStrip);
-
-    const weaponStrip = el("div", "defend-metal-strip");
-    for (const w of OSRS_WEAPONS) {
-      const chip = el("div", "defend-metal-chip");
-      chip.title = w.desc;
-      chip.appendChild(createDefendIconCanvas(w.id, 2, "#38b6d8"));
-      chip.appendChild(el("span", "", w.name));
-      weaponStrip.appendChild(chip);
-    }
-    dom.armory.appendChild(weaponStrip);
+    dom.council.appendChild(grid);
   }
 
   function renderTicker() {
     dom.tickerList.innerHTML = "";
     const logs = state.logs || [];
     if (!logs.length) {
-      dom.tickerList.appendChild(el("div", "defend-ticker-row", "No actions yet. Build an AoE2 building or clear English games to earn Bonds!"));
+      dom.tickerList.appendChild(
+        el("div", "defend-ticker-row", "No orders yet. Upgrade the War Council or clear English games to deposit Bonds!")
+      );
       return;
     }
     for (const log of logs) {
       const row = el("div", "defend-ticker-row");
       row.appendChild(el("span", "", log.detail_text));
       if (log.bonds_delta) {
-        row.appendChild(el("span", `defend-ticker-delta ${log.bonds_delta > 0 ? "pos" : "neg"}`, `${log.bonds_delta > 0 ? "+" : ""}${log.bonds_delta}`));
+        row.appendChild(
+          el(
+            "span",
+            `defend-ticker-delta ${log.bonds_delta > 0 ? "pos" : "neg"}`,
+            `${log.bonds_delta > 0 ? "+" : ""}${log.bonds_delta}`
+          )
+        );
       }
       dom.tickerList.appendChild(row);
     }
@@ -736,8 +979,7 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     renderStrip();
     renderBanner();
     renderHud();
-    renderArmory();
-    renderInspector();
+    renderWarCouncil();
     drawTopDefendersPlaque(dom.plaqueCanvas, state);
     renderTicker();
   }
@@ -746,23 +988,34 @@ export function createDefendController({ container, getUser, onNotify = () => {}
   /* Data sync                                                              */
   /* ---------------------------------------------------------------------- */
 
-  function startSim(wf) {
+  function startSim(wf, champion) {
+    const armory = normalizeArmoryState(wf.armory || wf.grid);
+    const phase = wf.status || "active";
     sim = new DefendBattleSim({
       mapId: wf.mapId,
       waveNumber: wf.waveNumber,
-      grid: wf.grid,
+      armory,
+      champion,
+      phase,
       citadelHp: wf.citadelHp,
       maxCitadelHp: wf.maxCitadelHp
     });
     world?.clearSimEntities();
-    if (!audio.isMuted()) audio.startBgm({ isBoss: wf.waveNumber % 5 === 0 });
+    world?.setWorldPhase(phase, armory);
+    if (!audio.isMuted() && phase === "active") {
+      audio.startBgm({ isBoss: wf.waveNumber % 5 === 0 });
+    }
   }
 
   function applyWarfareData(data, { forceRebuild = false, fromReport = false } = {}) {
     if (!data?.warfare) return;
     const prev = state.warfare;
     const wf = data.warfare;
+    const armory = normalizeArmoryState(wf.armory || wf.grid);
+    wf.armory = armory;
+
     state.warfare = wf;
+    if ("champion" in data) state.champion = data.champion || null;
     state.logs = data.logs || state.logs;
     state.topDefenders = data.topDefenders || state.topDefenders;
     if (typeof data.myBondsContributed === "number") state.myBondsContributed = data.myBondsContributed;
@@ -770,24 +1023,30 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     state.activeClass = wf.className;
 
     const mapChanged = !prev || prev.mapId !== wf.mapId || prev.className !== wf.className || forceRebuild;
+    const phase = wf.status || "active";
     if (world && mapChanged) {
       world.loadMap(wf.mapId, wf.className, CLASS_BANNER_COLORS[wf.className] || "#38bdf8");
-      startSim(wf);
-      state.selectedSlotId = null;
+      startSim(wf, state.champion);
     } else if (sim) {
-      sim.syncLoadout(wf.grid);
-      if (!fromReport && reportQueue.length === 0 && !reporting && wf.waveNumber !== sim.waveNumber && sim.status === "running") {
+      sim.syncLoadout(armory, state.champion);
+      if (sim.phase !== phase) {
+        sim.setPhase(phase, { citadelHp: wf.citadelHp });
+      }
+      if (!fromReport && reportQueue.length === 0 && !reporting && wf.waveNumber !== sim.waveNumber && phase === "active") {
         sim.setWave(wf.waveNumber, wf.citadelHp);
       }
+      world?.setWorldPhase(phase, armory);
     }
-    world?.syncBuildings(wf.grid);
     renderAll();
   }
 
   async function loadWarfare(requestedClass = "", forceRebuild = false) {
     const cls = requestedClass || state.activeClass;
     try {
-      const res = await fetch(`/api/warfare${cls ? `?class=${encodeURIComponent(cls)}` : ""}`, { credentials: "same-origin", cache: "no-store" });
+      const res = await fetch(`/api/warfare${cls ? `?class=${encodeURIComponent(cls)}` : ""}`, {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
         if (data?.error) onNotify(data.error);
@@ -810,31 +1069,31 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     return { res, data };
   }
 
-  async function sendBuild(payload) {
+  async function sendCouncilOrder(payload) {
     audio.unlock();
     try {
       const { res, data } = await postJson("/api/warfare/build", payload);
       if (!res.ok || !data?.ok) {
-        toast(data?.error || "Unable to complete that order.");
+        toast(data?.error || "Unable to complete that War Council order.");
         if (res.status === 409) void loadWarfare();
         return;
       }
+      const nextArmory = normalizeArmoryState(data.warfare?.armory || data.warfare?.grid);
       if (payload.action === "upgrade_metal") {
-        const e = data.warfare.grid.find((g) => g.padId === payload.padId);
-        audio.playForgeClang(e?.metalTier || 2);
+        audio.playForgeClang(nextArmory.metalTier || 2);
       } else if (payload.action === "repair_citadel") {
         audio.playRepairHammer();
         world?.triggerRepair();
         sim?.setCitadelHp(data.warfare.citadelHp, data.warfare.maxCitadelHp);
-      } else if (payload.action === "demolish") {
-        audio.playRamThump();
+      } else if (payload.action === "upgrade_troop_tier" || payload.action === "unlock_weapon") {
+        audio.playUpgrade();
       } else {
         audio.playBuild();
       }
       applyWarfareData(data);
       if (data.actionMessage) toast(data.actionMessage);
     } catch {
-      toast("Network error while sending orders.");
+      toast("Network error while sending War Council orders.");
     }
   }
 
@@ -846,8 +1105,9 @@ export function createDefendController({ container, getUser, onNotify = () => {}
         return;
       }
       audio.playBondDeposit();
-      if (sim && (action === "set_wave" || action === "rotate_map" || action === "restore_citadel")) {
+      if (sim && (action === "set_wave" || action === "rotate_map" || action === "restore_citadel" || action === "trigger_rebuild")) {
         sim.setWave(data.warfare.waveNumber, data.warfare.citadelHp);
+        sim.setPhase(data.warfare.status || "active", { citadelHp: data.warfare.citadelHp });
         if (action === "restore_citadel") world?.triggerRepair();
       }
       applyWarfareData(data, { forceRebuild: action === "rotate_map" });
@@ -865,8 +1125,17 @@ export function createDefendController({ container, getUser, onNotify = () => {}
       const { res, data } = await postJson("/api/warfare/wave-result", job);
       if (res.ok && data?.ok) {
         if (job.outcome === "defeat") {
-          sim?.resetAfterDefeat(data.warfare.waveNumber, data.warfare.citadelHp);
-          world?.triggerRepair();
+          sim?.resetAfterDefeat(data.warfare.waveNumber, 0);
+        } else if (job.campaignVictory) {
+          audio.playVictoryFanfare();
+          audio.playVictoryFirework();
+          world?.triggerVictoryCelebration();
+          if (data.victoryReward?.awarded) {
+            const champExtra = data.victoryReward.champion?.label
+              ? ` | Champion ${data.victoryReward.champion.label}: +500 Coins!`
+              : "";
+            toast(`VICTORY! +300 Coins to Class ${data.warfare.className}${champExtra}`);
+          }
         } else if (sim) {
           if (!data.alreadyRecorded && data.warfare.citadelHp > job.citadelHp) {
             sim.setCitadelHp(sim.citadelHp + (data.warfare.citadelHp - job.citadelHp));
@@ -875,12 +1144,14 @@ export function createDefendController({ container, getUser, onNotify = () => {}
         }
         if (data.milestoneBonds) {
           audio.playBondDeposit();
-          toast(`Wave ${job.waveNumber} cleared! +${data.milestoneBonds} class Bonds`);
+          if (!job.campaignVictory) {
+            toast(`Wave ${job.waveNumber} cleared! +${data.milestoneBonds} Class Bonds`);
+          }
         }
         applyWarfareData(data, { fromReport: true });
       }
     } catch {
-      // Retry on the next poll sync
+      // Next 15s sync will reconcile
     } finally {
       reporting = false;
       if (reportQueue.length) void processReports();
@@ -901,23 +1172,46 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     for (const ev of events) {
       switch (ev.type) {
         case "wave_cleared":
-          reportQueue.push({ waveNumber: ev.waveNumber, outcome: "victory", citadelHp: Math.ceil(sim.citadelHp) });
+          reportQueue.push({
+            waveNumber: ev.waveNumber,
+            outcome: "victory",
+            campaignVictory: Boolean(ev.campaignVictory),
+            citadelHp: Math.ceil(sim.citadelHp)
+          });
           void processReports();
-          waveBarFlash = 1.2;
-          flash(`WAVE ${ev.waveNumber} CLEARED`, `Wave ${ev.nextWave} incoming${ev.nextWave % 5 === 0 ? " - MOTHERSHIP MEGABOT!" : "!"}`);
-          audio.playWaveCleared();
-          audio.setBossMode(ev.nextWave % 5 === 0);
+          waveBarFlash = 1.3;
+          if (ev.campaignVictory) {
+            flash("CAMPAIGN VICTORY!", `+300 Coins for your class (+500 Coins for Top Contributor)!`);
+            audio.playVictoryFanfare();
+            audio.setBossMode(false);
+          } else {
+            const bossHint =
+              ev.nextWave === MAX_CAMPAIGN_WAVES
+                ? ` - FINAL BOSS: ${getMapById(state.warfare?.mapId).finalBossName}!`
+                : ev.nextWave % 5 === 0
+                  ? " - VANGUARD BOSS INCOMING!"
+                  : "!";
+            flash(`WAVE ${ev.waveNumber} CLEARED`, `Wave ${ev.nextWave}/${MAX_CAMPAIGN_WAVES} incoming${bossHint}`);
+            audio.playWaveCleared();
+            audio.setBossMode(ev.nextWave % 5 === 0);
+          }
           break;
         case "wave_defeat":
-          defeatPause = 3;
-          flash("THE KEEP HAS FALLEN", "Rebuilding the Castle and falling back one wave...");
+          flash("THE KEEP HAS FALLEN", "Raising scaffolding for a 1-hour rebuild (+5m rally timer)...");
           audio.playAlarmHorn();
           reportQueue.push({ waveNumber: ev.waveNumber, outcome: "defeat", citadelHp: 0 });
           void processReports();
           break;
         case "boss_arrival":
+          flash(ev.isFinalBoss ? `FINAL BOSS: ${String(ev.name).toUpperCase()}` : String(ev.name).toUpperCase(), `Wave ${ev.waveNumber}/${MAX_CAMPAIGN_WAVES}`);
           audio.playBossSiren();
           audio.setBossMode(true);
+          break;
+        case "champion_rally":
+          play("champ", () => audio.playChampionRally());
+          break;
+        case "portcullis_shockwave":
+          play("shock", () => audio.playPortcullisShockwave());
           break;
         case "melee_clash":
           if (ev.weapon === "mace" || ev.trample) play("crunch", () => audio.playMaceCrunch());
@@ -928,6 +1222,7 @@ export function createDefendController({ container, getUser, onNotify = () => {}
           else if (ev.kind === "arrow" || ev.kind === "javelin" || ev.kind === "stone") play("bow", () => audio.playBowTwang());
           break;
         case "trebuchet_launch":
+        case "keep_trebuchet_fire":
           play("treb", () => audio.playTrebuchetLaunch());
           break;
         case "boulder_impact":
@@ -971,11 +1266,7 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     flashT = Math.max(0, flashT - dt);
 
     if (sim) {
-      if (defeatPause > 0) {
-        defeatPause -= dt;
-      } else if (sim.status === "defeat" && !reporting && reportQueue.length === 0) {
-        sim.resetAfterDefeat(Math.max(1, sim.waveNumber - 1), sim.maxCitadelHp);
-      } else if (sim.status === "running") {
+      if (sim.phase !== "rebuilding" && sim.status !== "defeat") {
         const steps = state.speed === 2 ? 2 : 1;
         for (let s = 0; s < steps; s += 1) sim.step(dt);
       }
@@ -985,10 +1276,10 @@ export function createDefendController({ container, getUser, onNotify = () => {}
         handleEvents(events);
       }
       world?.syncSimState(sim, dt * state.speed);
-      const ratio = sim.citadelHp / Math.max(1, sim.maxCitadelHp);
+      const ratio = sim.phase === "rebuilding" ? 0 : sim.citadelHp / Math.max(1, sim.maxCitadelHp);
       world?.updateCitadelVisuals(ratio);
       const stage = ratio > 0.75 ? 0 : ratio > 0.5 ? 1 : ratio > 0.25 ? 2 : 3;
-      if (stage === 3 && lastStage !== 3) audio.playAlarmHorn();
+      if (sim.phase === "active" && stage === 3 && lastStage !== 3) audio.playAlarmHorn();
       lastStage = stage;
     }
 
@@ -1008,7 +1299,9 @@ export function createDefendController({ container, getUser, onNotify = () => {}
 
   function onVisibility() {
     if (document.hidden) audio.stopBgm();
-    else if (mounted && sim && !audio.isMuted()) audio.startBgm({ isBoss: sim.waveNumber % 5 === 0 });
+    else if (mounted && sim && sim.phase === "active" && !audio.isMuted()) {
+      audio.startBgm({ isBoss: sim.waveNumber % 5 === 0 });
+    }
   }
 
   return {
@@ -1019,14 +1312,7 @@ export function createDefendController({ container, getUser, onNotify = () => {}
       }
       mounted = true;
       buildShell();
-      world = new Defend3DWorld({
-        canvas: dom.glCanvas,
-        onSelectSlot: (slotId) => {
-          state.selectedSlotId = slotId;
-          world?.selectSlot(slotId);
-          renderInspector();
-        }
-      });
+      world = new Defend3DWorld({ canvas: dom.glCanvas });
       onResize();
       window.addEventListener("resize", onResize);
       document.addEventListener("visibilitychange", onVisibility);
@@ -1036,10 +1322,14 @@ export function createDefendController({ container, getUser, onNotify = () => {}
         if (mounted && !document.hidden) void loadWarfare();
       }, 15000);
       clockTimer = setInterval(() => {
-        if (mounted && !document.hidden) renderBanner();
+        if (mounted && !document.hidden) {
+          renderBanner();
+          renderHud(0);
+        }
       }, 1000);
       const u = getUser?.();
-      const isStaff = u?.role === "admin" || u?.role === "teacher" || String(u?.class || "").toLowerCase() === "staff";
+      const isStaff =
+        u?.role === "admin" || u?.role === "teacher" || String(u?.class || "").toLowerCase() === "staff";
       void loadWarfare(targetClass || (isStaff ? "staff" : u?.class || ""));
     },
     unmount() {

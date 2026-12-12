@@ -482,6 +482,7 @@
 
 .leader-mini-avatar,
 .poh-host-avatar {
+  display: inline-block;
   width: 42px;
   height: 42px;
   border-radius: 50%;

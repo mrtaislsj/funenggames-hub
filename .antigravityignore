@@ -1,0 +1,28 @@
+# Dependencies & VCS
+node_modules/
+.git/
+
+# Build & tool outputs
+dist/
+build/
+.wrangler/
+
+# Lockfiles
+package-lock.json
+
+# Sprite / media asset folders
+public/sprites/
+
+# Binary, media, dump & minified extensions
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
+*.mp3
+*.wav
+*.ogg
+*.sql
+*.min.js
+*.map

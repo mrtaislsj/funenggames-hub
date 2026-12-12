@@ -11,6 +11,10 @@ import {
   FURNITURE_ITEMS,
   GAMES_BY_FOLDER,
   isXmasJumbleActive,
+  SAFARI_BIOMES,
+  SAFARI_CONFIG,
+  SAFARI_RARITIES,
+  SAFARI_ROSTER,
   SHOP_CATEGORIES,
   SHOP_ITEMS,
   SHOP_TIERS,
@@ -37,6 +41,7 @@ import {
   equipClassPetCosmetic,
   equipShopItem,
   finishFishingSession,
+  getActiveSafariSession,
   getCityState,
   getClassPetState,
   getFishingState,
@@ -46,6 +51,7 @@ import {
   getClassActivityLog,
   getWeeklyClassExport,
   getStudentDirectory,
+  getStudentSafariDex,
   getStudentShowroomProfile,
   getUserAuthState,
   getUserProfile,
@@ -53,7 +59,9 @@ import {
   isFeatureLockedForUser,
   isGameLockedForUser,
   recordFailedLogin,
+  recordSafariCatch,
   renameClassPet,
+  resolveSafariTargetUser,
   rollFishingBite,
   saveWardrobeStyles,
   selectFishingLoadout,
@@ -61,6 +69,7 @@ import {
   setGameSetting,
   solveXmasJumbleWord,
   startFishingAdmission,
+  startSafariExpedition,
   triggerAntiSpamTimeout,
   updateHouseInterior
 } from "./lib/db.js";
@@ -77,7 +86,14 @@ import {
   verifySessionToken
 } from "./lib/session.js";
 import { mpAction, mpCreateRoom, mpGetState, mpJoinRoom, mpPing, mpStartRoom } from "./lib/mp.js";
-import { getPohDirectory, getPohHouse, likePohHouse, savePohHouse, signPohGuestbook } from "./lib/poh.js";
+import {
+  addPokemonToPohMenagerie,
+  getPohDirectory,
+  getPohHouse,
+  likePohHouse,
+  savePohHouse,
+  signPohGuestbook
+} from "./lib/poh.js";
 import { STAFF_CHANGELOG } from "./lib/changelog.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
@@ -90,6 +106,7 @@ function isPublicAssetPath(pathname) {
   if (pathname === "/shop-sprites.js") return true;
   if (pathname.startsWith("/hub/")) return true;
   if (pathname.startsWith("/sprites/") && pathname.endsWith(".js")) return true;
+  if (pathname.startsWith("/safari/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
 const USER_SELECT_SQL =
@@ -656,6 +673,10 @@ async function handleHub(request, env, url) {
     fishingLocations: FISHING_LOCATIONS,
     fishingRarities: FISHING_RARITIES,
     fishingFish: FISHING_FISH,
+    safariConfig: SAFARI_CONFIG,
+    safariBiomes: SAFARI_BIOMES,
+    safariRarities: SAFARI_RARITIES,
+    safariRoster: SAFARI_ROSTER,
     xmasJumble: {
       active: isXmasJumbleActive(),
       expiresAtMs: XMAS_JUMBLE_CONFIG.expiresAtMs,
@@ -773,6 +794,7 @@ async function handleShopEquip(request, env, url) {
     return jsonResponse({ ok: false, error: "Missing itemId or slot." }, 400);
   }
   const result = await equipShopItem(env.DB, user, { itemId, slot });
+  if (result.status === 200) void purgeSharedEdgeCache("/shared/poh-directory");
   return jsonResponse(result.body, result.status);
 }
 
@@ -1423,6 +1445,100 @@ async function handlePohGuestbook(request, env, url) {
   return jsonResponse(r.body, r.status);
 }
 
+async function handlePohMenagerieAdd(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "poh", "My House");
+  if (lockedRes) return lockedRes;
+  const r = await addPokemonToPohMenagerie(env.DB, user, (await parseJsonBody(request)) || {});
+  if (r.status === 200) void purgeSharedEdgeCache("/shared/poh-directory");
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleSafariEnter(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "safari", "Safari Zone");
+  if (lockedRes) return lockedRes;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await startSafariExpedition(env.DB, user, { resume: Boolean(body.resume) });
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleSafariCatch(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "safari", "Safari Zone");
+  if (lockedRes) return lockedRes;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await recordSafariCatch(env.DB, user, {
+    dexId: body.dexId ?? body.dex_id,
+    isShiny: Boolean(body.isShiny ?? body.is_shiny),
+    ballsUsed: body.ballsUsed ?? 1,
+    stepsRemaining: body.stepsRemaining ?? null
+  });
+  if (result.status === 200) {
+    void purgeSharedEdgeCache(`/shared/safari-dex/${encodeURIComponent(String(user.login_id).toLowerCase())}`);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleSafariDex(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const reqLoginId = (url.searchParams.get("login_id") || "").trim();
+  const reqClass = (url.searchParams.get("class") || "").trim();
+  const reqNum = (url.searchParams.get("num") || "").trim();
+
+  const targetUser = await resolveSafariTargetUser(
+    env.DB,
+    { loginId: reqLoginId, className: reqClass, classNumber: reqNum },
+    user
+  );
+  if (!targetUser) {
+    return jsonResponse({ ok: false, error: "Student not found." }, 404);
+  }
+
+  const isSelf = String(targetUser.login_id).toLowerCase() === String(user.login_id).toLowerCase();
+  if (isSelf) {
+    const [dexData, activeSession] = await Promise.all([
+      getStudentSafariDex(env.DB, user.login_id),
+      getActiveSafariSession(env.DB, user.login_id)
+    ]);
+    return jsonResponse({
+      ok: true,
+      isSelf: true,
+      activeSession,
+      ...dexData
+    });
+  }
+
+  const cacheKey = `/shared/safari-dex/${encodeURIComponent(String(targetUser.login_id).toLowerCase())}`;
+  const cached = await withSharedEdgeCache(cacheKey, 20, async () => {
+    const dexData = await getStudentSafariDex(env.DB, targetUser.login_id);
+    return {
+      ok: true,
+      isSelf: false,
+      display_name: targetUser.display_name,
+      class: targetUser.class,
+      class_number: targetUser.class_number,
+      ...dexData
+    };
+  });
+  return jsonResponse(cached, 200);
+}
+
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
@@ -1445,6 +1561,9 @@ const API_ROUTES = {
   "/api/fishing/bite": handleFishingBite,
   "/api/fishing/catch": handleFishingCatch,
   "/api/fishing/finish": handleFishingFinish,
+  "/api/safari/enter": handleSafariEnter,
+  "/api/safari/catch": handleSafariCatch,
+  "/api/safari/dex": handleSafariDex,
   "/api/pet": handleClassPetState,
   "/api/pet/care": handleClassPetCare,
   "/api/pet/donate": handleClassPetDonate,
@@ -1473,7 +1592,8 @@ const API_ROUTES = {
   "/api/poh/save": handlePohSave,
   "/api/poh/directory": handlePohDirectory,
   "/api/poh/like": handlePohLike,
-  "/api/poh/guestbook": handlePohGuestbook
+  "/api/poh/guestbook": handlePohGuestbook,
+  "/api/poh/menagerie": handlePohMenagerieAdd
 };
 
 export default {

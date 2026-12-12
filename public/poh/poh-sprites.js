@@ -2,6 +2,7 @@
 import { getFurnitureDataUrl } from "../hub/city-renderer.js";
 import { RASTER_ITEMS } from "../hub/item-manifest.js";
 import { ShopSprites } from "../shop-sprites.js?v=1";
+import { parseEquippedPokemonId } from "../safari/safari-roster.js";
 import { POH_FLOORS, POH_WALLPAPERS } from "./poh-catalog.js";
 
 export const ISO_TILE_W = 92;
@@ -15,6 +16,18 @@ const _imgCache = new Map();
 function getSpriteImg(id) {
   if (!id) return null;
   if (_imgCache.has(id)) return _imgCache.get(id);
+  const safariPoke = parseEquippedPokemonId(id);
+  if (safariPoke) {
+    const img = new Image();
+    img.decoding = "async";
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = safariPoke.urls.fallbackPngUrl;
+    };
+    img.src = safariPoke.urls.animUrl;
+    _imgCache.set(id, img);
+    return img;
+  }
   const src = String(id).startsWith("furn_")
     ? getFurnitureDataUrl(id)
     : ShopSprites.getDataUrl(id) || RASTER_ITEMS[id]?.src || null;
@@ -525,8 +538,9 @@ export function drawPohItem(ctx, itemId, sx, sy, rot = 0, tick = 0, isInteractin
   if (img && img.complete && img.naturalWidth > 0) {
     ctx.save();
     ctx.translate(x, y);
-    // Lively hover/hop bounce for UFOs, Kirby, Mythical Pets & all Pokémon
-    const isPoke = ShopSprites.isPokemon(itemId);
+    // Lively hover/hop bounce for UFOs, Kirby, Mythical Pets & all Safari Pokemon
+    const safariPoke = parseEquippedPokemonId(itemId);
+    const isPoke = Boolean(safariPoke) || ShopSprites.isPokemon(itemId);
     const isHover = isPoke || itemId.includes("saucer") || itemId.includes("ufo") || itemId.includes("kirby") || itemId.includes("phoenix") || itemId.includes("leviathan");
     const bob = isPoke
       ? -Math.abs(Math.round(Math.sin(tick * 0.32) * 5))
@@ -542,7 +556,7 @@ export function drawPohItem(ctx, itemId, sx, sy, rot = 0, tick = 0, isInteractin
       itemId.includes("shinkansen") ||
       itemId.includes("ferry") ||
       itemId.includes("galleon");
-    const maxBox = isHeroBig ? 104 : 84;
+    const maxBox = safariPoke ? 68 : isHeroBig ? 104 : 84;
     const nw = img.naturalWidth || maxBox;
     const nh = img.naturalHeight || maxBox;
     const aspectScale = maxBox / Math.max(nw, nh);
@@ -557,6 +571,18 @@ export function drawPohItem(ctx, itemId, sx, sy, rot = 0, tick = 0, isInteractin
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, -drawW / 2, -drawH + 10 + bob, drawW, drawH);
     ctx.restore();
+
+    if (safariPoke?.isShiny) {
+      const spX = Math.round(x + Math.sin(tick * 0.22) * 16);
+      const spY = Math.round(y - drawH * 0.72 + Math.cos(tick * 0.25) * 6);
+      ctx.save();
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(spX - 4, spY, 9, 2);
+      ctx.fillRect(spX, spY - 4, 2, 9);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(spX - 1, spY - 1, 3, 3);
+      ctx.restore();
+    }
 
     // Animated UFO tractor beam / pet sparkle
     if (itemId.includes("saucer") || itemId.includes("ufo")) {

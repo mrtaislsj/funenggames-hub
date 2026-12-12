@@ -13,6 +13,49 @@ import {
   drawRingFX,
   getCustomTorsoPalette
 } from "./sprites-wardrobe-layers.js";
+import { parseEquippedPokemonId } from "../safari/safari-roster.js";
+
+let _shinyBadgeStarUrl = null;
+function getShinyBadgeStarDataUrl() {
+  if (_shinyBadgeStarUrl) return _shinyBadgeStarUrl;
+  const c = document.createElement("canvas");
+  c.width = 12;
+  c.height = 12;
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  const star = [
+    ".....YY.....",
+    ".....YY.....",
+    "..Y..YY..Y..",
+    "...YYYYYY...",
+    "YYYYWWWWYYYY",
+    "YYYYWWWWYYYY",
+    "...YYYYYY...",
+    "..Y..YY..Y..",
+    ".....YY.....",
+    ".....YY.....",
+    "............",
+    "............"
+  ];
+  for (let y = 0; y < 12; y += 1) {
+    for (let x = 0; x < 12; x += 1) {
+      const ch = star[y][x];
+      if (ch === ".") continue;
+      ctx.fillStyle = ch === "W" ? "#ffffff" : "#facc15";
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  _shinyBadgeStarUrl = c.toDataURL("image/png");
+  return _shinyBadgeStarUrl;
+}
+
+function escapeHtmlAttr(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 
 const SPRITE_W = 96;
 const SPRITE_H = 128;
@@ -2393,7 +2436,21 @@ export function renderMiniAvatar(gender = "girl", hasCrown = false, look = {}) {
   // Crop sculpted head & shoulders from 96x128
   mctx.drawImage(full, 14, 4, 68, 68, 0, 0, 68, 68);
 
-  return `<img class="mini-avatar-pixel" src="${mini.toDataURL("image/png")}" alt="${isBoy ? "Boy" : "Girl"} 32-bit Avatar" />`;
+  const baseImg = `<img class="mini-avatar-pixel" src="${mini.toDataURL("image/png")}" alt="${isBoy ? "Boy" : "Girl"} 32-bit Avatar" />`;
+  const petToken = look.pet || look.equipped_pet || null;
+  const parsedPoke = parseEquippedPokemonId(petToken);
+  if (!parsedPoke) {
+    return baseImg;
+  }
+
+  const animSrc = escapeHtmlAttr(parsedPoke.urls.animUrl);
+  const fallbackSrc = escapeHtmlAttr(parsedPoke.urls.fallbackPngUrl);
+  const petAlt = escapeHtmlAttr(parsedPoke.displayName);
+  const shinyStarHtml = parsedPoke.isShiny
+    ? `<img class="avatar-pet-shiny-star" src="${getShinyBadgeStarDataUrl()}" alt="Shiny" />`
+    : "";
+
+  return `<span class="avatar-portrait-wrap" title="${petAlt}"><img class="mini-avatar-pixel" src="${mini.toDataURL("image/png")}" alt="${isBoy ? "Boy" : "Girl"} 32-bit Avatar" /><span class="avatar-pet-badge${parsedPoke.isShiny ? " is-shiny" : ""}"><span class="avatar-pet-shadow"></span><img class="avatar-pet-img" src="${animSrc}" alt="${petAlt}" onerror="this.onerror=null;this.src='${fallbackSrc}';" />${shinyStarHtml}</span></span>`;
 }
 
 export function renderWardrobePreview(item, baseLook = {}) {

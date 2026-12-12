@@ -19,9 +19,15 @@ import {
   renderHouseExteriorImg
 } from "./city-renderer.js";
 import { createFishingZoneController } from "./fishing-zone.js";
-import { createClassPetController } from "./class-pet.js?v=4";
+import { createClassPetController } from "./class-pet.js?v=5";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
-import { createPohController } from "../poh/poh-ui.js?v=2";
+import { createPohController } from "../poh/poh-ui.js?v=3";
+import {
+  createSafariIconCanvas,
+  createSafariZoneController,
+  parseEquippedPokemonId,
+  renderProfileSafariPokedexSection
+} from "../safari/safari-ui.js?v=1";
 import { initChristmasSideHud } from "./xmas-hud.js?v=9";
 import { startHubNormalDayBgm } from "./hub-bgm.js?v=3";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=3";
@@ -171,6 +177,11 @@ const state = {
   fishingRarities: {},
   fishingFish: [],
   fishDisplay: null,
+  safariConfig: null,
+  safariBiomes: [],
+  safariRarities: {},
+  safariRoster: [],
+  safariDex: null,
   activeFishLocFilter: "all",
   showUncaughtFish: false,
   xmasJumble: null,
@@ -252,6 +263,24 @@ function findShopItem(id) {
   return state.shopItems.find((item) => item.id === id) || null;
 }
 
+function resolvePetDisplayItem(id) {
+  if (!id) return null;
+  const shopPet = findShopItem(id);
+  if (shopPet) return shopPet;
+  const parsedPoke = parseEquippedPokemonId(id);
+  if (parsedPoke) {
+    return {
+      id: parsedPoke.token,
+      slot: "pet",
+      name: parsedPoke.displayName,
+      desc: `Caught in the 3D Emerald Safari Zone (#${String(parsedPoke.dexId).padStart(3, "0")})`,
+      _safariUrls: parsedPoke.urls,
+      isShiny: parsedPoke.isShiny
+    };
+  }
+  return null;
+}
+
 function findHousePlaceableItem(id) {
   // Strictly Furniture & Household Appliances ONLY inside Player-Owned Houses!
   return state.furnitureItems.find((item) => item.id === id) || null;
@@ -295,6 +324,7 @@ function renderWelcomeHud() {
     eyewear: u.equipped_eyewear,
     rings: u.equipped_rings,
     accessory: u.equipped_accessory,
+    equipped_pet: u.equipped_pet,
     wardrobe_styles: u.wardrobe_styles || {}
   });
   avatarBox.className = `avatar-box ${u.hasEmperorCrown ? "frame-gold" : "frame-neon"}`;
@@ -1181,6 +1211,14 @@ function buildOwnProfileView() {
       trophies: [],
       catches: []
     },
+    safariDex: state.safariDex || {
+      totalSpecies: 200,
+      uniqueCount: 0,
+      totalCaught: 0,
+      shinyCount: 0,
+      byBiome: {},
+      entries: []
+    },
     isSelf: true,
     readOnly: false
   };
@@ -1207,19 +1245,32 @@ function makeSceneEntitySprite(item, emptyIcon, emptyLabel, onEmptyClick) {
   wrap.className = "scene-sprite-inner";
 
   if (item) {
-    const entry = RASTER_ITEMS[item.id];
-    const resolvedSrc = ShopSprites.shouldUseCanvasSprite(item.id)
-      ? ShopSprites.getDataUrl(item.id)
-      : entry?.src || ShopSprites.getDataUrl(item.id);
-    if (resolvedSrc) {
+    if (item._safariUrls) {
       const img = document.createElement("img");
-      img.src = resolvedSrc;
       img.alt = item.name;
-      img.className = !ShopSprites.shouldUseCanvasSprite(item.id) && entry?.kind === "sprite-anim"
-        ? "scene-img-anim"
-        : "scene-img-pixel";
+      img.className = "scene-img-anim";
       img.decoding = "async";
+      img.onerror = () => {
+        img.onerror = null;
+        img.src = item._safariUrls.fallbackPngUrl;
+      };
+      img.src = item._safariUrls.animUrl;
       wrap.appendChild(img);
+    } else {
+      const entry = RASTER_ITEMS[item.id];
+      const resolvedSrc = ShopSprites.shouldUseCanvasSprite(item.id)
+        ? ShopSprites.getDataUrl(item.id)
+        : entry?.src || ShopSprites.getDataUrl(item.id);
+      if (resolvedSrc) {
+        const img = document.createElement("img");
+        img.src = resolvedSrc;
+        img.alt = item.name;
+        img.className = !ShopSprites.shouldUseCanvasSprite(item.id) && entry?.kind === "sprite-anim"
+          ? "scene-img-anim"
+          : "scene-img-pixel";
+        img.decoding = "async";
+        wrap.appendChild(img);
+      }
     }
     const tip = document.createElement("div");
     tip.className = "scene-entity-tooltip";
@@ -1260,7 +1311,7 @@ function renderProfileShowroom(opts = {}) {
   const p = state.viewingProfile || buildOwnProfileView();
 
   const vehicleItem = findShopItem(p.equipped_vehicle);
-  const petItem = findShopItem(p.equipped_pet);
+  const petItem = resolvePetDisplayItem(p.equipped_pet);
   const gadgetItem = findShopItem(p.equipped_gadget);
 
   const activeHair = (!p.readOnly && state.previewLook?.hair) || p.equipped_hair || "hair_classic";
@@ -1283,6 +1334,27 @@ function renderProfileShowroom(opts = {}) {
 
   const idCard = document.createElement("div");
   idCard.className = "profile-identity-card";
+
+  const profAvatar = document.createElement("div");
+  profAvatar.className = `avatar-box ${p.hasEmperorCrown ? "frame-gold" : "frame-neon"}`;
+  profAvatar.style.width = "48px";
+  profAvatar.style.height = "48px";
+  profAvatar.innerHTML = renderMiniAvatar(p.gender || "girl", Boolean(p.hasEmperorCrown), {
+    hair: activeHair,
+    head: activeHead,
+    torso: activeTorso,
+    legs: activeLegs,
+    shoes: activeShoes,
+    outfit: activeOutfit,
+    gloves: activeGloves,
+    neck: activeNeck,
+    eyewear: activeEyewear,
+    rings: activeRings,
+    accessory: activeAccessory,
+    equipped_pet: p.equipped_pet,
+    wardrobe_styles: p.wardrobe_styles || {}
+  });
+  idCard.appendChild(profAvatar);
 
   const idPill = document.createElement("div");
   idPill.className = "profile-id-pill";
@@ -1547,6 +1619,24 @@ function renderProfileShowroom(opts = {}) {
   // BELOW THE WIDE PICTURE: STYLE STUDIO, 32-BIT BACKGROUNDS & COLLECTION
   // =========================================================================
   const ownedShopItems = (p.ownedIds || []).map((id) => findShopItem(id)).filter(Boolean);
+  const ownedShopPets = ownedShopItems.filter((it) => it.slot === "pet");
+  const safariDisp = p.safariDex || {
+    totalSpecies: 200,
+    uniqueCount: 0,
+    totalCaught: 0,
+    shinyCount: 0,
+    entries: []
+  };
+  const mountSafariPokedex = () =>
+    renderProfileSafariPokedexSection({
+      root,
+      profile: p,
+      ownedShopPets,
+      getShopPetSpriteUrl: (petId) => ShopSprites.getDataUrl(petId) || RASTER_ITEMS[petId]?.src || "",
+      onEquipPet: (tokenOrNull) => equipItem(tokenOrNull ? { itemId: tokenOrNull } : { slot: "pet", itemId: null }),
+      onAddMenagerie: (token) => addPokemonToMenagerie(token, { stayInSafari: false }),
+      onEnterSafari: () => switchView("safari")
+    });
   const fishDisp = p.fishDisplay || {
     totalSpecies: 70,
     uniqueCount: 0,
@@ -1596,6 +1686,22 @@ function renderProfileShowroom(opts = {}) {
       renderProfileShowroom();
     });
 
+    const btnPokedex = document.createElement("button");
+    btnPokedex.type = "button";
+    btnPokedex.className = `tab${state.profileTab === "pokedex" ? " active" : ""}`;
+    btnPokedex.style.display = "inline-flex";
+    btnPokedex.style.alignItems = "center";
+    btnPokedex.style.gap = "6px";
+    btnPokedex.append(
+      createSafariIconCanvas("dex", 1),
+      document.createTextNode(`Safari Pokedex (${safariDisp.uniqueCount || 0}/200)`)
+    );
+    btnPokedex.addEventListener("click", () => {
+      audio.play("click");
+      state.profileTab = "pokedex";
+      renderProfileShowroom();
+    });
+
     const btnFish = document.createElement("button");
     btnFish.type = "button";
     btnFish.className = `tab${state.profileTab === "fish" ? " active" : ""}`;
@@ -1606,8 +1712,13 @@ function renderProfileShowroom(opts = {}) {
       renderProfileShowroom();
     });
 
-    tabRow.append(btnWardrobe, btnBackgrounds, btnCollection, btnFish);
+    tabRow.append(btnWardrobe, btnBackgrounds, btnCollection, btnPokedex, btnFish);
     root.appendChild(tabRow);
+  }
+
+  if (!p.readOnly && state.profileTab === "pokedex") {
+    mountSafariPokedex();
+    return;
   }
 
   if (!p.readOnly && state.profileTab === "wardrobe") {
@@ -1624,6 +1735,7 @@ function renderProfileShowroom(opts = {}) {
       rings: activeRings,
       accessory: activeAccessory
     });
+    mountSafariPokedex();
     renderProfileFishDisplay(root, p, { compactPreview: true });
     return;
   }
@@ -1638,8 +1750,9 @@ function renderProfileShowroom(opts = {}) {
     return;
   }
 
-  // On read-only classmate profiles, display their full Fish Display Aquarium right above/with their collection!
+  // On read-only classmate profiles, display their Public Caught-Only Safari Pokedex Showcase & Fish Display!
   if (p.readOnly) {
+    mountSafariPokedex();
     renderProfileFishDisplay(root, p, { compactPreview: false });
   }
 
@@ -3008,8 +3121,13 @@ function renderClassmates() {
     av.className = "classmate-mini-avatar";
     av.innerHTML = renderMiniAvatar(s.gender, s.hasEmperorCrown, {
       hair: s.equipped_hair,
+      head: s.equipped_head,
+      torso: s.equipped_torso,
+      legs: s.equipped_legs,
+      shoes: s.equipped_shoes,
       outfit: s.equipped_outfit,
-      accessory: s.equipped_accessory
+      accessory: s.equipped_accessory,
+      equipped_pet: s.equipped_pet
     });
 
     const meta = document.createElement("div");
@@ -3030,7 +3148,7 @@ function renderClassmates() {
     const equipTags = document.createElement("div");
     equipTags.className = "classmate-equip-tags";
     const v = findShopItem(s.equipped_vehicle);
-    const pt = findShopItem(s.equipped_pet);
+    const pt = resolvePetDisplayItem(s.equipped_pet);
     const g = findShopItem(s.equipped_gadget);
 
     if (v) {
@@ -3161,9 +3279,26 @@ function renderLeaderboard() {
         row.addEventListener("click", () => openStudentProfile(entry.class, entry.class_number));
 
         const left = document.createElement("span");
+        left.style.cssText = "display:inline-flex; align-items:center; gap:9px;";
+        const avWrap = document.createElement("span");
+        avWrap.className = "leader-mini-avatar";
+        avWrap.style.width = "36px";
+        avWrap.style.height = "36px";
+        avWrap.innerHTML = renderMiniAvatar(entry.gender || "girl", Boolean(entry.hasEmperorCrown), {
+          hair: entry.equipped_hair,
+          head: entry.equipped_head,
+          torso: entry.equipped_torso,
+          legs: entry.equipped_legs,
+          shoes: entry.equipped_shoes,
+          outfit: entry.equipped_outfit,
+          accessory: entry.equipped_accessory,
+          equipped_pet: entry.equipped_pet
+        });
+        const labelSpan = document.createElement("span");
         const rankBadge = PODIUM[idx] || `#${idx + 1}`;
         const crownFx = entry.hasEmperorCrown ? " 👑🎆" : "";
-        left.textContent = `${rankBadge} ${entry.display_name} (${entry.class} #${entry.class_number ?? "—"})${crownFx}`;
+        labelSpan.textContent = `${rankBadge} ${entry.display_name} (${entry.class} #${entry.class_number ?? "—"})${crownFx}`;
+        left.append(avWrap, labelSpan);
         const right = document.createElement("strong");
         right.style.color = "var(--neon-gold)";
         right.textContent = `🪙 ${(entry.points ?? 0).toLocaleString()}`;
@@ -3734,6 +3869,7 @@ function renderAdminFeatureLocks() {
   const ALL_CLS = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
   const FEATURES = [
     { key: "feature:games", label: "All Games", icon: "🎮" },
+    { key: "feature:safari", label: "3D Safari", icon: "SF" },
     { key: "feature:fishing", label: "Fishing", icon: "🎣" },
     { key: "feature:pet", label: "Class Pet", icon: "🐾" },
     { key: "feature:poh", label: "My House", icon: "🏡" },
@@ -4107,6 +4243,71 @@ const fishingCtrl = createFishingZoneController({
   onNotify: (msg) => showBanner(msg)
 });
 
+async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
+  audio.play("click");
+  const res = await fetch("/api/poh/menagerie", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ itemId })
+  });
+  const data = await res.json().catch(() => ({ ok: false }));
+  if (!res.ok || !data.ok) {
+    audio.play("error");
+    showBanner(data.error || "Could not place Pokemon into POH Menagerie.");
+    return;
+  }
+  audio.play("coin");
+  showBanner(`${data.displayName} is now roaming your POH ${data.roomName} (${data.spotLabel})!`);
+  if (!stayInSafari) {
+    switchView("poh");
+  }
+}
+
+// Render crisp Canvas Safari Ball icon in top nav button (ZERO SVG, ZERO Emoji)
+(function paintSafariNavCanvas() {
+  const navCvs = document.getElementById("safariNavIcon");
+  if (!navCvs) return;
+  const iconCvs = createSafariIconCanvas("safariball", 2);
+  navCvs.width = iconCvs.width;
+  navCvs.height = iconCvs.height;
+  const ctx = navCvs.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(iconCvs, 0, 0);
+})();
+
+const safariCtrl = createSafariZoneController({
+  container: document.getElementById("safariRoot"),
+  getUser: () => state.user,
+  getHudPoints: () => state.user?.points ?? 0,
+  getSafariDex: () => state.safariDex,
+  onPointsChanged: (pts) => {
+    if (state.user) state.user.points = pts;
+    renderWelcomeHud();
+  },
+  onSafariDexChanged: (dex) => {
+    if (!dex) return;
+    state.safariDex = dex;
+    if (state.viewingProfile && state.viewingProfile.isSelf) {
+      state.viewingProfile.safariDex = dex;
+    }
+  },
+  onEquipProfilePokemon: async (token) => {
+    await equipItem({ itemId: token });
+  },
+  onAddPokemonToMenagerie: async (token, opts) => {
+    await addPokemonToMenagerie(token, opts);
+  },
+  onOpenProfilePokedex: () => {
+    state.profileTab = "pokedex";
+    switchView("profile");
+    requestAnimationFrame(() => {
+      document.getElementById("profileSafariPokedex")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  },
+  onNotify: (msg) => showBanner(msg)
+});
+
 const classPetCtrl = createClassPetController({
   container: document.getElementById("classPetRoot"),
   getHudPoints: () => state.user?.points ?? 0,
@@ -4114,6 +4315,7 @@ const classPetCtrl = createClassPetController({
     if (state.user) state.user.points = pts;
     renderWelcomeHud();
   },
+  onOpenStudentProfile: (cls, num) => openStudentProfile(cls, num),
   onNotify: (msg) => showBanner(msg)
 });
 
@@ -4135,11 +4337,13 @@ const pohCtrl = createPohController({
       [...(state.shopItems || []), ...(state.furnitureItems || [])].map((x) => [x.id, x])
     ),
   getOwnedIds: () => state.ownedIds || [],
+  getSafariDex: () => state.safariDex,
   getHudPoints: () => state.user?.points ?? 0,
   onPointsChanged: (pts) => {
     if (state.user) state.user.points = pts;
     renderWelcomeHud();
   },
+  onOpenStudentProfile: (cls, num) => openStudentProfile(cls, num),
   onNotify: (msg) => showBanner(msg)
 });
 
@@ -4159,14 +4363,30 @@ function syncFeatureLockBadges() {
     btn.textContent = locked ? `${label} 🔒` : label;
     btn.style.opacity = locked ? "0.55" : "";
   });
+  const safariBtn = document.getElementById("safariNavBtn");
+  if (safariBtn) {
+    const safariLocked = !isStaff && Boolean(features.safari);
+    const spanEl = safariBtn.querySelector("span");
+    if (spanEl) spanEl.textContent = safariLocked ? "3D Safari [Locked]" : "3D Safari";
+    safariBtn.style.opacity = safariLocked ? "0.55" : "";
+  }
 }
 
 function switchView(view, opts = {}) {
-  const lockableViews = { fishing: "Fishing Zone", pet: "Class Pet", poh: "My House", city: "Arcade City" };
+  const lockableViews = {
+    safari: "3D Safari Zone",
+    fishing: "Fishing Zone",
+    pet: "Class Pet",
+    poh: "My House",
+    city: "Arcade City"
+  };
   if (!isAdminUser() && lockableViews[view] && state.classLocks?.features?.[view]) {
     audio.play("error");
-    showBanner(`🔒 ${lockableViews[view]} is currently locked for your class by your teacher.`);
+    showBanner(`${lockableViews[view]} is currently locked for your class by your teacher.`);
     return;
+  }
+  if (state.activeView === "safari" && view !== "safari") {
+    safariCtrl.unmount();
   }
   if (state.activeView === "fishing" && view !== "fishing") {
     fishingCtrl.unmount();
@@ -4188,11 +4408,12 @@ function switchView(view, opts = {}) {
   document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
-  ["home", "shop", "city", "poh", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
-    document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
+  ["home", "shop", "city", "poh", "safari", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
+    document.getElementById(`view-${v}`)?.classList.toggle("hidden", v !== view);
   });
   if (view === "shop") renderShop();
   if (view === "city") loadCity();
+  if (view === "safari") safariCtrl.mount();
   if (view === "fishing") fishingCtrl.mount();
   if (view === "pet") classPetCtrl.mount();
   if (view === "xmas") xmasJumbleCtrl.mount();
@@ -4232,6 +4453,7 @@ function redirectToLoginNow(reason = "timed_out") {
   sessionRedirecting = true;
   stopSessionHeartbeat();
   try {
+    safariCtrl.unmount();
     fishingCtrl.unmount();
     pohCtrl.unmount();
   } catch {
@@ -4356,6 +4578,11 @@ async function loadHubData() {
   state.fishingRarities = data.fishingRarities || {};
   state.fishingFish = data.fishingFish || [];
   state.fishDisplay = data.fishDisplay || null;
+  state.safariConfig = data.safariConfig || null;
+  state.safariBiomes = data.safariBiomes || [];
+  state.safariRarities = data.safariRarities || {};
+  state.safariRoster = data.safariRoster || [];
+  state.safariDex = data.safariDex || null;
   state.classLocks = data.classLocks || { features: {}, lockedGames: [] };
   syncFeatureLockBadges();
   state.xmasJumble = data.xmasJumble || null;

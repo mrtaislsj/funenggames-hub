@@ -10,6 +10,15 @@
   <link rel="stylesheet" href="/hub/neon.css?v=26" />
   <link rel="stylesheet" href="/hub/showroom.css?v=25" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
+  <link rel="stylesheet" href="/safari/safari.css?v=1" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <canvas id="neonBgCanvas" aria-hidden="true"></canvas>
@@ -80,6 +89,7 @@
             <button type="button" class="nav-btn" data-view="shop">🛒 Mega Shop</button>
             <button type="button" class="nav-btn" data-view="city">🏙️ Arcade City</button>
             <button type="button" class="nav-btn" data-view="poh">🏡 My House</button>
+            <button type="button" class="nav-btn" data-view="safari" id="safariNavBtn"><canvas id="safariNavIcon" width="18" height="18" class="safari-pixel-canvas"></canvas> <span>3D Safari</span></button>
             <button type="button" class="nav-btn" data-view="fishing">🎣 Fishing</button>
             <button type="button" class="nav-btn" data-view="pet">🐾 Class Pet</button>
             <button type="button" class="nav-btn" data-view="profile">👤 Profile</button>
@@ -176,6 +186,11 @@
         <!-- VIEW: PLAYER-OWNED HOUSE (2.5D OSRS/SIMS ISOMETRIC DIORAMA) -->
         <section id="view-poh" class="hidden">
           <div id="pohRoot"></div>
+        </section>
+
+        <!-- VIEW: 3D WEBGL POKEMON EMERALD SAFARI ZONE (40 COINS / 30 BALLS / 500 STEPS, 5 BIOMES, 200 GEN 1-4 SPECIES) -->
+        <section id="view-safari" class="hidden">
+          <div id="safariRoot"></div>
         </section>
 
         <!-- VIEW: FISHING ZONE (40 COINS / 1.5 MIN, 5 LOCATIONS, 3 MEGA STORE RODS, 70 FISH) -->
@@ -452,7 +467,7 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=47"></script>
+  <script type="module" src="/hub/app.js?v=48"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

@@ -11,6 +11,8 @@
  * - 3A vs 4A Rival Window + Live Activity Ticker + Teacher Control Drawer
  */
 
+import { renderMiniAvatar } from "./sprites-student.js";
+
 const AUDIO = {
   ctx: null,
   muted: false
@@ -211,7 +213,13 @@ function ensureSanctuaryStyles() {
   document.head.appendChild(st);
 }
 
-export function createClassPetController({ container, getHudPoints, onPointsChanged, onNotify }) {
+export function createClassPetController({
+  container,
+  getHudPoints,
+  onPointsChanged,
+  onOpenStudentProfile,
+  onNotify
+}) {
   let petData = null;
   let selectedClass = null;
   let activeTab = "pantry"; // "pantry" | "habitats" | "costumes"
@@ -972,14 +980,22 @@ export function createClassPetController({ container, getHudPoints, onPointsChan
             }
 
             <div class="panel-box" style="margin-bottom:14px;">
-              <h3 class="display-font" style="margin:0 0 8px;font-size:15px;">👑 Best Carer of the Week (${esc(petData.weekKey)})</h3>
+              <h3 class="display-font" style="margin:0 0 8px;font-size:15px;">Best Carer of the Week (${esc(petData.weekKey)})</h3>
               ${
                 (petData.topWeeklyCarers || []).length
                   ? (petData.topWeeklyCarers || [])
                       .map(
                         (c, i) => `
-                    <div class="pet-leader-row">
-                      <span>${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `#${i + 1}`} <strong>${esc(c.display_name)}</strong></span>
+                    <div class="pet-leader-row" ${c.class && c.class_number != null ? `data-open-prof-cls="${esc(c.class)}" data-open-prof-num="${esc(c.class_number)}" style="cursor:pointer;"` : ""}>
+                      <span style="display:inline-flex;align-items:center;gap:8px;">
+                        <span class="leader-mini-avatar" style="width:32px;height:32px;">${renderMiniAvatar(c.gender || "girl", Boolean(c.hasEmperorCrown), {
+                          hair: c.equipped_hair,
+                          outfit: c.equipped_outfit,
+                          accessory: c.equipped_accessory,
+                          equipped_pet: c.equipped_pet
+                        })}</span>
+                        <span>#${i + 1} <strong>${esc(c.display_name)}</strong></span>
+                      </span>
                       <span style="color:#fde047;font-weight:800;">${c.care_points} Care Pts</span>
                     </div>
                   `
@@ -990,14 +1006,20 @@ export function createClassPetController({ container, getHudPoints, onPointsChan
             </div>
 
             <div class="panel-box">
-              <h3 class="display-font" style="margin:0 0 8px;font-size:15px;">📣 Live Class Activity Ticker</h3>
+              <h3 class="display-font" style="margin:0 0 8px;font-size:15px;">Live Class Activity Ticker</h3>
               <div class="pet-feed-list">
                 ${
                   (petData.recentLogs || []).length
                     ? (petData.recentLogs || [])
                         .map(
                           (lg) => `
-                      <div class="pet-feed-row">
+                      <div class="pet-feed-row" ${lg.actor_class && lg.actor_class_number != null ? `data-open-prof-cls="${esc(lg.actor_class)}" data-open-prof-num="${esc(lg.actor_class_number)}" style="cursor:pointer;"` : ""}>
+                        <span class="leader-mini-avatar" style="width:28px;height:28px;">${renderMiniAvatar(lg.gender || "girl", Boolean(lg.hasEmperorCrown), {
+                          hair: lg.equipped_hair,
+                          outfit: lg.equipped_outfit,
+                          accessory: lg.equipped_accessory,
+                          equipped_pet: lg.equipped_pet
+                        })}</span>
                         <strong>${esc(lg.actor_display_name)}</strong>
                         <span>${esc(lg.item_name)}</span>
                         ${lg.xp_gained > 0 ? `<span style="color:#4ade80;font-weight:700;">+${lg.xp_gained} XP</span>` : ""}
@@ -1055,6 +1077,12 @@ export function createClassPetController({ container, getHudPoints, onPointsChan
 
     container.querySelectorAll("[data-equip-costume]").forEach((btn) => {
       btn.addEventListener("click", () => void doEquip({ costumeId: btn.dataset.equipCostume }));
+    });
+
+    container.querySelectorAll("[data-open-prof-cls]").forEach((row) => {
+      row.addEventListener("click", () => {
+        onOpenStudentProfile?.(row.dataset.openProfCls, row.dataset.openProfNum);
+      });
     });
 
     // Teacher Control Drawer bindings

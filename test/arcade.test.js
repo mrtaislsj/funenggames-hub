@@ -8,6 +8,10 @@ import {
   FISHING_RODS,
   getStudentGender,
   pickDailyQuestFolder,
+  SAFARI_BIOMES,
+  SAFARI_BY_BIOME,
+  SAFARI_CONFIG,
+  SAFARI_ROSTER,
   SHOP_ITEMS
 } from "../lib/catalog.js";
 import {
@@ -62,6 +66,8 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       env.DB.prepare("DROP TABLE IF EXISTS city_plots"),
       env.DB.prepare("DROP TABLE IF EXISTS fishing_sessions"),
       env.DB.prepare("DROP TABLE IF EXISTS fishing_catches"),
+      env.DB.prepare("DROP TABLE IF EXISTS safari_sessions"),
+      env.DB.prepare("DROP TABLE IF EXISTS safari_dex"),
       env.DB.prepare("DROP TABLE IF EXISTS class_pets"),
       env.DB.prepare("DROP TABLE IF EXISTS class_pet_logs")
     ]);
@@ -1379,5 +1385,127 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     );
     expect(dupRes.status).toBe(200);
     expect((await dupRes.json()).coinsAwarded).toBe(0);
+  });
+
+  it("supports 3D Emerald Safari Zone: 200 Gen 1-4 roster, 40-coin entry, catch_count & shiny upsert, profile-picture pet equip validation, public caught-only dex, and POH Menagerie", async () => {
+    expect(SAFARI_ROSTER).toHaveLength(200);
+    expect(new Set(SAFARI_ROSTER.map((p) => p.dexId)).size).toBe(200);
+    for (const b of SAFARI_BIOMES) {
+      expect(SAFARI_BY_BIOME[b.id]).toHaveLength(40);
+    }
+    expect(SAFARI_CONFIG.admissionCoins).toBe(40);
+    expect(SAFARI_CONFIG.initialBalls).toBe(30);
+    expect(SAFARI_CONFIG.initialSteps).toBe(500);
+
+    const aliceCookie = await loginAs("slsj23002", "20160512"); // 120 coins
+    const bobCookie = await loginAs("slsj23003", "20160601"); // 80 coins
+
+    // 1. Cannot equip uncaught Safari Pokemon onto Profile Picture
+    const unownedPokeEquip = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/equip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "pokemon_25" })
+      })
+    );
+    expect(unownedPokeEquip.status).toBe(403);
+
+    // 2. Enter 3D Safari Zone (40 coins -> 30 Safari Balls, 500 Steps)
+    const enterRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/safari/enter`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({})
+      })
+    );
+    expect(enterRes.status).toBe(200);
+    const enterBody = await enterRes.json();
+    expect(enterBody.chargedCoins).toBe(40);
+    expect(enterBody.session.ballsLeft).toBe(30);
+    expect(enterBody.session.stepsLeft).toBe(500);
+
+    // 3. Catch Pikachu (#25, Uncommon -> +10 firstCatchCoins), then catch Shiny Pikachu (+25 Shiny bonus, catch_count = 2, is_shiny = 1)
+    const catch1 = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/safari/catch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ dexId: 25, isShiny: false, ballsUsed: 1, stepsRemaining: 485 })
+      })
+    );
+    expect(catch1.status).toBe(200);
+    const catch1Body = await catch1.json();
+    expect(catch1Body.isNewSpecies).toBe(true);
+    expect(catch1Body.coinsAwarded).toBe(10);
+    expect(catch1Body.caught.catchCount).toBe(1);
+
+    // Shiny form cannot be equipped before catching Shiny
+    const prematureShinyEquip = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/equip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "pokemon_shiny_25" })
+      })
+    );
+    expect(prematureShinyEquip.status).toBe(403);
+
+    const catch2Shiny = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/safari/catch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ dexId: 25, isShiny: true, ballsUsed: 2, stepsRemaining: 460 })
+      })
+    );
+    expect(catch2Shiny.status).toBe(200);
+    const catch2Body = await catch2Shiny.json();
+    expect(catch2Body.isNewSpecies).toBe(false);
+    expect(catch2Body.shinyBonusCoins).toBe(25);
+    expect(catch2Body.caught.catchCount).toBe(2);
+    expect(catch2Body.caught.storedShiny).toBe(true);
+
+    // 4. Equip Shiny Pikachu onto Profile Picture (user_profiles.equipped_pet = "pokemon_shiny_25")
+    const equipShinyRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/equip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "pokemon_shiny_25" })
+      })
+    );
+    expect(equipShinyRes.status).toBe(200);
+    expect((await equipShinyRes.json()).equipped.equipped_pet).toBe("pokemon_shiny_25");
+
+    // 5. Public GET /api/safari/dex?login_id=slsj23002 & GET /api/profile?class=4A&num=2 return caught-only rows with catch_count = 2 & zero PII
+    const publicDexRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/safari/dex?login_id=slsj23002`, { headers: { Cookie: bobCookie } })
+    );
+    expect(publicDexRes.status).toBe(200);
+    const publicDex = await publicDexRes.json();
+    expect(publicDex.uniqueCount).toBe(1);
+    expect(publicDex.totalCaught).toBe(2);
+    expect(publicDex.entries).toEqual([
+      { dex_id: 25, biome_id: "savanna", is_shiny: 1, catch_count: 2 }
+    ]);
+
+    const publicProfRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/profile?class=4A&num=2`, { headers: { Cookie: bobCookie } })
+    );
+    expect(publicProfRes.status).toBe(200);
+    const publicProf = (await publicProfRes.json()).profile;
+    expect(publicProf.equipped_pet).toBe("pokemon_shiny_25");
+    expect(publicProf.safariDex.uniqueCount).toBe(1);
+    expect(publicProf.safariDex.totalCaught).toBe(2);
+    expect(publicProf.login_id).toBeUndefined();
+
+    // 6. Add caught Shiny Pikachu to POH Menagerie Courtyard
+    const menagerieRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/poh/menagerie`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "pokemon_shiny_25" })
+      })
+    );
+    expect(menagerieRes.status).toBe(200);
+    const menagerieBody = await menagerieRes.json();
+    expect(menagerieBody.placedToken).toBe("pokemon_shiny_25");
+    expect(menagerieBody.layout.grid[menagerieBody.activeCell].type).toBe("menagerie_courtyard");
   });
 });

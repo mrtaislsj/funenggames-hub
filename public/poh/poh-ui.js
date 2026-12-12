@@ -1,7 +1,9 @@
 // OSRS / Sims-Inspired 2.5D Isometric POH UI Controller (ZERO SVG, iPad & Desktop Responsive)
 import { getFurnitureDataUrl } from "../hub/city-renderer.js";
 import { RASTER_ITEMS } from "../hub/item-manifest.js";
+import { renderMiniAvatar } from "../hub/sprites-student.js";
 import { ShopSprites } from "../shop-sprites.js?v=1";
+import { parseEquippedPokemonId, SAFARI_BY_DEX_ID, SAFARI_RARITIES } from "../safari/safari-roster.js";
 import { createPohAudio } from "./poh-audio.js";
 import {
   computeLuxuryScore,
@@ -92,6 +94,21 @@ function buildItemThumbEl(item) {
     return box;
   }
 
+  const safariPoke = parseEquippedPokemonId(id);
+  if (safariPoke) {
+    const img = document.createElement("img");
+    img.alt = safariPoke.displayName;
+    img.loading = "lazy";
+    img.style.imageRendering = "pixelated";
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = safariPoke.urls.fallbackPngUrl;
+    };
+    img.src = safariPoke.urls.animUrl;
+    box.appendChild(img);
+    return box;
+  }
+
   const src = String(id).startsWith("furn_")
     ? getFurnitureDataUrl(id, 44)
     : ShopSprites.getDataUrl(id) || RASTER_ITEMS[id]?.src || "";
@@ -114,8 +131,10 @@ export function createPohController({
   getUser,
   getItemCatalog,
   getOwnedIds,
+  getSafariDex,
   getHudPoints,
   onPointsChanged,
+  onOpenStudentProfile,
   onNotify
 }) {
   const audio = createPohAudio();
@@ -151,8 +170,47 @@ export function createPohController({
     if (typeof onNotify === "function") onNotify(msg);
   }
 
+  function getSafariOwnedCatalog() {
+    const entries =
+      state.house?.hostSafariEntries ||
+      (state.isOwner ? getSafariDex?.()?.entries : null) ||
+      [];
+    const map = {};
+    const tokens = [];
+    for (const row of entries) {
+      const dexId = Number(row.dex_id);
+      const sp = SAFARI_BY_DEX_ID[dexId];
+      if (!sp) continue;
+      const rMeta = SAFARI_RARITIES[sp.rarity] || SAFARI_RARITIES.common;
+      const luxPrice = (rMeta.pohLuxury || 30) * 4;
+      const normalTok = `pokemon_${dexId}`;
+      map[normalTok] = {
+        id: normalTok,
+        name: `${sp.name} (Safari #${dexId})`,
+        slot: "pet",
+        category: "pets",
+        price: luxPrice
+      };
+      tokens.push(normalTok);
+      if (Number(row.is_shiny) === 1) {
+        const shinyTok = `pokemon_shiny_${dexId}`;
+        map[shinyTok] = {
+          id: shinyTok,
+          name: `Shiny ${sp.name} (Safari #${dexId})`,
+          slot: "pet",
+          category: "pets",
+          price: luxPrice + 240
+        };
+        tokens.push(shinyTok);
+      }
+    }
+    return { map, tokens };
+  }
+
   function getCatalogMap() {
-    return (typeof getItemCatalog === "function" ? getItemCatalog() : null) || {};
+    const base = (typeof getItemCatalog === "function" ? getItemCatalog() : null) || {};
+    const { map: safariMap } = getSafariOwnedCatalog();
+    return { ...base, ...safariMap };
   }
 
   function getActiveLayout() {
@@ -424,8 +482,22 @@ export function createPohController({
       ? Math.min(100, Math.max(8, Math.round(((liveLuxury - prevMin) / (nextRank.min - prevMin)) * 100)))
       : 100;
 
-    // Left: Estate badge + Plot name + Host label
+    // Left: Host Avatar Badge (with Profile Picture Pet!) + Estate badge + Plot name
     const titleBlock = createEl("div", "poh-title-block");
+    const hostObj = state.host || getUser?.() || {};
+    const hostAvatarWrap = createEl("div", "poh-host-avatar");
+    hostAvatarWrap.innerHTML = renderMiniAvatar(hostObj.gender || "girl", Boolean(hostObj.hasEmperorCrown), {
+      hair: hostObj.equipped_hair,
+      head: hostObj.equipped_head,
+      outfit: hostObj.equipped_outfit,
+      accessory: hostObj.equipped_accessory,
+      equipped_pet: hostObj.equipped_pet
+    });
+    if (!state.isOwner && hostObj.class && hostObj.class_number != null && typeof onOpenStudentProfile === "function") {
+      hostAvatarWrap.style.cursor = "pointer";
+      hostAvatarWrap.title = "View Host Public Profile & Safari Pokedex";
+      hostAvatarWrap.addEventListener("click", () => onOpenStudentProfile(hostObj.class, hostObj.class_number));
+    }
     const badgeEl = createEl("div", "poh-estate-badge", rank.badge);
     const nameWrap = createEl("div");
 
@@ -453,7 +525,7 @@ export function createPohController({
     const subText = `${rank.title} · Owner: ${hostWho} · ⭐ ${state.house?.likes_count ?? 0} Likes`;
     nameWrap.appendChild(createEl("div", "poh-subtitle", subText));
 
-    titleBlock.append(badgeEl, nameWrap);
+    titleBlock.append(hostAvatarWrap, badgeEl, nameWrap);
 
     // Middle: Luxury Progress Meter
     const luxMeter = createEl("div", "poh-luxury-meter");
@@ -928,8 +1000,9 @@ export function createPohController({
     }
     rightCard.appendChild(filterBar);
 
-    // Owned Items Inventory Grid
-    const ownedSet = new Set([...STARTER_FREE_IDS, ...(getOwnedIds?.() || [])]);
+    // Owned Items Inventory Grid (includes caught Safari Zone Pokemon for Menagerie!)
+    const { tokens: safariTokens } = getSafariOwnedCatalog();
+    const ownedSet = new Set([...STARTER_FREE_IDS, ...(getOwnedIds?.() || []), ...safariTokens]);
     const invItems = [];
     for (const id of ownedSet) {
       const item = catalog[id];
@@ -1124,22 +1197,53 @@ export function createPohController({
 
     for (const h of filtered) {
       const card = createEl("div", `poh-dir-card ${h.isSelf ? "self" : ""}`);
+      const leftRow = createEl("div");
+      leftRow.style.display = "flex";
+      leftRow.style.alignItems = "center";
+      leftRow.style.gap = "10px";
+
+      const av = createEl("div", "poh-host-avatar");
+      av.innerHTML = renderMiniAvatar(h.gender || "girl", Boolean(h.hasEmperorCrown), {
+        hair: h.equipped_hair,
+        head: h.equipped_head,
+        outfit: h.equipped_outfit,
+        accessory: h.equipped_accessory,
+        equipped_pet: h.equipped_pet
+      });
+
       const top = createEl("div");
-      const title = createEl("div", "", `${h.estate_badge || "🏠"} ${h.plot_name}`);
+      const title = createEl("div", "", `${h.estate_badge || ""} ${h.plot_name}`);
       title.style.fontWeight = "800";
       title.style.color = "#fde047";
       const sub = createEl("div", "poh-subtitle", `${h.display_name} (${h.class} #${h.class_number})`);
       const stats = createEl(
         "div",
         "poh-subtitle",
-        `Luxury: ${h.luxury_score} · Rooms: ${h.rooms_count}/9 · ⭐ ${h.likes_count}`
+        `Luxury: ${h.luxury_score} · Rooms: ${h.rooms_count}/9 · Likes: ${h.likes_count}`
       );
       top.append(title, sub, stats);
+      leftRow.append(av, top);
+
+      const btnCol = createEl("div");
+      btnCol.style.display = "flex";
+      btnCol.style.gap = "6px";
+      btnCol.style.flexWrap = "wrap";
+
+      if (typeof onOpenStudentProfile === "function" && h.class && h.class_number != null) {
+        const profBtn = createEl("button", "poh-btn", "Profile");
+        profBtn.type = "button";
+        profBtn.addEventListener("click", () => {
+          state.directoryOpen = false;
+          renderDirectoryModal();
+          onOpenStudentProfile(h.class, h.class_number);
+        });
+        btnCol.appendChild(profBtn);
+      }
 
       const visitBtn = createEl(
         "button",
         `poh-btn ${h.isSelf ? "poh-btn-gold" : "poh-btn-primary"}`,
-        h.isSelf ? "🏠 Return to My House" : "🚪 Visit Estate"
+        h.isSelf ? "My House" : "Visit Estate"
       );
       visitBtn.type = "button";
       visitBtn.addEventListener("click", () => {
@@ -1147,8 +1251,9 @@ export function createPohController({
         renderDirectoryModal();
         loadHouse(h.isSelf ? "" : h.login_id);
       });
+      btnCol.appendChild(visitBtn);
 
-      card.append(top, visitBtn);
+      card.append(leftRow, btnCol);
       listWrap.appendChild(card);
     }
   }

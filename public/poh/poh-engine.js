@@ -50,6 +50,8 @@ export class PohEngine {
     };
 
     this.particles = [];
+    this.roamingPets = new Map();
+    this.roamRoomSignature = "";
     this.tick = 0;
     this.rafId = null;
     this.lastFrameMs = 0;
@@ -191,6 +193,9 @@ export class PohEngine {
       if (this.avatar.speechTimer === 0) this.avatar.speech = "";
     }
 
+    // Autonomous Safari Menagerie Roaming Pets (in Normal Mode!)
+    this._syncAndStepRoamingPets(cell, roomDef);
+
     if (this.buildMode) return;
 
     // Autonomous AI State Machine
@@ -234,6 +239,56 @@ export class PohEngine {
           this.avatar.targetGx = 1.0 + Math.random() * 3.0;
           this.avatar.targetGy = 1.2 + Math.random() * 2.8;
           this.avatar.state = "WALK";
+        }
+      }
+    }
+  }
+
+  _syncAndStepRoamingPets(cell, roomDef) {
+    if (!cell || !roomDef) return;
+    const pokeSpots = [];
+    for (const spot of roomDef.hotspots) {
+      const id = cell.items?.[spot.id]?.id;
+      if (typeof id === "string" && id.startsWith("pokemon_")) {
+        pokeSpots.push({ spot, itemId: id });
+      }
+    }
+
+    const sig = `${this.layout?.activeCell ?? 4}:${pokeSpots.map((p) => `${p.spot.id}=${p.itemId}`).join(",")}`;
+    if (sig !== this.roamRoomSignature) {
+      this.roamRoomSignature = sig;
+      this.roamingPets.clear();
+      pokeSpots.forEach(({ spot, itemId }, idx) => {
+        this.roamingPets.set(spot.id, {
+          spotId: spot.id,
+          itemId,
+          gx: spot.gx,
+          gy: spot.gy,
+          targetGx: spot.gx,
+          targetGy: spot.gy,
+          rot: 0,
+          waitTimer: 18 + idx * 14
+        });
+      });
+    }
+
+    if (this.buildMode) return;
+
+    for (const pet of this.roamingPets.values()) {
+      const dx = pet.targetGx - pet.gx;
+      const dy = pet.targetGy - pet.gy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.06) {
+        const spd = 0.032;
+        pet.gx += (dx / dist) * spd;
+        pet.gy += (dy / dist) * spd;
+        pet.rot = dx - dy >= 0 ? 0 : 1;
+      } else {
+        pet.waitTimer -= 1;
+        if (pet.waitTimer <= 0) {
+          pet.targetGx = 0.85 + Math.random() * 3.3;
+          pet.targetGy = 0.95 + Math.random() * 3.1;
+          pet.waitTimer = 40 + Math.floor(Math.random() * 55);
         }
       }
     }
@@ -323,18 +378,22 @@ export class PohEngine {
     for (const spot of roomDef.hotspots) {
       const placed = cell.items?.[spot.id];
       if (!placed || !placed.id || placed.id === "furn_rug") continue;
-      const pt = isoToScreen(spot.gx, spot.gy, ORIGIN_X, ORIGIN_Y);
+      const roamer = !this.buildMode ? this.roamingPets.get(spot.id) : null;
+      const drawGx = roamer ? roamer.gx : spot.gx;
+      const drawGy = roamer ? roamer.gy : spot.gy;
+      const drawRot = roamer ? roamer.rot : (placed.rot ?? spot.defaultRot ?? 0);
+      const pt = isoToScreen(drawGx, drawGy, ORIGIN_X, ORIGIN_Y);
       const isInteracting =
         this.avatar.state === "INTERACT" && this.avatar.targetHotspotId === spot.id;
       drawList.push({
-        depth: spot.gx + spot.gy,
+        depth: drawGx + drawGy,
         draw: () =>
           drawPohItem(
             ctx,
             placed.id,
             pt.x,
             pt.y,
-            placed.rot ?? spot.defaultRot ?? 0,
+            drawRot,
             this.tick,
             isInteracting,
             this.itemCatalog[placed.id]?.name || ""

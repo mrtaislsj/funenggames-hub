@@ -1,0 +1,751 @@
+/* =========================================================================
+   3D WEBGL POKEMON EMERALD SAFARI ZONE, CANVAS HUD, AVATAR PET BADGE & POKEDEX
+   Strictly ZERO SVG and ZERO Unicode Emojis.
+   ========================================================================= */
+
+.safari-zone-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.safari-viewport-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 440px;
+  max-height: 680px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #091526;
+  border: 2px solid rgba(74, 222, 128, 0.45);
+  box-shadow: 0 14px 36px rgba(2, 8, 23, 0.72), inset 0 0 24px rgba(16, 185, 129, 0.16);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.safari-webgl-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.safari-gif-overlay-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 3;
+}
+
+.safari-projected-gif {
+  position: absolute;
+  transform: translate(-50%, -92%);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
+}
+
+.safari-pixel-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* Top HUD Overlay inside 3D Viewport */
+.safari-hud-top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.safari-hud-cluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+
+.safari-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: rgba(8, 17, 34, 0.84);
+  border: 1.5px solid rgba(74, 222, 128, 0.45);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 800;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.safari-hud-pill.enclave-pill {
+  border-color: #f59e0b;
+  color: #fde047;
+  background: rgba(69, 26, 3, 0.88);
+}
+
+.safari-hud-pill.feeder-pill {
+  border-color: #ec4899;
+  color: #fbcfe8;
+  background: rgba(74, 14, 46, 0.86);
+}
+
+.safari-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.48);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.safari-hud-btn:hover:not(:disabled) {
+  border-color: #4ade80;
+  background: rgba(20, 42, 66, 0.94);
+  transform: translateY(-1px);
+}
+
+.safari-hud-btn.active {
+  border-color: #fde047;
+  background: rgba(113, 63, 18, 0.9);
+  color: #fef08a;
+}
+
+/* Floating Field Hint Toast */
+.safari-field-toast {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: rgba(9, 18, 36, 0.92);
+  border: 1.5px solid #38bdf8;
+  color: #fef08a;
+  font-size: 12.5px;
+  font-weight: 800;
+  z-index: 7;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bottom Exploration Controls (Canvas Virtual Thumbstick + Bike/Hop Action Pads) */
+.safari-explore-controls {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.safari-thumbstick-canvas {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 50%;
+}
+
+.safari-action-pads {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.safari-bike-strip {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.safari-pad-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 13px;
+  border-radius: 13px;
+  background: rgba(10, 22, 42, 0.9);
+  border: 2px solid rgba(74, 222, 128, 0.55);
+  color: #f8fafc;
+  font-weight: 900;
+  font-size: 12.5px;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 4px 0 rgba(3, 7, 18, 0.85);
+}
+
+.safari-pad-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(3, 7, 18, 0.85);
+}
+
+.safari-pad-btn.mach-active {
+  border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.9);
+  color: #fecaca;
+}
+
+.safari-pad-btn.acro-active {
+  border-color: #22d3ee;
+  background: rgba(14, 116, 144, 0.9);
+  color: #cffafe;
+}
+
+/* 3D Encounter Battle HUD Deck */
+.safari-battle-hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 54px 16px 14px;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.safari-wild-plate {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: rgba(9, 17, 34, 0.9);
+  border: 2px solid #4ade80;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+
+.safari-battle-deck {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 12px;
+  background: rgba(8, 15, 31, 0.93);
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  border-radius: 16px;
+  padding: 12px 14px;
+  pointer-events: auto;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.68);
+}
+
+.safari-battle-msg-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(15, 28, 54, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.safari-battle-msg-text {
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.safari-pokeblock-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.safari-flavor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.safari-flavor-chip.selected {
+  border-color: #fde047;
+  background: rgba(113, 63, 18, 0.78);
+  color: #fef08a;
+}
+
+.safari-battle-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.safari-cmd-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 10px;
+  border-radius: 11px;
+  font-weight: 900;
+  font-size: 12.5px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  color: #04101f;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.safari-cmd-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.safari-cmd-btn.cmd-ball {
+  background: linear-gradient(180deg, #4ade80, #16a34a);
+  border-color: #bbf7d0;
+}
+
+.safari-cmd-btn.cmd-block {
+  background: linear-gradient(180deg, #f472b6, #db2777);
+  border-color: #fbcfe8;
+  color: #fff;
+}
+
+.safari-cmd-btn.cmd-near {
+  background: linear-gradient(180deg, #fde047, #eab308);
+  border-color: #fef9c3;
+}
+
+.safari-cmd-btn.cmd-run {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  border-color: #bae6fd;
+}
+
+/* Expedition Gate & Post-Catch Celebration Overlay */
+.safari-gate-overlay,
+.safari-catch-modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 11, 24, 0.82);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 10;
+}
+
+.safari-gate-card,
+.safari-catch-card {
+  width: min(680px, 96%);
+  max-height: 94%;
+  overflow-y: auto;
+  background: linear-gradient(165deg, rgba(13, 27, 52, 0.97), rgba(7, 15, 32, 0.98));
+  border: 2px solid #4ade80;
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78);
+  color: #f8fafc;
+}
+
+.safari-biome-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.safari-biome-mini {
+  padding: 8px 9px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.safari-catch-stage {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 28, 54, 0.8);
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  margin: 10px 0 14px;
+}
+
+.safari-catch-sprite-box {
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 60%, rgba(56, 189, 248, 0.25), rgba(8, 15, 30, 0.9));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.safari-catch-sprite-box img {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* =========================================================================
+   PROFILE PICTURE PET BADGE (PERCHED BOTTOM-RIGHT ON AVATAR PORTRAITS)
+   ========================================================================= */
+.avatar-box,
+.classmate-mini-avatar,
+.leader-mini-avatar,
+.poh-host-avatar {
+  position: relative;
+  overflow: visible !important;
+}
+
+.leader-mini-avatar,
+.poh-host-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  background: #0b152b;
+}
+
+.avatar-portrait-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.avatar-pet-badge {
+  position: absolute;
+  right: -7px;
+  bottom: -6px;
+  width: 56%;
+  height: 56%;
+  min-width: 24px;
+  min-height: 24px;
+  max-width: 38px;
+  max-height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 38%, #163057, #071022);
+  border: 1.5px solid #4ade80;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.avatar-pet-badge.is-shiny {
+  border-color: #fde047;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.72), 0 3px 8px rgba(0, 0, 0, 0.8);
+}
+
+.avatar-pet-shadow {
+  position: absolute;
+  bottom: 3px;
+  left: 22%;
+  width: 56%;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(2, 6, 18, 0.72);
+}
+
+.avatar-pet-img {
+  position: relative;
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transform: translateY(-1px);
+  z-index: 1;
+}
+
+.avatar-pet-shiny-star {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  image-rendering: pixelated;
+  z-index: 2;
+}
+
+/* =========================================================================
+   PRIVATE 200-ENTRY LIVING POKEDEX & PUBLIC CAUGHT-ONLY SHOWCASE
+   ========================================================================= */
+.safari-pokedex-panel {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(10, 22, 44, 0.92), rgba(7, 14, 30, 0.95));
+  border: 1.5px solid rgba(74, 222, 128, 0.38);
+  box-shadow: 0 10px 28px rgba(2, 8, 23, 0.55);
+}
+
+.safari-pokedex-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.safari-pokedex-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.safari-companion-picker {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(15, 28, 54, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.safari-companion-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-top: 8px;
+}
+
+.safari-companion-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: rgba(9, 17, 34, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.safari-companion-chip.equipped {
+  border-color: #4ade80;
+  background: rgba(20, 83, 45, 0.65);
+  color: #bbf7d0;
+}
+
+.safari-companion-chip img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.safari-dex-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.safari-dex-filter-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.safari-dex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 10px;
+}
+
+.safari-dex-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(13, 24, 47, 0.88);
+  border: 1.5px solid rgba(148, 163, 184, 0.24);
+  transition: transform 0.14s ease, border-color 0.15s ease;
+}
+
+.safari-dex-card.caught:hover {
+  transform: translateY(-2px);
+  border-color: rgba(74, 222, 128, 0.65);
+}
+
+.safari-dex-card.is-equipped {
+  border-color: #fde047;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.25);
+}
+
+.safari-dex-card.uncaught {
+  opacity: 0.72;
+  background: rgba(9, 16, 32, 0.72);
+}
+
+.safari-dex-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.safari-dex-num {
+  font-size: 11px;
+  font-weight: 900;
+  color: #94a3b8;
+}
+
+.safari-dex-sprite-stage {
+  position: relative;
+  height: 76px;
+  border-radius: 11px;
+  background: radial-gradient(circle at 50% 65%, rgba(56, 189, 248, 0.16), rgba(6, 11, 24, 0.78));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.safari-dex-sprite-stage img.safari-dex-sprite {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.safari-dex-sprite-stage img.safari-dex-silhouette {
+  filter: brightness(0) opacity(0.45);
+}
+
+.safari-dex-count-canvas {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  image-rendering: pixelated;
+}
+
+.safari-dex-shiny-corner {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  image-rendering: pixelated;
+}
+
+.safari-dex-name {
+  font-weight: 900;
+  font-size: 13.5px;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
+.safari-dex-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.safari-dex-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.safari-dex-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  padding: 5px 7px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  background: rgba(15, 28, 54, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #e2e8f0;
+}
+
+.safari-dex-btn:hover {
+  border-color: #4ade80;
+  color: #fff;
+}
+
+.safari-dex-btn.active {
+  background: rgba(20, 83, 45, 0.85);
+  border-color: #4ade80;
+  color: #bbf7d0;
+}
+
+.safari-dex-empty {
+  padding: 22px;
+  text-align: center;
+  border-radius: 13px;
+  background: rgba(13, 23, 44, 0.72);
+  border: 1px dashed rgba(148, 163, 184, 0.3);
+  color: #94a3b8;
+  font-weight: 800;
+  font-size: 13.5px;
+}
+
+@media (max-width: 780px) {
+  .safari-viewport-card {
+    aspect-ratio: 4 / 3;
+    min-height: 420px;
+  }
+  .safari-battle-deck {
+    grid-template-columns: 1fr;
+  }
+}

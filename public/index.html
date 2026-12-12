@@ -73,9 +73,14 @@
               <div id="userTitlePill" class="title-pill">⚡ Neon Showroom Ready</div>
             </div>
           </div>
-          <div class="hud-stats">
-            <span class="stat-pill coins">🪙 <strong id="userPoints">0</strong> coins</span>
-            <span class="stat-pill streak">🔥 <strong id="userStreak">0</strong> day streak</span>
+          <div class="hud-stats" id="hudStats">
+            <span class="stat-pill coins" title="Coins">🪙 <strong id="userPoints">0</strong></span>
+            <div class="hud-icon-nav-group" id="hudIconNav" aria-label="Player Shortcuts">
+              <button type="button" class="nav-btn hud-icon-nav-btn" data-view="profile" id="profileNavBtn" title="Profile" aria-label="Profile"><canvas id="profileNavIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></button>
+              <button type="button" class="nav-btn hud-icon-nav-btn" data-view="classmates" id="classmatesNavBtn" title="Classmates" aria-label="Classmates"><canvas id="classmatesNavIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></button>
+              <button type="button" class="nav-btn hud-icon-nav-btn" data-view="leaderboard" id="leaderboardNavBtn" title="Leaderboard" aria-label="Leaderboard"><canvas id="leaderboardNavIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></button>
+            </div>
+            <span class="stat-pill streak" title="Day Streak">🔥 <strong id="userStreak">0</strong>d</span>
             <div class="hud-utility-bar">
               <button type="button" id="topHomeBtn" class="btn-ghost mini-btn" title="Go to Home page">🏠 Home</button>
               <button type="button" id="logoutBtn" class="btn-ghost mini-btn" title="Sign out">Log Out</button>
@@ -104,10 +109,6 @@
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="fishing" id="fishingNavBtn"><canvas id="fishingNavIcon" width="24" height="24" class="safari-pixel-canvas"></canvas> <span>Fishing</span></button>
               </div>
             </div>
-            <span class="nav-line-break" aria-hidden="true"></span>
-            <button type="button" class="nav-btn" data-view="profile">👤 Profile</button>
-            <button type="button" class="nav-btn" data-view="classmates">👥 Classmates</button>
-            <button type="button" class="nav-btn" data-view="leaderboard">🏆 Leaderboard</button>
             <button type="button" class="nav-btn hidden" id="teacherNavBtn" data-view="teacher">🛠️ Teacher</button>
           </div>
         </nav>

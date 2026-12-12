@@ -4535,6 +4535,102 @@ const padletCtrl = createPadletController({
   onNotify: (msg) => showBanner(msg)
 });
 
+(function paintHudShortcutIcons() {
+  const specs = [
+    {
+      id: "profileNavIcon",
+      grid: [
+        "....KKKK....",
+        "...KCCCCK...",
+        "..KCCWWCCK..",
+        "..KSSSSSSK..",
+        "..KSKSSKSK..",
+        "...KSSSSK...",
+        "..KKKKKKKK..",
+        ".KMMMMMMMMK.",
+        "KMMYYYYYYMMK",
+        "KMMYYYYYYMMK",
+        "KMMMMMMMMMMK",
+        ".KKKKKKKKKK."
+      ],
+      pal: {
+        K: "#090d16",
+        C: "#22d3ee",
+        W: "#ffffff",
+        S: "#fde68a",
+        M: "#ff3cac",
+        Y: "#fde047"
+      }
+    },
+    {
+      id: "classmatesNavIcon",
+      grid: [
+        "..KKK..KKK..",
+        ".KCCCKKGGGK.",
+        ".KCCCKKGGGK.",
+        ".KSSSKKSSSK.",
+        "..KKK..KKK..",
+        ".KCCCKKGGGK.",
+        "KCWCCKKGWGGK",
+        "KCCCCKKGGGGK",
+        "KCCCCKKGGGGK",
+        "KCCCCKKGGGGK",
+        ".KKKKKKKKKK.",
+        "............"
+      ],
+      pal: {
+        K: "#090d16",
+        C: "#22d3ee",
+        W: "#ffffff",
+        S: "#fde68a",
+        G: "#4ade80"
+      }
+    },
+    {
+      id: "leaderboardNavIcon",
+      grid: [
+        "..KKKKKKKK..",
+        ".KYYYYYYYYK.",
+        "KYKYWYYYYKYK",
+        "KYKYWYYYYKYK",
+        ".KKYYYYYYKK.",
+        "..KYYYYYYK..",
+        "...KYYYYK...",
+        "....KYYK....",
+        "....KYYK....",
+        "..KKYRRYKK..",
+        ".KYYYYYYYYK.",
+        ".KKKKKKKKKK."
+      ],
+      pal: {
+        K: "#090d16",
+        Y: "#fde047",
+        W: "#ffffff",
+        R: "#ff2a85"
+      }
+    }
+  ];
+  const scale = 2;
+  for (const spec of specs) {
+    const cvs = document.getElementById(spec.id);
+    if (!cvs) continue;
+    cvs.width = 12 * scale;
+    cvs.height = 12 * scale;
+    const ctx = cvs.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    for (let y = 0; y < spec.grid.length; y += 1) {
+      const row = spec.grid[y];
+      for (let x = 0; x < row.length; x += 1) {
+        const hex = spec.pal[row[x]];
+        if (!hex) continue;
+        ctx.fillStyle = hex;
+        ctx.fillRect(x * scale, y * scale, scale, scale);
+      }
+    }
+  }
+})();
+
 (function paintFishingNavCanvas() {
   const navCvs = document.getElementById("fishingNavIcon");
   if (!navCvs) return;
@@ -4663,7 +4759,6 @@ function syncFeatureLockBadges() {
   const baseLabels = {
     city: "🏙️ Arcade City",
     poh: "🏡 My House",
-    fishing: "🎣 Fishing",
     pet: "🐾 Class Pet"
   };
   Object.entries(baseLabels).forEach(([viewKey, label]) => {
@@ -4673,6 +4768,13 @@ function syncFeatureLockBadges() {
     btn.textContent = locked ? `${label} 🔒` : label;
     btn.style.opacity = locked ? "0.55" : "";
   });
+  const fishingBtn = document.getElementById("fishingNavBtn");
+  if (fishingBtn) {
+    const fishingLocked = !isStaff && Boolean(features.fishing);
+    const spanEl = fishingBtn.querySelector("span");
+    if (spanEl) spanEl.textContent = fishingLocked ? "Fishing [Locked]" : "Fishing";
+    fishingBtn.style.opacity = fishingLocked ? "0.55" : "";
+  }
   const safariBtn = document.getElementById("safariNavBtn");
   if (safariBtn) {
     const safariLocked = !isStaff && Boolean(features.safari);
@@ -4761,7 +4863,7 @@ function switchView(view, opts = {}) {
     renderSubjectChooser();
   }
   state.activeView = view;
-  document.querySelectorAll("#mainNav .nav-btn[data-view]").forEach((btn) => {
+  document.querySelectorAll("#hubView .nav-btn[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
   document.getElementById("activityZoneBtn")?.classList.toggle(
@@ -5040,6 +5142,14 @@ document.getElementById("subjectChooser").addEventListener("click", (e) => {
 
 ["btnSubjectEnglish", "btnSubjectSciHum"].forEach((id) => {
   document.getElementById(id)?.addEventListener("pointerenter", () => audio.play("hover"));
+});
+
+document.getElementById("hudIconNav")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-view]");
+  if (!btn) return;
+  audio.play("click");
+  closeActivityZoneMenu();
+  switchView(btn.dataset.view);
 });
 
 document.getElementById("mainNav").addEventListener("click", (e) => {

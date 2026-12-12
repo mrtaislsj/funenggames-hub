@@ -626,6 +626,30 @@ button:disabled {
   flex-wrap: wrap;
 }
 
+.hud-icon-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-icon-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  min-width: 38px;
+  min-height: 36px;
+  border-radius: 10px;
+}
+
+.hud-pixel-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .hud-utility-bar {
   display: inline-flex;
   align-items: center;
@@ -676,14 +700,6 @@ button:disabled {
   gap: 6px;
   flex-wrap: wrap;
   align-items: center;
-}
-
-.nav-line-break {
-  flex: 0 0 100%;
-  width: 100%;
-  height: 0;
-  margin: -3px 0;
-  pointer-events: none;
 }
 
 .nav-btn {

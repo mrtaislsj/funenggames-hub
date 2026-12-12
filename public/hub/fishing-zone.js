@@ -9,13 +9,11 @@
  * - Automatic 1.5-minute expiry redirect back to Student Profile Fish Display
  */
 
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
 
 const SOUND = {
   ctx: null,
   muted: false,
-  bgmTimer: null,
-  bgmStep: 0,
   midiPlayer: null,
   midiLoaded: false
 };
@@ -128,23 +126,11 @@ const SFX = {
         .then((ok) => {
           SOUND.midiLoaded = !!ok;
         });
-      return;
     }
-    const seq = [261.6, 329.6, 392.0, 493.9, 392.0, 329.6, 293.7, 392.0];
-    SOUND.bgmTimer = setInterval(() => {
-      if (SOUND.muted) return;
-      const note = seq[SOUND.bgmStep % seq.length];
-      SOUND.bgmStep += 1;
-      playTone(note, 0.28, "sine", 0.025, 0);
-    }, 520);
   },
   stopBgm() {
     if (SOUND.midiPlayer && SOUND.midiPlayer.sourceTag === "game-bgm") {
       SOUND.midiPlayer.stop();
-    }
-    if (SOUND.bgmTimer) {
-      clearInterval(SOUND.bgmTimer);
-      SOUND.bgmTimer = null;
     }
   }
 };

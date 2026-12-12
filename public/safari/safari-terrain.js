@@ -364,9 +364,10 @@ function mesaHeight(x, z) {
       const rz = z - sb.topZ;
       const along = rx * sb.dirX + rz * sb.dirZ;
       const lat = Math.abs(rx * -sb.dirZ + rz * sb.dirX);
-      if (along < 0 || along > sb.len || lat > sb.halfW) continue;
-      const t = 1 - along / sb.len;
-      const latFade = 1 - smoothstep(sb.halfW - 0.24, sb.halfW, lat);
+      if (along < -0.25 || along > sb.len + 0.25 || lat > sb.halfW + 0.38) continue;
+      const t = Math.max(0, Math.min(1, 1 - along / sb.len));
+      // Keep the entire walkable stair width flat side-to-side; only taper outside the stone cheeks
+      const latFade = lat <= sb.halfW ? 1 : 1 - smoothstep(sb.halfW, sb.halfW + 0.38, lat);
       const ramp = (sb.baseH + (sb.topH - sb.baseH) * t) * latFade;
       if (ramp > v) v = ramp;
     }
@@ -687,7 +688,7 @@ export function generateWorldLayout(seed = 20261212) {
     mesa_wetlands: [heroKind, -1.0, -2.2],
     mesa_crater: [heroKind, 1.0, 1.0],
     mesa_lagoon: [heroKind, -2.0, -0.6],
-    mesa_ruins: [heroKind, 0.0, 0.0]
+    mesa_ruins: [heroKind, 0.0, -0.55]
   };
   for (const m of MESAS) {
     const hero = mesaHero[m.id];
@@ -931,8 +932,26 @@ export function evaluateMove(px, pz, nx, nz, bikeMode, colliderIndex = null) {
   if (!ledgeZone && !isInsideAcroRail(px, pz) && !isInsideAcroRail(nx, nz)) {
     const dist = Math.hypot(nx - px, nz - pz);
     if (dist > 1e-5) {
-      const grad = Math.abs(getWalkHeight(nx, nz) - getWalkHeight(px, pz)) / dist;
-      if (grad > MAX_WALK_GRADIENT) return { ok: false, reason: "cliff" };
+      const dh = getWalkHeight(nx, nz) - getWalkHeight(px, pz);
+      const grad = Math.abs(dh) / dist;
+      if (grad > MAX_WALK_GRADIENT) {
+        // Allow smooth movement anywhere along a staircase corridor (and stepping down off its edge)
+        // so the trainer can never snag on stair cheeks or top/bottom step thresholds.
+        let stairSafe = false;
+        for (const sb of STAIR_BOXES) {
+          const ap = (px - sb.topX) * sb.dirX + (pz - sb.topZ) * sb.dirZ;
+          const lp = Math.abs((px - sb.topX) * -sb.dirZ + (pz - sb.topZ) * sb.dirX);
+          const an = (nx - sb.topX) * sb.dirX + (nz - sb.topZ) * sb.dirZ;
+          const ln = Math.abs((nx - sb.topX) * -sb.dirZ + (nz - sb.topZ) * sb.dirX);
+          const pIn = ap >= -0.5 && ap <= sb.len + 0.5 && lp <= sb.halfW + 0.28;
+          const nIn = an >= -0.5 && an <= sb.len + 0.5 && ln <= sb.halfW + 0.28;
+          if ((pIn && nIn) || (pIn && dh <= 0.28)) {
+            stairSafe = true;
+            break;
+          }
+        }
+        if (!stairSafe) return { ok: false, reason: "cliff" };
+      }
     }
   }
   return { ok: true, ledgeHop };

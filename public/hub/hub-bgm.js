@@ -6,7 +6,7 @@
  * using the OSRS MIDI Player engine (Old School RuneScape HQ SoundFont).
  */
 
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=3";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
 import { getSeasonalHudMode } from "./bg-canvas.js?v=4";
 
 export const HUB_BGM_VOLUME = 0.2;
@@ -104,14 +104,10 @@ export function startHubNormalDayBgm({ volume = HUB_BGM_VOLUME } = {}) {
   // Start immediately on site load
   playCurrent(true);
 
-  // If browser autoplay policy suspends AudioContext until first interaction, resume immediately on first tap/key
+  // If browser autoplay policy suspends AudioContext until first interaction, resume once on first tap/key
   const unlockOnce = () => {
-    if (player.status === "waiting-gesture" || player.status === "idle" || player.status === "paused") {
-      if (typeof player.resume === "function" && player.sourceTag === "hub-bgm") {
-        void player.resume();
-      } else {
-        playCurrent(true);
-      }
+    if (player.status === "waiting-gesture") {
+      void player.resume();
     }
     if (player.status === "playing") {
       window.removeEventListener("pointerdown", unlockOnce, true);

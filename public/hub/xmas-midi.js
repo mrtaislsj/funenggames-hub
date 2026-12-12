@@ -5,7 +5,7 @@
  * strictly using the OSRS MIDI Player engine (Old School RuneScape HQ SoundFont).
  */
 
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=3";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
 
 export const XMAS_MIDI_URL = "/hub/assets/xmas/scape_santa.mid?v=1";
 export const XMAS_BGM_VOLUME = 0.2; // 20% volume
@@ -62,15 +62,11 @@ export function startSiteWideChristmasBgm({ volume = XMAS_BGM_VOLUME } = {}) {
       triggerPlay(true);
     }
 
-    // If the browser blocks autoplay until first user gesture, resume immediately on first interaction
+    // If the browser blocks autoplay until first user gesture, resume once on first interaction
     const unlockOnce = () => {
       if (muted) return;
-      if (player.status === "waiting-gesture" || player.status === "idle" || player.status === "paused") {
-        if (typeof player.resume === "function" && player.currentUrl === XMAS_MIDI_URL) {
-          void player.resume();
-        } else {
-          triggerPlay(true);
-        }
+      if (player.status === "waiting-gesture") {
+        void player.resume();
       }
       if (player.status === "playing") {
         window.removeEventListener("pointerdown", unlockOnce, true);

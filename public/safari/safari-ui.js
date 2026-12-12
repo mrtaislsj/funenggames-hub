@@ -1087,7 +1087,7 @@ export function createSafariZoneController({
     muteBtn.type = "button";
     muteBtn.append(
       createSafariIconCanvas(audio.isMuted() ? "audio_off" : "audio_on", 2),
-      el("span", "", audio.isMuted() ? "Muted" : "Safari BGM")
+      el("span", "", audio.isMuted() ? "Muted" : "Sound")
     );
     muteBtn.addEventListener("click", () => {
       audio.setMuted(!audio.isMuted());

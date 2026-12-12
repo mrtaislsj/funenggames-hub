@@ -1,86 +1,12 @@
-// Multi-Channel Web Audio API Synthesizer for 3D Pokemon Emerald Safari Zone
-// Synthesizes 5 biome adventure themes, wild encounter music (normal + Apex/Epic/Shiny intensity),
-// bicycle bell, Acro/Mach bike FX, grass rustles, 3D Safari Ball throw/wobble/capture fanfare,
-// and procedural species-unique Pokemon cries. Strictly ZERO external audio assets required, ZERO SVG/emojis.
+// Safari Zone One-Shot SFX Engine (Music/BGM is handled exclusively by the site-wide OSRS MIDI synth engine)
+// Strictly ZERO external audio assets required, ZERO SVG/emojis.
 
-const BIOME_THEMES = {
-  savanna: {
-    bpm: 126,
-    leadType: "square",
-    bassType: "triangle",
-    padType: "sine",
-    leadVol: 0.042,
-    melody: [64, 67, 71, 72, 74, 71, 67, 64, 65, 69, 72, 76, 74, 72, 69, 67],
-    bass: [48, 48, 55, 48, 52, 52, 55, 52, 53, 53, 57, 53, 55, 55, 50, 55],
-    chord: [60, 64, 67]
-  },
-  wetlands: {
-    bpm: 102,
-    leadType: "sine",
-    bassType: "triangle",
-    padType: "triangle",
-    leadVol: 0.048,
-    melody: [62, 65, 69, 72, 74, 72, 69, 65, 60, 64, 67, 71, 69, 67, 64, 62],
-    bass: [50, 50, 45, 50, 48, 48, 43, 48, 45, 45, 52, 45, 50, 45, 48, 50],
-    chord: [57, 62, 65]
-  },
-  crater: {
-    bpm: 134,
-    leadType: "sawtooth",
-    bassType: "sawtooth",
-    padType: "triangle",
-    leadVol: 0.032,
-    melody: [57, 60, 64, 65, 64, 60, 59, 57, 57, 62, 65, 68, 69, 65, 64, 60],
-    bass: [45, 45, 45, 52, 45, 45, 48, 47, 45, 45, 50, 50, 52, 50, 48, 45],
-    chord: [57, 60, 64]
-  },
-  lagoon: {
-    bpm: 116,
-    leadType: "triangle",
-    bassType: "sine",
-    padType: "sine",
-    leadVol: 0.055,
-    melody: [67, 71, 74, 79, 78, 74, 71, 67, 69, 72, 76, 79, 78, 76, 74, 71],
-    bass: [43, 50, 55, 50, 47, 54, 59, 54, 48, 55, 60, 55, 50, 57, 54, 50],
-    chord: [59, 62, 67]
-  },
-  ruins: {
-    bpm: 94,
-    leadType: "sine",
-    bassType: "sine",
-    padType: "triangle",
-    leadVol: 0.05,
-    melody: [71, 74, 78, 81, 79, 78, 74, 71, 69, 73, 76, 78, 76, 74, 71, 69],
-    bass: [47, 54, 59, 54, 45, 52, 57, 52, 43, 50, 55, 50, 42, 49, 54, 49],
-    chord: [59, 66, 71]
-  }
-};
-
-const BATTLE_THEME_NORMAL = {
-  bpm: 156,
-  melody: [64, 67, 71, 76, 74, 71, 72, 76, 79, 76, 74, 71, 72, 69, 67, 64],
-  bass: [40, 40, 47, 40, 43, 43, 50, 43, 45, 45, 52, 45, 47, 45, 43, 42]
-};
-
-const BATTLE_THEME_APEX = {
-  bpm: 178,
-  melody: [69, 72, 76, 81, 80, 76, 77, 81, 84, 83, 81, 79, 77, 76, 72, 71],
-  bass: [45, 57, 45, 57, 48, 60, 48, 60, 50, 62, 50, 62, 52, 64, 47, 59]
-};
-
-function midiToHz(midi) {
-  return 440 * Math.pow(2, (midi - 69) / 12);
-}
+import { getRuneScapeMidiPlayer } from "../hub/rs-midi-player.js?v=4";
 
 export function createSafariAudio() {
   let ctx = null;
   let master = null;
   let muted = false;
-  let bgmTimer = null;
-  let stepIdx = 0;
-  let currentMode = "none"; // "biome" | "battle" | "none"
-  let activeBiome = "savanna";
-  let battleHighIntensity = false;
 
   function ensureCtx() {
     if (muted) return null;
@@ -151,69 +77,14 @@ export function createSafariAudio() {
     }
   }
 
-  function stopBgm() {
-    if (bgmTimer) {
-      clearInterval(bgmTimer);
-      bgmTimer = null;
-    }
-    currentMode = "none";
-  }
-
-  function startBiomeBgm(biomeId = "savanna") {
-    const target = BIOME_THEMES[biomeId] ? biomeId : "savanna";
-    if (currentMode === "biome" && activeBiome === target && bgmTimer) return;
-    stopBgm();
-    activeBiome = target;
-    currentMode = "biome";
-    if (muted) return;
-    const theme = BIOME_THEMES[target];
-    const stepMs = Math.round((60 / theme.bpm / 2) * 1000);
-    stepIdx = 0;
-    bgmTimer = setInterval(() => {
-      if (muted) return;
-      const idx = stepIdx % theme.melody.length;
-      const mNote = theme.melody[idx];
-      const bNote = theme.bass[idx];
-      playNote(midiToHz(mNote), stepMs / 1000 * 0.85, theme.leadType, theme.leadVol, 0);
-      playNote(midiToHz(bNote), stepMs / 1000 * 0.92, theme.bassType, 0.048, 0);
-      if (idx % 4 === 0) {
-        theme.chord.forEach((cMidi) => {
-          playNote(midiToHz(cMidi), (stepMs / 1000) * 3.1, theme.padType, 0.016, 0);
-        });
-      }
-      stepIdx += 1;
-    }, stepMs);
-  }
-
+  // All BGM is handled exclusively by the site-wide OSRS MIDI synth engine.
+  function stopBgm() {}
+  function startBiomeBgm() {}
   function startBattleBgm({ isIntense = false } = {}) {
-    stopBgm();
-    currentMode = "battle";
-    battleHighIntensity = Boolean(isIntense);
     if (muted) return;
-
-    // Opening Emerald encounter sweep stinger
-    const sweep = battleHighIntensity ? [523, 659, 784, 1046, 1318] : [392, 494, 587, 784];
-    sweep.forEach((hz, i) => playNote(hz, 0.09, "square", 0.065, i * 0.048));
-
-    const theme = battleHighIntensity ? BATTLE_THEME_APEX : BATTLE_THEME_NORMAL;
-    const stepMs = Math.round((60 / theme.bpm / 2) * 1000);
-    stepIdx = 0;
-    bgmTimer = setInterval(() => {
-      if (muted) return;
-      const idx = stepIdx % theme.melody.length;
-      playNote(
-        midiToHz(theme.melody[idx]),
-        (stepMs / 1000) * 0.78,
-        battleHighIntensity ? "sawtooth" : "square",
-        battleHighIntensity ? 0.045 : 0.042,
-        0
-      );
-      playNote(midiToHz(theme.bass[idx]), (stepMs / 1000) * 0.85, "triangle", 0.062, 0);
-      if (idx % 2 === 1) {
-        playNoise(0.045, 0.022, 3600, 2.1, 0);
-      }
-      stepIdx += 1;
-    }, stepMs);
+    // Brief encounter alert stinger only (no competing oscillator BGM loop)
+    const sweep = isIntense ? [523, 659, 784, 1046, 1318] : [392, 494, 587, 784];
+    sweep.forEach((hz, i) => playNote(hz, 0.08, "triangle", 0.05, i * 0.045));
   }
 
   /**
@@ -279,22 +150,14 @@ export function createSafariAudio() {
 
   return {
     isMuted() {
-      return muted;
+      const midi = getRuneScapeMidiPlayer?.();
+      return midi ? Boolean(midi.muted && muted) : muted;
     },
     setMuted(next) {
       muted = Boolean(next);
-      if (muted) {
-        if (bgmTimer) {
-          clearInterval(bgmTimer);
-          bgmTimer = null;
-        }
-      } else if (currentMode === "biome") {
-        currentMode = "none";
-        startBiomeBgm(activeBiome);
-      } else if (currentMode === "battle") {
-        const intense = battleHighIntensity;
-        currentMode = "none";
-        startBattleBgm({ isIntense: intense });
+      const midi = getRuneScapeMidiPlayer?.();
+      if (midi && typeof midi.setMuted === "function") {
+        midi.setMuted(muted, { persist: false });
       }
       return muted;
     },

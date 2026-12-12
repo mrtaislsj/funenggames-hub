@@ -29,8 +29,8 @@ import {
   renderProfileSafariPokedexSection
 } from "../safari/safari-ui.js?v=1";
 import { initChristmasSideHud } from "./xmas-hud.js?v=9";
-import { startHubNormalDayBgm } from "./hub-bgm.js?v=3";
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=3";
+import { startHubNormalDayBgm } from "./hub-bgm.js?v=4";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];

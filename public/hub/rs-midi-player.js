@@ -32,14 +32,6 @@ export const RS_SOUNDFONTS = {
       "/hub/assets/soundfonts/osrs_hq.sf2.part1?v=1"
     ],
     expectedBytes: 39483168
-  },
-  rs2: {
-    id: "rs2",
-    label: "RuneScape 2 (2006 Classic)",
-    shortLabel: "RS2 Classic",
-    cacheKey: "/hub/assets/soundfonts/RuneScape_2.sf2",
-    parts: ["/hub/assets/soundfonts/RuneScape_2.sf2?v=1"],
-    expectedBytes: 2867248
   }
 };
 
@@ -192,139 +184,6 @@ export function applyOsrsMidiFix(arrayBuffer) {
   return copy.buffer;
 }
 
-/**
- * Lightweight zero-Worklet WebAudio fallback for non-secure LAN contexts
- * (e.g. http://192.168.x.x where browsers disable AudioWorklet).
- */
-class FallbackMidiRenderer {
-  constructor(ctx, outputNode) {
-    this.ctx = ctx;
-    this.outputNode = outputNode;
-    this.timer = null;
-    this.notes = [];
-    this.duration = 0;
-    this.cursor = 0;
-    this.startTime = 0;
-    this.playing = false;
-    this.loop = true;
-    this.onEnded = null;
-  }
-
-  loadBasicMidi(midi) {
-    this.stop();
-    const notes = [];
-    const tempos = [...(midi.tempoChanges || [{ tempo: 120, ticks: 0 }])].sort((a, b) => a.ticks - b.ticks);
-    const tpq = midi.timeDivision || 480;
-    const ticksToSec = (targetTick) => {
-      let sec = 0;
-      let prevTick = 0;
-      let bpm = 120;
-      for (const tc of tempos) {
-        if (tc.ticks >= targetTick) break;
-        sec += ((tc.ticks - prevTick) * 60) / (bpm * tpq);
-        prevTick = tc.ticks;
-        bpm = tc.tempo || 120;
-      }
-      sec += ((targetTick - prevTick) * 60) / (bpm * tpq);
-      return sec;
-    };
-
-    const active = new Map();
-    midi.iterate((msg, ticks) => {
-      const sb = msg.messageStatusByte || 0;
-      const ev = sb & 0xf0;
-      const ch = sb & 0x0f;
-      if (ev === 0x90 && msg.messageData?.[1] > 0) {
-        const note = msg.messageData[0];
-        const vel = msg.messageData[1];
-        active.set(`${ch}:${note}`, { note, ch, vel, sec: ticksToSec(ticks) });
-      } else if (ev === 0x80 || (ev === 0x90 && msg.messageData?.[1] === 0)) {
-        const note = msg.messageData[0];
-        const key = `${ch}:${note}`;
-        const open = active.get(key);
-        if (open) {
-          const endSec = ticksToSec(ticks);
-          notes.push({
-            start: open.sec,
-            dur: Math.max(0.05, Math.min(2.5, endSec - open.sec)),
-            note: open.note,
-            ch: open.ch,
-            vel: open.vel / 127
-          });
-          active.delete(key);
-        }
-      }
-    });
-    notes.sort((a, b) => a.start - b.start);
-    this.notes = notes;
-    this.duration = Math.max(midi.duration || 1, notes.length ? notes[notes.length - 1].start + 0.5 : 1);
-  }
-
-  play(offsetSec = 0) {
-    if (!this.notes.length) return;
-    this.pause();
-    this.playing = true;
-    this.startTime = this.ctx.currentTime - offsetSec;
-    this.cursor = 0;
-    while (this.cursor < this.notes.length && this.notes[this.cursor].start < offsetSec) {
-      this.cursor += 1;
-    }
-    this.timer = setInterval(() => this._tick(), 40);
-  }
-
-  pause() {
-    this.playing = false;
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-  }
-
-  stop() {
-    this.pause();
-    this.cursor = 0;
-  }
-
-  get currentTime() {
-    if (!this.playing) return 0;
-    return Math.max(0, Math.min(this.duration, this.ctx.currentTime - this.startTime));
-  }
-
-  _tick() {
-    if (!this.playing || !this.notes.length) return;
-    const now = this.ctx.currentTime;
-    const pos = now - this.startTime;
-    if (pos >= this.duration) {
-      if (this.loop) {
-        this.startTime += this.duration;
-        this.cursor = 0;
-      } else {
-        this.stop();
-        this.onEnded?.();
-        return;
-      }
-    }
-    const horizon = (now - this.startTime) + 0.16;
-    while (this.cursor < this.notes.length && this.notes[this.cursor].start <= horizon) {
-      const n = this.notes[this.cursor++];
-      const at = Math.max(now, this.startTime + n.start);
-      if (n.ch === 9) continue;
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = n.note < 52 ? "triangle" : "sine";
-      osc.frequency.setValueAtTime(440 * Math.pow(2, (n.note - 69) / 12), at);
-      const gainVal = Math.max(0.005, n.vel * 0.16);
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.linearRampToValueAtTime(gainVal, at + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + n.dur + 0.05);
-      osc.connect(g);
-      g.connect(this.outputNode);
-      osc.start(at);
-      osc.stop(at + n.dur + 0.08);
-    }
-  }
-}
-
 class RuneScapeMidiSuiteEngine {
   constructor() {
     this.ctx = null;
@@ -332,12 +191,10 @@ class RuneScapeMidiSuiteEngine {
     this.masterGain = null;
     this.synth = null;
     this.sequencer = null;
-    this.fallback = null;
-    this.usingFallback = false;
 
     this.loadedSoundBankIds = [];
     this.soundFontBuffers = new Map();
-    this.selectedSoundFont = RS_SOUNDFONTS[readStorage(PREF_SF_KEY, "osrs-hq")] ? readStorage(PREF_SF_KEY, "osrs-hq") : "osrs-hq";
+    this.selectedSoundFont = "osrs-hq";
     this.customSoundFontName = "";
     this.activeSoundFontLabel = "Loading...";
     this.hqDownloadProgress = 0;
@@ -396,8 +253,6 @@ class RuneScapeMidiSuiteEngine {
     let currentTime = 0;
     if (this.sequencer) {
       currentTime = Number(this.sequencer.currentHighResolutionTime ?? this.sequencer.currentTime ?? 0) || 0;
-    } else if (this.fallback) {
-      currentTime = this.fallback.currentTime;
     }
     return {
       status: this.status,
@@ -417,7 +272,7 @@ class RuneScapeMidiSuiteEngine {
       duration: this.duration,
       currentTime: this.duration > 0 ? Math.max(0, Math.min(this.duration, currentTime)) : 0,
       bpm: this.currentBpm,
-      usingFallback: this.usingFallback,
+      usingFallback: false,
       tracks: Array.from(this.trackOptions.values())
     };
   }
@@ -440,7 +295,13 @@ class RuneScapeMidiSuiteEngine {
     if (this.gestureBound || typeof window === "undefined") return;
     this.gestureBound = true;
     const onGesture = () => {
-      this.ensureUnlocked();
+      if (!this.ctx) return;
+      // Only act when AudioContext is actually suspended or waiting for a first user gesture.
+      // Never re-invoke sequencer.play() on ordinary button clicks while already playing,
+      // as re-entering play() mid-track leaves sustained string/pad voices droning.
+      if (this.ctx.state !== "running" || (this.wantPlay && this.status === "waiting-gesture")) {
+        void this.ensureUnlocked();
+      }
     };
     window.addEventListener("pointerdown", onGesture, { passive: true, capture: true });
     window.addEventListener("keydown", onGesture, { passive: true, capture: true });
@@ -450,7 +311,7 @@ class RuneScapeMidiSuiteEngine {
   ensureUnlocked() {
     if (!this.ctx) return Promise.resolve(false);
     const startIfReady = () => {
-      if (this.wantPlay && this.ctx?.state === "running") {
+      if (this.wantPlay && this.ctx?.state === "running" && this.status !== "playing") {
         this._startLoadedSequence();
       }
     };
@@ -609,6 +470,8 @@ class RuneScapeMidiSuiteEngine {
 
   async _installSoundBank(buf, bankId, label) {
     if (!this.synth) return;
+    const wasPlaying = Boolean(this.sequencer && this.status === "playing" && !this.sequencer.paused);
+    if (wasPlaying) this.sequencer.pause();
     this._silenceSynth();
     await this.synth.soundBankManager.addSoundBank(buf.slice(0), bankId);
     const previous = [...this.loadedSoundBankIds];
@@ -624,6 +487,9 @@ class RuneScapeMidiSuiteEngine {
     }
     this._silenceSynth();
     this.activeSoundFontLabel = label;
+    if (wasPlaying && this.wantPlay && this.ctx?.state === "running") {
+      this.sequencer.play();
+    }
     this._emit();
   }
 
@@ -632,12 +498,10 @@ class RuneScapeMidiSuiteEngine {
     this.initPromise = (async () => {
       const ctx = this._ensureAudioNodes();
       const canUseWorklet = Boolean(window.isSecureContext && ctx.audioWorklet && typeof ctx.audioWorklet.addModule === "function");
-
       if (!canUseWorklet) {
-        this.usingFallback = true;
-        this.activeSoundFontLabel = "Fallback Synth";
-        this.fallback = new FallbackMidiRenderer(ctx, this.filterNode);
-        this.fallback.onEnded = () => this._handleTrackEnded();
+        this.activeSoundFontLabel = "AudioWorklet Required";
+        this.status = "error";
+        this._emit();
         return;
       }
 
@@ -647,36 +511,9 @@ class RuneScapeMidiSuiteEngine {
         this.synth.connect(this.filterNode);
         await this.synth.isReady;
 
-        // Instant startup strategy:
-        // If user wants OSRS (HQ) and it's already in CacheStorage, load HQ directly (~50ms).
-        // Otherwise load RuneScape 2 (2.7MB) immediately so audio starts right away,
-        // and silently warm/upgrade to OSRS (HQ) in the background once cached!
-        const pref = this.selectedSoundFont;
-        if (pref === "osrs-hq") {
-          const hqCached = await this._checkCachedSoundFont("osrs-hq");
-          if (hqCached) {
-            const hqBuf = await this._fetchSoundFontBuffer("osrs-hq");
-            await this._installSoundBank(hqBuf, "osrs-hq", RS_SOUNDFONTS["osrs-hq"].shortLabel);
-          } else {
-            const rs2Buf = await this._fetchSoundFontBuffer("rs2");
-            await this._installSoundBank(rs2Buf, "rs2-init", `${RS_SOUNDFONTS.rs2.shortLabel} (Upgrading HQ...)`);
-            this._fetchSoundFontBuffer("osrs-hq")
-              .then(async (hqBuf) => {
-                if (this.selectedSoundFont === "osrs-hq" && this.synth) {
-                  await this._installSoundBank(hqBuf, "osrs-hq", RS_SOUNDFONTS["osrs-hq"].shortLabel);
-                }
-              })
-              .catch(() => {
-                if (this.activeSoundFontLabel.includes("Upgrading")) {
-                  this.activeSoundFontLabel = RS_SOUNDFONTS.rs2.shortLabel;
-                  this._emit();
-                }
-              });
-          }
-        } else {
-          const rs2Buf = await this._fetchSoundFontBuffer("rs2");
-          await this._installSoundBank(rs2Buf, "rs2", RS_SOUNDFONTS.rs2.shortLabel);
-        }
+        // Strictly load Old School RuneScape (HQ) SoundFont only (no RS2 fallback or mid-song bank swap)
+        const hqBuf = await this._fetchSoundFontBuffer("osrs-hq");
+        await this._installSoundBank(hqBuf, "osrs-hq", RS_SOUNDFONTS["osrs-hq"].shortLabel);
 
         this.sequencer = new Sequencer(this.synth, { skipToFirstNoteOn: true });
         this.sequencer.eventHandler.addEvent("songChange", "rs-suite", (songData) => {
@@ -695,12 +532,11 @@ class RuneScapeMidiSuiteEngine {
           }
         });
       } catch (err) {
-        console.warn("[RuneScapeMidiSuite] Worklet init failed, using SMF fallback:", err);
+        console.warn("[RuneScapeMidiSuite] OSRS Worklet init failed:", err);
         this.initPromise = null;
-        this.usingFallback = true;
-        this.activeSoundFontLabel = "Fallback Synth";
-        this.fallback = new FallbackMidiRenderer(ctx, this.filterNode);
-        this.fallback.onEnded = () => this._handleTrackEnded();
+        this.activeSoundFontLabel = "OSRS Synth Unavailable";
+        this.status = "error";
+        this._emit();
       }
     })();
 
@@ -815,14 +651,22 @@ class RuneScapeMidiSuiteEngine {
           const payload = src.slice(i, Math.min(end, i + mlen));
           i += mlen;
 
-          // Before End-of-Track, close any still-active notes
+          // Before End-of-Track, close any still-active notes & release sustain pedals
           if (metaType === 0x2f && active.size > 0) {
+            const touchedChannels = new Set();
             for (const key of active) {
               const ch = key >> 8;
               const note = key & 0x7f;
+              touchedChannels.add(ch);
               writeVlq(out, pendingDelta);
               pendingDelta = 0;
               out.push(0x80 | ch, note, 0);
+            }
+            for (const ch of touchedChannels) {
+              writeVlq(out, 0);
+              out.push(0xb0 | ch, 64, 0);
+              writeVlq(out, 0);
+              out.push(0xb0 | ch, 123, 0);
             }
             active.clear();
           }
@@ -965,14 +809,9 @@ class RuneScapeMidiSuiteEngine {
       return;
     }
     if (this.sequencer) {
+      if (this.status === "playing" && !this.sequencer.paused) return;
       this.sequencer.loopCount = this.loop ? Infinity : 0;
       this.sequencer.play();
-      this.status = "playing";
-      this._startProgressPoll();
-      this._emit();
-    } else if (this.fallback) {
-      this.fallback.loop = this.loop;
-      this.fallback.play(0);
       this.status = "playing";
       this._startProgressPoll();
       this._emit();
@@ -1078,24 +917,24 @@ class RuneScapeMidiSuiteEngine {
     this.wantPlay = opts.autoplay !== false;
 
     const prepared = this._prepareMidiBuffer(this.rawMidiBuffer);
-    const parsedMidi = this._extractMetadata(prepared, this.currentFileName);
+    this._extractMetadata(prepared, this.currentFileName);
 
     await this._ensureInitialized();
     if (token !== this.loadToken) return false;
 
     if (this.sequencer) {
+      this.sequencer.pause();
       this._silenceSynth();
+      this.status = "loading";
       this.sequencer.loadNewSongList([{ binary: prepared.slice(0), fileName: this.currentFileName || "track.mid" }]);
       this.sequencer.loopCount = this.loop ? Infinity : 0;
-    } else if (this.fallback && parsedMidi) {
-      this.fallback.loadBasicMidi(parsedMidi);
+    } else {
+      return false;
     }
 
     if (this.wantPlay) {
-      await this.ensureUnlocked();
-      if (this.ctx?.state === "running") {
-        this._startLoadedSequence();
-      } else {
+      const unlocked = await this.ensureUnlocked();
+      if (!unlocked || this.ctx?.state !== "running") {
         this.status = "waiting-gesture";
         this._emit();
       }
@@ -1108,17 +947,26 @@ class RuneScapeMidiSuiteEngine {
 
   async play() {
     if (!this.rawMidiBuffer) return false;
+    if (this.status === "playing" && this.sequencer && !this.sequencer.paused && this.ctx?.state === "running") {
+      return true;
+    }
     this.wantPlay = true;
     await this._ensureInitialized();
-    await this.ensureUnlocked();
-    this._startLoadedSequence();
+    const unlocked = await this.ensureUnlocked();
+    if (!unlocked || this.ctx?.state !== "running") {
+      this.status = "waiting-gesture";
+      this._emit();
+    }
     return this.status === "playing";
+  }
+
+  async resume() {
+    return this.play();
   }
 
   pause() {
     this.wantPlay = false;
     if (this.sequencer) this.sequencer.pause();
-    if (this.fallback) this.fallback.pause();
     this._silenceSynth();
     this._stopProgressPoll();
     if (this.rawMidiBuffer) this.status = "paused";
@@ -1131,7 +979,6 @@ class RuneScapeMidiSuiteEngine {
       this.sequencer.pause();
       this.sequencer.currentTime = 0;
     }
-    if (this.fallback) this.fallback.stop();
     this._silenceSynth();
     this._stopProgressPoll();
     this.status = this.rawMidiBuffer ? "paused" : "idle";
@@ -1149,9 +996,8 @@ class RuneScapeMidiSuiteEngine {
   seek(seconds) {
     const target = Math.max(0, Math.min(this.duration || 0, Number(seconds) || 0));
     if (this.sequencer) {
+      this._silenceSynth();
       this.sequencer.currentTime = target;
-    } else if (this.fallback && this.status === "playing") {
-      this.fallback.play(target);
     }
     this._emit();
   }
@@ -1179,7 +1025,6 @@ class RuneScapeMidiSuiteEngine {
   setLoop(nextLoop) {
     this.loop = !!nextLoop;
     if (this.sequencer) this.sequencer.loopCount = this.loop ? Infinity : 0;
-    if (this.fallback) this.fallback.loop = this.loop;
     this._emit();
   }
 
@@ -1411,7 +1256,6 @@ class RuneScapeMidiSuiteEngine {
           <span class="rsm-label">Bank</span>
           <select class="rsm-select" id="rsmSfSelect">
             <option value="osrs-hq">Old School RuneScape (HQ)</option>
-            <option value="rs2">RuneScape 2 (2006 Fast)</option>
           </select>
           <button type="button" class="rsm-btn" id="rsmOpenSfBtn" title="Load custom .sf2 / .sf3">SF2…</button>
           <input type="file" id="rsmSfFileInput" accept=".sf2,.sf3,.dls" style="display:none" />

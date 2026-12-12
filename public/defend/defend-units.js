@@ -1,6 +1,6 @@
 // Pure JS canonical data for DEFEND! (ZERO Three.js, ZERO DOM, ZERO Emojis, ZERO SVG).
-// 15 Total Items: 6 Core 3D Defenses + 9 SMITE-1-Inspired 3D Citadel Relics.
-// Multi-day weekly campaigns conclude every Friday at 12:30:00 HKT (UTC+8).
+// Age of Empires II military production buildings x Old School RuneScape metals & weapons.
+// All classes share one battlefield per week, rotating every Monday 00:00:00 HKT (UTC+8).
 
 export const WARFARE_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "staff"];
 export const STUDENT_WARFARE_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
@@ -16,49 +16,54 @@ export const STARTER_BONDS_BY_CLASS = {
   staff: 9999
 };
 
+export const CLASS_BANNER_COLORS = {
+  "3A": "#38bdf8",
+  "3B": "#f97316",
+  "3C": "#22c55e",
+  "3D": "#2dd4bf",
+  "4A": "#facc15",
+  "4B": "#a855f7",
+  "4C": "#818cf8",
+  staff: "#f43f5e"
+};
+
+/* ------------------------------------------------------------------------- */
+/* Monday 00:00 HKT synchronized weekly map rotation                          */
+/* ------------------------------------------------------------------------- */
+
 export const HKT_OFFSET_MS = 8 * 3600 * 1000;
-const DAY_MS = 86400 * 1000;
-const WEEK_MS = 7 * DAY_MS;
+export const DAY_MS = 86400 * 1000;
+export const WEEK_MS = 7 * DAY_MS;
+export const MON_EPOCH_MS = Date.UTC(2026, 0, 5, 0, 0, 0); // Monday 5 Jan 2026 (HKT-shifted epoch)
 
-/**
- * Compute the active 7-day campaign window concluding Friday 12:30:00.000 HKT (04:30:00.000 UTC).
- */
-export function getCampaignWindow(nowMs = Date.now()) {
+export const WEEKLY_MAP_ROTATION = [
+  "river_valley",
+  "ember_pass",
+  "bamboo_grove",
+  "crystal_cavern",
+  "windmill_highlands",
+  "clockwork_ruins",
+  "starlight_ridge"
+];
+
+export function getWeeklyMapWindow(nowMs = Date.now()) {
   const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
-  const hktMs = safeNow + HKT_OFFSET_MS;
-  const d = new Date(hktMs);
-  const day = d.getUTCDay(); // 0=Sun..5=Fri..6=Sat
-  const daysToFriday = (5 - day + 7) % 7;
-
-  // Candidate Friday 12:30:00.000 HKT in the HKT-shifted epoch
-  let fridayHktMs =
-    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + daysToFriday, 12, 30, 0, 0);
-
-  if (hktMs >= fridayHktMs) {
-    fridayHktMs += WEEK_MS;
-  }
-
-  const endsAtMs = fridayHktMs - HKT_OFFSET_MS;
-  const startsAtMs = endsAtMs - WEEK_MS;
-  const endDateHkt = new Date(fridayHktMs);
-  const yyyy = endDateHkt.getUTCFullYear();
-  const mm = String(endDateHkt.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(endDateHkt.getUTCDate()).padStart(2, "0");
-  const campaignKey = `${yyyy}-${mm}-${dd}`;
-
+  const weekIndex = Math.floor((safeNow + HKT_OFFSET_MS - MON_EPOCH_MS) / WEEK_MS);
+  const mapIndex = ((weekIndex % WEEKLY_MAP_ROTATION.length) + WEEKLY_MAP_ROTATION.length) % WEEKLY_MAP_ROTATION.length;
+  const startsAtMs = MON_EPOCH_MS - HKT_OFFSET_MS + weekIndex * WEEK_MS;
+  const endsAtMs = startsAtMs + WEEK_MS;
   const remainingMs = Math.max(0, endsAtMs - safeNow);
-  const elapsedMs = Math.max(0, safeNow - startsAtMs);
-  const dayNumber = Math.min(7, Math.max(1, Math.floor(elapsedMs / DAY_MS) + 1));
-  const isFinalStand = remainingMs <= DAY_MS;
-
+  const dayNumber = Math.min(7, Math.max(1, Math.floor((safeNow - startsAtMs) / DAY_MS) + 1));
   return {
-    campaignKey,
+    weekIndex,
+    weekKey: `wk${weekIndex}`,
+    campaignKey: `wk${weekIndex}`,
+    mapId: WEEKLY_MAP_ROTATION[mapIndex],
+    mapIndex,
     startsAtMs,
     endsAtMs,
     remainingMs,
-    elapsedMs,
-    dayNumber,
-    isFinalStand
+    dayNumber
   };
 }
 
@@ -74,422 +79,235 @@ export function formatCampaignCountdown(remainingMs) {
   return `${String(hours).padStart(2, "0")}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
 }
 
-export function getCampaignRankTier(highestWave = 1, winsCount = 0) {
-  const hw = Number(highestWave) || 1;
-  const wc = Number(winsCount) || 0;
-  if (hw >= 15) return "Mythic Citadel";
-  if (hw >= 10) return "Gold Bastion";
-  if (hw >= 6) return "Silver Vanguard";
-  if (hw >= 3 || wc >= 2) return "Bronze Defender";
-  return "Rally Squad";
-}
+/* ------------------------------------------------------------------------- */
+/* 7 OSRS Metal Tiers                                                         */
+/* ------------------------------------------------------------------------- */
 
-export const DEFEND_ITEMS = [
-  // 6 Core Sculpted 3D Defenses
-  {
-    id: "wall",
-    name: "Brick Wall",
-    shortName: "Wall",
-    category: "defense",
-    slotKind: "road",
-    cost: 30,
-    color: "#ea580c",
-    accent: "#fed7aa",
-    desc: "Choke-point barricade made of beveled clay bricks. Blocks ground bots and upgrades into an iron-plated fortress gate.",
-    stats: {
-      maxHp: [420, 640, 940]
-    }
-  },
-  {
-    id: "bubble",
-    name: "Bubble & Slime Cannon",
-    shortName: "Bubble",
-    category: "defense",
-    slotKind: "tower",
-    cost: 50,
-    color: "#22d3ee",
-    accent: "#a5f3fc",
-    desc: "Brass-banded carriage firing iridescent bubbles that pop into rainbow splash rings, slowing robots by 40%.",
-    stats: {
-      range: [5.8, 6.2, 6.7],
-      cooldown: [1.35, 1.2, 1.05],
-      damage: [22, 33, 48],
-      splashRadius: [2.1, 2.35, 2.65],
-      slowPct: 0.4,
-      slowSec: 3.2
-    }
-  },
-  {
-    id: "rune",
-    name: "Arcane Magic Rune",
-    shortName: "Rune",
-    category: "defense",
-    slotKind: "tower",
-    cost: 65,
-    color: "#a855f7",
-    accent: "#e9d5ff",
-    desc: "Carved stone dais with orbiting crystals and rotating sigil firing armor-piercing 3D lightning bolts.",
-    stats: {
-      range: [6.6, 7.1, 7.7],
-      cooldown: [1.15, 1.02, 0.9],
-      damage: [36, 54, 78],
-      armorPierce: true
-    }
-  },
-  {
-    id: "barracks",
-    name: "Clockwork Knight Barracks",
-    shortName: "Knights",
-    category: "defense",
-    slotKind: "tower",
-    cost: 80,
-    color: "#3b82f6",
-    accent: "#bfdbfe",
-    desc: "Wind-up toy workshop deploying articulated Clockwork Knights onto nearby roads to duel Alien Scouts.",
-    stats: {
-      rallyRange: [4.8, 5.2, 5.8],
-      maxKnights: [2, 3, 3],
-      spawnInterval: [7.5, 6.4, 5.4],
-      knightHp: [155, 230, 330],
-      knightDmg: [20, 30, 44]
-    }
-  },
-  {
-    id: "catapult",
-    name: "Acorn & Wind Catapult",
-    shortName: "Catapult",
-    category: "defense",
-    slotKind: "tower",
-    cost: 95,
-    color: "#eab308",
-    accent: "#fef08a",
-    desc: "Articulated timber launcher hurling spinning golden acorns with wind ribbons for area knockback.",
-    stats: {
-      range: [8.2, 8.8, 9.5],
-      cooldown: [2.5, 2.25, 2.0],
-      damage: [46, 68, 98],
-      splashRadius: [2.6, 2.9, 3.2],
-      knockbackDist: [1.35, 1.65, 2.0]
-    }
-  },
-  {
-    id: "aegis",
-    name: "Aegis Shield Generator",
-    shortName: "Aegis",
-    category: "defense",
-    slotKind: "tower",
-    cost: 120,
-    color: "#38bdf8",
-    accent: "#bae6fd",
-    desc: "Copper Tesla coils projecting a hexagonal energy dome that regenerates shields on nearby Walls and Knights.",
-    stats: {
-      domeRadius: [5.4, 6.2, 7.0],
-      pulseInterval: [2.2, 1.9, 1.65],
-      shieldGrant: [36, 56, 82],
-      maxShieldCap: [140, 210, 300]
-    }
-  },
-
-  // 9 SMITE-1-Inspired 3D Citadel Relics
-  {
-    id: "thebes",
-    name: "Gauntlet of Thebes Vault",
-    shortName: "Thebes",
-    category: "relic",
-    slotKind: "relic",
-    smiteRef: "Gauntlet of Thebes",
-    cost: 75,
-    color: "#f59e0b",
-    accent: "#fde68a",
-    desc: "Stacks +1 per wave cleared this week (max 10). Each stack adds +4%/5%/6% Citadel Max HP and +2.5%/3.2%/4% Wall/Knight armor.",
-    stats: {
-      maxStacks: 10,
-      hpPctPerStack: [0.04, 0.05, 0.06],
-      drPctPerStack: [0.025, 0.032, 0.04]
-    }
-  },
-  {
-    id: "sovereignty",
-    name: "Sovereignty Banner",
-    shortName: "Sovereignty",
-    category: "relic",
-    slotKind: "relic",
-    smiteRef: "Sovereignty",
-    cost: 85,
-    color: "#eab308",
-    accent: "#fef9c3",
-    desc: "Royal crest aura granting +22%/32%/44% Max HP toughness and steady passive regeneration to all Brick Walls and Knights.",
-    stats: {
-      toughnessBonus: [0.22, 0.32, 0.44],
-      regenPerSec: [14, 22, 32]
-    }
-  },
-  {
-    id: "mystical_mail",
-    name: "Mystical Mail Brazier",
-    shortName: "Mystical",
-    category: "relic",
-    slotKind: "relic",
-    smiteRef: "Mystical Mail",
-    cost: 90,
-    color: "#fb923c",
-    accent: "#ffedd5",
-    desc: "Pulses a golden ember ring around every Brick Wall and Clockwork Knight dealing 14/22/32 DPS to nearby invaders.",
-    stats: {
-      auraRadius: [2.8, 3.1, 3.4],
-      dps: [14, 22, 32]
-    }
-  },
-  {
-    id: "gem_isolation",
-    name: "Gem of Isolation Prism",
-    shortName: "Gem Iso",
-    category: "relic",
-    slotKind: "relic",
-    smiteRef: "Gem of Isolation",
-    cost: 95,
-    color: "#06b6d4",
-    accent: "#cffafe",
-    desc: "Magic Rune bolts, Acorn blasts, and Starfall hits chill invaders with an extra 25%/32%/40% crystal slow for 2.5s.",
-    stats: {
-      slowPct: [0.25, 0.32, 0.4],
-      slowSec: 2.5
-    }
-  },
-  {
-    id: "odysseus_bow",
-    name: "Odysseus' Bow Turret",
-    shortName: "Ody Bow",
-    category: "relic",
-    slotKind: "relic",
-    smiteRef: "Odysseus' Bow",
-    cost: 100,
-    color: "#facc15",
-    accent: "#fef08a",
-    desc: "Every 4th hit from any tower or Knight unleashes golden chain-lightning arcing across up to 4 invaders for 28/42/60 damage.",
-    stats: {
-      everyNHits: 4,
-      bounces: 4,
-      damage: [28, 42, 60],
-      bounceRange: 4.8
-    }
-  },
-  {
-    id: "chronos_pendant",
-    name: "Chronos' Pendant Clocktower",
-    shortName: "Chronos",
-    category: "relic",
-    slotKind: "relic",
-    smiteRef: "Chronos' Pendant",
-    cost: 105,
-    color: "#38bdf8",
-    accent: "#e0f2fe",
-    desc: "Cuts all tower cooldowns and Knight spawn timers by 18%/24%/30%, plus a 10s Time Surge pulse shaving 1.0s/1.3s/1.6s off timers.",
-    stats: {
-      cdrPct: [0.18, 0.24, 0.3],
-      surgeInterval: 10,
-      surgeShaveSec: [1.0, 1.3, 1.6]
-    }
-  },
-  {
-    id: "rod_tahuti",
-    name: "Rod of Tahuti Beacon",
-    shortName: "Tahuti",
-    category: "relic",
-    slotKind: "relic",
-    smiteRef: "Rod of Tahuti",
-    cost: 110,
-    color: "#c084fc",
-    accent: "#f3e8ff",
-    desc: "Boosts Magic Rune, Starfall & Odysseus lightning damage by +20%/28%/36%, surging to +40%/55%/70% below 50% target HP.",
-    stats: {
-      baseAmp: [0.2, 0.28, 0.36],
-      executeAmp: [0.4, 0.55, 0.7]
-    }
-  },
-  {
-    id: "qins_sais",
-    name: "Qin's Sais Forge",
-    shortName: "Qin's",
-    category: "relic",
-    slotKind: "relic",
-    smiteRef: "Qin's Sais",
-    cost: 115,
-    color: "#10b981",
-    accent: "#d1fae5",
-    desc: "Clockwork Knights, Bubble Cannons & Catapult direct hits shred an extra 3.5%/4.8%/6.2% of target Max HP per hit.",
-    stats: {
-      maxHpPct: [0.035, 0.048, 0.062],
-      bossCap: [90, 130, 180]
-    }
-  },
-  {
-    id: "mantle_discord",
-    name: "Mantle of Discord Bell",
-    shortName: "Discord",
-    category: "relic",
-    slotKind: "relic",
-    smiteRef: "Mantle of Discord",
-    cost: 125,
-    color: "#f43f5e",
-    accent: "#ffe4e6",
-    desc: "When the Citadel or a Brick Wall falls below 35% HP, rings a radiant shockwave stunning nearby bots for 1.8s/2.3s/2.8s.",
-    stats: {
-      hpThreshold: 0.35,
-      stunRadius: 4.6,
-      stunSec: [1.8, 2.3, 2.8],
-      cooldownSec: [18, 15, 12]
-    }
-  }
+export const OSRS_METALS = [
+  { tier: 1, id: "bronze", name: "Bronze", hex: "#9c643b", metalness: 0.72, roughness: 0.36, hpMult: 1.0, dmgMult: 1.0, armor: 2, upgradeCost: 0 },
+  { tier: 2, id: "iron", name: "Iron", hex: "#7a7e85", metalness: 0.78, roughness: 0.34, hpMult: 1.25, dmgMult: 1.22, armor: 5, upgradeCost: 45 },
+  { tier: 3, id: "steel", name: "Steel", hex: "#b8c0c8", metalness: 0.86, roughness: 0.24, hpMult: 1.55, dmgMult: 1.48, armor: 9, upgradeCost: 65 },
+  { tier: 4, id: "mithril", name: "Mithril", hex: "#3b5ba5", metalness: 0.85, roughness: 0.22, hpMult: 1.92, dmgMult: 1.8, armor: 14, upgradeCost: 90 },
+  { tier: 5, id: "adamant", name: "Adamant", hex: "#387c54", metalness: 0.85, roughness: 0.22, hpMult: 2.38, dmgMult: 2.18, armor: 20, upgradeCost: 125 },
+  { tier: 6, id: "rune", name: "Rune", hex: "#38b6d8", metalness: 0.88, roughness: 0.18, hpMult: 2.95, dmgMult: 2.65, armor: 27, upgradeCost: 165 },
+  { tier: 7, id: "dragon", name: "Dragon", hex: "#c81d25", metalness: 0.84, roughness: 0.2, hpMult: 3.7, dmgMult: 3.3, armor: 36, upgradeCost: 220, goldTrim: true, emissive: true }
 ];
+export const MAX_METAL_TIER = OSRS_METALS.length;
 
-export const DEFEND_ITEMS_BY_ID = Object.fromEntries(DEFEND_ITEMS.map((it) => [it.id, it]));
-export const DEFENSE_ITEMS = DEFEND_ITEMS.filter((it) => it.category === "defense");
-export const RELIC_ITEMS = DEFEND_ITEMS.filter((it) => it.category === "relic");
-
-export function getItemCost(itemId, targetLevel = 1) {
-  const item = DEFEND_ITEMS_BY_ID[itemId];
-  if (!item) return 0;
-  const lvl = Math.max(1, Math.min(3, Math.round(Number(targetLevel) || 1)));
-  if (lvl === 1) return item.cost;
-  if (lvl === 2) return Math.round(item.cost * 1.35);
-  return Math.round(item.cost * 1.75);
+export function getMetal(tier = 1) {
+  const t = Math.max(1, Math.min(MAX_METAL_TIER, Math.round(Number(tier) || 1)));
+  return OSRS_METALS[t - 1];
 }
 
-export function getTotalInvestedBonds(itemId, currentLevel = 1) {
-  const lvl = Math.max(1, Math.min(3, Math.round(Number(currentLevel) || 1)));
-  let total = 0;
-  for (let i = 1; i <= lvl; i += 1) {
-    total += getItemCost(itemId, i);
-  }
+export function getMetalUpgradeCost(nextTier) {
+  const t = Math.round(Number(nextTier) || 0);
+  if (t < 2 || t > MAX_METAL_TIER) return 0;
+  return OSRS_METALS[t - 1].upgradeCost;
+}
+
+/* ------------------------------------------------------------------------- */
+/* 5 OSRS Weapons                                                             */
+/* ------------------------------------------------------------------------- */
+
+export const OSRS_WEAPONS = [
+  { id: "dagger", name: "Dagger", speedMult: 1.45, dmgMult: 0.82, crit: 0.28, cleave: 0, reach: 0, armorPierce: 0, bonusVs: {}, desc: "Rapid stabs with a 28% critical chance." },
+  { id: "scimitar", name: "Scimitar", speedMult: 1.22, dmgMult: 1.0, crit: 0.08, cleave: 0, reach: 0, armorPierce: 0, bonusVs: {}, desc: "Iconic curved OSRS blade with fast, balanced slash DPS." },
+  { id: "longsword", name: "Longsword", speedMult: 0.85, dmgMult: 1.42, crit: 0.05, cleave: 1.35, reach: 0.15, armorPierce: 0, bonusVs: {}, desc: "Heavy two-handed sweeps with high single-target damage and cleave." },
+  { id: "mace", name: "Mace", speedMult: 0.95, dmgMult: 1.12, crit: 0.04, cleave: 0, reach: 0, armorPierce: 1, bonusVs: {}, desc: "Crushing warhammer blows that ignore robot armor plating." },
+  { id: "battleaxe", name: "Battleaxe", speedMult: 0.8, dmgMult: 1.35, crit: 0.04, cleave: 1.75, reach: 0.75, armorPierce: 0, bonusVs: { scout: 1.3, brute: 1.3 }, desc: "Halberd-length sweeping cleave with extra reach versus rushers and brutes." }
+];
+export const OSRS_WEAPONS_BY_ID = Object.fromEntries(OSRS_WEAPONS.map((w) => [w.id, w]));
+
+/* ------------------------------------------------------------------------- */
+/* AoE2 unit lines                                                            */
+/* ------------------------------------------------------------------------- */
+
+export const AOE2_UNIT_LINES = {
+  // Barracks
+  swordsman: { id: "swordsman", building: "barracks", role: "infantry", names: ["Militia", "Man-at-Arms", "Champion"], hp: 120, dmg: 14, cooldown: 1.0, speed: 2.1, range: 0.95, holdFrac: 0.56, usesWeapon: true, garrisonable: true, popCap: 4, desc: "Cheap frontline infantry that holds choke points and garrisons the Keep and Rams." },
+  spearman: { id: "spearman", building: "barracks", role: "infantry", names: ["Spearman", "Pikeman", "Halberdier"], hp: 105, dmg: 11, cooldown: 1.05, speed: 2.1, range: 1.4, holdFrac: 0.58, garrisonable: true, popCap: 4, bonusVs: { scout: 1.45, heavy: 1.45 }, weaponForm: "polearm", desc: "Long polearms with bonus damage against rushing Scouts and heavy walkers." },
+  eagle: { id: "eagle", building: "barracks", role: "infantry", names: ["Eagle Scout", "Eagle Warrior", "Elite Eagle Warrior"], hp: 95, dmg: 12, cooldown: 0.9, speed: 3.1, range: 0.95, holdFrac: 0.42, usesWeapon: true, garrisonable: true, popCap: 4, baseArmor: 3, desc: "Fast armored raiders that strike far up the road." },
+  // Stable
+  knight: { id: "knight", building: "stable", role: "cavalry", names: ["Knight", "Cavalier", "Paladin"], hp: 240, dmg: 18, cooldown: 1.1, speed: 3.6, range: 1.2, holdFrac: 0.34, usesWeapon: true, popCap: 3, mount: "horse", desc: "Armored warhorses with OSRS barding that intercept waves far from the Keep." },
+  scout_cav: { id: "scout_cav", building: "stable", role: "cavalry", names: ["Scout Cavalry", "Light Cavalry", "Hussar"], hp: 150, dmg: 10, cooldown: 0.95, speed: 4.6, range: 1.05, holdFrac: 0.26, usesWeapon: true, popCap: 3, mount: "horse", bonusVs: { scout: 1.3 }, desc: "Lightning-fast road interceptors." },
+  camel: { id: "camel", building: "stable", role: "cavalry", names: ["Camel Rider", "Heavy Camel", "Imperial Camel"], hp: 200, dmg: 14, cooldown: 1.0, speed: 3.8, range: 1.15, holdFrac: 0.32, usesWeapon: true, popCap: 3, mount: "camel", bonusVs: { heavy: 1.6 }, desc: "Desert mounts with bonus damage against heavy mechanical walkers." },
+  elephant: { id: "elephant", building: "stable", role: "cavalry", names: ["Battle Elephant", "Elite Battle Elephant", "Elite Battle Elephant"], hp: 520, dmg: 24, cooldown: 1.6, speed: 2.0, range: 1.5, holdFrac: 0.4, popCap: 2, mount: "elephant", trample: 1.8, spawnMult: 1.5, desc: "Massive high-HP tanks that trample every bot around them." },
+  cav_archer: { id: "cav_archer", building: "stable", role: "ranged", names: ["Cavalry Archer", "Heavy Cavalry Archer", "Heavy Cavalry Archer"], hp: 130, dmg: 10, cooldown: 1.4, speed: 3.8, range: 6.0, holdFrac: 0.44, popCap: 3, mount: "horse", projectile: "arrow", canHitAir: true, desc: "Mounted skirmishers firing on the move." },
+  // Archery Range
+  archer: { id: "archer", building: "archery_range", role: "ranged", names: ["Archer", "Crossbowman", "Arbalester"], hp: 70, dmg: 11, cooldown: 1.5, speed: 2.0, range: 7.5, holdFrac: 0.66, popCap: 4, projectile: "arrow", canHitAir: true, desc: "Backline bows and crossbows raining arrows over the infantry." },
+  skirmisher: { id: "skirmisher", building: "archery_range", role: "ranged", names: ["Skirmisher", "Elite Skirmisher", "Imperial Skirmisher"], hp: 80, dmg: 8, cooldown: 1.3, speed: 2.2, range: 6.5, holdFrac: 0.62, popCap: 4, projectile: "javelin", canHitAir: true, bonusVs: { air: 1.65 }, desc: "Anti-air javelins that shred hovering Saucer Drones." },
+  hand_cannoneer: { id: "hand_cannoneer", building: "archery_range", role: "ranged", names: ["Hand Cannoneer", "Hand Cannoneer", "Elite Hand Cannoneer"], hp: 75, dmg: 30, cooldown: 2.6, speed: 1.9, range: 6.0, holdFrac: 0.62, popCap: 3, projectile: "bullet", canHitAir: true, armorPierce: 0.5, desc: "High-damage gunpowder bursts that punch through armor." },
+  slinger: { id: "slinger", building: "archery_range", role: "ranged", names: ["Slinger", "Genitour", "Elite Genitour"], hp: 75, dmg: 9, cooldown: 1.1, speed: 2.4, range: 6.0, holdFrac: 0.6, popCap: 4, projectile: "stone", canHitAir: true, knockback: 0.45, desc: "Rapid sling stones that nudge invaders backward." },
+  // Siege Workshop & Castle
+  battering_ram: { id: "battering_ram", building: "siege_workshop", role: "siege", names: ["Battering Ram", "Capped Ram", "Siege Ram"], hp: 420, dmg: 34, cooldown: 2.0, speed: 1.25, range: 1.3, holdFrac: 0.38, popCap: 2, bonusVs: { heavy: 2.5 }, ramGarrison: 3, baseArmor: 6, desc: "Covered rams that smash heavy walkers; garrisoned infantry speed them up." },
+  scorpion: { id: "scorpion", building: "siege_workshop", role: "siege", names: ["Scorpion", "Heavy Scorpion", "Heavy Scorpion"], hp: 160, dmg: 22, cooldown: 2.2, speed: 1.4, range: 9.0, holdFrac: 0.66, popCap: 2, projectile: "bolt", pierce: 4, canHitAir: true, desc: "Heavy ballistae firing bolts that pierce through lines of bots." },
+  mangonel: { id: "mangonel", building: "siege_workshop", role: "siege", names: ["Mangonel", "Onager", "Siege Onager"], hp: 170, dmg: 30, cooldown: 3.2, speed: 1.3, range: 9.5, minRange: 2.0, holdFrac: 0.68, popCap: 2, projectile: "boulder", aoe: 2.0, groundOnly: true, desc: "Torsion catapults lobbing explosive boulders for crowd control." },
+  siege_tower: { id: "siege_tower", building: "siege_workshop", role: "siege", names: ["Siege Tower", "Siege Tower", "Siege Tower"], hp: 600, dmg: 9, cooldown: 1.0, speed: 1.3, range: 6.5, holdFrac: 0.48, popCap: 1, projectile: "arrow", volley: 3, canHitAir: true, baseArmor: 8, desc: "Armored rolling bastion firing arrow volleys while soaking damage." },
+  trebuchet: { id: "trebuchet", building: "siege_workshop", role: "siege", names: ["Trebuchet", "Trebuchet", "Trebuchet"], hp: 300, dmg: 55, cooldown: 5.5, speed: 0, range: 60, minRange: 4.0, holdFrac: 0, popCap: 1, projectile: "boulder", aoe: 2.6, groundOnly: true, stationary: true, spawnMult: 1.6, desc: "Packs and unpacks beside its workshop, hurling boulders across the whole map." }
+};
+
+export const AOE2_BUILDINGS = [
+  { id: "barracks", name: "Barracks", shortName: "Barracks", cost: 40, color: "#b45309", spawnInterval: 6.0, lines: ["swordsman", "spearman", "eagle"], desc: "Infantry: cheap frontline swords, polearms, and Eagle raiders that garrison the Keep and Rams." },
+  { id: "stable", name: "Stable", shortName: "Stable", cost: 65, color: "#92400e", spawnInterval: 8.0, lines: ["knight", "scout_cav", "camel", "elephant", "cav_archer"], desc: "Cavalry: fast shock charges, raiders, camels, Battle Elephants, and mounted archers." },
+  { id: "archery_range", name: "Archery Range", shortName: "Archery", cost: 55, color: "#15803d", spawnInterval: 6.5, lines: ["archer", "skirmisher", "hand_cannoneer", "slinger"], desc: "Ranged: backline archers, anti-air skirmishers, hand cannons, and slingers." },
+  { id: "siege_workshop", name: "Siege Workshop & Castle", shortName: "Siege", cost: 95, color: "#475569", spawnInterval: 13.0, lines: ["battering_ram", "scorpion", "mangonel", "siege_tower", "trebuchet"], desc: "Siege: rams, scorpions, mangonels, siege towers, and map-spanning trebuchets." }
+];
+export const AOE2_BUILDINGS_BY_ID = Object.fromEntries(AOE2_BUILDINGS.map((b) => [b.id, b]));
+
+export const LOADOUT_SWAP_COST = 15;
+export const CITADEL_REPAIR_COST = 35;
+export const CITADEL_REPAIR_PCT = 0.3;
+export const BASE_CITADEL_HP = 100;
+
+export function getAgeIndex(metalTier = 1) {
+  const t = Number(metalTier) || 1;
+  if (t >= 6) return 2;
+  if (t >= 3) return 1;
+  return 0;
+}
+
+export function getUnitDisplayName(lineId, metalTier = 1) {
+  const line = AOE2_UNIT_LINES[lineId];
+  if (!line) return "Soldier";
+  return line.names[Math.min(line.names.length - 1, getAgeIndex(metalTier))];
+}
+
+export function getBuildingInvestedBonds(entry) {
+  const b = AOE2_BUILDINGS_BY_ID[entry?.buildingType];
+  if (!b) return 0;
+  let total = b.cost;
+  const tier = Math.max(1, Math.min(MAX_METAL_TIER, Number(entry.metalTier) || 1));
+  for (let t = 2; t <= tier; t += 1) total += getMetalUpgradeCost(t);
   return total;
 }
 
-export function getDemolishRefund(itemId, currentLevel = 1) {
-  return Math.floor(getTotalInvestedBonds(itemId, currentLevel) * 0.5);
+export function getBuildingRefund(entry) {
+  return Math.floor(getBuildingInvestedBonds(entry) * 0.5);
 }
 
-export function computeEffectiveMaxCitadelHp(baseMaxHp = 100, relics = []) {
-  const base = Math.max(50, Math.round(Number(baseMaxHp) || 100));
-  const thebes = Array.isArray(relics) ? relics.find((r) => r && r.itemId === "thebes") : null;
-  if (!thebes) return base;
-  const lvlIdx = Math.max(0, Math.min(2, (Number(thebes.level) || 1) - 1));
-  const stacks = Math.max(0, Math.min(10, Number(thebes.stacks) || 0));
-  const pctPerStack = DEFEND_ITEMS_BY_ID.thebes.stats.hpPctPerStack[lvlIdx];
-  return Math.round(base * (1 + stacks * pctPerStack));
-}
-
-export const INVADER_ARCHETYPES = {
-  scout: {
-    id: "scout",
-    name: "Sprocket Scout",
-    speed: 2.65,
-    hp: 75,
-    armor: 0,
-    citadelDmg: 6,
-    wallDps: 18,
-    flying: false,
-    isBoss: false,
-    radius: 0.45
-  },
-  saucer: {
-    id: "saucer",
-    name: "Saucer Drone",
-    speed: 1.95,
-    hp: 95,
-    armor: 4,
-    citadelDmg: 8,
-    wallDps: 0,
-    flying: true,
-    isBoss: false,
-    radius: 0.52
-  },
-  brute: {
-    id: "brute",
-    name: "Tin-Can Brute",
-    speed: 1.15,
-    hp: 250,
-    armor: 14,
-    citadelDmg: 14,
-    wallDps: 46,
-    flying: false,
-    isBoss: false,
-    radius: 0.65
-  },
-  megabot: {
-    id: "megabot",
-    name: "Mothership Megabot",
-    speed: 0.78,
-    hp: 1350,
-    armor: 18,
-    citadelDmg: 45,
-    wallDps: 95,
-    flying: false,
-    isBoss: true,
-    radius: 1.1
+export function computeUnitStats(lineId, metalTier = 1, weaponId = "scimitar") {
+  const line = AOE2_UNIT_LINES[lineId] || AOE2_UNIT_LINES.swordsman;
+  const metal = getMetal(metalTier);
+  const age = getAgeIndex(metal.tier);
+  const ageMult = [1, 1.12, 1.25][age];
+  let hp = line.hp * metal.hpMult * ageMult;
+  let dmg = line.dmg * metal.dmgMult * ageMult;
+  let cooldown = line.cooldown;
+  let range = line.range;
+  const armor = (line.role === "siege" ? Math.round(metal.armor * 0.6) : metal.armor) + (line.baseArmor || 0);
+  let crit = 0;
+  let cleave = 0;
+  let armorPierce = line.armorPierce || 0;
+  const bonusVs = { ...(line.bonusVs || {}) };
+  const weapon = OSRS_WEAPONS_BY_ID[weaponId] || OSRS_WEAPONS_BY_ID.scimitar;
+  if (line.usesWeapon) {
+    cooldown /= weapon.speedMult;
+    dmg *= weapon.dmgMult;
+    crit = weapon.crit;
+    cleave = weapon.cleave;
+    range += weapon.reach;
+    armorPierce = Math.max(armorPierce, weapon.armorPierce);
+    for (const [k, v] of Object.entries(weapon.bonusVs)) bonusVs[k] = (bonusVs[k] || 1) * v;
   }
-};
-
-/**
- * Deterministic wave roster generator. Every 5th wave spawns a Mothership Megabot Boss.
- */
-export function generateWaveRoster(waveNumber = 1) {
-  const w = Math.max(1, Math.round(Number(waveNumber) || 1));
-  const isBossWave = w % 5 === 0;
-  const hpScale = 1 + (w - 1) * 0.22;
-  const spawns = [];
-
-  const scoutCount = 4 + Math.min(12, Math.floor(w * 1.15));
-  const saucerCount = w >= 2 ? 1 + Math.min(7, Math.floor(w * 0.65)) : 0;
-  const bruteCount = w >= 2 ? Math.min(8, Math.floor((w + 1) * 0.6)) : 1;
-
-  let t = 0.4;
-  for (let i = 0; i < scoutCount; i += 1) {
-    spawns.push({ type: "scout", delaySec: Number(t.toFixed(2)), hpScale, laneIndex: i % 2 });
-    t += Math.max(0.55, 1.05 - w * 0.025);
-  }
-  for (let i = 0; i < saucerCount; i += 1) {
-    spawns.push({ type: "saucer", delaySec: Number((1.6 + i * 1.45).toFixed(2)), hpScale, laneIndex: i % 2 });
-  }
-  for (let i = 0; i < bruteCount; i += 1) {
-    spawns.push({ type: "brute", delaySec: Number((2.2 + i * 2.1).toFixed(2)), hpScale, laneIndex: i % 2 });
-  }
-  if (isBossWave) {
-    const bossTier = Math.max(1, Math.floor(w / 5));
-    spawns.push({
-      type: "megabot",
-      delaySec: Number((Math.max(4.5, scoutCount * 0.45)).toFixed(2)),
-      hpScale: hpScale * (1 + (bossTier - 1) * 0.35),
-      laneIndex: 0
-    });
-  }
-
-  spawns.sort((a, b) => a.delaySec - b.delaySec);
   return {
-    waveNumber: w,
-    isBossWave,
-    hpScale,
-    spawns
+    lineId: line.id,
+    building: line.building,
+    role: line.role,
+    name: line.names[Math.min(line.names.length - 1, age)],
+    ageIndex: age,
+    metalTier: metal.tier,
+    weaponId: line.usesWeapon ? weapon.id : null,
+    hp: Math.round(hp),
+    dmg: Math.round(dmg * 10) / 10,
+    cooldown: Math.round(cooldown * 100) / 100,
+    range,
+    speed: line.speed,
+    armor,
+    crit,
+    critMult: 1.75,
+    cleave,
+    armorPierce,
+    bonusVs,
+    projectile: line.projectile || null,
+    aoe: line.aoe || 0,
+    pierce: line.pierce || 0,
+    volley: line.volley || 1,
+    canHitAir: Boolean(line.canHitAir),
+    groundOnly: Boolean(line.groundOnly),
+    minRange: line.minRange || 0,
+    holdFrac: line.holdFrac,
+    garrisonable: Boolean(line.garrisonable),
+    ramGarrison: line.ramGarrison || 0,
+    trample: line.trample || 0,
+    knockback: line.knockback || 0,
+    stationary: Boolean(line.stationary),
+    popCap: line.popCap || 3,
+    spawnMult: line.spawnMult || 1,
+    mount: line.mount || null,
+    weaponForm: line.weaponForm || null,
+    usesWeapon: Boolean(line.usesWeapon)
   };
 }
 
-export function computeBondsFromGameScore({ score = 0, pointsAwarded = 20, kind = "complete", isFinalStand = false } = {}) {
-  let base;
-  if (kind === "practice") {
-    base = 10;
-  } else {
-    const scoreFactor = Math.max(0, Math.min(1, (Number(score) || 0) / 1000));
-    const coinFactor = Math.max(0, Math.min(1, ((Number(pointsAwarded) || 15) - 10) / 20));
-    const ratio = Math.max(scoreFactor, coinFactor);
-    base = Math.max(10, Math.min(25, Math.round(10 + ratio * 15)));
+/* ------------------------------------------------------------------------- */
+/* Alien / Robot invaders & constant wave pacing                              */
+/* ------------------------------------------------------------------------- */
+
+export const INVADER_ARCHETYPES = {
+  scout: { id: "scout", name: "Sprocket Scout", hp: 60, armor: 0, speed: 2.7, dmg: 6, cooldown: 0.8, citadelDmg: 2, flying: false, heavy: false, radius: 0.45 },
+  saucer: { id: "saucer", name: "Saucer Drone", hp: 75, armor: 2, speed: 2.0, dmg: 0, cooldown: 1, citadelDmg: 3, flying: true, heavy: false, radius: 0.52 },
+  brute: { id: "brute", name: "Tin-Can Brute", hp: 220, armor: 8, speed: 1.2, dmg: 16, cooldown: 1.2, citadelDmg: 5, flying: false, heavy: true, radius: 0.65 },
+  siege_walker: { id: "siege_walker", name: "Siege Walker", hp: 300, armor: 10, speed: 0.95, dmg: 14, cooldown: 2.2, range: 5.0, citadelDmg: 6, flying: false, heavy: true, ranged: true, radius: 0.8 },
+  megabot: { id: "megabot", name: "Mothership Megabot", hp: 1600, armor: 14, speed: 0.75, dmg: 32, cooldown: 1.8, citadelDmg: 10, flying: false, heavy: true, isBoss: true, radius: 1.1 }
+};
+
+export function getWaveQuota(waveNumber = 1) {
+  const w = Math.max(1, Math.round(Number(waveNumber) || 1));
+  return Math.min(60, 10 + w * 2);
+}
+
+export function getWaveStartCumulative(waveNumber = 1) {
+  const w = Math.max(1, Math.round(Number(waveNumber) || 1));
+  let total = 0;
+  for (let i = 1; i < w; i += 1) total += getWaveQuota(i);
+  return total;
+}
+
+export function getWaveHpScale(waveNumber = 1) {
+  return 1 + (Math.max(1, Number(waveNumber) || 1) - 1) * 0.18;
+}
+
+export function pickInvaderTypeForWave(waveNumber, rand = Math.random) {
+  const w = Math.max(1, Number(waveNumber) || 1);
+  const weights = [
+    ["scout", 5],
+    ["saucer", w >= 2 ? 2 + w * 0.2 : 0],
+    ["brute", w >= 2 ? 1.5 + w * 0.25 : 0.6],
+    ["siege_walker", w >= 4 ? 0.8 + w * 0.15 : 0]
+  ];
+  const total = weights.reduce((a, [, v]) => a + v, 0);
+  let r = rand() * total;
+  for (const [id, v] of weights) {
+    if (r < v) return id;
+    r -= v;
   }
-  if (isFinalStand) {
-    return Math.max(12, Math.min(32, Math.round(base * 1.25)));
-  }
-  return base;
+  return "scout";
+}
+
+/* ------------------------------------------------------------------------- */
+/* Bond economy                                                               */
+/* ------------------------------------------------------------------------- */
+
+export function computeBondsFromGameScore({ score = 0, pointsAwarded = 20, kind = "complete" } = {}) {
+  if (kind === "practice") return 10;
+  const scoreFactor = Math.max(0, Math.min(1, (Number(score) || 0) / 1000));
+  const coinFactor = Math.max(0, Math.min(1, ((Number(pointsAwarded) || 15) - 10) / 20));
+  const ratio = Math.max(scoreFactor, coinFactor);
+  return Math.max(10, Math.min(25, Math.round(10 + ratio * 15)));
 }
 
 export function computeWaveMilestoneBonds(waveNumber = 1) {
   const w = Math.max(1, Math.round(Number(waveNumber) || 1));
-  return (w % 5 === 0 ? 90 : 35) + Math.min(60, w * 5);
+  const base = 12 + Math.min(30, w * 2);
+  return w % 5 === 0 ? base * 2 : base;
 }

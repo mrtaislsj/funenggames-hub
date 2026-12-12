@@ -250,6 +250,54 @@ export function createDefendAudio() {
     playCitadelAlarm() {
       tone(sfxGain, 220, 0.16, "sawtooth", 0.075, 0, 175);
       tone(sfxGain, 196, 0.18, "sawtooth", 0.075, 0.18, 146);
+    },
+    playSwordClash() {
+      tone(sfxGain, 1250 + Math.random() * 300, 0.07, "square", 0.04, 0, 620);
+      noise(sfxGain, 0.06, 0.035, 4200, 2.4, 0);
+    },
+    playMaceCrunch() {
+      tone(sfxGain, 140, 0.1, "triangle", 0.09, 0, 70);
+      noise(sfxGain, 0.08, 0.05, 700, 1.1, 0);
+    },
+    playBowTwang() {
+      tone(sfxGain, 520 + Math.random() * 80, 0.09, "triangle", 0.045, 0, 260);
+    },
+    playCannonBoom() {
+      tone(sfxGain, 90, 0.22, "sawtooth", 0.09, 0, 40);
+      noise(sfxGain, 0.22, 0.08, 500, 0.8, 0);
+    },
+    playTrebuchetLaunch() {
+      tone(sfxGain, 180, 0.3, "triangle", 0.06, 0, 90);
+      noise(sfxGain, 0.18, 0.04, 1200, 1.5, 0.05);
+      tone(sfxGain, 70, 0.25, "sine", 0.08, 0.3, 45);
+    },
+    playBoulderThud() {
+      tone(sfxGain, 75, 0.2, "sine", 0.1, 0, 45);
+      noise(sfxGain, 0.14, 0.05, 420, 0.9, 0);
+    },
+    playRamThump() {
+      tone(sfxGain, 95, 0.16, "triangle", 0.1, 0, 55);
+      noise(sfxGain, 0.1, 0.04, 600, 1.0, 0.01);
+    },
+    playForgeClang(tier = 1) {
+      const base = 520 + Math.max(1, Math.min(7, tier)) * 90;
+      tone(sfxGain, base, 0.4, "triangle", 0.09, 0);
+      tone(sfxGain, base * 2.01, 0.32, "sine", 0.05, 0.01);
+      tone(sfxGain, base * 2.76, 0.22, "sine", 0.035, 0.02);
+      if (tier >= 7) [1046.5, 1318.5, 1568].forEach((hz, i) => tone(sfxGain, hz, 0.18, "sine", 0.05, 0.12 + i * 0.06));
+    },
+    playRepairHammer() {
+      [0, 0.22, 0.44, 0.66].forEach((d) => {
+        tone(sfxGain, 900 + Math.random() * 120, 0.06, "square", 0.045, d, 450);
+        noise(sfxGain, 0.04, 0.03, 3000, 2, d);
+      });
+    },
+    playAlarmHorn() {
+      tone(sfxGain, 233, 0.55, "sawtooth", 0.07, 0, 220);
+      tone(sfxGain, 175, 0.55, "sawtooth", 0.05, 0, 165);
+    },
+    playWaveCleared() {
+      [659.25, 783.99, 987.77, 1318.5].forEach((hz, i) => tone(sfxGain, hz, 0.14, "square", 0.06, i * 0.07));
     }
   };
 }

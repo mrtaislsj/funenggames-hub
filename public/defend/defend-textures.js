@@ -1027,3 +1027,178 @@ export function createLightShaftMaterial(shared, colorHex = 0xfff3c4, intensity 
       }`
   });
 }
+
+/* ------------------------------------------------------------------------- */
+/* OSRS Metal PBR Materials, Damage Decals & Tattered Banners                 */
+/* ------------------------------------------------------------------------- */
+
+const OSRS_METAL_SPECS = [
+  { tier: 1, hex: 0x9c643b, metalness: 0.72, roughness: 0.36 },
+  { tier: 2, hex: 0x7a7e85, metalness: 0.78, roughness: 0.34 },
+  { tier: 3, hex: 0xb8c0c8, metalness: 0.86, roughness: 0.24 },
+  { tier: 4, hex: 0x3b5ba5, metalness: 0.85, roughness: 0.22 },
+  { tier: 5, hex: 0x387c54, metalness: 0.85, roughness: 0.22 },
+  { tier: 6, hex: 0x38b6d8, metalness: 0.88, roughness: 0.18 },
+  { tier: 7, hex: 0xc81d25, metalness: 0.84, roughness: 0.2, emissive: 0x7f1d1d }
+];
+
+export function getOsrsMetalMaterial(tier = 1) {
+  const t = Math.max(1, Math.min(7, Math.round(Number(tier) || 1)));
+  const key = `osrsMetal:${t}`;
+  if (_cache.has(key)) return _cache.get(key);
+  const spec = OSRS_METAL_SPECS[t - 1];
+  const maps = getPbrMaps("brass");
+  const mat = new THREE.MeshStandardMaterial({
+    color: spec.hex,
+    metalness: spec.metalness,
+    roughness: spec.roughness,
+    bumpMap: maps.bumpMap,
+    bumpScale: 0.02,
+    roughnessMap: maps.roughnessMap,
+    emissive: new THREE.Color(spec.emissive || 0x000000),
+    emissiveIntensity: spec.emissive ? 0.55 : 0
+  });
+  if (spec.emissive) {
+    // Subtle Dragon shimmer pulse driven by the shared time uniform once registered
+    mat.userData.dragonShimmer = true;
+  }
+  _cache.set(key, mat);
+  return mat;
+}
+
+export function updateDragonShimmer(time) {
+  const mat = _cache.get("osrsMetal:7");
+  if (mat) mat.emissiveIntensity = 0.42 + 0.28 * (0.5 + 0.5 * Math.sin(time * 2.6));
+}
+
+export function getOsrsGoldTrimMaterial() {
+  if (_cache.has("osrsGold")) return _cache.get("osrsGold");
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    metalness: 0.92,
+    roughness: 0.22,
+    emissive: new THREE.Color(0x92400e),
+    emissiveIntensity: 0.25
+  });
+  _cache.set("osrsGold", mat);
+  return mat;
+}
+
+export function getDamageCrackTexture(heavy = false) {
+  const key = `crack:${heavy ? 1 : 0}`;
+  if (_cache.has(key)) return _cache.get(key);
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, 256, 256);
+  const rand = makeHash(heavy ? 991 : 313);
+  // Scorch blooms
+  for (let i = 0; i < (heavy ? 7 : 3); i += 1) {
+    const x = 40 + rand(i, 1) * 176;
+    const y = 40 + rand(i, 2) * 176;
+    const r = 30 + rand(i, 3) * (heavy ? 70 : 40);
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, "rgba(12, 8, 6, 0.85)");
+    g.addColorStop(0.6, "rgba(30, 20, 14, 0.35)");
+    g.addColorStop(1, "rgba(30, 20, 14, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  // Branching fracture cracks
+  ctx.strokeStyle = "rgba(8, 6, 6, 0.95)";
+  ctx.lineCap = "round";
+  const crack = (x, y, ang, len, w, depth) => {
+    if (depth <= 0 || len < 6) return;
+    const nx = x + Math.cos(ang) * len;
+    const ny = y + Math.sin(ang) * len;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(nx, ny);
+    ctx.stroke();
+    crack(nx, ny, ang + (rand(nx | 0, ny | 0) - 0.5) * 1.1, len * 0.72, w * 0.7, depth - 1);
+    if (rand(ny | 0, nx | 0) > 0.45) crack(nx, ny, ang + (rand(nx | 0, 7) > 0.5 ? 0.9 : -0.9), len * 0.55, w * 0.6, depth - 1);
+  };
+  for (let i = 0; i < (heavy ? 6 : 3); i += 1) {
+    crack(60 + rand(i, 9) * 136, 20 + rand(i, 11) * 60, Math.PI / 2 + (rand(i, 13) - 0.5) * 0.9, 46, heavy ? 5 : 3.5, 5);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  _cache.set(key, tex);
+  return tex;
+}
+
+export function getTatteredBannerTexture(className = "4A", colorHex = "#38bdf8") {
+  const key = `tattered:${className}:${colorHex}`;
+  if (_cache.has(key)) return _cache.get(key);
+  const base = getClassBannerTexture(className, colorHex).image;
+  const c = document.createElement("canvas");
+  c.width = base.width;
+  c.height = base.height;
+  const ctx = c.getContext("2d");
+  ctx.drawImage(base, 0, 0);
+  ctx.globalCompositeOperation = "destination-out";
+  const rand = makeHash(77);
+  // Jagged torn lower edge & burn holes
+  ctx.beginPath();
+  ctx.moveTo(0, c.height);
+  for (let x = 0; x <= c.width; x += 8) {
+    ctx.lineTo(x, c.height - 22 - rand(x, 3) * 46);
+  }
+  ctx.lineTo(c.width, c.height);
+  ctx.closePath();
+  ctx.fill();
+  for (let i = 0; i < 4; i += 1) {
+    ctx.beginPath();
+    ctx.arc(20 + rand(i, 5) * 88, 30 + rand(i, 6) * 110, 5 + rand(i, 7) * 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "rgba(20, 12, 8, 0.35)";
+  ctx.fillRect(0, 0, c.width, c.height);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  _cache.set(key, tex);
+  return tex;
+}
+
+export function getMetalCrestTexture(tier = 1, buildingLabel = "") {
+  const t = Math.max(1, Math.min(7, Math.round(Number(tier) || 1)));
+  const key = `crest:${t}:${buildingLabel}`;
+  if (_cache.has(key)) return _cache.get(key);
+  const spec = OSRS_METAL_SPECS[t - 1];
+  const c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 128;
+  const ctx = c.getContext("2d");
+  const col = `#${spec.hex.toString(16).padStart(6, "0")}`;
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(0, 0, 96, 128);
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(14, 18);
+  ctx.lineTo(82, 18);
+  ctx.lineTo(82, 72);
+  ctx.lineTo(48, 112);
+  ctx.lineTo(14, 72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = t === 7 ? "#facc15" : "#e2e8f0";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.35)";
+  ctx.fillRect(22, 26, 14, 40);
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "900 26px Nunito, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(t), 48, 58);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  _cache.set(key, tex);
+  return tex;
+}

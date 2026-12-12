@@ -31,8 +31,8 @@ import {
 import { initChristmasSideHud } from "./xmas-hud.js?v=9";
 import { startHubNormalDayBgm } from "./hub-bgm.js?v=4";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
-import { createDefendController, createDefendIconCanvas } from "../defend/defend-ui.js?v=1";
-import { formatCampaignCountdown } from "../defend/defend-units.js?v=1";
+import { createDefendController, createDefendIconCanvas } from "../defend/defend-ui.js?v=2";
+import { formatCampaignCountdown } from "../defend/defend-units.js?v=2";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -3825,7 +3825,7 @@ async function loadAdminDefendOverview() {
     }
     const c = data.campaign;
     if (metaEl && c) {
-      metaEl.textContent = `Campaign ${c.campaignKey} (Day ${c.dayNumber}/7) - Concludes Friday 12:30 HKT (${formatCampaignCountdown(c.remainingMs)} left)`;
+      metaEl.textContent = `Weekly Battlefield: ${c.mapName || c.mapId} (Day ${c.dayNumber}/7) - same map for every class, rotates Monday 00:00 HKT (${formatCampaignCountdown(c.remainingMs)} left)`;
     }
     gridEl.innerHTML = "";
     for (const clsRow of data.classes || []) {
@@ -3836,7 +3836,7 @@ async function loadAdminDefendOverview() {
       head.textContent = `${clsRow.className.toUpperCase()} - ${clsRow.mapName}`;
       const stats = document.createElement("div");
       stats.style.cssText = "font-size:12px; color:#cbd5e1; font-weight:700;";
-      stats.textContent = `Wave ${clsRow.waveNumber} (Best ${clsRow.highestWave}) | ${clsRow.bondPool} Bonds | ${clsRow.towerCount} Defenses, ${clsRow.relicCount} Relics`;
+      stats.textContent = `Wave ${clsRow.waveNumber} (Best ${clsRow.highestWave}) | ${clsRow.bondPool} Bonds | Keep ${clsRow.citadelHp}/${clsRow.maxCitadelHp} | ${clsRow.buildingCount} Buildings (top metal: ${clsRow.topMetalName})`;
       const btns = document.createElement("div");
       btns.style.cssText = "display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;";
 
@@ -3863,18 +3863,32 @@ async function loadAdminDefendOverview() {
       const rollBtn = document.createElement("button");
       rollBtn.type = "button";
       rollBtn.className = "mini-btn btn-gold";
-      rollBtn.textContent = "Rollover Week";
+      rollBtn.textContent = "Restore Keep";
       rollBtn.addEventListener("click", async () => {
         await fetch("/api/warfare/admin", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ className: clsRow.className, action: "rollover_campaign" })
+          body: JSON.stringify({ className: clsRow.className, action: "restore_citadel" })
         });
         void loadAdminDefendOverview();
       });
 
-      btns.append(openBtn, grantBtn, rollBtn);
+      const bossBtn = document.createElement("button");
+      bossBtn.type = "button";
+      bossBtn.className = "mini-btn btn-red";
+      bossBtn.textContent = "Boss Wave";
+      bossBtn.addEventListener("click", async () => {
+        await fetch("/api/warfare/admin", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ className: clsRow.className, action: "set_wave", waveNumber: Math.ceil((clsRow.waveNumber + 1) / 5) * 5 })
+        });
+        void loadAdminDefendOverview();
+      });
+
+      btns.append(openBtn, grantBtn, rollBtn, bossBtn);
       card.append(head, stats, btns);
       gridEl.appendChild(card);
     }

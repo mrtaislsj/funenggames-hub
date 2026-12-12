@@ -1,25 +1,13 @@
-// Pure Math Tabletop Diorama Maps for DEFEND! (ZERO Three.js, ZERO DOM, ZERO Emojis, ZERO SVG).
-// 7 Unique Class Battlefields (3A-4C) + Grand Academy Courtyard (staff), each with:
-// - Sculpted multi-tier terrain heightfield & 8-layer splat weights
-// - Catmull-Rom road lanes & airborne Saucer Drone path
-// - Road choke pads (Brick Walls) & Tower pads (including high-ground tactical pads)
-// - 9 Citadel Relic Pedestals ringing the Class Citadel courtyard
-// - Deterministic world dressing layout (trees, bamboo, windmills, crystals, ruins, bridges, lanterns)
+// Pure Math Enlarged Tabletop Diorama Maps for DEFEND! (ZERO Three.js, ZERO DOM, ZERO Emojis, ZERO SVG).
+// 7 detailed battlefields rotate weekly (Monday 00:00 HKT) and are shared by every class.
+// Each map: ~1.8x enlarged 62 x 44 terrain, multi-lane roads + flank routes, bridges, high-ground
+// archer cliffs, 16 procedurally placed build pads, and deterministic HD-2D world dressing.
 
-export const MAP_HALF_X = 17;
-export const MAP_HALF_Z = 12;
+export const MAP_SCALE = 1.82;
+export const MAP_HALF_X = 31;
+export const MAP_HALF_Z = 22;
 export const WATER_LEVEL = -0.22;
-
-export const CLASS_TO_MAP_ID = {
-  "3A": "river_valley",
-  "3B": "ember_pass",
-  "3C": "bamboo_grove",
-  "3D": "crystal_cavern",
-  "4A": "windmill_highlands",
-  "4B": "clockwork_ruins",
-  "4C": "starlight_ridge",
-  staff: "academy_courtyard"
-};
+export const PADS_PER_MAP = 16;
 
 function smoothstep(e0, e1, x) {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -71,7 +59,7 @@ export function fbm2(x, z, octaves = 3) {
   return sum / norm;
 }
 
-function roundedRectSdf(x, z, cx, cz, hw, hd, rr = 0.7) {
+function roundedRectSdf(x, z, cx, cz, hw, hd, rr = 1.1) {
   const qx = Math.abs(x - cx) - (hw - rr);
   const qz = Math.abs(z - cz) - (hd - rr);
   return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - rr;
@@ -83,7 +71,7 @@ function catmull(p0, p1, p2, p3, t) {
   return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 }
 
-function sampleSpline(pts, step = 0.65) {
+function sampleSpline(pts, step = 0.9) {
   const out = [];
   for (let i = 0; i < pts.length - 1; i += 1) {
     const p0 = pts[Math.max(0, i - 1)];
@@ -118,31 +106,12 @@ function distToPolyline(x, z, pts) {
   return best;
 }
 
-function makeRelicPedestals(citadelX, citadelZ) {
-  const coords = [
-    [citadelX - 2.3, citadelZ - 4.7],
-    [citadelX - 0.5, citadelZ - 5.2],
-    [citadelX + 1.5, citadelZ - 4.7],
-    [citadelX + 2.6, citadelZ - 2.8],
-    [citadelX + 2.9, citadelZ],
-    [citadelX + 2.6, citadelZ + 2.8],
-    [citadelX + 1.5, citadelZ + 4.7],
-    [citadelX - 0.5, citadelZ + 5.2],
-    [citadelX - 2.3, citadelZ + 4.7]
-  ];
-  return coords.map(([x, z], idx) => ({
-    id: `relic_${idx + 1}`,
-    x,
-    z,
-    kind: "relic",
-    label: `Relic Pedestal ${idx + 1}`
-  }));
-}
+/* ------------------------------------------------------------------------- */
+/* Base map authoring (compact units, scaled by MAP_SCALE at load)            */
+/* ------------------------------------------------------------------------- */
 
-const RAW_MAPS = {
+const BASE_MAPS = {
   river_valley: {
-    id: "river_valley",
-    className: "3A",
     name: "Twin-Bridge River Valley",
     theme: "day_meadow",
     bannerColor: "#38bdf8",
@@ -155,106 +124,53 @@ const RAW_MAPS = {
     hemiGround: 0x2e6437,
     isNight: false,
     hasWater: true,
-    hasMagma: false,
     citadel: { x: 12.2, z: 0 },
-    spawnGates: [
-      { x: -14.2, z: -4.2 },
-      { x: -14.2, z: 4.2 }
-    ],
+    spawnGates: [{ x: -14.2, z: -4.2 }, { x: -14.2, z: 4.2 }],
     laneControls: [
       [[-14.2, -4.2], [-9.5, -4.2], [-4.5, -4.2], [0, -4.2], [4.5, -4.0], [8.5, -1.8], [12.2, 0]],
       [[-14.2, 4.2], [-9.5, 4.2], [-4.5, 4.2], [0, 4.2], [4.5, 4.0], [8.5, 1.8], [12.2, 0]]
     ],
     riverX: 0,
     riverWidth: 2.3,
-    bridges: [
-      { x: 0, z: -4.2, len: 4.4, width: 2.3, style: "stone" },
-      { x: 0, z: 4.2, len: 4.4, width: 2.3, style: "stone" }
-    ],
+    bridges: [{ x: 0, z: -4.2, len: 4.4, width: 2.3, style: "stone" }, { x: 0, z: 4.2, len: 4.4, width: 2.3, style: "stone" }],
     plateaus: [
-      { x: -6.5, z: -8.6, hw: 3.2, hd: 2.0, h: 1.05 },
-      { x: -6.5, z: 8.6, hw: 3.2, hd: 2.0, h: 1.05 },
-      { x: 6.2, z: -7.8, hw: 3.0, hd: 2.1, h: 1.1 },
-      { x: 6.2, z: 7.8, hw: 3.0, hd: 2.1, h: 1.1 }
+      { x: -6.5, z: -8.6, hw: 3.2, hd: 2.0, h: 1.2 },
+      { x: -6.5, z: 8.6, hw: 3.2, hd: 2.0, h: 1.2 },
+      { x: 6.2, z: -7.8, hw: 3.0, hd: 2.1, h: 1.3 },
+      { x: 6.2, z: 7.8, hw: 3.0, hd: 2.1, h: 1.3 }
     ],
-    pads: [
-      { id: "pad_1", x: 0, z: -4.2, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_2", x: 0, z: 4.2, kind: "road", highGround: false, laneIndex: 1 },
-      { id: "pad_3", x: 9.2, z: 0, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_4", x: -7.5, z: -1.3, kind: "tower", highGround: false },
-      { id: "pad_5", x: -7.5, z: 1.3, kind: "tower", highGround: false },
-      { id: "pad_6", x: -3.2, z: -7.4, kind: "tower", highGround: true },
-      { id: "pad_7", x: -3.2, z: 7.4, kind: "tower", highGround: true },
-      { id: "pad_8", x: 3.4, z: -1.2, kind: "tower", highGround: false },
-      { id: "pad_9", x: 3.4, z: 1.2, kind: "tower", highGround: false },
-      { id: "pad_10", x: 6.4, z: -6.6, kind: "tower", highGround: true },
-      { id: "pad_11", x: 6.4, z: 6.6, kind: "tower", highGround: true }
-    ],
-    modifier: {
-      id: "twin_bridges",
-      title: "Twin-Bridge Choke",
-      desc: "Arched stone bridges funnel ground robots while Saucer Drones fly over the river."
-    },
+    modifier: { id: "twin_bridges", title: "Twin-Bridge Choke", desc: "Arched stone bridges funnel ground robots while Saucer Drones fly over the river." },
     dressStyle: "meadow"
   },
-
   ember_pass: {
-    id: "ember_pass",
-    className: "3B",
     name: "Mount Ember Pass",
     theme: "volcanic",
     bannerColor: "#f97316",
     bannerHex: 0xf97316,
     skyHex: 0xfdba74,
     fogHex: 0x7c2d12,
-    fogDensity: 0.011,
+    fogDensity: 0.0105,
     sunColor: 0xffedd5,
     hemiSky: 0xfed7aa,
     hemiGround: 0x3b1d12,
     isNight: false,
     hasWater: false,
-    hasMagma: true,
     citadel: { x: 12.4, z: 0 },
     spawnGates: [{ x: -14.2, z: 0 }],
     laneControls: [
       [[-14.2, 0], [-10.0, -4.6], [-4.5, -5.8], [0, -5.5], [4.5, -4.8], [8.5, -2.0], [12.2, 0]],
       [[-14.2, 0], [-10.0, 4.6], [-4.5, 5.8], [0, 5.5], [4.5, 4.8], [8.5, 2.0], [12.2, 0]]
     ],
-    magmaZones: [
-      { x: -1.5, z: -1.2, r: 2.0 },
-      { x: 2.2, z: 1.4, r: 1.8 },
-      { x: -11.5, z: -8.2, r: 1.7 }
-    ],
+    magmaZones: [{ x: -1.5, z: -1.2, r: 1.6 }, { x: 2.2, z: 1.4, r: 1.4 }, { x: -11.5, z: -8.6, r: 1.4 }],
     plateaus: [
-      { x: 0, z: 0, hw: 5.2, hd: 3.1, h: 1.65 },
-      { x: 5.5, z: -8.5, hw: 3.2, hd: 2.1, h: 1.3 },
-      { x: 5.5, z: 8.5, hw: 3.2, hd: 2.1, h: 1.3 }
+      { x: 0, z: 0, hw: 4.2, hd: 2.2, h: 1.75 },
+      { x: 5.5, z: -8.8, hw: 3.0, hd: 1.9, h: 1.4 },
+      { x: 5.5, z: 8.8, hw: 3.0, hd: 1.9, h: 1.4 }
     ],
-    pads: [
-      { id: "pad_1", x: -4.5, z: -5.8, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_2", x: -4.5, z: 5.8, kind: "road", highGround: false, laneIndex: 1 },
-      { id: "pad_3", x: 9.0, z: 0, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_4", x: -3.2, z: -1.3, kind: "tower", highGround: true },
-      { id: "pad_5", x: -3.2, z: 1.3, kind: "tower", highGround: true },
-      { id: "pad_6", x: 0.4, z: -2.0, kind: "tower", highGround: true },
-      { id: "pad_7", x: 0.4, z: 2.0, kind: "tower", highGround: true },
-      { id: "pad_8", x: 3.4, z: -1.2, kind: "tower", highGround: true },
-      { id: "pad_9", x: 3.4, z: 1.2, kind: "tower", highGround: true },
-      { id: "pad_10", x: 5.5, z: -8.1, kind: "tower", highGround: true },
-      { id: "pad_11", x: 5.5, z: 8.1, kind: "tower", highGround: true }
-    ],
-    modifier: {
-      id: "high_ground_range",
-      title: "High-Ground Vantage (+25% Range)",
-      desc: "Towers on Mount Ember high-ground ridge pads gain +25% attack range.",
-      rangeMult: 1.25
-    },
+    modifier: { id: "high_ground_range", title: "Ember Vantage (+40% Cliff Range)", desc: "Archers perched on Mount Ember cliffs gain +40% range instead of the usual +25%.", rangeMult: 1.4 },
     dressStyle: "volcanic"
   },
-
   bamboo_grove: {
-    id: "bamboo_grove",
-    className: "3C",
     name: "Whispering Bamboo Grove",
     theme: "forest",
     bannerColor: "#22c55e",
@@ -267,45 +183,21 @@ const RAW_MAPS = {
     hemiGround: 0x1e4620,
     isNight: false,
     hasWater: true,
-    hasMagma: false,
     citadel: { x: 12.2, z: 0 },
     spawnGates: [{ x: -14.2, z: 2.5 }],
     laneControls: [
-      [[-14.2, 2.5], [-9.5, -4.5], [-4.2, 4.2], [1.0, -4.2], [6.2, 2.8], [12.2, 0]]
+      [[-14.2, 2.5], [-9.5, -4.5], [-4.2, 3.2], [1.0, -4.2], [6.2, 2.8], [12.2, 0]],
+      [[-14.2, 2.5], [-11, 9.6], [-4, 9.8], [3, 9.8], [8, 5], [12.2, 0]]
     ],
-    pools: [
-      { x: -9.5, z: 5.8, r: 2.3 },
-      { x: 1.5, z: 6.4, r: 2.5 }
-    ],
+    pools: [{ x: -9.5, z: 5.0, r: 1.8 }, { x: 1.5, z: 5.2, r: 2.0 }],
     plateaus: [
-      { x: -6.8, z: -8.5, hw: 4.5, hd: 2.0, h: 0.95 },
-      { x: 4.5, z: -8.4, hw: 4.2, hd: 2.1, h: 1.25 }
+      { x: -6.8, z: -9.0, hw: 4.0, hd: 1.8, h: 1.05 },
+      { x: 4.5, z: -9.0, hw: 3.8, hd: 1.8, h: 1.35 }
     ],
-    pads: [
-      { id: "pad_1", x: -9.5, z: -4.5, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_2", x: -4.2, z: 4.2, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_3", x: 6.2, z: 2.8, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_4", x: -10.8, z: -0.8, kind: "tower", highGround: false },
-      { id: "pad_5", x: -6.8, z: -0.6, kind: "tower", highGround: false },
-      { id: "pad_6", x: -6.8, z: -7.5, kind: "tower", highGround: true },
-      { id: "pad_7", x: -1.6, z: 0.2, kind: "tower", highGround: false },
-      { id: "pad_8", x: 1.2, z: -0.8, kind: "tower", highGround: false },
-      { id: "pad_9", x: 4.2, z: -7.4, kind: "tower", highGround: true },
-      { id: "pad_10", x: 4.6, z: -0.5, kind: "tower", highGround: false },
-      { id: "pad_11", x: 7.4, z: 6.2, kind: "tower", highGround: false }
-    ],
-    modifier: {
-      id: "bamboo_scout_slow",
-      title: "Dense Bamboo (-20% Scout Speed)",
-      desc: "Swaying bamboo groves entangle fast Sprocket Scouts, slowing them by 20%.",
-      scoutSpeedMult: 0.8
-    },
+    modifier: { id: "bamboo_scout_slow", title: "Dense Bamboo (-20% Scout Speed)", desc: "Swaying bamboo groves entangle fast Sprocket Scouts, slowing them by 20%.", scoutSpeedMult: 0.8 },
     dressStyle: "bamboo"
   },
-
   crystal_cavern: {
-    id: "crystal_cavern",
-    className: "3D",
     name: "Crystal Cavern Terrace",
     theme: "cavern",
     bannerColor: "#2dd4bf",
@@ -318,52 +210,22 @@ const RAW_MAPS = {
     hemiGround: 0x1e293b,
     isNight: true,
     hasWater: true,
-    hasMagma: false,
     citadel: { x: 12.2, z: 0 },
-    spawnGates: [
-      { x: -14.2, z: -4.8 },
-      { x: -14.2, z: 4.8 }
-    ],
+    spawnGates: [{ x: -14.2, z: -4.8 }, { x: -14.2, z: 4.8 }],
     laneControls: [
       [[-14.2, -4.8], [-8.5, -5.2], [-3.0, -2.5], [2.5, -2.2], [7.8, -1.6], [12.2, 0]],
       [[-14.2, 4.8], [-8.5, 5.2], [-3.0, 2.5], [2.5, 2.2], [7.8, 1.6], [12.2, 0]]
     ],
-    pools: [
-      { x: -1.5, z: -7.5, r: 2.8 },
-      { x: -1.5, z: 7.5, r: 2.8 },
-      { x: 4.2, z: 0, r: 1.55 }
-    ],
+    pools: [{ x: -1.5, z: -8.0, r: 2.2 }, { x: -1.5, z: 8.0, r: 2.2 }],
     plateaus: [
-      { x: -5.5, z: 0, hw: 2.4, hd: 1.6, h: 1.15 },
-      { x: 5.6, z: -7.4, hw: 3.1, hd: 2.0, h: 1.2 },
-      { x: 5.6, z: 7.4, hw: 3.1, hd: 2.0, h: 1.2 }
+      { x: -6.0, z: 0, hw: 2.0, hd: 1.4, h: 1.25 },
+      { x: 5.6, z: -7.6, hw: 2.8, hd: 1.8, h: 1.3 },
+      { x: 5.6, z: 7.6, hw: 2.8, hd: 1.8, h: 1.3 }
     ],
-    pads: [
-      { id: "pad_1", x: -8.5, z: -5.2, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_2", x: -8.5, z: 5.2, kind: "road", highGround: false, laneIndex: 1 },
-      { id: "pad_3", x: 8.6, z: 0, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_4", x: -5.5, z: 0, kind: "tower", highGround: true },
-      { id: "pad_5", x: -10.5, z: -1.8, kind: "tower", highGround: false },
-      { id: "pad_6", x: -10.5, z: 1.8, kind: "tower", highGround: false },
-      { id: "pad_7", x: -0.4, z: -4.2, kind: "tower", highGround: false },
-      { id: "pad_8", x: -0.4, z: 4.2, kind: "tower", highGround: false },
-      { id: "pad_9", x: 1.6, z: 0, kind: "tower", highGround: false },
-      { id: "pad_10", x: 5.6, z: -6.8, kind: "tower", highGround: true },
-      { id: "pad_11", x: 5.6, z: 6.8, kind: "tower", highGround: true }
-    ],
-    modifier: {
-      id: "crystal_rune_chain",
-      title: "Crystal Refraction (+1 Rune Chain)",
-      desc: "Luminous crystal pools refract Magic Rune bolts to chain-zap +1 extra nearby robot.",
-      extraChain: 1,
-      chainMult: 0.65
-    },
+    modifier: { id: "crystal_rune_chain", title: "Crystal Refraction (+1 Arrow Chain)", desc: "Luminous crystals refract every arrow hit into a second nearby robot for 60% damage.", chainMult: 0.6 },
     dressStyle: "crystal"
   },
-
   windmill_highlands: {
-    id: "windmill_highlands",
-    className: "4A",
     name: "Sunlit Windmill Highlands",
     theme: "highlands",
     bannerColor: "#facc15",
@@ -376,48 +238,22 @@ const RAW_MAPS = {
     hemiGround: 0x3b7137,
     isNight: false,
     hasWater: false,
-    hasMagma: false,
     citadel: { x: 12.2, z: 0 },
     spawnGates: [{ x: -14.2, z: -3.5 }],
     laneControls: [
-      [[-14.2, -3.5], [-9.2, -3.5], [-5.2, 4.0], [0.8, 4.0], [4.8, -3.5], [8.8, -1.5], [12.2, 0]]
+      [[-14.2, -3.5], [-9.2, -3.5], [-5.2, 3.6], [0.8, 3.6], [4.8, -3.5], [8.8, -1.5], [12.2, 0]],
+      [[-14.2, -3.5], [-11, 6], [-5, 10.4], [2, 10.4], [8.2, 10.2], [10.6, 4], [12.2, 0]]
     ],
-    windmills: [
-      { x: -7.5, z: -7.8 },
-      { x: 0.5, z: -7.8 },
-      { x: 4.2, z: 7.8 }
-    ],
+    windmills: [{ x: -7.5, z: -8.2 }, { x: 0.5, z: -8.2 }, { x: 4.2, z: 6.8 }],
     plateaus: [
-      { x: -7.5, z: -7.8, hw: 2.8, hd: 2.1, h: 1.1 },
-      { x: 0.5, z: -7.8, hw: 2.8, hd: 2.1, h: 1.25 },
-      { x: 4.2, z: 7.8, hw: 2.8, hd: 2.1, h: 1.1 }
+      { x: -7.5, z: -8.2, hw: 2.4, hd: 1.8, h: 1.2 },
+      { x: 0.5, z: -8.2, hw: 2.4, hd: 1.8, h: 1.35 },
+      { x: 4.2, z: 6.8, hw: 2.2, hd: 1.6, h: 1.2 }
     ],
-    pads: [
-      { id: "pad_1", x: -9.2, z: -3.5, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_2", x: -2.2, z: 4.0, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_3", x: 7.2, z: -2.2, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_4", x: -11.0, z: 0.8, kind: "tower", highGround: false },
-      { id: "pad_5", x: -5.4, z: -0.2, kind: "tower", highGround: false },
-      { id: "pad_6", x: -7.4, z: -5.6, kind: "tower", highGround: true },
-      { id: "pad_7", x: -2.2, z: 0.2, kind: "tower", highGround: false },
-      { id: "pad_8", x: 0.5, z: -5.5, kind: "tower", highGround: true },
-      { id: "pad_9", x: 3.4, z: 0.5, kind: "tower", highGround: false },
-      { id: "pad_10", x: 4.2, z: 5.5, kind: "tower", highGround: true },
-      { id: "pad_11", x: 7.4, z: 3.2, kind: "tower", highGround: false }
-    ],
-    modifier: {
-      id: "windmill_gust",
-      title: "Highland Gale Gusts",
-      desc: "Rotating windmills trigger periodic wind gusts every 9s that push invaders backward.",
-      intervalSec: 9.0,
-      pushbackDist: 1.45
-    },
+    modifier: { id: "windmill_gust", title: "Highland Gale Gusts", desc: "Rotating windmills trigger wind gusts every 9s that push invaders backward.", intervalSec: 9.0, pushbackDist: 2.4 },
     dressStyle: "windmill"
   },
-
   clockwork_ruins: {
-    id: "clockwork_ruins",
-    className: "4B",
     name: "Sunken Clockwork Ruins",
     theme: "ruins",
     bannerColor: "#a855f7",
@@ -430,12 +266,8 @@ const RAW_MAPS = {
     hemiGround: 0x334155,
     isNight: false,
     hasWater: true,
-    hasMagma: false,
     citadel: { x: 12.2, z: 0 },
-    spawnGates: [
-      { x: -14.2, z: -5.0 },
-      { x: -14.2, z: 5.0 }
-    ],
+    spawnGates: [{ x: -14.2, z: -5.0 }, { x: -14.2, z: 5.0 }],
     laneControls: [
       [[-14.2, -5.0], [-8.5, -5.0], [-3.0, -3.5], [1.2, 0], [5.8, 0], [12.2, 0]],
       [[-14.2, 5.0], [-8.5, 5.0], [-3.0, 3.5], [1.2, 0], [5.8, 0], [12.2, 0]]
@@ -444,35 +276,14 @@ const RAW_MAPS = {
     moatWidth: 3.2,
     bridges: [{ x: 5.4, z: 0, len: 5.0, width: 2.5, style: "drawbridge" }],
     plateaus: [
-      { x: -7.5, z: 0, hw: 2.5, hd: 1.9, h: 1.15 },
-      { x: 1.5, z: -7.2, hw: 3.0, hd: 2.1, h: 1.15 },
-      { x: 1.5, z: 7.2, hw: 3.0, hd: 2.1, h: 1.15 }
+      { x: -8.0, z: 0, hw: 2.2, hd: 1.6, h: 1.25 },
+      { x: 1.0, z: -7.8, hw: 2.8, hd: 1.8, h: 1.25 },
+      { x: 1.0, z: 7.8, hw: 2.8, hd: 1.8, h: 1.25 }
     ],
-    pads: [
-      { id: "pad_1", x: 5.4, z: 0, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_2", x: -4.5, z: -4.0, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_3", x: -4.5, z: 4.0, kind: "road", highGround: false, laneIndex: 1 },
-      { id: "pad_4", x: -7.5, z: 0, kind: "tower", highGround: true },
-      { id: "pad_5", x: -10.8, z: -1.8, kind: "tower", highGround: false },
-      { id: "pad_6", x: -10.8, z: 1.8, kind: "tower", highGround: false },
-      { id: "pad_7", x: -0.6, z: -3.2, kind: "tower", highGround: false },
-      { id: "pad_8", x: -0.6, z: 3.2, kind: "tower", highGround: false },
-      { id: "pad_9", x: 1.5, z: -6.5, kind: "tower", highGround: true },
-      { id: "pad_10", x: 1.5, z: 6.5, kind: "tower", highGround: true },
-      { id: "pad_11", x: 8.6, z: -3.0, kind: "tower", highGround: false }
-    ],
-    modifier: {
-      id: "drawbridge_choke",
-      title: "Drawbridge Funnel (+20% Choke Splash)",
-      desc: "Single drawbridge moat funnels all invaders, boosting Bubble & Acorn splash radius by 20% near the bridge.",
-      chokeSplashMult: 1.2
-    },
+    modifier: { id: "drawbridge_choke", title: "Drawbridge Funnel (+20% Boulder Splash)", desc: "The single drawbridge funnels invaders, boosting siege boulder splash by 20% near the moat.", chokeSplashMult: 1.2 },
     dressStyle: "ruins"
   },
-
   starlight_ridge: {
-    id: "starlight_ridge",
-    className: "4C",
     name: "Starlight Observatory Ridge",
     theme: "starlight",
     bannerColor: "#818cf8",
@@ -485,157 +296,72 @@ const RAW_MAPS = {
     hemiGround: 0x1e1b4b,
     isNight: true,
     hasWater: false,
-    hasMagma: false,
     citadel: { x: 12.2, z: 0 },
     spawnGates: [{ x: -14.2, z: 0 }],
     laneControls: [
-      [[-14.2, 0], [-10.0, 0], [-5.2, -5.2], [0.5, -5.2], [5.2, 0], [0.5, 5.2], [-4.5, 5.2], [0, 0]],
-      [[-14.2, 0], [-9.2, -4.8], [-3.2, -5.2], [2.5, -3.5], [7.8, -1.2], [12.2, 0]]
+      [[-14.2, 0], [-9.8, 0], [-5.2, -5.6], [1.0, -5.6], [5.2, 0], [8.6, 0], [12.2, 0]],
+      [[-14.2, 0], [-9.8, 0], [-5.2, 5.6], [1.0, 5.6], [5.2, 0], [8.6, 0], [12.2, 0]]
     ],
     plateaus: [
-      { x: -1.8, z: -0.2, hw: 3.4, hd: 2.3, h: 1.45 },
-      { x: 5.5, z: -7.8, hw: 3.0, hd: 2.0, h: 1.3 },
-      { x: 5.5, z: 7.8, hw: 3.0, hd: 2.0, h: 1.3 }
+      { x: -2.0, z: 0, hw: 2.6, hd: 1.8, h: 1.55 },
+      { x: 5.5, z: -8.4, hw: 2.8, hd: 1.8, h: 1.35 },
+      { x: 5.5, z: 8.4, hw: 2.8, hd: 1.8, h: 1.35 }
     ],
-    pads: [
-      { id: "pad_1", x: -9.8, z: 0, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_2", x: 5.2, z: 0, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_3", x: 8.6, z: -0.5, kind: "road", highGround: false, laneIndex: 1 },
-      { id: "pad_4", x: -3.0, z: -1.2, kind: "tower", highGround: true },
-      { id: "pad_5", x: -3.0, z: 1.2, kind: "tower", highGround: true },
-      { id: "pad_6", x: 0.2, z: -1.4, kind: "tower", highGround: true },
-      { id: "pad_7", x: 0.2, z: 1.4, kind: "tower", highGround: true },
-      { id: "pad_8", x: -6.8, z: -4.2, kind: "tower", highGround: false },
-      { id: "pad_9", x: -6.8, z: 4.2, kind: "tower", highGround: false },
-      { id: "pad_10", x: 5.5, z: -7.2, kind: "tower", highGround: true },
-      { id: "pad_11", x: 5.5, z: 7.2, kind: "tower", highGround: true }
-    ],
-    modifier: {
-      id: "starlight_starfall",
-      title: "Observatory Starfall",
-      desc: "Every 6.5s, each Magic Rune calls down a glowing 3D starfall blast onto clustered invaders.",
-      intervalSec: 6.5,
-      baseDamage: 42,
-      radius: 2.5
-    },
+    modifier: { id: "starlight_starfall", title: "Observatory Starfall", desc: "While an Archery Range stands, a glowing starfall strikes clustered invaders every 7s.", intervalSec: 7.0, baseDamage: 45, radius: 3.0 },
     dressStyle: "starlight"
-  },
-
-  academy_courtyard: {
-    id: "academy_courtyard",
-    className: "staff",
-    name: "Grand Academy Courtyard",
-    theme: "courtyard",
-    bannerColor: "#f43f5e",
-    bannerHex: 0xf43f5e,
-    skyHex: 0xbae6fd,
-    fogHex: 0xe0f2fe,
-    fogDensity: 0.0075,
-    sunColor: 0xfff4cf,
-    hemiSky: 0xe0f2fe,
-    hemiGround: 0x365314,
-    isNight: false,
-    hasWater: true,
-    hasMagma: false,
-    citadel: { x: 12.2, z: 0 },
-    spawnGates: [
-      { x: -14.2, z: -4.2 },
-      { x: -14.2, z: 4.2 }
-    ],
-    laneControls: [
-      [[-14.2, -4.2], [-8.5, -4.2], [-2.5, -4.2], [2.5, -4.0], [7.8, -1.8], [12.2, 0]],
-      [[-14.2, 4.2], [-8.5, 4.2], [-2.5, 4.2], [2.5, 4.0], [7.8, 1.8], [12.2, 0]]
-    ],
-    riverX: -1.2,
-    riverWidth: 2.2,
-    bridges: [
-      { x: -1.2, z: -4.2, len: 4.2, width: 2.3, style: "stone" },
-      { x: -1.2, z: 4.2, len: 4.2, width: 2.3, style: "stone" }
-    ],
-    plateaus: [
-      { x: 3.4, z: 0, hw: 2.6, hd: 2.0, h: 1.4 },
-      { x: -6.8, z: -8.2, hw: 3.0, hd: 2.0, h: 1.1 },
-      { x: -6.8, z: 8.2, hw: 3.0, hd: 2.0, h: 1.1 }
-    ],
-    pads: [
-      { id: "pad_1", x: -1.2, z: -4.2, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_2", x: -1.2, z: 4.2, kind: "road", highGround: false, laneIndex: 1 },
-      { id: "pad_3", x: 9.0, z: 0, kind: "road", highGround: false, laneIndex: 0 },
-      { id: "pad_4", x: 3.4, z: -1.1, kind: "tower", highGround: true },
-      { id: "pad_5", x: 3.4, z: 1.1, kind: "tower", highGround: true },
-      { id: "pad_6", x: -6.8, z: -7.5, kind: "tower", highGround: true },
-      { id: "pad_7", x: -6.8, z: 7.5, kind: "tower", highGround: true },
-      { id: "pad_8", x: -6.5, z: -1.2, kind: "tower", highGround: false },
-      { id: "pad_9", x: -6.5, z: 1.2, kind: "tower", highGround: false },
-      { id: "pad_10", x: 6.2, z: -5.4, kind: "tower", highGround: false },
-      { id: "pad_11", x: 6.2, z: 5.4, kind: "tower", highGround: false }
-    ],
-    modifier: {
-      id: "high_ground_range",
-      title: "Academy Bastion (+25% High Ground)",
-      desc: "Teacher Sandbox combining Twin River Bridges with +25% range on central bastion pads.",
-      rangeMult: 1.25
-    },
-    dressStyle: "courtyard"
   }
 };
 
-// Fix Starlight Ridge lane 0 to cleanly reach Citadel on the winding loop
-RAW_MAPS.starlight_ridge.laneControls[0] = [
-  [-14.2, 0],
-  [-9.8, 0],
-  [-5.2, -5.2],
-  [1.0, -5.2],
-  [5.2, 0],
-  [8.6, 0],
-  [12.2, 0]
-];
-RAW_MAPS.starlight_ridge.laneControls[1] = [
-  [-14.2, 0],
-  [-9.8, 0],
-  [-5.2, 5.2],
-  [1.0, 5.2],
-  [5.2, 0],
-  [8.6, 0],
-  [12.2, 0]
-];
-
-export const DEFEND_MAPS = {};
-for (const [id, raw] of Object.entries(RAW_MAPS)) {
-  const lanes = raw.laneControls.map((ctrl) => sampleSpline(ctrl, 0.55));
-  const airLane = sampleSpline([[-14.4, 0], [-4.5, 0], [4.5, 0], [12.2, 0]], 0.75);
-  const relicPedestals = makeRelicPedestals(raw.citadel.x, raw.citadel.z);
-  const padsById = Object.fromEntries(raw.pads.map((p) => [p.id, p]));
-  const pedestalsById = Object.fromEntries(relicPedestals.map((p) => [p.id, p]));
-  DEFEND_MAPS[id] = {
+function scaleBaseMap(id, raw) {
+  const S = MAP_SCALE;
+  const R = 1.6;
+  const sp = (p) => ({ ...p, x: p.x * S, z: p.z * S });
+  return {
     ...raw,
-    lanes,
-    airLane,
-    relicPedestals,
-    padsById,
-    pedestalsById
+    id,
+    citadel: sp(raw.citadel),
+    spawnGates: raw.spawnGates.map(sp),
+    laneControls: raw.laneControls.map((lane) => lane.map(([x, z]) => [x * S, z * S])),
+    riverX: raw.riverX !== undefined ? raw.riverX * S : undefined,
+    riverWidth: raw.riverWidth ? raw.riverWidth * 1.55 : undefined,
+    moatX: raw.moatX !== undefined ? raw.moatX * S : undefined,
+    moatWidth: raw.moatWidth ? raw.moatWidth * 1.5 : undefined,
+    bridges: (raw.bridges || []).map((b) => ({ ...b, x: b.x * S, z: b.z * S, len: b.len * 1.6, width: b.width * 1.6 })),
+    plateaus: (raw.plateaus || []).map((p) => ({ ...p, x: p.x * S, z: p.z * S, hw: p.hw * R, hd: p.hd * R })),
+    magmaZones: (raw.magmaZones || []).map((m) => ({ ...m, x: m.x * S, z: m.z * S, r: m.r * R })),
+    pools: (raw.pools || []).map((p) => ({ ...p, x: p.x * S, z: p.z * S, r: p.r * R })),
+    windmills: (raw.windmills || []).map(sp),
+    hasMagma: Boolean(raw.magmaZones && raw.magmaZones.length)
   };
 }
 
-export function getMapForClass(className = "4A") {
-  const raw = String(className || "").trim();
-  const key = raw.toLowerCase() === "staff" ? "staff" : raw.toUpperCase();
-  const mapId = CLASS_TO_MAP_ID[key] || "windmill_highlands";
-  return DEFEND_MAPS[mapId];
+export const DEFEND_MAPS = {};
+for (const [id, raw] of Object.entries(BASE_MAPS)) {
+  const scaled = scaleBaseMap(id, raw);
+  scaled.lanes = scaled.laneControls.map((ctrl) => sampleSpline(ctrl, 0.9));
+  scaled.airLane = sampleSpline(
+    [[scaled.spawnGates[0].x - 0.5, 0], [-12, 0], [8, 0], [scaled.citadel.x, scaled.citadel.z]],
+    1.2
+  );
+  scaled.pads = [];
+  scaled.padsById = {};
+  DEFEND_MAPS[id] = scaled;
 }
 
 export function getMapById(mapId) {
-  return DEFEND_MAPS[mapId] || DEFEND_MAPS.windmill_highlands;
+  return DEFEND_MAPS[mapId] || DEFEND_MAPS.river_valley;
 }
 
+/* ------------------------------------------------------------------------- */
+/* Terrain queries                                                            */
+/* ------------------------------------------------------------------------- */
+
 function isOnBridge(map, x, z) {
-  if (!map.bridges) return false;
+  if (!map.bridges) return null;
   for (const b of map.bridges) {
-    if (Math.abs(x - b.x) <= b.len * 0.5 + 0.15 && Math.abs(z - b.z) <= b.width * 0.5 + 0.15) {
-      return b;
-    }
+    if (Math.abs(x - b.x) <= b.len * 0.5 + 0.2 && Math.abs(z - b.z) <= b.width * 0.5 + 0.2) return b;
   }
-  return false;
+  return null;
 }
 
 export function getMapRoadDist(mapId, x, z) {
@@ -648,101 +374,102 @@ export function getMapRoadDist(mapId, x, z) {
   return d;
 }
 
-export function getMapHeight(mapId, x, z) {
-  const map = getMapById(mapId);
-  // Gentle rolling diorama base hills
-  let h =
-    Math.sin(x * 0.17 + 0.4) * Math.cos(z * 0.19) * 0.16 +
-    (fbm2(x * 0.16 + 2.1, z * 0.16 - 1.4, 3) - 0.5) * 0.22;
-
-  // Flatten around Citadel courtyard and spawn gates
-  const dCit = Math.hypot(x - map.citadel.x, z - map.citadel.z);
-  h *= smoothstep(1.8, 5.4, dCit);
-
-  // Tiered plateaus
+function plateauHeightAt(map, x, z) {
   let plateauH = 0;
   for (const pl of map.plateaus || []) {
-    const sd = roundedRectSdf(x, z, pl.x, pl.z, pl.hw, pl.hd, 0.7);
-    if (sd < 1.8) {
-      const w = 1 - smoothstep(-0.22, 0.36, sd);
+    const sd = roundedRectSdf(x, z, pl.x, pl.z, pl.hw, pl.hd, 1.1);
+    if (sd < 2.4) {
+      const w = 1 - smoothstep(-0.3, 0.55, sd);
       plateauH = Math.max(plateauH, pl.h * w);
     }
   }
-  h += plateauH;
+  return plateauH;
+}
 
-  // Flatten slightly on road lanes so bots and walls sit crisply
-  const roadDist = getMapRoadDist(mapId, x, z);
-  if (roadDist < 1.55) {
-    const rw = 1 - smoothstep(0.65, 1.55, roadDist);
-    h = h * (1 - rw * 0.85);
+export function isOnPlateau(mapId, x, z) {
+  const map = getMapById(mapId);
+  for (const pl of map.plateaus || []) {
+    if (roundedRectSdf(x, z, pl.x, pl.z, pl.hw, pl.hd, 1.1) < -0.4) return true;
+  }
+  return false;
+}
+
+export function getMapHeight(mapId, x, z, roadDistOpt) {
+  const map = getMapById(mapId);
+  let h =
+    Math.sin(x * 0.095 + 0.4) * Math.cos(z * 0.105) * 0.2 +
+    (fbm2(x * 0.09 + 2.1, z * 0.09 - 1.4, 3) - 0.5) * 0.3;
+
+  const dCit = Math.hypot(x - map.citadel.x, z - map.citadel.z);
+  h *= smoothstep(3.5, 9.0, dCit);
+  for (const g of map.spawnGates) {
+    h *= smoothstep(1.5, 4.5, Math.hypot(x - g.x, z - g.z));
   }
 
-  // Water basins (river, moat, crystal/bamboo pools)
+  h += plateauHeightAt(map, x, z);
+
+  const roadDist = roadDistOpt ?? getMapRoadDist(mapId, x, z);
+  if (roadDist < 2.4) {
+    const rw = 1 - smoothstep(1.1, 2.4, roadDist);
+    h *= 1 - rw * 0.88;
+  }
+
   let waterDepth = 0;
   if (map.riverX !== undefined) {
-    const curveX = map.riverX + Math.sin(z * 0.25) * 0.65;
+    const curveX = map.riverX + Math.sin(z * 0.14) * 1.1;
     const dRiver = Math.abs(x - curveX);
-    if (dRiver < map.riverWidth * 0.5 + 1.0) {
-      waterDepth = Math.max(waterDepth, (1 - smoothstep(map.riverWidth * 0.28, map.riverWidth * 0.5 + 0.8, dRiver)) * 0.95);
-    }
+    const half = map.riverWidth * 0.5;
+    if (dRiver < half + 1.6) waterDepth = Math.max(waterDepth, (1 - smoothstep(half * 0.5, half + 1.4, dRiver)) * 0.95);
   }
   if (map.moatX !== undefined) {
     const dMoat = Math.abs(x - map.moatX);
-    if (dMoat < map.moatWidth * 0.5 + 0.9) {
-      waterDepth = Math.max(waterDepth, (1 - smoothstep(map.moatWidth * 0.25, map.moatWidth * 0.5 + 0.85, dMoat)) * 1.0);
-    }
+    const half = map.moatWidth * 0.5;
+    if (dMoat < half + 1.5) waterDepth = Math.max(waterDepth, (1 - smoothstep(half * 0.45, half + 1.4, dMoat)) * 1.0);
   }
   for (const p of map.pools || []) {
     const dp = Math.hypot(x - p.x, z - p.z);
-    if (dp < p.r + 0.9) {
-      waterDepth = Math.max(waterDepth, (1 - smoothstep(p.r * 0.4, p.r + 0.9, dp)) * 0.88);
-    }
+    if (dp < p.r + 1.4) waterDepth = Math.max(waterDepth, (1 - smoothstep(p.r * 0.4, p.r + 1.4, dp)) * 0.9);
   }
 
   const bridge = isOnBridge(map, x, z);
   if (bridge) {
     const arch = Math.max(0, 1 - Math.pow((x - bridge.x) / (bridge.len * 0.52), 2));
-    return Math.max(h, 0.14 + arch * (bridge.style === "drawbridge" ? 0.1 : 0.34));
+    return Math.max(h, 0.14 + arch * (bridge.style === "drawbridge" ? 0.1 : 0.4));
   }
 
-  if (waterDepth > 0) {
-    h -= waterDepth;
-  }
+  if (waterDepth > 0) h -= waterDepth;
 
-  // Magma fissures slightly sunken
   for (const m of map.magmaZones || []) {
     const dm = Math.hypot(x - m.x, z - m.z);
-    if (dm < m.r + 0.8) {
-      h -= (1 - smoothstep(m.r * 0.45, m.r + 0.8, dm)) * 0.38;
-    }
+    if (dm < m.r + 1.2) h -= (1 - smoothstep(m.r * 0.45, m.r + 1.2, dm)) * 0.4;
   }
 
-  // Raised lip around build pads so pads never sink
   for (const pad of map.pads) {
+    if (pad.highGround) continue;
     const dp = Math.hypot(x - pad.x, z - pad.z);
-    if (dp < 1.15 && !pad.highGround && pad.kind === "tower") {
-      const pw = 1 - smoothstep(0.5, 1.15, dp);
-      h = Math.max(h, pw * 0.14);
-    }
+    if (dp < 1.8) h = Math.max(h, (1 - smoothstep(0.9, 1.8, dp)) * 0.14);
   }
 
   return h;
 }
 
 /**
- * Returns 8-channel splat weights:
- * 0: emerald grass turf, 1: mossy peat, 2: volcanic basalt + magma veins, 3: limestone flagstones + rune mask,
- * 4: cobblestone/dirt road, 5: weathered timber planks, 6: starlit obsidian, 7: triplanar cliff rock.
+ * 8-channel splat weights:
+ * 0 grass, 1 moss peat, 2 basalt/magma, 3 limestone flagstones, 4 cobble road, 5 timber, 6 starlit slate, 7 cliff rock.
+ * Optional hOpt / slopeOpt / roadDistOpt allow the renderer to skip redundant terrain queries.
  */
-export function getMapSplatWeights(mapId, x, z) {
+export function getMapSplatWeights(mapId, x, z, hOpt, slopeOpt, roadDistOpt) {
   const map = getMapById(mapId);
   const w = [0, 0, 0, 0, 0, 0, 0, 0];
-  const h = getMapHeight(mapId, x, z);
-  const eps = 0.25;
-  const gx = (getMapHeight(mapId, x + eps, z) - getMapHeight(mapId, x - eps, z)) / (2 * eps);
-  const gz = (getMapHeight(mapId, x, z + eps) - getMapHeight(mapId, x, z - eps)) / (2 * eps);
-  const slope = Math.hypot(gx, gz);
-  const roadDist = getMapRoadDist(mapId, x, z);
+  const roadDist = roadDistOpt ?? getMapRoadDist(mapId, x, z);
+  const h = hOpt ?? getMapHeight(mapId, x, z, roadDist);
+  let slope = slopeOpt;
+  if (slope === undefined) {
+    const eps = 0.35;
+    const gx = (getMapHeight(mapId, x + eps, z) - getMapHeight(mapId, x - eps, z)) / (2 * eps);
+    const gz = (getMapHeight(mapId, x, z + eps) - getMapHeight(mapId, x, z - eps)) / (2 * eps);
+    slope = Math.hypot(gx, gz);
+  }
   const dCit = Math.hypot(x - map.citadel.x, z - map.citadel.z);
 
   if (map.theme === "volcanic") {
@@ -764,38 +491,15 @@ export function getMapSplatWeights(mapId, x, z) {
     w[3] = 0.4;
     w[0] = 0.15;
   } else {
-    // day_meadow, highlands, courtyard
-    const mossNoise = fbm2(x * 0.22 + 5.1, z * 0.22 - 3.7, 2);
     w[0] = 0.78;
-    w[1] = mossNoise * 0.22;
+    w[1] = fbm2(x * 0.14 + 5.1, z * 0.14 - 3.7, 2) * 0.22;
   }
 
-  // Citadel flagstone courtyard
-  if (dCit < 5.6) {
-    const cw = 1 - smoothstep(3.4, 5.6, dCit);
-    w[3] = Math.max(w[3], cw * 1.4);
-  }
-
-  // Road surface
-  if (roadDist < 1.25) {
-    const rw = 1 - smoothstep(0.6, 1.25, roadDist);
-    w[4] += rw * 2.2;
-  }
-
-  // Bridge timber decking
-  if (isOnBridge(map, x, z)) {
-    w[5] += 3.0;
-  }
-
-  // Steep slopes -> cliff rock
-  if (slope > 0.48) {
-    w[7] += smoothstep(0.48, 1.15, slope) * 3.5;
-  }
-
-  // Submerged riverbed -> mossy peat & stone
-  if (h < WATER_LEVEL) {
-    w[1] += 1.6;
-  }
+  if (dCit < 9.5) w[3] = Math.max(w[3], (1 - smoothstep(6.0, 9.5, dCit)) * 1.4);
+  if (roadDist < 2.0) w[4] += (1 - smoothstep(1.0, 2.0, roadDist)) * 2.2;
+  if (isOnBridge(map, x, z)) w[5] += 3.0;
+  if (slope > 0.45) w[7] += smoothstep(0.45, 1.1, slope) * 3.5;
+  if (h < WATER_LEVEL) w[1] += 1.6;
 
   let sum = 0;
   for (let i = 0; i < 8; i += 1) sum += w[i];
@@ -804,147 +508,136 @@ export function getMapSplatWeights(mapId, x, z) {
   return w;
 }
 
-/**
- * Deterministic prop layout for rich HD-2D tabletop dressing without intersecting roads or pads.
- */
+/* ------------------------------------------------------------------------- */
+/* 16 deterministic build pads per map                                        */
+/* ------------------------------------------------------------------------- */
+
+function generatePads(map) {
+  const accepted = [];
+  const tryAdd = (x, z, tag) => {
+    if (accepted.length >= PADS_PER_MAP) return;
+    if (Math.abs(x) > MAP_HALF_X - 2.2 || Math.abs(z) > MAP_HALF_Z - 2.2) return;
+    if (getMapRoadDist(map.id, x, z) < 2.5) return;
+    if (Math.hypot(x - map.citadel.x, z - map.citadel.z) < 7.5) return;
+    for (const g of map.spawnGates) if (Math.hypot(x - g.x, z - g.z) < 5.5) return;
+    for (const m of map.magmaZones || []) if (Math.hypot(x - m.x, z - m.z) < m.r + 1.8) return;
+    for (const wm of map.windmills || []) if (Math.hypot(x - wm.x, z - wm.z) < 2.6) return;
+    if (isOnBridge(map, x, z)) return;
+    if (getMapHeight(map.id, x, z) < WATER_LEVEL + 0.2) return;
+    for (const p of accepted) if (Math.hypot(x - p.x, z - p.z) < 3.8) return;
+    accepted.push({ x, z, tag });
+  };
+
+  // Rear siege pads beside the Keep (ideal for Trebuchets)
+  tryAdd(map.citadel.x - 9, -8.5, "rear");
+  tryAdd(map.citadel.x - 9, 8.5, "rear");
+  // High-ground archer cliffs (center first, then off-center ledges)
+  for (const pl of map.plateaus || []) {
+    const before = accepted.length;
+    for (const [ox, oz] of [[0, 0], [pl.hw * 0.72, 0], [-pl.hw * 0.72, 0], [0, pl.hd * 0.55], [0, -pl.hd * 0.55]]) {
+      if (accepted.length > before) break;
+      tryAdd(pl.x + ox, pl.z + oz, "cliff");
+    }
+  }
+  // Frontline & flank pads flanking every lane
+  const fracs = [0.62, 0.46, 0.76, 0.32, 0.54, 0.22, 0.86];
+  for (const f of fracs) {
+    for (const lane of map.lanes) {
+      const i = Math.min(lane.length - 2, Math.max(1, Math.floor(lane.length * f)));
+      const [lx, lz] = lane[i];
+      const [nx, nz] = lane[i + 1];
+      const len = Math.hypot(nx - lx, nz - lz) || 1;
+      const px = -(nz - lz) / len;
+      const pz = (nx - lx) / len;
+      tryAdd(lx + px * 3.6, lz + pz * 3.6, "front");
+      tryAdd(lx - px * 3.6, lz - pz * 3.6, "front");
+    }
+  }
+  // Grid fallback
+  for (let gx = -24; gx <= 16 && accepted.length < PADS_PER_MAP; gx += 4) {
+    for (let gz = -16; gz <= 16 && accepted.length < PADS_PER_MAP; gz += 4) tryAdd(gx, gz, "grid");
+  }
+
+  accepted.sort((a, b) => a.x - b.x || a.z - b.z);
+  return accepted.map((p, idx) => ({
+    id: `pad_${idx + 1}`,
+    x: Math.round(p.x * 100) / 100,
+    z: Math.round(p.z * 100) / 100,
+    highGround: isOnPlateau(map.id, p.x, p.z),
+    rear: p.tag === "rear"
+  }));
+}
+
+for (const map of Object.values(DEFEND_MAPS)) {
+  map.pads = generatePads(map);
+  map.padsById = Object.fromEntries(map.pads.map((p) => [p.id, p]));
+}
+
+/* ------------------------------------------------------------------------- */
+/* Deterministic world dressing                                               */
+/* ------------------------------------------------------------------------- */
+
 export function generateMapProps(mapId) {
   const map = getMapById(mapId);
-  const rand = mulberry32(
-    mapId.split("").reduce((acc, ch) => ((acc * 31 + ch.charCodeAt(0)) >>> 0), 1337)
-  );
+  const rand = mulberry32(mapId.split("").reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 1337));
 
-  const isClear = (x, z, minPadDist = 2.0, minRoadDist = 1.65) => {
-    if (Math.abs(x) > MAP_HALF_X - 0.9 || Math.abs(z) > MAP_HALF_Z - 0.9) return false;
+  const isClear = (x, z, minPadDist = 2.8, minRoadDist = 2.6) => {
+    if (Math.abs(x) > MAP_HALF_X - 1.2 || Math.abs(z) > MAP_HALF_Z - 1.2) return false;
     if (getMapRoadDist(mapId, x, z) < minRoadDist) return false;
-    if (Math.hypot(x - map.citadel.x, z - map.citadel.z) < 5.8) return false;
-    for (const p of map.pads) {
-      if (Math.hypot(x - p.x, z - p.z) < minPadDist) return false;
-    }
-    for (const rp of map.relicPedestals) {
-      if (Math.hypot(x - rp.x, z - rp.z) < 1.35) return false;
-    }
-    for (const wm of map.windmills || []) {
-      if (Math.hypot(x - wm.x, z - wm.z) < 2.2) return false;
-    }
+    if (Math.hypot(x - map.citadel.x, z - map.citadel.z) < 9.5) return false;
+    for (const p of map.pads) if (Math.hypot(x - p.x, z - p.z) < minPadDist) return false;
+    for (const wm of map.windmills || []) if (Math.hypot(x - wm.x, z - wm.z) < 3.0) return false;
+    for (const g of map.spawnGates) if (Math.hypot(x - g.x, z - g.z) < 3.5) return false;
     if (getMapHeight(mapId, x, z) < WATER_LEVEL + 0.05) return false;
     return true;
   };
 
-  const trees = [];
-  const bamboos = [];
-  const crystals = [];
-  const ruins = [];
-  const boulders = [];
-  const wildflowers = [];
-  const pebbles = [];
-  const lanterns = [];
-  const fences = [];
-
-  const treeTarget = map.dressStyle === "volcanic" || map.dressStyle === "starlight" ? 12 : 24;
-  for (let attempt = 0; attempt < 260 && trees.length < treeTarget; attempt += 1) {
-    const x = (rand() * 2 - 1) * (MAP_HALF_X - 1.1);
-    const z = (rand() * 2 - 1) * (MAP_HALF_Z - 1.1);
-    if (!isClear(x, z, 2.05, 1.85)) continue;
-    trees.push({ x, z, y: getMapHeight(mapId, x, z), scale: 0.78 + rand() * 0.45, rotY: rand() * Math.PI * 2 });
-  }
-
-  if (map.dressStyle === "bamboo" || map.dressStyle === "meadow" || map.dressStyle === "courtyard") {
-    const bambooCount = map.dressStyle === "bamboo" ? 42 : 12;
-    for (let attempt = 0; attempt < 300 && bamboos.length < bambooCount; attempt += 1) {
-      const x = (rand() * 2 - 1) * (MAP_HALF_X - 1.2);
-      const z = (rand() * 2 - 1) * (MAP_HALF_Z - 1.2);
-      if (!isClear(x, z, 1.55, 1.35)) continue;
-      bamboos.push({ x, z, y: getMapHeight(mapId, x, z), scale: 0.85 + rand() * 0.45, rotY: rand() * Math.PI * 2 });
-    }
-  }
-
-  if (map.dressStyle === "crystal" || map.dressStyle === "starlight") {
-    const cryCount = map.dressStyle === "crystal" ? 26 : 14;
-    for (let attempt = 0; attempt < 240 && crystals.length < cryCount; attempt += 1) {
-      const x = (rand() * 2 - 1) * (MAP_HALF_X - 1.1);
-      const z = (rand() * 2 - 1) * (MAP_HALF_Z - 1.1);
-      if (!isClear(x, z, 1.65, 1.5)) continue;
-      crystals.push({ x, z, y: getMapHeight(mapId, x, z), scale: 0.7 + rand() * 0.65, rotY: rand() * Math.PI * 2 });
-    }
-  }
-
-  if (map.dressStyle === "ruins" || map.dressStyle === "courtyard" || map.dressStyle === "starlight") {
-    const ruinCount = map.dressStyle === "ruins" ? 16 : 6;
-    for (let attempt = 0; attempt < 180 && ruins.length < ruinCount; attempt += 1) {
+  const scatter = (target, attempts, minPad, minRoad, extra = () => ({})) => {
+    const out = [];
+    for (let a = 0; a < attempts && out.length < target; a += 1) {
       const x = (rand() * 2 - 1) * (MAP_HALF_X - 1.3);
       const z = (rand() * 2 - 1) * (MAP_HALF_Z - 1.3);
-      if (!isClear(x, z, 1.85, 1.7)) continue;
-      ruins.push({ x, z, y: getMapHeight(mapId, x, z), scale: 0.8 + rand() * 0.4, rotY: rand() * Math.PI * 2 });
+      if (!isClear(x, z, minPad, minRoad)) continue;
+      out.push({ x, z, y: getMapHeight(mapId, x, z), scale: 0.8 + rand() * 0.5, rotY: rand() * Math.PI * 2, ...extra() });
     }
-  }
+    return out;
+  };
 
-  for (let attempt = 0; attempt < 180 && boulders.length < 22; attempt += 1) {
-    const x = (rand() * 2 - 1) * (MAP_HALF_X - 0.8);
-    const z = (rand() * 2 - 1) * (MAP_HALF_Z - 0.8);
-    if (!isClear(x, z, 1.5, 1.35)) continue;
-    boulders.push({ x, z, y: getMapHeight(mapId, x, z), scale: 0.55 + rand() * 0.7, rotY: rand() * Math.PI * 2 });
-  }
+  const sparse = map.dressStyle === "volcanic" || map.dressStyle === "starlight";
+  const trees = scatter(sparse ? 22 : 48, 520, 2.9, 2.8);
+  const bamboos = ["bamboo", "meadow", "courtyard"].includes(map.dressStyle) ? scatter(map.dressStyle === "bamboo" ? 80 : 20, 600, 2.2, 2.2) : [];
+  const crystals = ["crystal", "starlight"].includes(map.dressStyle) ? scatter(map.dressStyle === "crystal" ? 44 : 24, 500, 2.4, 2.3) : [];
+  const ruins = ["ruins", "starlight"].includes(map.dressStyle) ? scatter(map.dressStyle === "ruins" ? 26 : 10, 360, 2.6, 2.6) : [];
+  const boulders = scatter(40, 400, 2.2, 2.2);
+  const wildflowers = scatter(150, 800, 1.8, 2.0, () => ({ hueIdx: Math.floor(rand() * 4) }));
 
-  for (let attempt = 0; attempt < 360 && wildflowers.length < 75; attempt += 1) {
-    const x = (rand() * 2 - 1) * (MAP_HALF_X - 0.6);
-    const z = (rand() * 2 - 1) * (MAP_HALF_Z - 0.6);
-    if (!isClear(x, z, 1.25, 1.2)) continue;
-    wildflowers.push({
-      x,
-      z,
-      y: getMapHeight(mapId, x, z),
-      scale: 0.7 + rand() * 0.55,
-      rotY: rand() * Math.PI * 2,
-      hueIdx: Math.floor(rand() * 4)
-    });
-  }
-
-  // Scattered kerb pebbles hugging road edges
+  const pebbles = [];
   for (const lane of map.lanes) {
     for (let i = 1; i < lane.length - 1; i += 2) {
       const [lx, lz] = lane[i];
-      const [nx, nz] = lane[Math.min(lane.length - 1, i + 1)];
-      const dx = nx - lx;
-      const dz = nz - lz;
-      const len = Math.hypot(dx, dz) || 1;
-      const px = -dz / len;
-      const pz = dx / len;
+      const [nx, nz] = lane[i + 1];
+      const len = Math.hypot(nx - lx, nz - lz) || 1;
+      const px = -(nz - lz) / len;
+      const pz = (nx - lx) / len;
       const side = rand() > 0.5 ? 1 : -1;
-      const ox = lx + px * side * (0.98 + rand() * 0.35);
-      const oz = lz + pz * side * (0.98 + rand() * 0.35);
+      const ox = lx + px * side * (1.7 + rand() * 0.5);
+      const oz = lz + pz * side * (1.7 + rand() * 0.5);
       const oy = getMapHeight(mapId, ox, oz);
-      if (oy > WATER_LEVEL) {
-        pebbles.push({ x: ox, z: oz, y: oy, scale: 0.6 + rand() * 0.6, rotY: rand() * Math.PI * 2 });
-      }
+      if (oy > WATER_LEVEL) pebbles.push({ x: ox, z: oz, y: oy, scale: 0.7 + rand() * 0.7, rotY: rand() * Math.PI * 2 });
     }
   }
 
-  // Stone lanterns along Citadel courtyard & bridges
+  const lanterns = [];
   for (const g of map.spawnGates) {
-    lanterns.push({ x: g.x + 1.1, z: g.z - 1.4, y: getMapHeight(mapId, g.x + 1.1, g.z - 1.4) });
-    lanterns.push({ x: g.x + 1.1, z: g.z + 1.4, y: getMapHeight(mapId, g.x + 1.1, g.z + 1.4) });
+    for (const dz of [-2.2, 2.2]) lanterns.push({ x: g.x + 1.8, z: g.z + dz, y: getMapHeight(mapId, g.x + 1.8, g.z + dz) });
   }
-  lanterns.push({ x: map.citadel.x - 3.6, z: map.citadel.z - 2.2, y: getMapHeight(mapId, map.citadel.x - 3.6, map.citadel.z - 2.2) });
-  lanterns.push({ x: map.citadel.x - 3.6, z: map.citadel.z + 2.2, y: getMapHeight(mapId, map.citadel.x - 3.6, map.citadel.z + 2.2) });
 
-  // Perimeter wooden fences along north & south tabletop rim
-  for (let fx = -14; fx <= 8; fx += 3.6) {
-    for (const fz of [-10.9, 10.9]) {
-      if (isClear(fx, fz, 1.4, 1.5)) {
-        fences.push({ x: fx, z: fz, y: getMapHeight(mapId, fx, fz), rotY: 0 });
-      }
+  const fences = [];
+  for (let fx = -26; fx <= 16; fx += 4.5) {
+    for (const fz of [-20.4, 20.4]) {
+      if (isClear(fx, fz, 2.2, 2.4)) fences.push({ x: fx, z: fz, y: getMapHeight(mapId, fx, fz), rotY: 0 });
     }
   }
 
-  return {
-    trees,
-    bamboos,
-    crystals,
-    ruins,
-    boulders,
-    wildflowers,
-    pebbles,
-    lanterns,
-    fences
-  };
+  return { trees, bamboos, crystals, ruins, boulders, wildflowers, pebbles, lanterns, fences };
 }

@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/hub/showroom.css?v=25" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
   <link rel="stylesheet" href="/safari/safari.css?v=1" />
+  <link rel="stylesheet" href="/defend/defend.css?v=1" />
   <script type="importmap">
     {
       "imports": {
@@ -90,6 +91,7 @@
             <button type="button" class="nav-btn" data-view="city">🏙️ Arcade City</button>
             <button type="button" class="nav-btn" data-view="poh">🏡 My House</button>
             <button type="button" class="nav-btn" data-view="safari" id="safariNavBtn"><canvas id="safariNavIcon" width="18" height="18" class="safari-pixel-canvas"></canvas> <span>Safari</span></button>
+            <button type="button" class="nav-btn" data-view="defend" id="defendNavBtn"><canvas id="defendNavIcon" width="24" height="24" class="defend-pixel-canvas"></canvas> <span>DEFEND!</span></button>
             <button type="button" class="nav-btn" data-view="fishing">🎣 Fishing</button>
             <button type="button" class="nav-btn" data-view="pet">🐾 Class Pet</button>
             <button type="button" class="nav-btn" data-view="profile">👤 Profile</button>
@@ -193,6 +195,11 @@
           <div id="safariRoot"></div>
         </section>
 
+        <!-- VIEW: DEFEND! 3D WEBGL COOPERATIVE CLASS AUTO-BATTLER -->
+        <section id="view-defend" class="hidden">
+          <div id="defendRoot"></div>
+        </section>
+
         <!-- VIEW: FISHING ZONE (40 COINS / 1.5 MIN, 5 LOCATIONS, 3 MEGA STORE RODS, 70 FISH) -->
         <section id="view-fishing" class="hidden">
           <div id="fishingRoot"></div>
@@ -294,6 +301,7 @@
             <button type="button" class="tab active" data-admin-subtab="students">👥 Students &amp; Controls</button>
             <button type="button" class="tab" data-admin-subtab="coins">🪙 Coins &amp; Rewards</button>
             <button type="button" class="tab" data-admin-subtab="stages">🎮 Stages (Pin &amp; Lock)</button>
+            <button type="button" class="tab" data-admin-subtab="defend">DEFEND! Warfare</button>
           </div>
 
           <!-- SUBTAB 1: STUDENTS & ACCOUNT CONTROLS -->
@@ -423,6 +431,16 @@
                 <tbody id="adminGamesBody"></tbody>
               </table>
             </div>
+          </div>
+
+          <!-- SUBTAB 4: DEFEND! CLASS WARFARE COMMANDER -->
+          <div id="adminPaneDefend" class="panel-box hidden">
+            <div class="admin-list-top-header">
+              <h3 class="display-font" style="margin:0;">DEFEND! CLASS WARFARE COMMANDER</h3>
+              <button type="button" id="adminDefendRefreshBtn" class="btn-cyan mini-btn">Refresh</button>
+            </div>
+            <div id="adminDefendMeta" style="font-size:12.5px; color:var(--text-soft); font-weight:700; margin-bottom:10px;"></div>
+            <div id="adminDefendGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px;"></div>
           </div>
         </section>
       </div>

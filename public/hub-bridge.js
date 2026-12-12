@@ -361,7 +361,8 @@
         showToast(data.message, true);
       } else if (!data.duplicate && data.pointsAwarded > 0) {
         const dqTag = data.dailyQuestBonus ? "2× DAILY QUEST! " : "";
-        showToast(`🪙 ${dqTag}+${data.pointsAwarded} pts!${reason ? ` (${reason})` : ""}`);
+        const bondTag = data.bondsAwarded > 0 ? ` · +${data.bondsAwarded} ${data.bondClass || "Class"} Bonds!` : "";
+        showToast(`🪙 ${dqTag}+${data.pointsAwarded} pts!${reason ? ` (${reason})` : ""}${bondTag}`);
       }
       return data;
     } catch {

@@ -95,6 +95,16 @@ import {
   signPohGuestbook
 } from "./lib/poh.js";
 import { STAFF_CHANGELOG } from "./lib/changelog.js";
+import {
+  adminManageWarfare,
+  buildOrUpgradeWarfareItem,
+  getAllClassesWarfareOverview,
+  getClassWarfareState,
+  getUserWarfareContribution,
+  recordWarfareWaveResult,
+  resolveWarfareClass
+} from "./lib/warfare.js";
+import { WARFARE_CLASSES } from "./public/defend/defend-units.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -107,6 +117,7 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/hub/")) return true;
   if (pathname.startsWith("/sprites/") && pathname.endsWith(".js")) return true;
   if (pathname.startsWith("/safari/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/defend/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
 const USER_SELECT_SQL =
@@ -727,6 +738,9 @@ async function handlePoints(request, env, url) {
   const kind = body.kind === "practice" ? "practice" : "complete";
   const result = await awardGamePoints(env.DB, user, { game, points, score, runId, kind });
   if (result.body?.ok && result.body.pointsAwarded > 0) {
+    if (result.body.bondClass) {
+      void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(result.body.bondClass)}`);
+    }
     console.log(
       JSON.stringify({
         event: "points_awarded",
@@ -1290,6 +1304,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     contentType.includes("text/html") ||
     url.pathname.startsWith("/hub/") ||
     url.pathname.startsWith("/poh/") ||
+    url.pathname.startsWith("/defend/") ||
     url.pathname.startsWith("/sprites/") ||
     url.pathname === "/shop-sprites.js"
   ) {
@@ -1539,6 +1554,94 @@ async function handleSafariDex(request, env, url) {
   return jsonResponse(cached, 200);
 }
 
+async function handleWarfareGet(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "defend", "DEFEND!");
+  if (lockedRes) return lockedRes;
+
+  const isStaff = isStaffUser(user);
+  if (isStaff && url.searchParams.get("overview") === "1") {
+    const overview = await getAllClassesWarfareOverview(env.DB);
+    return jsonResponse(overview, 200);
+  }
+
+  const reqClass = url.searchParams.get("class") || "";
+  const classKey = resolveWarfareClass(user, reqClass);
+  const shared = await withSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(classKey)}`, 15, () =>
+    getClassWarfareState(env.DB, user, classKey)
+  );
+  const myBondsContributed = shared?.warfare?.campaignKey
+    ? await getUserWarfareContribution(env.DB, shared.warfare.campaignKey, classKey, user.login_id)
+    : 0;
+
+  return jsonResponse(
+    {
+      ...shared,
+      isAdmin: isStaff,
+      canSwitchClass: isStaff,
+      availableClasses: WARFARE_CLASSES,
+      myBondsContributed
+    },
+    shared?.ok === false ? 404 : 200
+  );
+}
+
+async function handleWarfareBuild(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "defend", "DEFEND!");
+  if (lockedRes) return lockedRes;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await buildOrUpgradeWarfareItem(env.DB, user, body);
+  if (result.status === 200) {
+    const classKey = result.body?.warfare?.className || resolveWarfareClass(user, body.className || "");
+    void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(classKey)}`);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleWarfareWaveResult(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "defend", "DEFEND!");
+  if (lockedRes) return lockedRes;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await recordWarfareWaveResult(env.DB, user, body);
+  if (result.status === 200) {
+    const classKey = result.body?.warfare?.className || resolveWarfareClass(user, body.className || "");
+    void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(classKey)}`);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleWarfareAdmin(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await adminManageWarfare(env.DB, user, body);
+  if (result.status === 200) {
+    const classKey = result.body?.warfare?.className || resolveWarfareClass(user, body.className || "");
+    void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(classKey)}`);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
@@ -1546,6 +1649,7 @@ const API_ROUTES = {
   "/api/me": handleMe,
   "/api/hub": handleHub,
   "/api/points": handlePoints,
+  "/api/score": handlePoints,
   "/api/leaderboard": handleLeaderboard,
   "/api/profiles": handleProfilesDirectory,
   "/api/profile": handleProfileShowroom,
@@ -1593,7 +1697,11 @@ const API_ROUTES = {
   "/api/poh/directory": handlePohDirectory,
   "/api/poh/like": handlePohLike,
   "/api/poh/guestbook": handlePohGuestbook,
-  "/api/poh/menagerie": handlePohMenagerieAdd
+  "/api/poh/menagerie": handlePohMenagerieAdd,
+  "/api/warfare": handleWarfareGet,
+  "/api/warfare/build": handleWarfareBuild,
+  "/api/warfare/wave-result": handleWarfareWaveResult,
+  "/api/warfare/admin": handleWarfareAdmin
 };
 
 export default {

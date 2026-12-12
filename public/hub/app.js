@@ -31,6 +31,8 @@ import {
 import { initChristmasSideHud } from "./xmas-hud.js?v=9";
 import { startHubNormalDayBgm } from "./hub-bgm.js?v=4";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
+import { createDefendController, createDefendIconCanvas } from "../defend/defend-ui.js?v=1";
+import { formatCampaignCountdown } from "../defend/defend-units.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -3800,9 +3802,85 @@ function syncAdminSubTabs() {
   document.getElementById("adminPaneStudents")?.classList.toggle("hidden", state.adminSubTab !== "students");
   document.getElementById("adminPaneCoins")?.classList.toggle("hidden", state.adminSubTab !== "coins");
   document.getElementById("adminPaneStages")?.classList.toggle("hidden", state.adminSubTab !== "stages");
+  document.getElementById("adminPaneDefend")?.classList.toggle("hidden", state.adminSubTab !== "defend");
   document.querySelectorAll("#adminSubTabs .tab").forEach((el) => {
     el.classList.toggle("active", el.dataset.adminSubtab === state.adminSubTab);
   });
+  if (state.adminSubTab === "defend") {
+    void loadAdminDefendOverview();
+  }
+}
+
+async function loadAdminDefendOverview() {
+  const metaEl = document.getElementById("adminDefendMeta");
+  const gridEl = document.getElementById("adminDefendGrid");
+  if (!gridEl) return;
+  gridEl.innerHTML = "<div style='color:var(--text-soft);'>Loading 8 class battlefields...</div>";
+  try {
+    const res = await fetch("/api/warfare?overview=1", { credentials: "same-origin", cache: "no-store" });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      gridEl.innerHTML = "<div style='color:#fda4af;'>Failed to load warfare overview.</div>";
+      return;
+    }
+    const c = data.campaign;
+    if (metaEl && c) {
+      metaEl.textContent = `Campaign ${c.campaignKey} (Day ${c.dayNumber}/7) - Concludes Friday 12:30 HKT (${formatCampaignCountdown(c.remainingMs)} left)`;
+    }
+    gridEl.innerHTML = "";
+    for (const clsRow of data.classes || []) {
+      const card = document.createElement("div");
+      card.style.cssText = "background:rgba(15,23,42,0.88); border:1.5px solid rgba(56,189,248,0.35); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:6px;";
+      const head = document.createElement("div");
+      head.style.cssText = "display:flex; justify-content:space-between; font-weight:900; color:#fef08a;";
+      head.textContent = `${clsRow.className.toUpperCase()} - ${clsRow.mapName}`;
+      const stats = document.createElement("div");
+      stats.style.cssText = "font-size:12px; color:#cbd5e1; font-weight:700;";
+      stats.textContent = `Wave ${clsRow.waveNumber} (Best ${clsRow.highestWave}) | ${clsRow.bondPool} Bonds | ${clsRow.towerCount} Defenses, ${clsRow.relicCount} Relics`;
+      const btns = document.createElement("div");
+      btns.style.cssText = "display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;";
+
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "mini-btn btn-cyan";
+      openBtn.textContent = "Inspect Arena";
+      openBtn.addEventListener("click", () => switchView("defend", { defendClass: clsRow.className }));
+
+      const grantBtn = document.createElement("button");
+      grantBtn.type = "button";
+      grantBtn.className = "mini-btn btn-green";
+      grantBtn.textContent = "+100 Bonds";
+      grantBtn.addEventListener("click", async () => {
+        await fetch("/api/warfare/admin", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ className: clsRow.className, action: "grant_bonds", delta: 100 })
+        });
+        void loadAdminDefendOverview();
+      });
+
+      const rollBtn = document.createElement("button");
+      rollBtn.type = "button";
+      rollBtn.className = "mini-btn btn-gold";
+      rollBtn.textContent = "Rollover Week";
+      rollBtn.addEventListener("click", async () => {
+        await fetch("/api/warfare/admin", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ className: clsRow.className, action: "rollover_campaign" })
+        });
+        void loadAdminDefendOverview();
+      });
+
+      btns.append(openBtn, grantBtn, rollBtn);
+      card.append(head, stats, btns);
+      gridEl.appendChild(card);
+    }
+  } catch {
+    gridEl.innerHTML = "<div style='color:#fda4af;'>Network error loading warfare overview.</div>";
+  }
 }
 
 function renderTeacherPanel() {
@@ -3873,7 +3951,8 @@ function renderAdminFeatureLocks() {
     { key: "feature:fishing", label: "Fishing", icon: "🎣" },
     { key: "feature:pet", label: "Class Pet", icon: "🐾" },
     { key: "feature:poh", label: "My House", icon: "🏡" },
-    { key: "feature:city", label: "Arcade City", icon: "🏙️" }
+    { key: "feature:city", label: "Arcade City", icon: "🏙️" },
+    { key: "feature:defend", label: "DEFEND!", icon: "DF" }
   ];
 
   const colHead = document.getElementById("adminStageLockColHead");
@@ -4276,6 +4355,24 @@ async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
   ctx.drawImage(iconCvs, 0, 0);
 })();
 
+(function paintDefendNavCanvas() {
+  const navCvs = document.getElementById("defendNavIcon");
+  if (!navCvs) return;
+  const iconCvs = createDefendIconCanvas("defend_crest", 2);
+  navCvs.width = iconCvs.width;
+  navCvs.height = iconCvs.height;
+  const ctx = navCvs.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(iconCvs, 0, 0);
+})();
+
+const defendCtrl = createDefendController({
+  container: document.getElementById("defendRoot"),
+  getUser: () => state.user,
+  onNotify: (msg) => showBanner(msg),
+  onGoHomeGames: () => switchView("home")
+});
+
 const safariCtrl = createSafariZoneController({
   container: document.getElementById("safariRoot"),
   getUser: () => state.user,
@@ -4370,11 +4467,19 @@ function syncFeatureLockBadges() {
     if (spanEl) spanEl.textContent = safariLocked ? "Safari [Locked]" : "Safari";
     safariBtn.style.opacity = safariLocked ? "0.55" : "";
   }
+  const defendBtn = document.getElementById("defendNavBtn");
+  if (defendBtn) {
+    const defendLocked = !isStaff && Boolean(features.defend);
+    const spanEl = defendBtn.querySelector("span");
+    if (spanEl) spanEl.textContent = defendLocked ? "DEFEND! [Locked]" : "DEFEND!";
+    defendBtn.style.opacity = defendLocked ? "0.55" : "";
+  }
 }
 
 function switchView(view, opts = {}) {
   const lockableViews = {
     safari: "Safari Zone",
+    defend: "DEFEND!",
     fishing: "Fishing Zone",
     pet: "Class Pet",
     poh: "My House",
@@ -4387,6 +4492,9 @@ function switchView(view, opts = {}) {
   }
   if (state.activeView === "safari" && view !== "safari") {
     safariCtrl.unmount();
+  }
+  if (state.activeView === "defend" && view !== "defend") {
+    defendCtrl.unmount();
   }
   if (state.activeView === "fishing" && view !== "fishing") {
     fishingCtrl.unmount();
@@ -4408,12 +4516,13 @@ function switchView(view, opts = {}) {
   document.querySelectorAll("#mainNav .nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
-  ["home", "shop", "city", "poh", "safari", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
+  ["home", "shop", "city", "poh", "safari", "defend", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`)?.classList.toggle("hidden", v !== view);
   });
   if (view === "shop") renderShop();
   if (view === "city") loadCity();
   if (view === "safari") safariCtrl.mount();
+  if (view === "defend") defendCtrl.mount(opts.defendClass || "");
   if (view === "fishing") fishingCtrl.mount();
   if (view === "pet") classPetCtrl.mount();
   if (view === "xmas") xmasJumbleCtrl.mount();
@@ -4454,6 +4563,7 @@ function redirectToLoginNow(reason = "timed_out") {
   stopSessionHeartbeat();
   try {
     safariCtrl.unmount();
+    defendCtrl.unmount();
     fishingCtrl.unmount();
     pohCtrl.unmount();
   } catch {
@@ -4716,6 +4826,11 @@ document.getElementById("adminClassFilterBar").addEventListener("click", (e) => 
 document.getElementById("adminClassActivityRefreshBtn")?.addEventListener("click", () => {
   audio.play("click");
   loadAdminClassActivity(state.adminClassFilter || "All");
+});
+
+document.getElementById("adminDefendRefreshBtn")?.addEventListener("click", () => {
+  audio.play("click");
+  void loadAdminDefendOverview();
 });
 
 document.getElementById("adminSubTabs")?.addEventListener("click", (e) => {

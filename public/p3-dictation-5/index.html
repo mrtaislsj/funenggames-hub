@@ -3578,7 +3578,7 @@
         this.scribe.anim = "teeter";
         this.teeterRepeatTimer -= dt;
         if (this.teeterRepeatTimer <= 0) {
-          this.teeterRepeatTimer = 2.5;
+          this.teeterRepeatTimer = 5.0;
           this.sound.playTeeterPulse();
           this.speech.speakSingleWord(activeChasm.word, 0.8);
           this.particles.spawnRing(activeChasm.worldX + activeChasm.width / 2, this.causewayY - 6, "#58f3ff", 95);

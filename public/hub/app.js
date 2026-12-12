@@ -36,6 +36,11 @@ import { formatCampaignCountdown } from "../defend/defend-units.js?v=2";
 import { createWordwallCardIconCanvas, createWordwallController } from "./wordwall.js?v=1";
 import { createPadletController } from "../padlet/padlet-board.js?v=1";
 import { createPadletIconCanvas, renderNoteStylePreviewCanvas } from "../padlet/padlet-icons.js?v=1";
+import {
+  clearTelexSessionSnapshot,
+  createInboxController,
+  persistTelexSessionSnapshot
+} from "../inbox/inbox.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -335,6 +340,7 @@ function renderWelcomeHud() {
     u.class_number != null && String(u.class_number).trim() !== "" ? ` #${u.class_number}` : "";
   document.getElementById("userPoints").textContent = (u.points ?? 0).toLocaleString();
   document.getElementById("userStreak").textContent = u.streak_days ?? 0;
+  persistTelexSessionSnapshot(u);
 
   const isAdmin = isAdminUser();
   document.getElementById("adminBadge").classList.toggle("hidden", !isAdmin);
@@ -3933,11 +3939,15 @@ function syncAdminSubTabs() {
   document.getElementById("adminPaneCoins")?.classList.toggle("hidden", state.adminSubTab !== "coins");
   document.getElementById("adminPaneStages")?.classList.toggle("hidden", state.adminSubTab !== "stages");
   document.getElementById("adminPaneDefend")?.classList.toggle("hidden", state.adminSubTab !== "defend");
+  document.getElementById("adminPaneMessages")?.classList.toggle("hidden", state.adminSubTab !== "messages");
   document.querySelectorAll("#adminSubTabs .tab").forEach((el) => {
     el.classList.toggle("active", el.dataset.adminSubtab === state.adminSubTab);
   });
   if (state.adminSubTab === "defend") {
     void loadAdminDefendOverview();
+  }
+  if (state.adminSubTab === "messages") {
+    inboxCtrl.renderAdminPane();
   }
 }
 
@@ -4535,6 +4545,17 @@ const padletCtrl = createPadletController({
   onNotify: (msg) => showBanner(msg)
 });
 
+const inboxCtrl = createInboxController({
+  getUser: () => state.user,
+  getActiveView: () => state.activeView,
+  onOpenAdminMessages: () => {
+    state.adminSubTab = "messages";
+    switchView("teacher");
+  },
+  onNotify: (msg) => showBanner(msg),
+  playSound: (name) => audio.play(name)
+});
+
 (function paintHudShortcutIcons() {
   const specs = [
     {
@@ -4757,8 +4778,8 @@ function syncFeatureLockBadges() {
   const features = state.classLocks?.features || {};
   const isStaff = isAdminUser();
   const baseLabels = {
-    city: "🏙️ Arcade City",
-    poh: "🏡 My House",
+    city: "🏙️ City",
+    poh: "🏡 House",
     pet: "🐾 Class Pet"
   };
   Object.entries(baseLabels).forEach(([viewKey, label]) => {
@@ -4793,7 +4814,7 @@ function syncFeatureLockBadges() {
   if (padletBtn) {
     const padletLocked = !isStaff && Boolean(features.padlet);
     const spanEl = padletBtn.querySelector("span");
-    if (spanEl) spanEl.textContent = padletLocked ? "Class Pinboard [Locked]" : "Class Pinboard";
+    if (spanEl) spanEl.textContent = padletLocked ? "Pinboard [Locked]" : "Pinboard";
     padletBtn.style.opacity = padletLocked ? "0.55" : "";
   }
 }
@@ -4873,6 +4894,7 @@ function switchView(view, opts = {}) {
   ["home", "padlet", "shop", "city", "poh", "safari", "defend", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`)?.classList.toggle("hidden", v !== view);
   });
+  if (view === "home") inboxCtrl.refresh();
   if (view === "padlet") padletCtrl.mount(opts);
   if (view === "shop") renderShop();
   if (view === "city") loadCity();
@@ -4922,6 +4944,7 @@ function redirectToLoginNow(reason = "timed_out") {
     fishingCtrl.unmount();
     pohCtrl.unmount();
     padletCtrl.unmount();
+    inboxCtrl.stop();
   } catch {
     // ignore
   }
@@ -5085,6 +5108,11 @@ async function loadHubData() {
   renderGames();
   renderHomeChangelog();
   startSessionHeartbeat();
+  if (firstLoad) {
+    inboxCtrl.mount();
+  } else {
+    inboxCtrl.refresh();
+  }
 
   if (data.streakAwardedToday > 0) {
     audio.play("coin");
@@ -5539,6 +5567,8 @@ document.getElementById("topHomeBtn")?.addEventListener("click", () => {
 
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   audio.play("click");
+  inboxCtrl.stop();
+  clearTelexSessionSnapshot();
   try {
     await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
   } finally {

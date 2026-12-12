@@ -126,6 +126,15 @@ import {
   updatePadletBoard,
   validateKidSafeImageQuery
 } from "./lib/padlet.js";
+import {
+  createMessage,
+  deleteMessage,
+  getMessageThread,
+  listMessages,
+  markMessageRead,
+  postMessageReply,
+  updateMessageSettings
+} from "./lib/messages.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -140,6 +149,7 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/safari/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/defend/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/padlet/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/inbox/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
 const USER_SELECT_SQL =
@@ -167,7 +177,7 @@ function jsonResponse(body, status = 200, extraHeaders = {}, isHttps = true) {
 }
 
 function isAllowedSameOriginPost(request, url) {
-  if (request.method !== "POST" && request.method !== "PATCH") return true;
+  if (request.method !== "POST" && request.method !== "PATCH" && request.method !== "DELETE") return true;
   const fetchSite = (request.headers.get("Sec-Fetch-Site") || "").trim().toLowerCase();
   if (fetchSite === "cross-site") {
     return false;
@@ -1362,7 +1372,11 @@ async function serveProtectedOrPublicAsset(request, env, url) {
   applySecurityHeaders(headers, url.protocol === "https:");
   const contentType = headers.get("Content-Type") || "";
   const isGameHtml =
-    !isPublic && assetResponse.status === 200 && request.method === "GET" && contentType.includes("text/html");
+    !isPublic &&
+    url.pathname !== "/telex.html" &&
+    assetResponse.status === 200 &&
+    request.method === "GET" &&
+    contentType.includes("text/html");
 
   if (!isPublic) {
     headers.set("Cache-Control", contentType.includes("text/html") ? "private, no-store" : "private, no-cache");
@@ -1374,6 +1388,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname.startsWith("/poh/") ||
     url.pathname.startsWith("/defend/") ||
     url.pathname.startsWith("/padlet/") ||
+    url.pathname.startsWith("/inbox/") ||
     url.pathname.startsWith("/sprites/") ||
     url.pathname === "/shop-sprites.js"
   ) {
@@ -1970,6 +1985,100 @@ async function handlePadletImageSearch(request, env, url) {
   return jsonResponse(data, 200);
 }
 
+/* =========================================================
+   TEACHER-STUDENT MESSAGING & 80S TELEX READER HANDLERS
+   ========================================================= */
+async function handleMessages(request, env, url) {
+  if (request.method === "GET") {
+    const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+    if (errorResponse) return errorResponse;
+
+    const reqLoginId = (url.searchParams.get("login_id") || "").trim();
+    if (!isStaffUser(user) && reqLoginId && reqLoginId.toLowerCase() !== String(user.login_id || "").toLowerCase()) {
+      return jsonResponse({ ok: false, error: "Login ID does not match active session." }, 403);
+    }
+
+    const includeStudents = url.searchParams.get("poll") !== "1";
+    const result = await listMessages(env.DB, user, { includeStudents });
+    return jsonResponse(result.body, result.status);
+  }
+
+  if (request.method === "POST") {
+    const { user, errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const body = (await parseJsonBody(request)) || {};
+    const result = await createMessage(env.DB, user, body);
+    return jsonResponse(result.body, result.status);
+  }
+
+  return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET, POST" });
+}
+
+async function handleMessageThread(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const reqLoginId = (url.searchParams.get("login_id") || "").trim();
+  if (!isStaffUser(user) && reqLoginId && reqLoginId.toLowerCase() !== String(user.login_id || "").toLowerCase()) {
+    return jsonResponse({ ok: false, error: "Login ID does not match active session." }, 403);
+  }
+
+  const messageId = url.searchParams.get("message_id") || url.searchParams.get("id") || "";
+  const result = await getMessageThread(env.DB, user, messageId);
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleMessageReply(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await postMessageReply(env.DB, user, body);
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleMessageRead(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const suppliedLoginId = typeof (body.login_id ?? body.loginId) === "string" ? (body.login_id ?? body.loginId).trim() : "";
+  if (!isStaffUser(user) && suppliedLoginId && suppliedLoginId.toLowerCase() !== String(user.login_id || "").toLowerCase()) {
+    return jsonResponse({ ok: false, error: "Login ID does not match active session." }, 403);
+  }
+
+  const result = await markMessageRead(env.DB, user, body);
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleMessageById(request, env, url, messageId) {
+  if (request.method === "PATCH") {
+    const { user, errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const body = (await parseJsonBody(request)) || {};
+    const result = await updateMessageSettings(env.DB, user, messageId, body);
+    return jsonResponse(result.body, result.status);
+  }
+
+  if (request.method === "DELETE") {
+    const { user, errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const result = await deleteMessage(env.DB, user, messageId);
+    return jsonResponse(result.body, result.status);
+  }
+
+  return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "PATCH, DELETE" });
+}
+
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
@@ -2040,7 +2149,11 @@ const API_ROUTES = {
   "/api/padlet/like": handlePadletLike,
   "/api/padlet/comment": handlePadletComment,
   "/api/padlet/minigame-claim": handlePadletMinigameClaim,
-  "/api/padlet/image-search": handlePadletImageSearch
+  "/api/padlet/image-search": handlePadletImageSearch,
+  "/api/messages": handleMessages,
+  "/api/messages/thread": handleMessageThread,
+  "/api/messages/reply": handleMessageReply,
+  "/api/messages/read": handleMessageRead
 };
 
 export default {
@@ -2060,6 +2173,13 @@ export default {
           return jsonResponse({ ok: false, error: "Cross-site request blocked." }, 403);
         }
         return await handlePadletBoardPatch(request, env, url, Number(padletPatchMatch[1]));
+      }
+      const messageIdMatch = /^\/api\/messages\/(\d+)$/.exec(url.pathname);
+      if (messageIdMatch) {
+        if (!isAllowedSameOriginPost(request, url)) {
+          return jsonResponse({ ok: false, error: "Cross-site request blocked." }, 403);
+        }
+        return await handleMessageById(request, env, url, Number(messageIdMatch[1]));
       }
       if (url.pathname.startsWith("/api/")) {
         return jsonResponse({ ok: false, error: "Not found." }, 404);

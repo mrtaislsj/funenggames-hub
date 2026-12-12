@@ -4,6 +4,8 @@
 
 export const SAFARI_CONFIG = {
   admissionCoins: 40,
+  durationMs: 2 * 60 * 1000, // 2 minutes server-enforced
+  catchGraceMs: 4000,
   initialBalls: 30,
   initialSteps: 500,
   shinyOdds: 64, // 1 / 64 encounter chance

@@ -179,13 +179,12 @@ export class Safari3DBattle {
     this.audio?.startBattleBgm({ isIntense: isDramatic });
     this.audio?.playPokemonCry(encounter.dexId, encounter.isShiny);
 
+    this.busy = false;
     const shinyPrefix = encounter.isShiny ? "SHINY " : "";
     const enclaveTag = encounter.isEnclave ? " (Hidden Bike Enclave!)" : "";
     this.onBattleMessage(
       `Wild ${shinyPrefix}${encounter.name} (#${encounter.dexId} - ${encounter.rarityMeta.label}) appeared${enclaveTag}!`
     );
-
-    this.busy = false;
   }
 
   getEffectiveRates() {
@@ -340,8 +339,8 @@ export class Safari3DBattle {
         this._triggerWildFlee();
         return;
       }
-      this.onBattleMessage(`${this.encounter.name} is busy eating the Pokeblock!`);
       this.busy = false;
+      this.onBattleMessage(`${this.encounter.name} is busy eating the Pokeblock!`);
       return;
     }
 
@@ -350,12 +349,12 @@ export class Safari3DBattle {
       return;
     }
 
+    this.busy = false;
     const hint =
       fleeRate >= 0.32
         ? `${this.encounter.name} looks skittish and ready to bolt!`
         : `${this.encounter.name} is watching you carefully.`;
     this.onBattleMessage(hint);
-    this.busy = false;
   }
 
   _triggerWildFlee() {

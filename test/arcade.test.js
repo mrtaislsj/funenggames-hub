@@ -1394,6 +1394,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       expect(SAFARI_BY_BIOME[b.id]).toHaveLength(40);
     }
     expect(SAFARI_CONFIG.admissionCoins).toBe(40);
+    expect(SAFARI_CONFIG.durationMs).toBe(120_000);
     expect(SAFARI_CONFIG.initialBalls).toBe(30);
     expect(SAFARI_CONFIG.initialSteps).toBe(500);
 
@@ -1423,6 +1424,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(enterBody.chargedCoins).toBe(40);
     expect(enterBody.session.ballsLeft).toBe(30);
     expect(enterBody.session.stepsLeft).toBe(500);
+    expect(enterBody.session.remainingMs).toBe(120_000);
 
     // 3. Catch Pikachu (#25, Uncommon -> +10 firstCatchCoins), then catch Shiny Pikachu (+25 Shiny bonus, catch_count = 2, is_shiny = 1)
     const catch1 = await exports.default.fetch(

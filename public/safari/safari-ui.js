@@ -636,7 +636,9 @@ export function createSafariZoneController({
     mounted: false,
     built: false,
     loading: false,
-    activeSession: null, // { sessionId, ballsLeft, stepsLeft, active }
+    activeSession: null, // { sessionId, ballsLeft, stepsLeft, active, expiresMs, remainingMs }
+    expiresAtClientMs: 0,
+    lastTimerSec: -1,
     ballsLeft: 0,
     stepsLeft: 0,
     feederStepsLeft: 0,
@@ -848,17 +850,34 @@ export function createSafariZoneController({
     renderGateOverlay();
   }
 
+  function formatTimerMs(ms) {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
   function endExpeditionOut(reason) {
     state.activeSession = null;
+    state.expiresAtClientMs = 0;
+    state.lastTimerSec = -1;
+    state.inBattle = false;
+    state.currentEncounter = null;
+    if (battle?.active) {
+      battle.runAway();
+    }
     world?.setExpeditionActive(false);
     audio.stopBgm();
     notify(
-      reason === "balls"
-        ? "All 30 Safari Balls used! Expedition complete - check your Living Pokedex!"
-        : "500 Safari Steps reached! PA Ding-Dong - Expedition complete!"
+      reason === "time"
+        ? "2 minutes up! Your Safari Zone expedition has ended - check your Living Pokedex!"
+        : reason === "balls"
+          ? "All 30 Safari Balls used! Expedition complete - check your Living Pokedex!"
+          : "500 Safari Steps reached! PA Ding-Dong - Expedition complete!"
     );
     renderGateOverlay();
     renderExploreControlsVisibility();
+    renderTopHud();
   }
 
   async function syncInitialSessionState() {
@@ -894,6 +913,9 @@ export function createSafariZoneController({
     state.activeSession = res.data.session;
     state.ballsLeft = res.data.session.ballsLeft;
     state.stepsLeft = res.data.session.stepsLeft;
+    const remMs = Number(res.data.session.remainingMs ?? SAFARI_CONFIG.durationMs);
+    state.expiresAtClientMs = Date.now() + Math.max(0, remMs);
+    state.lastTimerSec = Math.ceil(Math.max(0, remMs) / 1000);
     state.bikeMode = "foot";
     state.currentBiome = "savanna";
     state.celebrationCatch = null;
@@ -908,9 +930,9 @@ export function createSafariZoneController({
     renderTopHud();
 
     if (!res.data.resumed) {
-      showFieldToast("Expedition Started: 30 Safari Balls & 500 Steps across 5 3D Biomes!");
+      showFieldToast("Expedition Started: 2:00 Timer & 30 Safari Balls across 5 Biomes!");
     } else {
-      showFieldToast(`Resumed Expedition: ${state.ballsLeft} Safari Balls & ${state.stepsLeft} Steps left!`);
+      showFieldToast(`Resumed Expedition: ${formatTimerMs(remMs)} & ${state.ballsLeft} Balls left!`);
     }
   }
 
@@ -959,6 +981,19 @@ export function createSafariZoneController({
     const right = el("div", "safari-hud-cluster");
 
     if (state.activeSession) {
+      const remMs = Math.max(0, state.expiresAtClientMs - Date.now());
+      const timerPill = el("div", "safari-hud-pill");
+      timerPill.id = "safariTimerPill";
+      if (remMs <= 15000) {
+        timerPill.style.borderColor = "#ef4444";
+        timerPill.style.color = "#fecaca";
+      }
+      timerPill.append(
+        createSafariIconCanvas("coin", 2, remMs <= 15000 ? "#ef4444" : "#38bdf8"),
+        el("span", "", `TIME ${formatTimerMs(remMs)}`),
+        createMeterBarCanvas(remMs, SAFARI_CONFIG.durationMs, "#38bdf8")
+      );
+
       const ballPill = el("div", "safari-hud-pill");
       ballPill.append(
         createSafariIconCanvas("safariball", 2),
@@ -970,10 +1005,10 @@ export function createSafariZoneController({
       stepPill.append(
         createSafariIconCanvas("boot", 2),
         el("span", "", `STEPS ${state.stepsLeft}/500`),
-        createMeterBarCanvas(state.stepsLeft, 500, "#38bdf8")
+        createMeterBarCanvas(state.stepsLeft, 500, "#facc15")
       );
 
-      right.append(ballPill, stepPill);
+      right.append(timerPill, ballPill, stepPill);
     }
 
     const dexData = getSafariDex?.() || { uniqueCount: 0 };
@@ -1258,7 +1293,7 @@ export function createSafariZoneController({
         el(
           "span",
           "",
-          `Resume Active Pass (${state.activeSession.ballsLeft} Balls / ${state.activeSession.stepsLeft} Steps)`
+          `Resume Active Pass (${formatTimerMs(state.activeSession.remainingMs || 0)} / ${state.activeSession.ballsLeft} Balls)`
         )
       );
       resumeBtn.addEventListener("click", () => beginExpedition({ resume: true }));
@@ -1277,8 +1312,8 @@ export function createSafariZoneController({
         "span",
         "",
         state.loading
-          ? "Preparing 3D Reserve..."
-          : `Enter Safari Zone - ${SAFARI_CONFIG.admissionCoins} Coins (30 Balls & 500 Steps)`
+          ? "Preparing Safari Reserve..."
+          : `Enter Safari Zone - ${SAFARI_CONFIG.admissionCoins} Coins (2 Min · 30 Balls)`
       )
     );
     enterBtn.addEventListener("click", () => beginExpedition({ resume: false }));
@@ -1495,6 +1530,17 @@ export function createSafariZoneController({
       }
       const dt = (ts - lastFrameTs) / 1000;
       lastFrameTs = ts;
+      if (state.activeSession && state.expiresAtClientMs > 0) {
+        const remMs = state.expiresAtClientMs - Date.now();
+        const sec = Math.max(0, Math.ceil(remMs / 1000));
+        if (sec !== state.lastTimerSec) {
+          state.lastTimerSec = sec;
+          renderTopHud();
+        }
+        if (remMs <= 0 && !battle?.busy && !state.celebrationCatch) {
+          endExpeditionOut("time");
+        }
+      }
       world?.update(dt);
       battle?.update(dt);
       world?.render();
@@ -1633,7 +1679,7 @@ export function renderProfileSafariPokedexSection({
     goBtn.style.display = "inline-flex";
     goBtn.style.alignItems = "center";
     goBtn.style.gap = "7px";
-    goBtn.append(createSafariIconCanvas("safariball", 2), el("span", "", "Explore 3D Safari Zone (40 Coins)"));
+    goBtn.append(createSafariIconCanvas("safariball", 2), el("span", "", "Explore Safari Zone (40 Coins · 2 Min)"));
     goBtn.addEventListener("click", () => onEnterSafari());
     head.appendChild(goBtn);
   }

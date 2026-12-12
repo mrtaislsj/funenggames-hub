@@ -3869,7 +3869,7 @@ function renderAdminFeatureLocks() {
   const ALL_CLS = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
   const FEATURES = [
     { key: "feature:games", label: "All Games", icon: "🎮" },
-    { key: "feature:safari", label: "3D Safari", icon: "SF" },
+    { key: "feature:safari", label: "Safari", icon: "SF" },
     { key: "feature:fishing", label: "Fishing", icon: "🎣" },
     { key: "feature:pet", label: "Class Pet", icon: "🐾" },
     { key: "feature:poh", label: "My House", icon: "🏡" },
@@ -4367,14 +4367,14 @@ function syncFeatureLockBadges() {
   if (safariBtn) {
     const safariLocked = !isStaff && Boolean(features.safari);
     const spanEl = safariBtn.querySelector("span");
-    if (spanEl) spanEl.textContent = safariLocked ? "3D Safari [Locked]" : "3D Safari";
+    if (spanEl) spanEl.textContent = safariLocked ? "Safari [Locked]" : "Safari";
     safariBtn.style.opacity = safariLocked ? "0.55" : "";
   }
 }
 
 function switchView(view, opts = {}) {
   const lockableViews = {
-    safari: "3D Safari Zone",
+    safari: "Safari Zone",
     fishing: "Fishing Zone",
     pet: "Class Pet",
     poh: "My House",

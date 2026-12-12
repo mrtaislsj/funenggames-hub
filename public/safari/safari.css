@@ -350,9 +350,10 @@
   border-color: #bae6fd;
 }
 
-/* Expedition Gate & Post-Catch Celebration Overlay */
+/* Expedition Gate, Post-Catch Celebration & Time's Up Overlay */
 .safari-gate-overlay,
-.safari-catch-modal-overlay {
+.safari-catch-modal-overlay,
+.safari-timeup-modal-overlay {
   position: absolute;
   inset: 0;
   background: rgba(5, 11, 24, 0.82);
@@ -364,8 +365,14 @@
   z-index: 10;
 }
 
+.safari-timeup-modal-overlay {
+  z-index: 12;
+  background: rgba(5, 11, 24, 0.88);
+}
+
 .safari-gate-card,
-.safari-catch-card {
+.safari-catch-card,
+.safari-timeup-card {
   width: min(680px, 96%);
   max-height: 94%;
   overflow-y: auto;
@@ -374,6 +381,43 @@
   border-radius: 18px;
   padding: 18px 20px;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78);
+  color: #f8fafc;
+}
+
+.safari-timeup-card {
+  width: min(540px, 95%);
+  border-color: #f59e0b;
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.85), 0 0 26px rgba(245, 158, 11, 0.25);
+}
+
+.safari-timeup-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.safari-timeup-stat {
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(15, 28, 54, 0.82);
+  border: 1.5px solid rgba(56, 189, 248, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.safari-timeup-stat-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.safari-timeup-stat-val {
+  font-size: 15px;
+  font-weight: 900;
   color: #f8fafc;
 }
 

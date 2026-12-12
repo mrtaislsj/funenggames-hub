@@ -18,7 +18,9 @@ import {
   SAFARI_CONFIG,
   SAFARI_RARITIES,
   SAFARI_RARITY_ORDER,
-  SAFARI_ROSTER
+  SAFARI_ROSTER,
+  getWeeklySafariBiome,
+  getNextSafariRotationMs
 } from "./safari-roster.js";
 
 /* =========================================================================
@@ -321,6 +323,20 @@ const PIXEL_ICONS_12 = {
     ".KKKKKKKKKK.",
     "............",
     "............",
+    "............"
+  ],
+  clock: [
+    "....KKKK....",
+    "..KKTTTTKK..",
+    ".KTWWWWWWTK.",
+    "KTWWWKWWWWTK",
+    "KTWWWKWWWWTK",
+    "KTWWWKRRWWTK",
+    "KTWWWWWWWWTK",
+    "KTWWWWWWWWTK",
+    ".KTWWWWWWTK.",
+    "..KKTTTTKK..",
+    "....KKKK....",
     "............"
   ]
 };
@@ -643,7 +659,7 @@ export function createSafariZoneController({
     stepsLeft: 0,
     feederStepsLeft: 0,
     activeFeederBiome: null,
-    currentBiome: "savanna",
+    currentBiome: getWeeklySafariBiome(Date.now()),
     bikeMode: "foot",
     inBattle: false,
     selectedPokeblock: "pink",
@@ -651,7 +667,12 @@ export function createSafariZoneController({
     currentEncounter: null,
     fieldToast: "",
     fieldToastTimer: null,
-    celebrationCatch: null // { caught, isNewSpecies, coinsAwarded, firstCatchCoinsAwarded, shinyBonusCoins, nature }
+    celebrationCatch: null, // { caught, isNewSpecies, coinsAwarded, firstCatchCoinsAwarded, shinyBonusCoins, nature }
+    timeUpPopup: null, // { reason, catchesThisRun, newSpeciesThisRun, coinsEarnedThisRun }
+    sessionCatches: 0,
+    sessionNewSpecies: 0,
+    sessionCoinsEarned: 0,
+    endingExpedition: false
   };
 
   let world = null;
@@ -712,6 +733,7 @@ export function createSafariZoneController({
     const battleHud = el("div", "safari-battle-hud hidden");
     const gateOverlay = el("div", "safari-gate-overlay");
     const catchModalOverlay = el("div", "safari-catch-modal-overlay hidden");
+    const timeUpModalOverlay = el("div", "safari-timeup-modal-overlay hidden");
 
     exploreControls.append(thumbCanvas, actionPads);
     viewport.append(
@@ -722,7 +744,8 @@ export function createSafariZoneController({
       exploreControls,
       battleHud,
       gateOverlay,
-      catchModalOverlay
+      catchModalOverlay,
+      timeUpModalOverlay
     );
     shell.appendChild(viewport);
     container.appendChild(shell);
@@ -739,12 +762,14 @@ export function createSafariZoneController({
       actionPads,
       battleHud,
       gateOverlay,
-      catchModalOverlay
+      catchModalOverlay,
+      timeUpModalOverlay
     };
 
     world = new Safari3DWorld({
       canvas: webglCanvas,
       overlayLayer: gifOverlay,
+      biome: state.currentBiome,
       audio,
       onStepChanged: ({ stepsLeft, feederStepsLeft, activeFeederBiome }) => {
         state.stepsLeft = stepsLeft;
@@ -801,6 +826,9 @@ export function createSafariZoneController({
         if (res.ok && res.data) {
           if (typeof res.data.points === "number") onPointsChanged?.(res.data.points);
           if (res.data.safariDex) onSafariDexChanged?.(res.data.safariDex);
+          if (res.data.caught) state.sessionCatches += 1;
+          if (res.data.isNewSpecies) state.sessionNewSpecies += 1;
+          if (typeof res.data.coinsAwarded === "number") state.sessionCoinsEarned += res.data.coinsAwarded;
           if (res.data.session) {
             state.ballsLeft = res.data.session.ballsLeft;
             state.activeSession = res.data.session.active ? res.data.session : null;
@@ -819,6 +847,7 @@ export function createSafariZoneController({
         state.currentEncounter = null;
         renderExploreControlsVisibility();
         renderTopHud();
+        if (state.endingExpedition) return;
         if (outcome === "caught" && state.celebrationCatch) {
           renderCatchCelebrationModal();
           return;
@@ -827,6 +856,8 @@ export function createSafariZoneController({
           endExpeditionOut("balls");
         } else if (state.stepsLeft <= 0) {
           endExpeditionOut("steps");
+        } else if (state.expiresAtClientMs > 0 && Date.now() >= state.expiresAtClientMs) {
+          endExpeditionOut("time");
         }
       }
     });
@@ -858,26 +889,41 @@ export function createSafariZoneController({
   }
 
   function endExpeditionOut(reason) {
-    state.activeSession = null;
-    state.expiresAtClientMs = 0;
-    state.lastTimerSec = -1;
-    state.inBattle = false;
-    state.currentEncounter = null;
-    if (battle?.active) {
-      battle.runAway();
+    if (state.endingExpedition) return;
+    state.endingExpedition = true;
+    try {
+      state.activeSession = null;
+      state.expiresAtClientMs = 0;
+      state.lastTimerSec = -1;
+      state.inBattle = false;
+      state.currentEncounter = null;
+      if (battle?.active) {
+        battle.runAway();
+      }
+      world?.setExpeditionActive(false);
+      audio.stopBgm();
+      if (reason === "time") {
+        state.timeUpPopup = {
+          reason,
+          catchesThisRun: state.sessionCatches,
+          newSpeciesThisRun: state.sessionNewSpecies,
+          coinsEarnedThisRun: state.sessionCoinsEarned
+        };
+      }
+      notify(
+        reason === "time"
+          ? "2 minutes up! Your Safari Zone expedition has ended - check your Living Pokedex!"
+          : reason === "balls"
+            ? "All 30 Safari Balls used! Expedition complete - check your Living Pokedex!"
+            : "500 Safari Steps reached! PA Ding-Dong - Expedition complete!"
+      );
+      renderGateOverlay();
+      renderExploreControlsVisibility();
+      renderTopHud();
+      renderTimeUpModal();
+    } finally {
+      state.endingExpedition = false;
     }
-    world?.setExpeditionActive(false);
-    audio.stopBgm();
-    notify(
-      reason === "time"
-        ? "2 minutes up! Your Safari Zone expedition has ended - check your Living Pokedex!"
-        : reason === "balls"
-          ? "All 30 Safari Balls used! Expedition complete - check your Living Pokedex!"
-          : "500 Safari Steps reached! PA Ding-Dong - Expedition complete!"
-    );
-    renderGateOverlay();
-    renderExploreControlsVisibility();
-    renderTopHud();
   }
 
   async function syncInitialSessionState() {
@@ -897,6 +943,13 @@ export function createSafariZoneController({
 
   async function beginExpedition({ resume = false } = {}) {
     audio.unlock();
+    // Weekly rotation happened while this page was open: reload into the new biome
+    // BEFORE paying admission, so nobody is charged for a reserve that just closed.
+    if (world && !resume && getWeeklySafariBiome(Date.now()) !== world.activeBiome) {
+      notify("The Safari biome has rotated for the new week! Reloading the reserve...");
+      setTimeout(() => window.location.reload(), 900);
+      return;
+    }
     state.loading = true;
     renderGateOverlay();
     const res = await apiJson("/api/safari/enter", { resume });
@@ -917,20 +970,30 @@ export function createSafariZoneController({
     state.expiresAtClientMs = Date.now() + Math.max(0, remMs);
     state.lastTimerSec = Math.ceil(Math.max(0, remMs) / 1000);
     state.bikeMode = "foot";
-    state.currentBiome = "savanna";
+    state.currentBiome = world.activeBiome;
     state.celebrationCatch = null;
+    state.timeUpPopup = null;
+    if (!res.data.resumed) {
+      state.sessionCatches = 0;
+      state.sessionNewSpecies = 0;
+      state.sessionCoinsEarned = 0;
+    }
+    dom.catchModalOverlay?.classList.add("hidden");
+    dom.timeUpModalOverlay?.classList.add("hidden");
 
     world.setStudentLook(getUser?.() || {});
     world.resetForExpedition({ steps: state.stepsLeft });
-    audio.startBiomeBgm("savanna");
+    audio.startBiomeBgm(world.activeBiome);
 
     renderGateOverlay();
     renderExploreControlsVisibility();
     renderActionPads();
     renderTopHud();
+    renderTimeUpModal();
 
     if (!res.data.resumed) {
-      showFieldToast("Expedition Started: 2:00 Timer & 30 Safari Balls across 5 Biomes!");
+      const wk = SAFARI_BIOME_BY_ID[world.activeBiome]?.name || "Safari Zone";
+      showFieldToast(`This week: ${wk}! 2:00 Timer & 30 Safari Balls - good luck!`);
     } else {
       showFieldToast(`Resumed Expedition: ${formatTimerMs(remMs)} & ${state.ballsLeft} Balls left!`);
     }
@@ -938,7 +1001,7 @@ export function createSafariZoneController({
 
   function renderExploreControlsVisibility() {
     if (!dom.exploreControls || !dom.battleHud) return;
-    const exploring = Boolean(state.activeSession) && !state.inBattle && !state.celebrationCatch;
+    const exploring = Boolean(state.activeSession) && !state.inBattle && !state.celebrationCatch && !state.timeUpPopup;
     dom.exploreControls.classList.toggle("hidden", !exploring);
     dom.battleHud.classList.toggle("hidden", !state.inBattle);
   }
@@ -989,7 +1052,7 @@ export function createSafariZoneController({
         timerPill.style.color = "#fecaca";
       }
       timerPill.append(
-        createSafariIconCanvas("coin", 2, remMs <= 15000 ? "#ef4444" : "#38bdf8"),
+        createSafariIconCanvas("clock", 2, remMs <= 15000 ? "#ef4444" : "#38bdf8"),
         el("span", "", `TIME ${formatTimerMs(remMs)}`),
         createMeterBarCanvas(remMs, SAFARI_CONFIG.durationMs, "#38bdf8")
       );
@@ -1016,7 +1079,7 @@ export function createSafariZoneController({
     dexBtn.type = "button";
     dexBtn.append(
       createSafariIconCanvas("dex", 2),
-      el("span", "", `Pokedex (${dexData.uniqueCount || 0}/200)`)
+      el("span", "", `Pokedex (${dexData.uniqueCount || 0}/${SAFARI_CONFIG.totalSpecies})`)
     );
     dexBtn.addEventListener("click", () => onOpenProfilePokedex?.());
 
@@ -1098,8 +1161,8 @@ export function createSafariZoneController({
 
     // Top-left wild Pokemon status plate
     const plate = el("div", "safari-wild-plate");
-    plate.style.borderColor = enc.rarityMeta?.color || "#4ade80";
-    plate.appendChild(createRarityCrestCanvas(enc.rarity, 2));
+    plate.style.borderColor = enc.isShiny ? "#fde047" : "#4ade80";
+    plate.appendChild(createSafariIconCanvas("safariball", 2));
     if (enc.isShiny) {
       plate.appendChild(createSafariIconCanvas("shiny", 2));
     }
@@ -1108,7 +1171,7 @@ export function createSafariZoneController({
     const nameLine = el(
       "div",
       "display-font",
-      `${enc.isShiny ? "SHINY " : ""}${enc.name.toUpperCase()}  #${String(enc.dexId).padStart(3, "0")}`
+      `${enc.isShiny ? "SHINY " : ""}${enc.name.toUpperCase()}`
     );
     nameLine.style.fontSize = "14px";
     nameLine.style.color = enc.isShiny ? "#fde047" : "#f8fafc";
@@ -1117,7 +1180,7 @@ export function createSafariZoneController({
     const subLine = el(
       "div",
       "",
-      `${enc.rarityMeta?.label || enc.rarity}  |  ${enc.biomeMeta?.shortName || enc.biome}  |  Catch ~${Math.round(rates.catchRate * 100)}%`
+      `${enc.biomeMeta?.shortName || enc.biome}  |  Catch ~${Math.round(rates.catchRate * 100)}%`
     );
     subLine.style.fontSize = "11.5px";
     subLine.style.color = "#cbd5e1";
@@ -1239,24 +1302,54 @@ export function createSafariZoneController({
     const dexBadge = el("div", "safari-hud-pill");
     dexBadge.append(
       createSafariIconCanvas("dex", 2),
-      el("span", "", `Living Pokedex: ${dex.uniqueCount || 0}/200  |  Total Caught: ${dex.totalCaught || 0}`)
+      el("span", "", `Living Pokedex: ${dex.uniqueCount || 0}/${SAFARI_CONFIG.totalSpecies}  |  Total Caught: ${dex.totalCaught || 0}`)
     );
     headRow.append(titleWrap, dexBadge);
+
+    const weekly = world?.activeBiome || getWeeklySafariBiome(Date.now());
+    const weeklyMeta = SAFARI_BIOME_BY_ID[weekly] || SAFARI_BIOMES[0];
+    const nowMs = Date.now();
+    const nextRot = getNextSafariRotationMs(nowMs);
+    const left = Math.max(0, nextRot - nowMs);
+    const dLeft = Math.floor(left / 86400000);
+    const hLeft = Math.floor((left % 86400000) / 3600000);
+    const mLeft = Math.floor((left % 3600000) / 60000);
+    const sgtDate = (ms) => {
+      const d = new Date(ms + 8 * 3600000);
+      const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
+      return `Mon ${d.getUTCDate()} ${mon}`;
+    };
+    const opensOn = {};
+    for (let k = 0; k < 4; k += 1) {
+      const startMs = nextRot + k * 7 * 86400000;
+      opensOn[getWeeklySafariBiome(startMs + 3600000)] = startMs;
+    }
 
     const desc = el(
       "p",
       "",
-      "Explore 5 interconnected 3D biomes from a smooth overhead 3D camera! Ride the Mach Bike up steep mud slopes or bunny-hop the Acro Bike across white stepping-stone rails to reach rare Apex enclaves. Put any caught Pokemon directly onto your Profile Picture or let it roam your POH Menagerie!"
+      `This week the whole reserve is the ${weeklyMeta.name}. Only its ${SAFARI_CONFIG.speciesPerBiome} species can be caught until the biome rotates (every Monday 00:00 SGT). Ride the Mach Bike up mud slopes or bunny-hop the Acro Bike across white rails to reach rare enclaves!`
     );
     desc.style.fontSize = "13px";
     desc.style.color = "#cbd5e1";
     desc.style.lineHeight = "1.48";
     desc.style.margin = "8px 0 10px";
 
+    const weekPill = el("div", "safari-hud-pill");
+    weekPill.style.borderColor = weeklyMeta.accent;
+    weekPill.style.display = "inline-flex";
+    weekPill.append(
+      createSafariIconCanvas(`biome_${weeklyMeta.id}`, 2),
+      el("span", "", `THIS WEEK: ${weeklyMeta.name.toUpperCase()}  |  Rotates in ${dLeft}d ${hLeft}h ${mLeft}m`)
+    );
+
     const biomeStrip = el("div", "safari-biome-strip");
     for (const b of SAFARI_BIOMES) {
+      const isOpen = b.id === weekly;
       const bCard = el("div", "safari-biome-mini");
-      bCard.style.borderColor = `${b.accent}55`;
+      bCard.style.borderColor = isOpen ? b.accent : `${b.accent}33`;
+      if (isOpen) bCard.style.boxShadow = `0 0 0 1px ${b.accent}, 0 0 14px ${b.accent}55`;
+      else bCard.style.opacity = "0.55";
       const bTop = el("div");
       bTop.style.display = "flex";
       bTop.style.alignItems = "center";
@@ -1266,11 +1359,15 @@ export function createSafariZoneController({
       bName.style.color = b.accent;
       bTop.append(createSafariIconCanvas(`biome_${b.id}`, 2), bName);
       const bCnt = dex.byBiome?.[b.id]?.caughtUnique ?? 0;
-      const bSub = el("span", "", `${bCnt}/40 Species`);
+      const bSub = el("span", "", `${bCnt}/${SAFARI_CONFIG.speciesPerBiome} Species`);
       bSub.style.fontSize = "11px";
       bSub.style.color = "#94a3b8";
       bSub.style.fontWeight = "800";
-      bCard.append(bTop, bSub);
+      const bWhen = el("span", "", isOpen ? "OPEN THIS WEEK" : opensOn[b.id] ? `Opens ${sgtDate(opensOn[b.id])}` : "Coming soon");
+      bWhen.style.fontSize = "10.5px";
+      bWhen.style.fontWeight = "900";
+      bWhen.style.color = isOpen ? b.accent : "#64748b";
+      bCard.append(bTop, bSub, bWhen);
       biomeStrip.appendChild(bCard);
     }
 
@@ -1324,11 +1421,11 @@ export function createSafariZoneController({
     viewDexBtn.style.display = "inline-flex";
     viewDexBtn.style.alignItems = "center";
     viewDexBtn.style.gap = "7px";
-    viewDexBtn.append(createSafariIconCanvas("dex", 2), el("span", "", "Open Full 200-Species Pokedex"));
+    viewDexBtn.append(createSafariIconCanvas("dex", 2), el("span", "", `Open Full ${SAFARI_CONFIG.totalSpecies}-Species Pokedex`));
     viewDexBtn.addEventListener("click", () => onOpenProfilePokedex?.());
     ctaRow.appendChild(viewDexBtn);
 
-    card.append(headRow, desc, biomeStrip, ctaRow);
+    card.append(headRow, desc, weekPill, biomeStrip, ctaRow);
 
     if (coins < SAFARI_CONFIG.admissionCoins && !state.activeSession) {
       const warn = el(
@@ -1395,13 +1492,13 @@ export function createSafariZoneController({
     const nm = el(
       "div",
       "display-font",
-      `${sp.isShiny ? "Shiny " : ""}${sp.name}  #${String(sp.dexId).padStart(3, "0")}`
+      `${sp.isShiny ? "Shiny " : ""}${sp.name}`
     );
     nm.style.fontSize = "18px";
     const meta1 = el(
       "div",
       "",
-      `${rMeta.label}  |  ${bMeta.name}  |  ${info.nature?.id || "Hardy"} Nature`
+      `${bMeta.name}  |  ${info.nature?.id || "Hardy"} Nature`
     );
     meta1.style.fontSize = "12.5px";
     meta1.style.color = "#cbd5e1";
@@ -1455,13 +1552,16 @@ export function createSafariZoneController({
       pohBtn.textContent = "Roaming in POH Menagerie!";
     });
 
-    const contBtn = el("button", "btn-green", "Keep Exploring");
+    const timeExpired = state.expiresAtClientMs > 0 && Date.now() >= state.expiresAtClientMs;
+    const contBtn = el("button", "btn-green", timeExpired ? "Continue" : "Keep Exploring");
     contBtn.type = "button";
     contBtn.addEventListener("click", () => {
       state.celebrationCatch = null;
       dom.catchModalOverlay.classList.add("hidden");
       renderExploreControlsVisibility();
-      if (state.ballsLeft <= 0) {
+      if (state.expiresAtClientMs > 0 && Date.now() >= state.expiresAtClientMs) {
+        endExpeditionOut("time");
+      } else if (state.ballsLeft <= 0) {
         endExpeditionOut("balls");
       } else if (state.stepsLeft <= 0) {
         endExpeditionOut("steps");
@@ -1471,6 +1571,99 @@ export function createSafariZoneController({
     actions.append(equipBtn, pohBtn, contBtn);
     card.append(header, stage, actions);
     dom.catchModalOverlay.appendChild(card);
+  }
+
+  function dismissTimeUpModal() {
+    state.timeUpPopup = null;
+    dom.timeUpModalOverlay?.classList.add("hidden");
+    renderExploreControlsVisibility();
+  }
+
+  function renderTimeUpModal() {
+    if (!dom.timeUpModalOverlay) return;
+    const info = state.timeUpPopup;
+    if (!info) {
+      dom.timeUpModalOverlay.classList.add("hidden");
+      return;
+    }
+    dom.timeUpModalOverlay.classList.remove("hidden");
+    dom.timeUpModalOverlay.textContent = "";
+
+    const dex = getSafariDex?.() || { uniqueCount: 0, totalCaught: 0 };
+
+    const card = el("div", "safari-timeup-card");
+
+    const headRow = el("div");
+    headRow.style.display = "flex";
+    headRow.style.alignItems = "center";
+    headRow.style.gap = "12px";
+
+    const iconWrap = el("div");
+    iconWrap.style.display = "grid";
+    iconWrap.style.placeItems = "center";
+    iconWrap.style.width = "48px";
+    iconWrap.style.height = "48px";
+    iconWrap.style.borderRadius = "14px";
+    iconWrap.style.background = "rgba(245, 158, 11, 0.16)";
+    iconWrap.style.border = "1.5px solid rgba(251, 191, 36, 0.55)";
+    iconWrap.appendChild(createSafariIconCanvas("clock", 3, "#f59e0b"));
+
+    const titleCol = el("div");
+    const title = el("h3", "display-font", "TIME'S UP!");
+    title.style.margin = "0";
+    title.style.fontSize = "22px";
+    title.style.color = "#fbbf24";
+    const sub = el(
+      "div",
+      "",
+      "Your 2-minute Safari Zone pass has ended. All caught Pokemon are saved to your Living Pokedex!"
+    );
+    sub.style.fontSize = "13px";
+    sub.style.color = "#cbd5e1";
+    sub.style.fontWeight = "700";
+    sub.style.marginTop = "4px";
+    titleCol.append(title, sub);
+    headRow.append(iconWrap, titleCol);
+
+    const statsGrid = el("div", "safari-timeup-stats");
+    const statItems = [
+      { label: "Catches This Pass", val: `${info.catchesThisRun || 0}`, color: "#4ade80" },
+      { label: "New Species", val: `${info.newSpeciesThisRun || 0}`, color: "#38bdf8" },
+      { label: "Coins Earned", val: `+${info.coinsEarnedThisRun || 0}`, color: "#fde047" },
+      { label: "Living Pokedex", val: `${dex.uniqueCount || 0}/${SAFARI_CONFIG.totalSpecies}`, color: "#e2e8f0" }
+    ];
+    for (const st of statItems) {
+      const box = el("div", "safari-timeup-stat");
+      const lb = el("div", "safari-timeup-stat-label", st.label);
+      const vl = el("div", "safari-timeup-stat-val", st.val);
+      vl.style.color = st.color;
+      box.append(lb, vl);
+      statsGrid.appendChild(box);
+    }
+
+    const actions = el("div");
+    actions.style.display = "flex";
+    actions.style.gap = "8px";
+    actions.style.flexWrap = "wrap";
+
+    const dexBtn = el("button", "btn-gold");
+    dexBtn.type = "button";
+    dexBtn.style.display = "inline-flex";
+    dexBtn.style.alignItems = "center";
+    dexBtn.style.gap = "7px";
+    dexBtn.append(createSafariIconCanvas("dex", 2), el("span", "", "Open Pokedex"));
+    dexBtn.addEventListener("click", () => {
+      dismissTimeUpModal();
+      onOpenProfilePokedex?.();
+    });
+
+    const okBtn = el("button", "btn-ghost", "Back to Safari Gate");
+    okBtn.type = "button";
+    okBtn.addEventListener("click", dismissTimeUpModal);
+
+    actions.append(dexBtn, okBtn);
+    card.append(headRow, statsGrid, actions);
+    dom.timeUpModalOverlay.appendChild(card);
   }
 
   function bindKeyboard() {
@@ -1484,13 +1677,13 @@ export function createSafariZoneController({
         if (state.activeSession && !state.inBattle) e.preventDefault();
         world.keys.add(e.code);
       } else if (e.code === "Space") {
-        if (state.activeSession && !state.inBattle && !state.celebrationCatch) {
+        if (state.activeSession && !state.inBattle && !state.celebrationCatch && !state.timeUpPopup) {
           e.preventDefault();
           audio.unlock();
           world.triggerHopOrFeeder();
         }
       } else if (e.code === "KeyB") {
-        if (state.activeSession && !state.inBattle && !state.celebrationCatch) {
+        if (state.activeSession && !state.inBattle && !state.celebrationCatch && !state.timeUpPopup) {
           e.preventDefault();
           audio.unlock();
           state.bikeMode = world.cycleBikeMode();
@@ -1567,13 +1760,14 @@ export function createSafariZoneController({
       world?.setStudentLook(getUser?.() || {});
       bindKeyboard();
       startLoop();
-      if (state.activeSession) {
+      if (state.activeSession && (!state.expiresAtClientMs || Date.now() < state.expiresAtClientMs)) {
         audio.startBiomeBgm(state.currentBiome);
-      } else {
+      } else if (!state.activeSession) {
         void syncInitialSessionState();
       }
       renderTopHud();
       renderGateOverlay();
+      renderTimeUpModal();
       renderExploreControlsVisibility();
     },
     unmount() {
@@ -1586,7 +1780,7 @@ export function createSafariZoneController({
 }
 
 /* =========================================================================
-   3. PRIVATE 200-ENTRY LIVING POKEDEX + PUBLIC CAUGHT-ONLY SHOWCASE
+   3. PRIVATE LIVING POKEDEX + PUBLIC CAUGHT-ONLY SHOWCASE
       & UNIFIED COMPANION / PROFILE PICTURE PET PICKER
    ========================================================================= */
 
@@ -1607,7 +1801,7 @@ export function renderProfileSafariPokedexSection({
 }) {
   const isPublicVisitor = Boolean(profile?.readOnly);
   const safariDex = profile?.safariDex || {
-    totalSpecies: 200,
+    totalSpecies: SAFARI_CONFIG.totalSpecies,
     uniqueCount: 0,
     totalCaught: 0,
     shinyCount: 0,
@@ -1633,7 +1827,7 @@ export function renderProfileSafariPokedexSection({
   const section = el("section", "safari-pokedex-panel");
   section.id = "profileSafariPokedex";
 
-  // 1. Header with Unique Species (X / 200) and Total Pokemon Caught (SUM(catch_count))
+  // 1. Header with Unique Species and Total Pokemon Caught (SUM(catch_count))
   const head = el("div", "safari-pokedex-head");
   const titleWrap = el("div");
   const h2Row = el("div");
@@ -1645,7 +1839,7 @@ export function renderProfileSafariPokedexSection({
     "section-title pixel-font",
     isPublicVisitor
       ? `${String(profile.display_name || "STUDENT").toUpperCase()}'S SAFARI POKEDEX SHOWCASE`
-      : "MY 3D SAFARI LIVING POKEDEX (200 GEN 1-4 SPECIES)"
+      : `MY SAFARI LIVING POKEDEX (${SAFARI_CONFIG.totalSpecies} GEN 1-4 SPECIES)`
   );
   h2.style.margin = "0";
   h2Row.append(createSafariIconCanvas("dex", 2), h2);
@@ -1654,7 +1848,7 @@ export function renderProfileSafariPokedexSection({
   const pillUnique = el("span", "safari-hud-pill");
   pillUnique.append(
     createSafariIconCanvas("safariball", 2),
-    el("span", "", `Unique Species: ${uniqueCount} / 200`)
+    el("span", "", `Unique Species: ${uniqueCount} / ${SAFARI_CONFIG.totalSpecies}`)
   );
   const pillTotal = el("span", "safari-hud-pill");
   pillTotal.append(
@@ -1810,7 +2004,7 @@ export function renderProfileSafariPokedexSection({
     for (const b of SAFARI_BIOMES) {
       const cnt = SAFARI_ROSTER.filter((s) => s.biome === b.id && caughtMap.has(s.dexId)).length;
       if (isPublicVisitor && cnt === 0) continue;
-      const lbl = isPublicVisitor ? `${b.shortName} (${cnt})` : `${b.shortName} (${cnt}/40)`;
+      const lbl = isPublicVisitor ? `${b.shortName} (${cnt})` : `${b.shortName} (${cnt}/${SAFARI_CONFIG.speciesPerBiome})`;
       biomeRow.appendChild(
         makeFilterBtn(
           _dexUiFilterState.biome === b.id,
@@ -1850,9 +2044,9 @@ export function renderProfileSafariPokedexSection({
 
     if (!isPublicVisitor) {
       for (const [stKey, stLabel] of [
-        ["all", `All (200)`],
+        ["all", `All (${SAFARI_CONFIG.totalSpecies})`],
         ["caught", `Caught (${uniqueCount})`],
-        ["uncaught", `Uncaught (${200 - uniqueCount})`],
+        ["uncaught", `Uncaught (${Math.max(0, SAFARI_CONFIG.totalSpecies - uniqueCount)})`],
         ["shiny", `Shiny (${shinyCount})`]
       ]) {
         secondRow.appendChild(

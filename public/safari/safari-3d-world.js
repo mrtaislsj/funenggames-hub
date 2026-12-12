@@ -1,166 +1,60 @@
-// Full 3D WebGL 5-Biome Pokemon Emerald Safari Zone Reserve (Three.js ES Module)
-// - Fixed Single-Angle Overhead 3D Camera (~50.4 deg top-down tilt looking NNW, zero camera rotation)
-// - Smooth camera pan-follow & encounter clearing zoom
-// - PCFSoftShadowMap, ACESFilmicToneMapping, directional sun/moon shadows, hemisphere fill, exponential biome fog
-// - 5 Seamless Interconnected 3D Biomes with GPU wind-parting InstancedMesh grass, caustic water shaders,
-//   magma point lights, rolling lagoon wave crests, glowing rune pillars, 3D particle systems,
-//   Acro Bike white stepping-stone rails, Mach Bike steep mud slopes, and 3D Pokeblock Feeders.
+// HD-2D Safari Zone World Orchestrator (fixed single-angle ~50 deg overhead diorama camera).
+// Public API is unchanged from the prototype so safari-ui.js and safari-3d-battle.js keep working.
+// Internals: sculpted splat-shaded terrain (safari-terrain + safari-shaders + safari-textures),
+// instanced high-craft assets (safari-assets), articulated trainer & bikes (safari-trainer),
+// cinematic lighting + EffectComposer post-processing with automatic quality tiers (safari-postfx).
 // Strictly ZERO emojis and ZERO SVG.
 
 import * as THREE from "three";
-import { SAFARI_BIOME_BY_ID } from "./safari-roster.js";
+import { SAFARI_BIOME_BY_ID, getWeeklySafariBiome } from "./safari-roster.js";
+import {
+  ENCOUNTER_PATCHES,
+  SPAWN,
+  WATER_LEVEL,
+  WORLD_HALF,
+  buildColliderIndex,
+  evaluateMove,
+  generateWorldLayout,
+  getBiomeAtPosition,
+  getSplatWeights,
+  getTerrainHeight,
+  getWalkHeight,
+  getWaterProfile,
+  isInsideAcroRail,
+  isInsideBikeEnclave,
+  setActiveBiome
+} from "./safari-terrain.js";
+import { configureTextureQuality, getTerrainTextureArrays, PARTICLE_TILES } from "./safari-textures.js";
+import { createLagoonOceanMaterial, createTerrainMaterial, createWetlandWaterMaterial } from "./safari-shaders.js";
+import { ParticlePool, buildSafariWorldAssets } from "./safari-assets.js";
+import { createSafariTrainer } from "./safari-trainer.js";
+import { QUALITY_TIERS, SafariPostFX, guessInitialTier } from "./safari-postfx.js";
 
-const WORLD_HALF = 46;
+export { getTerrainHeight, getBiomeAtPosition, isInsideBikeEnclave };
 
-// Biome spatial centers & enclave zones in the interconnected 92x92 reserve:
-// - Savanna: South-Center (0, 20)
-// - Wetlands: West (-26, 8)
-// - Crater: East (26, 8)
-// - Lagoon: Northwest (-24, -22)
-// - Ruins: Northeast (22, -24)
-const BIOME_CENTERS = [
-  { id: "savanna", x: 0, z: 20, radius: 22 },
-  { id: "wetlands", x: -26, z: 8, radius: 20 },
-  { id: "crater", x: 26, z: 8, radius: 20 },
-  { id: "lagoon", x: -24, z: -22, radius: 21 },
-  { id: "ruins", x: 22, z: -24, radius: 21 }
-];
+const GRASS_BY_TIER = { high: 9000, medium: 6000, low: 3200 };
+const LIGHTS_BY_TIER = { high: 4, medium: 3, low: 2 };
+const PARTICLES_BY_TIER = { high: 1, medium: 0.75, low: 0.45 };
 
-// Special Bike Obstacles leading to Rare Enclaves (Rare x1.8, Epic x2.5, Apex x3.0):
-// - Acro Bike White Stepping-Stone Rails
-const ACRO_RAILS = [
-  { id: "rail_savanna", biome: "savanna", xMin: 9.5, xMax: 15.5, zMin: 18, zMax: 29, enclaveCenter: { x: 12.5, z: 33, r: 5.2 } },
-  { id: "rail_crater", biome: "crater", xMin: 30, xMax: 35, zMin: -2, zMax: 8, enclaveCenter: { x: 35, z: -6.5, r: 5.0 } },
-  { id: "rail_ruins", biome: "ruins", xMin: 12, xMax: 18, zMin: -31, zMax: -23, enclaveCenter: { x: 15, z: -35.5, r: 5.2 } }
-];
-
-// - Mach Bike Steep Mud / Sandbar Slopes
-const MACH_SLOPES = [
-  { id: "slope_wetlands", biome: "wetlands", xMin: -37, xMax: -30, zMin: 9, zMax: 18, climbDirZ: 1, enclaveCenter: { x: -34, z: 23, r: 5.4 } },
-  { id: "slope_lagoon", biome: "lagoon", xMin: -36, xMax: -29, zMin: -28, zMax: -19, climbDirZ: -1, enclaveCenter: { x: -33.5, z: -33.5, r: 5.2 } },
-  { id: "slope_ruins_apex", biome: "ruins", xMin: 27, xMax: 34, zMin: -30, zMax: -21, climbDirZ: -1, enclaveCenter: { x: 31, z: -35, r: 5.5 } }
-];
-
-// 5 Interactive 3D Pokeblock Feeders (1 per biome)
-const FEEDER_SPOTS = [
-  { id: "feeder_savanna", biome: "savanna", x: -4.5, z: 16.5 },
-  { id: "feeder_wetlands", biome: "wetlands", x: -22.5, z: 5.5 },
-  { id: "feeder_crater", biome: "crater", x: 22.5, z: 6.5 },
-  { id: "feeder_lagoon", biome: "lagoon", x: -19.5, z: -18.5 },
-  { id: "feeder_ruins", biome: "ruins", x: 19.5, z: -18.5 }
-];
-
-function smoothstep(edge0, edge1, x) {
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
-
-export function getBiomeAtPosition(x, z) {
-  let best = BIOME_CENTERS[0];
-  let bestScore = Infinity;
-  for (const b of BIOME_CENTERS) {
-    const d = Math.hypot(x - b.x, z - b.z) / b.radius;
-    if (d < bestScore) {
-      bestScore = d;
-      best = b;
-    }
-  }
-  return best.id;
-}
-
-export function isInsideBikeEnclave(x, z) {
-  for (const r of ACRO_RAILS) {
-    if (Math.hypot(x - r.enclaveCenter.x, z - r.enclaveCenter.z) <= r.enclaveCenter.r) {
-      return { enclave: true, kind: "acro", biome: r.biome };
-    }
-  }
-  for (const s of MACH_SLOPES) {
-    if (Math.hypot(x - s.enclaveCenter.x, z - s.enclaveCenter.z) <= s.enclaveCenter.r) {
-      return { enclave: true, kind: "mach", biome: s.biome };
-    }
-  }
-  return { enclave: false, kind: null, biome: null };
-}
-
-export function getTerrainHeight(x, z) {
-  // Base gentle rolling hills
-  let h =
-    Math.sin(x * 0.085) * Math.cos(z * 0.085) * 0.42 +
-    Math.sin(x * 0.19 + z * 0.14) * 0.14;
-
-  // Depress Wetlands marsh basin & Lagoon tidal basin slightly below water level (y = -0.18)
-  const dWet = Math.hypot(x - -26, z - 8);
-  if (dWet < 16) {
-    h -= (1 - smoothstep(4, 16, dWet)) * 0.46;
-  }
-  const dLag = Math.hypot(x - -24, z - -22);
-  if (dLag < 17) {
-    h -= (1 - smoothstep(5, 17, dLag)) * 0.52;
-  }
-
-  // Elevate Crater rim & Sky Pillar Ruins plateau slightly
-  const dCra = Math.hypot(x - 26, z - 8);
-  if (dCra < 18) {
-    h += (1 - smoothstep(6, 18, dCra)) * 0.55;
-  }
-  const dRui = Math.hypot(x - 22, z - -24);
-  if (dRui < 19) {
-    h += (1 - smoothstep(5, 19, dRui)) * 0.68;
-  }
-
-  // Raise Mach Bike mud/sandbar slopes smoothly up to elevated enclave plateaus (+1.85m)
-  for (const s of MACH_SLOPES) {
-    const dEnc = Math.hypot(x - s.enclaveCenter.x, z - s.enclaveCenter.z);
-    if (dEnc < s.enclaveCenter.r + 3.2) {
-      h += (1 - smoothstep(s.enclaveCenter.r - 0.6, s.enclaveCenter.r + 3.2, dEnc)) * 1.85;
-    } else if (x >= s.xMin - 1.2 && x <= s.xMax + 1.2 && z >= s.zMin && z <= s.zMax) {
-      const t =
-        s.climbDirZ > 0
-          ? (z - s.zMin) / (s.zMax - s.zMin)
-          : (s.zMax - z) / (s.zMax - s.zMin);
-      const xFade =
-        smoothstep(s.xMin - 1.2, s.xMin + 0.4, x) *
-        (1 - smoothstep(s.xMax - 0.4, s.xMax + 1.2, x));
-      h += Math.max(0, Math.min(1, t)) * 1.85 * xFade;
-    }
-  }
-
-  // Raise Acro Bike enclave islands (+1.1m) separated by shallow trench under the white rails
-  for (const r of ACRO_RAILS) {
-    const dEnc = Math.hypot(x - r.enclaveCenter.x, z - r.enclaveCenter.z);
-    if (dEnc < r.enclaveCenter.r + 2.0) {
-      h += (1 - smoothstep(r.enclaveCenter.r - 0.5, r.enclaveCenter.r + 2.0, dEnc)) * 1.1;
-    } else if (x >= r.xMin && x <= r.xMax && z >= r.zMin && z <= r.zMax) {
-      h -= 0.55;
-    }
-  }
-
-  return h;
-}
-
-const HAIR_HEX_BY_ID = {
-  hair_classic: 0x2b1d16,
-  hair_spiky: 0x1e293b,
-  hair_ponytail: 0x5c3317,
-  hair_twintails: 0xd97706,
-  hair_bob_neon: 0xec4899,
-  hair_anime_cyan: 0x06b6d4,
-  hair_gold_super: 0xfacc15,
-  hair_sakura_wave: 0xf472b6,
-  hair_silver_wolf: 0xcbd5e1
+const LEAF_TINT = {
+  savanna: [0.55, 0.85, 0.3],
+  wetlands: [0.4, 0.8, 0.6],
+  crater: [0.9, 0.55, 0.25],
+  lagoon: [0.4, 0.9, 0.8],
+  ruins: [0.8, 0.85, 0.95]
+};
+const DUST_TINT = {
+  savanna: [0.82, 0.74, 0.55],
+  wetlands: [0.55, 0.5, 0.4],
+  crater: [0.35, 0.32, 0.32],
+  lagoon: [0.95, 0.92, 0.82],
+  ruins: [0.8, 0.8, 0.78]
 };
 
 export class Safari3DWorld {
-  constructor({
-    canvas,
-    overlayLayer,
-    audio,
-    onStepChanged,
-    onBiomeChanged,
-    onEncounterTriggered,
-    onFeederActivated,
-    onHintMessage
-  }) {
+  constructor({ canvas, overlayLayer, audio, biome = null, onStepChanged, onBiomeChanged, onEncounterTriggered, onFeederActivated, onHintMessage }) {
+    // Weekly rotation: the whole reserve is ONE biome. Must be set before any terrain query.
+    this.activeBiome = setActiveBiome(biome || getWeeklySafariBiome(Date.now()));
     this.canvas = canvas;
     this.overlayLayer = overlayLayer;
     this.audio = audio;
@@ -170,70 +64,88 @@ export class Safari3DWorld {
     this.onFeederActivated = onFeederActivated || (() => {});
     this.onHintMessage = onHintMessage || (() => {});
 
-    // 1. WebGLRenderer (PCFSoftShadowMap + ACESFilmicToneMapping + capped DPR <= 2)
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      powerPreference: "high-performance"
-    });
-    this.renderer.setPixelRatio(Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2));
+    this.initialTierId = guessInitialTier();
+    const tier = QUALITY_TIERS[this.initialTierId];
+
+    // 1. Renderer
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, tier.dprCap, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    configureTextureQuality({ anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), terrainSize: 256 });
 
-    // 2. Scene & Fixed Single-Angle Overhead 3D Camera (~50.4 deg pitch looking NNW, ZERO rotation!)
+    // 2. Scene, fog & fixed overhead camera (~50.2 deg pitch looking NNW, zero rotation)
+    const bMeta0 = SAFARI_BIOME_BY_ID[this.activeBiome] || SAFARI_BIOME_BY_ID.savanna;
     this.scene = new THREE.Scene();
-    this.skyColor = new THREE.Color(0x86d7ff);
-    this.scene.background = this.skyColor;
-    this.fog = new THREE.FogExp2(0xa7e6c4, 0.011);
+    this.skyColor = new THREE.Color(bMeta0.skyHex);
+    this.fog = new THREE.FogExp2(bMeta0.fogHex, bMeta0.fogDensity * 0.85);
     this.scene.fog = this.fog;
+    this.scene.background = this.fog.color;
 
-    this.camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.5, 130);
-    // Fixed offset: atan2(15.8, hypot(3.2, 12.8)) = 50.2 deg overhead tilt looking North-Northwest
+    this.baseFov = 40;
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, 16 / 9, 0.5, 140);
     this.baseCameraOffset = new THREE.Vector3(3.2, 15.8, 12.8);
-    this.cameraFocus = new THREE.Vector3(0, 0.5, 22);
-    this.cameraDesiredFocus = new THREE.Vector3(0, 0.5, 22);
+    this.cameraFocus = new THREE.Vector3(SPAWN.x, 0.5, SPAWN.z);
+    this.cameraFocusVel = new THREE.Vector3();
+    this.cameraDesiredFocus = new THREE.Vector3(SPAWN.x, 0.5, SPAWN.z);
     this.cameraZoom = 1.0;
+    this.cameraZoomVel = 0;
     this.cameraTargetZoom = 1.0;
     this.battleFocusPoint = null;
+    this.cameraShake = 0;
+    this.cameraBob = 0;
 
-    // 3. Full 3D Lighting (Hemisphere Sky/Ground Fill + Directional Sun/Moon Shadows + Crater Magma PointLights)
-    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2f5e38, 0.82);
+    // 3. Lighting
+    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x2f5e38, 0.78);
     this.scene.add(this.hemiLight);
-
     this.dirLight = new THREE.DirectionalLight(0xfff3c4, 1.55);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.width = 1024;
-    this.dirLight.shadow.mapSize.height = 1024;
+    this.dirLight.shadow.mapSize.set(tier.shadowMap, tier.shadowMap);
     this.dirLight.shadow.camera.near = 2;
-    this.dirLight.shadow.camera.far = 58;
-    const dCam = 18;
+    this.dirLight.shadow.camera.far = 60;
+    const dCam = 19;
     this.dirLight.shadow.camera.left = -dCam;
     this.dirLight.shadow.camera.right = dCam;
     this.dirLight.shadow.camera.top = dCam;
     this.dirLight.shadow.camera.bottom = -dCam;
-    this.dirLight.shadow.bias = -0.0006;
+    this.dirLight.shadow.bias = -0.0005;
+    this.dirLight.shadow.normalBias = 0.03;
     this.scene.add(this.dirLight);
     this.scene.add(this.dirLight.target);
 
-    // Uniforms shared with GPU wind-parting instanced grass & water shaders
+    this.pointLights = [];
+    for (let i = 0; i < LIGHTS_BY_TIER[this.initialTierId]; i += 1) {
+      const pl = new THREE.PointLight(0xffffff, 0, 8, 2);
+      this.scene.add(pl);
+      this.pointLights.push(pl);
+    }
+    this.lightAssignTimer = 0;
+    this.assignedEmitters = [];
+
+    // Shared uniforms (wind, parting, water, particles)
     this.shaderUniforms = {
       uTime: { value: 0 },
-      uPlayerPos: { value: new THREE.Vector3(0, 0, 22) }
+      uPlayerPos: { value: new THREE.Vector3(SPAWN.x, 0, SPAWN.z) },
+      uBattlePos: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uSunDir: { value: new THREE.Vector3(0.5, 0.8, 0.4) },
+      uSunColor: { value: new THREE.Color(0xfff3c4) },
+      uSkyColor: { value: new THREE.Color(0x9fd8ff) },
+      uPointScale: { value: 400 }
     };
 
-    // Player / Expedition state
+    // Player / expedition state
     this.player = {
-      x: 0,
-      y: getTerrainHeight(0, 22),
-      z: 22,
+      x: SPAWN.x,
+      y: getTerrainHeight(SPAWN.x, SPAWN.z),
+      z: SPAWN.z,
       vy: 0,
       onGround: true,
       facingYaw: Math.PI,
       walkCycle: 0,
-      bikeMode: "foot", // "foot" | "mach" | "acro"
+      bikeMode: "foot",
       wheelieAmount: 0,
       stepAccumDist: 0,
       encounterGraceSteps: 3
@@ -241,32 +153,186 @@ export class Safari3DWorld {
     this.stepsLeft = 500;
     this.feederStepsLeft = 0;
     this.activeFeederBiome = null;
-    this.currentBiome = "savanna";
+    this.currentBiome = this.activeBiome;
     this.expeditionActive = false;
     this.inBattle = false;
     this.hintCooldown = 0;
-
-    // Input state (Keyboard + Canvas Virtual Thumbstick)
     this.keys = new Set();
     this.joystickVec = { x: 0, y: 0 };
+    this.viewportW = 800;
+    this.viewportH = 450;
+    this._lastDt = 1 / 60;
+    this._fxTimer = 0;
+    this._moveBlend = 0;
 
-    // Build 3D World Geometry, 5 Biomes, Particles & Chibi Trainer
-    this.encounterZones = [];
-    this.feederMeshes = [];
-    this.magmaLights = [];
-    this.particleSystems = [];
-    this.waterMeshes = [];
-
+    // 4. World content
+    this.layout = generateWorldLayout();
+    this.colliders = buildColliderIndex(this.layout.colliders);
+    this.encounterZones = ENCOUNTER_PATCHES.map((p) => ({ ...p }));
     this._buildTerrainMesh();
-    this._buildWaterAndMagmaPlanes();
-    this._buildInstancedGrassAndEncounterPatches();
-    this._buildBiomePropsAndObstacles();
-    this._buildBiomeParticles();
+    this._buildWater();
+    this.assets = buildSafariWorldAssets({
+      scene: this.scene,
+      shared: this.shaderUniforms,
+      layout: this.layout,
+      quality: { grassCount: GRASS_BY_TIER[this.initialTierId], particleScale: PARTICLES_BY_TIER[this.initialTierId] }
+    });
+    this.feederMeshes = this.assets.feeders;
+    this.fx = {
+      normal: new ParticlePool(this.scene, this.shaderUniforms, { capacity: 320 }),
+      glow: new ParticlePool(this.scene, this.shaderUniforms, { capacity: 256, additive: true })
+    };
     this._buildChibiTrainer({ gender: "girl" });
 
-    // Position initial camera immediately without jump
+    // 5. Post-processing with automatic tiers
+    this.postfx = new SafariPostFX({
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera,
+      initialTier: this.initialTierId,
+      onTierChanged: (t) => this._onTierChanged(t)
+    });
+    this.assets.setShaftsVisible(tier.shafts);
+
     this._snapCameraImmediate();
   }
+
+  /* ----------------------------------------------------------------------- */
+  /* Build                                                                   */
+  /* ----------------------------------------------------------------------- */
+
+  _buildTerrainMesh() {
+    const segs = this.initialTierId === "high" ? 200 : this.initialTierId === "medium" ? 160 : 128;
+    const size = WORLD_HALF * 2 + 16;
+    const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const sa = new Float32Array(pos.count * 4);
+    const sb = new Float32Array(pos.count * 4);
+    for (let i = 0; i < pos.count; i += 1) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      pos.setY(i, getTerrainHeight(x, z));
+      const cx = Math.max(-WORLD_HALF - 4, Math.min(WORLD_HALF + 4, x));
+      const cz = Math.max(-WORLD_HALF - 4, Math.min(WORLD_HALF + 4, z));
+      const w = getSplatWeights(cx, cz);
+      sa[i * 4] = w[0];
+      sa[i * 4 + 1] = w[1];
+      sa[i * 4 + 2] = w[2];
+      sa[i * 4 + 3] = w[3];
+      sb[i * 4] = w[4];
+      sb[i * 4 + 1] = w[5];
+      sb[i * 4 + 2] = w[6];
+      sb[i * 4 + 3] = w[7];
+    }
+    geo.setAttribute("aSplatA", new THREE.BufferAttribute(sa, 4));
+    geo.setAttribute("aSplatB", new THREE.BufferAttribute(sb, 4));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+
+    const arrays = getTerrainTextureArrays();
+    this.terrainMat = createTerrainMaterial({
+      arrays,
+      shared: this.shaderUniforms,
+      texScale: 0.34,
+      lagoon: getWaterProfile() === "ocean" ? { x: 0, z: 0, r: 400 } : { x: 9999, z: 9999, r: 1 },
+      waterLevel: WATER_LEVEL
+    });
+    this.terrain = new THREE.Mesh(geo, this.terrainMat);
+    this.terrain.receiveShadow = true;
+    this.terrain.castShadow = this.initialTierId !== "low";
+    this.scene.add(this.terrain);
+
+    const skirt = new THREE.Mesh(
+      new THREE.PlaneGeometry(260, 260),
+      new THREE.MeshStandardMaterial({ color: 0x2a4a26, roughness: 1 })
+    );
+    skirt.rotation.x = -Math.PI / 2;
+    skirt.position.y = -0.9;
+    skirt.receiveShadow = true;
+    this.scene.add(skirt);
+  }
+
+  _makeDepthTexture(rect) {
+    const N = 256;
+    const data = new Uint8Array(N * N * 4);
+    for (let j = 0; j < N; j += 1) {
+      for (let i = 0; i < N; i += 1) {
+        const x = rect.x + ((i + 0.5) / N) * rect.w;
+        const z = rect.z + ((j + 0.5) / N) * rect.d;
+        const depth = Math.max(0, Math.min(1, (WATER_LEVEL - getTerrainHeight(x, z)) / 1.6));
+        const k = (j * N + i) * 4;
+        data[k] = depth * 255;
+        data[k + 1] = 0;
+        data[k + 2] = 0;
+        data[k + 3] = 255;
+      }
+    }
+    const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  _buildWater() {
+    this.waterMeshes = [];
+    const kind = getWaterProfile();
+    if (!kind) return;
+    // One full-map water surface; the depth texture discards it everywhere the ground is dry.
+    const half = WORLD_HALF + 8;
+    const rect = { x: -half, z: -half, w: half * 2, d: half * 2 };
+    const depthTex = this._makeDepthTexture(rect);
+    const mat =
+      kind === "ocean"
+        ? createLagoonOceanMaterial({ shared: this.shaderUniforms, depthTex, rect })
+        : createWetlandWaterMaterial({ shared: this.shaderUniforms, depthTex, rect });
+    const segs = kind === "ocean" ? (this.initialTierId === "low" ? 80 : 160) : 1;
+    const geo = new THREE.PlaneGeometry(rect.w, rect.d, segs, segs);
+    geo.rotateX(-Math.PI / 2);
+    const water = new THREE.Mesh(geo, mat);
+    water.position.set(0, WATER_LEVEL, 0);
+    water.renderOrder = 3;
+    this.scene.add(water);
+    this.waterMeshes.push(water);
+  }
+
+  _buildChibiTrainer(user = {}) {
+    if (this.trainer) {
+      this.scene.remove(this.trainer.group);
+      this.trainer.dispose();
+    }
+    this.trainer = createSafariTrainer(user);
+    this.trainerGroup = this.trainer.group;
+    this.trainer.setBikeMode(this.player.bikeMode);
+    this.scene.add(this.trainerGroup);
+  }
+
+  _onTierChanged(tier) {
+    const s = tier.shadowMap;
+    if (this.dirLight.shadow.mapSize.x !== s) {
+      this.dirLight.shadow.mapSize.set(s, s);
+      if (this.dirLight.shadow.map) {
+        this.dirLight.shadow.map.dispose();
+        this.dirLight.shadow.map = null;
+      }
+    }
+    const base = QUALITY_TIERS[this.initialTierId].grassFraction;
+    this.assets.setGrassFraction(tier.grassFraction / base);
+    this.assets.setShaftsVisible(tier.shafts);
+    this._syncPointScale();
+  }
+
+  _syncPointScale() {
+    const pr = this.renderer.getPixelRatio();
+    this.shaderUniforms.uPointScale.value = (this.viewportH * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2));
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Public API (unchanged)                                                  */
+  /* ----------------------------------------------------------------------- */
 
   resize(width, height) {
     const w = Math.max(320, Math.floor(width));
@@ -275,13 +341,11 @@ export class Safari3DWorld {
     this.viewportH = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h, false);
+    this.postfx.setSize(w, h);
+    this._syncPointScale();
   }
 
   setStudentLook(user = {}) {
-    if (this.trainerGroup) {
-      this.scene.remove(this.trainerGroup);
-    }
     this._buildChibiTrainer(user);
     this._syncTrainerTransform(0);
   }
@@ -290,9 +354,9 @@ export class Safari3DWorld {
     this.stepsLeft = steps;
     this.feederStepsLeft = 0;
     this.activeFeederBiome = null;
-    this.player.x = 0;
-    this.player.z = 22;
-    this.player.y = getTerrainHeight(0, 22);
+    this.player.x = SPAWN.x;
+    this.player.z = SPAWN.z;
+    this.player.y = getTerrainHeight(SPAWN.x, SPAWN.z);
     this.player.vy = 0;
     this.player.onGround = true;
     this.player.facingYaw = Math.PI;
@@ -303,7 +367,8 @@ export class Safari3DWorld {
     this.inBattle = false;
     this.battleFocusPoint = null;
     this.cameraTargetZoom = 1.0;
-    this.currentBiome = "savanna";
+    this.currentBiome = this.activeBiome;
+    this.shaderUniforms.uBattlePos.value.w = 0;
     this._syncBikeVisibility();
     this._snapCameraImmediate();
   }
@@ -316,13 +381,26 @@ export class Safari3DWorld {
     if (focusVec3OrNull) {
       this.inBattle = true;
       this.battleFocusPoint = focusVec3OrNull.clone();
-      this.cameraTargetZoom = isDramatic ? 0.50 : 0.56;
+      this.cameraTargetZoom = isDramatic ? 0.5 : 0.56;
+      this.postfx.setBattleFocus(true, isDramatic);
     } else {
       this.inBattle = false;
       this.battleFocusPoint = null;
       this.cameraTargetZoom = 1.0;
       this.player.encounterGraceSteps = 3;
+      this.shaderUniforms.uBattlePos.value.w = 0;
+      this.postfx.setBattleFocus(false);
     }
+  }
+
+  setBattleStagePosition(vec3OrNull) {
+    const u = this.shaderUniforms.uBattlePos.value;
+    if (vec3OrNull) u.set(vec3OrNull.x, vec3OrNull.y, vec3OrNull.z, 1);
+    else u.w = 0;
+  }
+
+  addCameraShake(amount = 0.08) {
+    this.cameraShake = Math.min(0.35, this.cameraShake + amount);
   }
 
   setJoystickVector(nx, ny) {
@@ -335,11 +413,8 @@ export class Safari3DWorld {
     const next = order[(order.indexOf(this.player.bikeMode) + 1) % order.length];
     this.player.bikeMode = next;
     this._syncBikeVisibility();
-    if (next !== "foot") {
-      this.audio?.playBikeBell();
-    } else {
-      this.audio?.playStep();
-    }
+    if (next !== "foot") this.audio?.playBikeBell();
+    else this.audio?.playStep();
     return next;
   }
 
@@ -353,16 +428,12 @@ export class Safari3DWorld {
 
   triggerHopOrFeeder() {
     if (!this.expeditionActive || this.inBattle) return;
-
-    // Check if standing near any 3D Pokeblock Feeder
     for (const f of this.feederMeshes) {
-      const dist = Math.hypot(this.player.x - f.spot.x, this.player.z - f.spot.z);
-      if (dist <= 3.6) {
+      if (Math.hypot(this.player.x - f.spot.x, this.player.z - f.spot.z) <= 3.6) {
         this.activatePokeblockFeeder(f.spot.biome);
         return;
       }
     }
-
     if (this.player.onGround) {
       const isAcro = this.player.bikeMode === "acro";
       this.player.vy = isAcro ? 7.6 : 5.4;
@@ -381,748 +452,52 @@ export class Safari3DWorld {
     this.feederStepsLeft = 25;
     this.activeFeederBiome = targetBiome;
     this.audio?.playFeederPlace();
+    const f = this.feederMeshes.find((ff) => ff.spot.biome === targetBiome);
+    if (f) {
+      const y = getTerrainHeight(f.spot.x, f.spot.z) + 1.8;
+      for (let i = 0; i < 26; i += 1) {
+        const a = (i / 26) * Math.PI * 2;
+        this.fx.glow.emit({ x: f.spot.x, y, z: f.spot.z, vx: Math.cos(a) * 2.2, vy: 1.5 + Math.random() * 1.5, vz: Math.sin(a) * 2.2, life: 1.1, size: 0.35, sizeEnd: 0.05, color: [2.4, 1.0, 1.8], tile: PARTICLE_TILES.star, gravity: 2, drag: 1.5 });
+      }
+    }
     this.onFeederActivated({ biome: targetBiome, stepsLeft: 25 });
   }
+
+  /* ----------------------------------------------------------------------- */
+  /* Internals                                                               */
+  /* ----------------------------------------------------------------------- */
 
   _snapCameraImmediate() {
     this.cameraFocus.set(this.player.x, this.player.y + 0.65, this.player.z);
     this.cameraDesiredFocus.copy(this.cameraFocus);
+    this.cameraFocusVel.set(0, 0, 0);
     this.cameraZoom = this.cameraTargetZoom;
-    this._applyFixedOverheadCamera();
+    this.cameraZoomVel = 0;
+    this._applyFixedOverheadCamera(0);
   }
 
-  _applyFixedOverheadCamera() {
-    const offX = this.baseCameraOffset.x * this.cameraZoom;
-    const offY = this.baseCameraOffset.y * this.cameraZoom;
-    const offZ = this.baseCameraOffset.z * this.cameraZoom;
-    this.camera.position.set(
-      this.cameraFocus.x + offX,
-      this.cameraFocus.y + offY,
-      this.cameraFocus.z + offZ
-    );
-    // Always look parallel along the exact same fixed overhead vector (ZERO rotation!)
-    this.camera.lookAt(this.cameraFocus.x, this.cameraFocus.y, this.cameraFocus.z);
-  }
-
-  _buildTerrainMesh() {
-    const segs = 124;
-    const size = WORLD_HALF * 2 + 12;
-    const geo = new THREE.PlaneGeometry(size, size, segs, segs);
-    geo.rotateX(-Math.PI / 2);
-
-    const pos = geo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-    const cSavanna = new THREE.Color(0x469c4b);
-    const cWetlands = new THREE.Color(0x2d5e4e);
-    const cCrater = new THREE.Color(0x302629);
-    const cLagoon = new THREE.Color(0xe2c785); // warm coral-sand shelf
-    const cRuins = new THREE.Color(0x434d6e);
-    const cPath = new THREE.Color(0xc2a878);
-    const cMud = new THREE.Color(0x6e4726);
-    const tmp = new THREE.Color();
-
-    for (let i = 0; i < pos.count; i += 1) {
-      const vx = pos.getX(i);
-      const vz = pos.getZ(i);
-      const vy = getTerrainHeight(vx, vz);
-      pos.setY(i, vy);
-
-      // Compute smooth distance-weighted biome vertex color
-      let wSav = 1 / (0.15 + Math.pow(Math.hypot(vx - 0, vz - 20) / 20, 2.4));
-      let wWet = 1 / (0.15 + Math.pow(Math.hypot(vx - -26, vz - 8) / 18, 2.4));
-      let wCra = 1 / (0.15 + Math.pow(Math.hypot(vx - 26, vz - 8) / 18, 2.4));
-      let wLag = 1 / (0.15 + Math.pow(Math.hypot(vx - -24, vz - -22) / 19, 2.4));
-      let wRui = 1 / (0.15 + Math.pow(Math.hypot(vx - 22, vz - -24) / 19, 2.4));
-      const sum = wSav + wWet + wCra + wLag + wRui;
-      wSav /= sum;
-      wWet /= sum;
-      wCra /= sum;
-      wLag /= sum;
-      wRui /= sum;
-
-      tmp.setRGB(
-        cSavanna.r * wSav + cWetlands.r * wWet + cCrater.r * wCra + cLagoon.r * wLag + cRuins.r * wRui,
-        cSavanna.g * wSav + cWetlands.g * wWet + cCrater.g * wCra + cLagoon.g * wLag + cRuins.g * wRui,
-        cSavanna.b * wSav + cWetlands.b * wWet + cCrater.b * wCra + cLagoon.b * wLag + cRuins.b * wRui
-      );
-
-      // Stone/sand footpath connecting central hub outward to all 5 biomes
-      const pathDist = Math.min(
-        Math.abs(vx) + Math.max(0, vz - 26),
-        Math.abs(vz - 8 + vx * 0.22) * 0.95,
-        Math.abs(vz + 14 - vx * 0.15) * 0.95
-      );
-      if (pathDist < 1.85 && vy > -0.1) {
-        tmp.lerp(cPath, (1 - pathDist / 1.85) * 0.65);
-      }
-
-      // Tint Mach Bike mud slopes rich earthy mud-brown with traction ridges
-      for (const s of MACH_SLOPES) {
-        if (vx >= s.xMin - 0.6 && vx <= s.xMax + 0.6 && vz >= s.zMin && vz <= s.zMax) {
-          tmp.lerp(cMud, 0.78);
-        }
-      }
-
-      colors[i * 3] = tmp.r;
-      colors[i * 3 + 1] = tmp.g;
-      colors[i * 3 + 2] = tmp.b;
+  _applyFixedOverheadCamera(t) {
+    const z = this.cameraZoom;
+    const shake = this.cameraShake;
+    const sx = shake * (Math.sin(t * 61.3) * 0.6 + Math.sin(t * 37.1) * 0.4);
+    const sy = shake * Math.sin(t * 53.7) * 0.5;
+    const fx = this.cameraFocus.x + sx;
+    const fy = this.cameraFocus.y + sy + this.cameraBob;
+    const fz = this.cameraFocus.z;
+    this.camera.position.set(fx + this.baseCameraOffset.x * z, fy + this.baseCameraOffset.y * z, fz + this.baseCameraOffset.z * z);
+    // Translation only: always look along the identical fixed overhead vector (zero rotation).
+    this.camera.lookAt(fx, fy, fz);
+    const zoomT = THREE.MathUtils.clamp((1 - z) / 0.45, 0, 1);
+    const fov = this.baseFov + zoomT * 6;
+    if (Math.abs(this.camera.fov - fov) > 0.01) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+      this._syncPointScale();
     }
-
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    geo.computeVertexNormals();
-
-    const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.88,
-      metalness: 0.04
-    });
-    this.terrainMesh = new THREE.Mesh(geo, mat);
-    this.terrainMesh.receiveShadow = true;
-    this.scene.add(this.terrainMesh);
-  }
-
-  _buildWaterAndMagmaPlanes() {
-    // 1. Wetlands Caustic Ripple Water Shader Plane
-    const wetGeo = new THREE.CircleGeometry(15.5, 40);
-    wetGeo.rotateX(-Math.PI / 2);
-    const wetMat = new THREE.ShaderMaterial({
-      transparent: true,
-      uniforms: {
-        uTime: this.shaderUniforms.uTime,
-        uDeep: { value: new THREE.Color(0x134e4a) },
-        uCaustic: { value: new THREE.Color(0x5eead4) }
-      },
-      vertexShader: `
-        uniform float uTime;
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          vec3 p = position;
-          p.y += sin(p.x * 1.6 + uTime * 2.1) * 0.03 + cos(p.z * 1.4 + uTime * 1.7) * 0.03;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        uniform vec3 uDeep;
-        uniform vec3 uCaustic;
-        varying vec2 vUv;
-        void main() {
-          vec2 p = vUv * 14.0;
-          float c1 = sin(p.x + sin(p.y + uTime * 1.4));
-          float c2 = cos(p.y * 1.3 - cos(p.x * 1.1 - uTime * 1.2));
-          float net = smoothstep(0.45, 0.95, (c1 * c2) * 0.5 + 0.5);
-          vec3 col = mix(uDeep, uCaustic, net * 0.48);
-          float edge = smoothstep(0.5, 0.36, length(vUv - 0.5));
-          gl_FragColor = vec4(col, 0.78 * edge);
-        }
-      `
-    });
-    const wetWater = new THREE.Mesh(wetGeo, wetMat);
-    wetWater.position.set(-26, -0.14, 8);
-    this.scene.add(wetWater);
-
-    // 2. Crystal Tide Coral Lagoon Rolling Ocean Wave Crests Shader Plane
-    const lagGeo = new THREE.PlaneGeometry(32, 30, 44, 44);
-    lagGeo.rotateX(-Math.PI / 2);
-    const lagMat = new THREE.ShaderMaterial({
-      transparent: true,
-      uniforms: {
-        uTime: this.shaderUniforms.uTime,
-        uTurquoise: { value: new THREE.Color(0x06b6d4) },
-        uDeepSea: { value: new THREE.Color(0x0284c7) },
-        uFoam: { value: new THREE.Color(0xe0f2fe) }
-      },
-      vertexShader: `
-        uniform float uTime;
-        varying vec2 vUv;
-        varying float vCrest;
-        void main() {
-          vUv = uv;
-          vec3 p = position;
-          float wave = sin(p.x * 0.75 + p.z * 0.55 + uTime * 2.4) * 0.11
-                     + cos(p.z * 1.2 - uTime * 1.9) * 0.05;
-          p.y += wave;
-          vCrest = smoothstep(0.06, 0.14, wave);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        uniform vec3 uTurquoise;
-        uniform vec3 uDeepSea;
-        uniform vec3 uFoam;
-        varying vec2 vUv;
-        varying float vCrest;
-        void main() {
-          float radial = length(vUv - 0.5) * 2.0;
-          vec3 base = mix(uTurquoise, uDeepSea, clamp(radial * 0.7, 0.0, 1.0));
-          float shimmer = sin(vUv.x * 40.0 + uTime * 3.0) * cos(vUv.y * 36.0 - uTime * 2.4);
-          vec3 col = mix(base, uFoam, clamp(vCrest * 0.75 + max(0.0, shimmer) * 0.22, 0.0, 1.0));
-          float alpha = smoothstep(1.02, 0.68, radial) * 0.80;
-          gl_FragColor = vec4(col, alpha);
-        }
-      `
-    });
-    const lagWater = new THREE.Mesh(lagGeo, lagMat);
-    lagWater.position.set(-24, -0.10, -22);
-    this.scene.add(lagWater);
-
-    // 3. Scorched Obsidian Crater Emissive Magma Fissures + Warm Point Lights
-    const fissureSpots = [
-      { x: 25, z: 9, sx: 4.5, sz: 1.5, rot: 0.4 },
-      { x: 31, z: 14, sx: 3.8, sz: 1.2, rot: -0.6 },
-      { x: 22, z: 2, sx: 3.4, sz: 1.1, rot: 0.9 }
-    ];
-    const magmaMat = new THREE.MeshStandardMaterial({
-      color: 0xff4500,
-      emissive: 0xff6a00,
-      emissiveIntensity: 2.2,
-      roughness: 0.25
-    });
-    this.magmaMat = magmaMat;
-
-    fissureSpots.forEach((f, idx) => {
-      const mGeo = new THREE.PlaneGeometry(f.sx, f.sz, 8, 2);
-      mGeo.rotateX(-Math.PI / 2);
-      const mesh = new THREE.Mesh(mGeo, magmaMat);
-      mesh.position.set(f.x, getTerrainHeight(f.x, f.z) + 0.06, f.z);
-      mesh.rotation.y = f.rot;
-      this.scene.add(mesh);
-
-      if (idx < 2) {
-        const pt = new THREE.PointLight(0xff6b2b, 2.6, 13, 1.6);
-        pt.position.set(f.x, mesh.position.y + 1.1, f.z);
-        this.scene.add(pt);
-        this.magmaLights.push({ light: pt, baseIntensity: 2.6, phase: idx * 2.1 });
-      }
-    });
-  }
-
-  _buildInstancedGrassAndEncounterPatches() {
-    // Define rich encounter patches across all 5 biomes + all 6 Bike Enclaves!
-    const patches = [
-      // Savanna main patches + Acro enclave
-      { biome: "savanna", x: -7, z: 24, r: 4.6, enclave: false, color: 0x22c55e },
-      { biome: "savanna", x: 6.5, z: 16, r: 4.4, enclave: false, color: 0x16a34a },
-      { biome: "savanna", x: -1.5, z: 30, r: 4.8, enclave: false, color: 0x22c55e },
-      { biome: "savanna", x: 12.5, z: 33, r: 4.4, enclave: true, color: 0x4ade80 },
-
-      // Wetlands reed patches + Mach slope enclave
-      { biome: "wetlands", x: -21, z: 12, r: 4.3, enclave: false, color: 0x14b8a6 },
-      { biome: "wetlands", x: -30, z: 3, r: 4.5, enclave: false, color: 0x0d9488 },
-      { biome: "wetlands", x: -24, z: 16, r: 3.9, enclave: false, color: 0x2dd4bf },
-      { biome: "wetlands", x: -34, z: 23, r: 4.5, enclave: true, color: 0x5eead4 },
-
-      // Crater ash-grass & ember patches + Acro enclave
-      { biome: "crater", x: 20, z: 12, r: 4.2, enclave: false, color: 0xd97706 },
-      { biome: "crater", x: 29, z: 6, r: 4.4, enclave: false, color: 0xea580c },
-      { biome: "crater", x: 25, z: 17, r: 4.0, enclave: false, color: 0xf59e0b },
-      { biome: "crater", x: 35, z: -6.5, r: 4.3, enclave: true, color: 0xfb923c },
-
-      // Lagoon sea-kelp & coral-tuft patches + Mach enclave
-      { biome: "lagoon", x: -18, z: -24, r: 4.4, enclave: false, color: 0x06b6d4 },
-      { biome: "lagoon", x: -28, z: -16, r: 4.3, enclave: false, color: 0x22d3ee },
-      { biome: "lagoon", x: -23, z: -28, r: 4.3, enclave: false, color: 0x38bdf8 },
-      { biome: "lagoon", x: -33.5, z: -33.5, r: 4.4, enclave: true, color: 0x67e8f9 },
-
-      // Ruins silver-fern & rune-tuft patches + Acro & Mach enclaves
-      { biome: "ruins", x: 16, z: -20, r: 4.2, enclave: false, color: 0x818cf8 },
-      { biome: "ruins", x: 25, z: -18, r: 4.3, enclave: false, color: 0xa78bfa },
-      { biome: "ruins", x: 22, z: -28, r: 4.2, enclave: false, color: 0x60a5fa },
-      { biome: "ruins", x: 15, z: -35.5, r: 4.3, enclave: true, color: 0xc084fc },
-      { biome: "ruins", x: 31, z: -35, r: 4.5, enclave: true, color: 0xe879f9 }
-    ];
-    this.encounterZones = patches;
-
-    // Build 4,400 wind-animated & player-parting 3D grass/foliage blades in ONE draw call via InstancedMesh!
-    const bladeCount = 4400;
-    const bladeGeo = new THREE.ConeGeometry(0.14, 0.92, 4);
-    bladeGeo.translate(0, 0.46, 0);
-
-    const bladeMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.72,
-      metalness: 0.05
-    });
-
-    bladeMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = this.shaderUniforms.uTime;
-      shader.uniforms.uPlayerPos = this.shaderUniforms.uPlayerPos;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          `#include <common>
-           uniform float uTime;
-           uniform vec3 uPlayerPos;`
-        )
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-           vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-           float tip = clamp(position.y / 0.92, 0.0, 1.0);
-           float wind = sin(uTime * 2.6 + wp.x * 0.55 + wp.z * 0.45) * 0.18 * tip;
-           transformed.x += wind;
-           transformed.z += cos(uTime * 2.1 + wp.z * 0.6) * 0.10 * tip;
-           vec2 diff = wp.xz - uPlayerPos.xz;
-           float dist = length(diff);
-           if (dist < 1.85 && dist > 0.001) {
-             float push = (1.0 - dist / 1.85) * 0.62 * tip;
-             vec2 dir = diff / dist;
-             transformed.x += dir.x * push;
-             transformed.z += dir.y * push;
-             transformed.y -= push * 0.25;
-           }`
-        );
-    };
-
-    const instGrass = new THREE.InstancedMesh(bladeGeo, bladeMat, bladeCount);
-    instGrass.castShadow = false;
-    instGrass.receiveShadow = true;
-
-    const dummy = new THREE.Object3D();
-    const color = new THREE.Color();
-    let idx = 0;
-    const perPatch = Math.floor(bladeCount / patches.length);
-
-    for (const p of patches) {
-      for (let j = 0; j < perPatch && idx < bladeCount; j += 1) {
-        const ang = (j * 2.399963) % (Math.PI * 2);
-        const rad = Math.sqrt((j + 0.5) / perPatch) * p.r;
-        const gx = p.x + Math.cos(ang) * rad + Math.sin(j * 7.1) * 0.22;
-        const gz = p.z + Math.sin(ang) * rad + Math.cos(j * 5.3) * 0.22;
-        const gy = getTerrainHeight(gx, gz);
-
-        dummy.position.set(gx, gy - 0.03, gz);
-        dummy.rotation.set(0, (j * 1.7) % (Math.PI * 2), 0);
-        const sc = 0.78 + ((j * 13) % 10) * 0.05 + (p.enclave ? 0.18 : 0);
-        dummy.scale.set(sc, sc, sc);
-        dummy.updateMatrix();
-        instGrass.setMatrixAt(idx, dummy.matrix);
-
-        color.setHex(p.color);
-        color.offsetHSL(((j % 5) - 2) * 0.015, 0, ((j % 7) - 3) * 0.02);
-        instGrass.setColorAt(idx, color);
-        idx += 1;
-      }
-    }
-
-    instGrass.count = idx;
-    instGrass.instanceMatrix.needsUpdate = true;
-    if (instGrass.instanceColor) instGrass.instanceColor.needsUpdate = true;
-    this.scene.add(instGrass);
-  }
-
-  _buildBiomePropsAndObstacles() {
-    const dummy = new THREE.Object3D();
-
-    // 1. Savanna & Wetlands Swaying 3D Trees (Instanced trunks + canopies)
-    const treeCoords = [
-      [-11, 15], [10, 13], [-13, 32], [8, 28], [-6, 36], [16, 22],
-      [-18, 18], [-33, 13], [-28, -3], [-18, -1], [-36, 4], [2, 11]
-    ];
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x2e8b57, roughness: 0.75 });
-    const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.42, 2.2, 7), trunkMat, treeCoords.length);
-    const canopyInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.55, 1), canopyMat, treeCoords.length);
-    trunkInst.castShadow = true;
-    canopyInst.castShadow = true;
-    canopyInst.receiveShadow = true;
-
-    treeCoords.forEach(([tx, tz], i) => {
-      const ty = getTerrainHeight(tx, tz);
-      dummy.position.set(tx, ty + 1.05, tz);
-      dummy.rotation.set(0, i * 0.8, 0);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      trunkInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(tx, ty + 2.65, tz);
-      dummy.scale.set(1.1, 0.92 + (i % 3) * 0.12, 1.1);
-      dummy.updateMatrix();
-      canopyInst.setMatrixAt(i, dummy.matrix);
-    });
-    this.scene.add(trunkInst, canopyInst);
-
-    // 2. Wetlands Floating 3D Lotus Pads & Pink Blossoms (InstancedMesh)
-    const padCount = 26;
-    const padGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.06, 12);
-    const padMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.65 });
-    const padInst = new THREE.InstancedMesh(padGeo, padMat, padCount);
-    const flowerInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(0.24, 0.32, 6),
-      new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0x831843, emissiveIntensity: 0.25 }),
-      12
-    );
-    let fIdx = 0;
-    for (let i = 0; i < padCount; i += 1) {
-      const ang = i * 2.4;
-      const rad = 2.2 + (i % 7) * 1.65;
-      const lx = -26 + Math.cos(ang) * rad;
-      const lz = 8 + Math.sin(ang) * rad;
-      dummy.position.set(lx, -0.10, lz);
-      dummy.rotation.set(0, ang, 0);
-      const s = 0.7 + (i % 4) * 0.2;
-      dummy.scale.set(s, 1, s);
-      dummy.updateMatrix();
-      padInst.setMatrixAt(i, dummy.matrix);
-      if (i % 2 === 0 && fIdx < 12) {
-        dummy.position.set(lx, 0.06, lz);
-        dummy.scale.setScalar(1);
-        dummy.updateMatrix();
-        flowerInst.setMatrixAt(fIdx, dummy.matrix);
-        fIdx += 1;
-      }
-    }
-    this.scene.add(padInst, flowerInst);
-
-    // 3. Scorched Obsidian Crater Jagged 3D Basalt Cliffs & Spires (InstancedMesh)
-    const basaltSpots = [
-      [19, 3, 1.4], [33, 12, 1.9], [36, 4, 2.2], [27, 21, 1.7],
-      [38, 17, 2.4], [21, 20, 1.5], [32, -11, 2.0], [39, -5, 2.3]
-    ];
-    const basaltInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(1.1, 3.6, 5),
-      new THREE.MeshStandardMaterial({ color: 0x1e1b24, roughness: 0.65, metalness: 0.22 }),
-      basaltSpots.length
-    );
-    basaltInst.castShadow = true;
-    basaltSpots.forEach(([bx, bz, sc], i) => {
-      const by = getTerrainHeight(bx, bz);
-      dummy.position.set(bx, by + 1.4 * sc, bz);
-      dummy.rotation.set((i % 3 - 1) * 0.12, i * 1.1, ((i + 1) % 3 - 1) * 0.1);
-      dummy.scale.set(sc * 0.9, sc, sc * 0.9);
-      dummy.updateMatrix();
-      basaltInst.setMatrixAt(i, dummy.matrix);
-    });
-    this.scene.add(basaltInst);
-
-    // 4. Crystal Tide Coral Lagoon 3D Coral Formations & Underwater Light Shafts
-    const coralSpots = [
-      [-20, -18, 0xf43f5e], [-27, -24, 0xf59e0b], [-22, -31, 0xa855f7],
-      [-31, -21, 0xec4899], [-16, -27, 0x22d3ee], [-26, -14, 0xfb7185],
-      [-29, -29, 0xfacc15], [-19, -14, 0x34d399]
-    ];
-    const coralInst = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(0.85, 1),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }),
-      coralSpots.length
-    );
-    const cTmp = new THREE.Color();
-    coralSpots.forEach(([cx, cz, hex], i) => {
-      const cy = getTerrainHeight(cx, cz);
-      dummy.position.set(cx, cy + 0.45, cz);
-      dummy.rotation.set(i * 0.4, i * 0.9, 0);
-      dummy.scale.set(1.1, 0.85 + (i % 3) * 0.3, 1.1);
-      dummy.updateMatrix();
-      coralInst.setMatrixAt(i, dummy.matrix);
-      cTmp.setHex(hex);
-      coralInst.setColorAt(i, cTmp);
-    });
-    if (coralInst.instanceColor) coralInst.instanceColor.needsUpdate = true;
-    this.scene.add(coralInst);
-
-    // Slanted Underwater Light Shafts in Lagoon
-    const shaftMat = new THREE.MeshBasicMaterial({
-      color: 0xbae6fd,
-      transparent: true,
-      opacity: 0.14,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-    [[-23, -21], [-27, -25], [-19, -24]].forEach(([sx, sz]) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.9, 6.5, 12, 1, true), shaftMat);
-      cone.position.set(sx, 2.6, sz);
-      cone.rotation.z = -0.26;
-      cone.rotation.x = 0.18;
-      this.scene.add(cone);
-    });
-
-    // 5. Moonlit Sky Pillar Ruins Weathered 3D Stone Pillars with Glowing Cyan Runic Carvings
-    const pillarSpots = [
-      [14, -17], [28, -17], [14, -27], [28, -27],
-      [20, -23], [24, -31], [34, -24], [11, -33]
-    ];
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
-    const runeMat = new THREE.MeshStandardMaterial({
-      color: 0x22d3ee,
-      emissive: 0x06b6d4,
-      emissiveIntensity: 2.1,
-      roughness: 0.3
-    });
-    pillarSpots.forEach(([px, pz], idx) => {
-      const py = getTerrainHeight(px, pz);
-      const h = idx % 3 === 0 ? 4.2 : 2.9;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.68, h, 8), stoneMat);
-      col.position.set(px, py + h * 0.5, pz);
-      col.castShadow = true;
-      col.receiveShadow = true;
-      this.scene.add(col);
-
-      const runeBand = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.28, 8), runeMat);
-      runeBand.position.set(px, py + h * 0.58, pz);
-      this.scene.add(runeBand);
-    });
-
-    // 6. Acro Bike 3D White Stepping-Stone Rails
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45, metalness: 0.1 });
-    const railTrimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45 });
-    for (const r of ACRO_RAILS) {
-      const cx = (r.xMin + r.xMax) * 0.5;
-      const steps = 7;
-      for (let s = 0; s < steps; s += 1) {
-        const sz = r.zMin + ((s + 0.5) / steps) * (r.zMax - r.zMin);
-        const sy = getTerrainHeight(cx, sz) + 0.58;
-        const block = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.28, 0.72), railMat);
-        block.position.set(cx, sy, sz);
-        block.castShadow = true;
-        block.receiveShadow = true;
-        this.scene.add(block);
-
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.16), railTrimMat);
-        trim.position.set(cx, sy + 0.15, sz);
-        this.scene.add(trim);
-      }
-    }
-
-    // 7. Mach Bike Steep Mud Slope Wooden Rungs / Markers
-    const rungMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
-    for (const s of MACH_SLOPES) {
-      const cx = (s.xMin + s.xMax) * 0.5;
-      for (let k = 0; k < 5; k += 1) {
-        const sz = s.zMin + ((k + 0.5) / 5) * (s.zMax - s.zMin);
-        const sy = getTerrainHeight(cx, sz) + 0.04;
-        const plank = new THREE.Mesh(new THREE.BoxGeometry((s.xMax - s.xMin) * 0.78, 0.08, 0.26), rungMat);
-        plank.position.set(cx, sy, sz);
-        this.scene.add(plank);
-      }
-    }
-
-    // 8. Five 3D Pokeblock Feeders (1 per biome) with glowing aroma ring
-    const standMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75 });
-    const trayMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 });
-    for (const spot of FEEDER_SPOTS) {
-      const grp = new THREE.Group();
-      const fy = getTerrainHeight(spot.x, spot.z);
-      grp.position.set(spot.x, fy, spot.z);
-
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.95, 8), standMat);
-      post.position.y = 0.47;
-      post.castShadow = true;
-      grp.add(post);
-
-      const tray = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.95), trayMat);
-      tray.position.y = 0.98;
-      tray.castShadow = true;
-      grp.add(tray);
-
-      // Colorful 3D Pokeblock cubes inside tray
-      [0xef4444, 0x3b82f6, 0xec4899, 0x22c55e].forEach((hex, idx) => {
-        const cube = new THREE.Mesh(
-          new THREE.BoxGeometry(0.2, 0.2, 0.2),
-          new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.35 })
-        );
-        cube.position.set((idx % 2 === 0 ? -0.2 : 0.2), 1.14, idx < 2 ? -0.2 : 0.2);
-        cube.rotation.y = idx * 0.5;
-        grp.add(cube);
-      });
-
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(1.1, 1.45, 24),
-        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.06;
-      grp.add(ring);
-
-      this.scene.add(grp);
-      this.feederMeshes.push({ spot, group: grp, ring });
-    }
-  }
-
-  _buildBiomeParticles() {
-    const makeSystem = ({ count, center, spread, yMin, yMax, colorHex, size, vy, drift }) => {
-      const positions = new Float32Array(count * 3);
-      const phases = new Float32Array(count);
-      for (let i = 0; i < count; i += 1) {
-        positions[i * 3] = center.x + (Math.random() - 0.5) * spread;
-        positions[i * 3 + 1] = yMin + Math.random() * (yMax - yMin);
-        positions[i * 3 + 2] = center.z + (Math.random() - 0.5) * spread;
-        phases[i] = Math.random() * Math.PI * 2;
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-      const mat = new THREE.PointsMaterial({
-        color: colorHex,
-        size,
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false
-      });
-      const pts = new THREE.Points(geo, mat);
-      this.scene.add(pts);
-      this.particleSystems.push({ pts, geo, phases, center, spread, yMin, yMax, vy, drift });
-    };
-
-    // Savanna: fluttering golden butterflies + drifting white dandelion seeds
-    makeSystem({ count: 55, center: { x: 0, z: 20 }, spread: 32, yMin: 0.5, yMax: 3.6, colorHex: 0xfef08a, size: 0.24, vy: 0.08, drift: 0.9 });
-    makeSystem({ count: 65, center: { x: 0, z: 20 }, spread: 34, yMin: 0.4, yMax: 4.2, colorHex: 0xffffff, size: 0.15, vy: 0.15, drift: 0.5 });
-
-    // Wetlands: glowing lime-cyan fireflies + bayou mist motes
-    makeSystem({ count: 70, center: { x: -26, z: 8 }, spread: 28, yMin: 0.3, yMax: 3.2, colorHex: 0xa3e635, size: 0.24, vy: 0.05, drift: 0.7 });
-
-    // Crater: rising orange ember sparks + falling volcanic ash
-    makeSystem({ count: 80, center: { x: 26, z: 8 }, spread: 28, yMin: 0.2, yMax: 5.5, colorHex: 0xff6b2b, size: 0.22, vy: 1.15, drift: 0.45 });
-    makeSystem({ count: 60, center: { x: 26, z: 8 }, spread: 28, yMin: 0.5, yMax: 6.0, colorHex: 0x9ca3af, size: 0.16, vy: -0.45, drift: 0.35 });
-
-    // Lagoon: sparkling sea-spray droplets
-    makeSystem({ count: 70, center: { x: -24, z: -22 }, spread: 28, yMin: 0.2, yMax: 3.0, colorHex: 0xe0f2fe, size: 0.2, vy: 0.32, drift: 0.65 });
-
-    // Ruins: arcane cyan/violet dust motes + starry night canopy above Ruins
-    makeSystem({ count: 85, center: { x: 22, z: -24 }, spread: 30, yMin: 0.4, yMax: 5.5, colorHex: 0x38bdf8, size: 0.22, vy: 0.18, drift: 0.55 });
-    makeSystem({ count: 110, center: { x: 22, z: -26 }, spread: 44, yMin: 9.0, yMax: 16.0, colorHex: 0xe2e8f0, size: 0.26, vy: 0.0, drift: 0.05 });
-  }
-
-  _buildChibiTrainer(user = {}) {
-    const grp = new THREE.Group();
-    const isBoy = (user.gender || "girl") === "boy";
-    const hairHex = HAIR_HEX_BY_ID[user.equipped_hair] || (isBoy ? 0x1e293b : 0x451a03);
-    const outfitId = String(user.equipped_outfit || "");
-    const torsoHex = outfitId.includes("crimson")
-      ? 0xdc2626
-      : outfitId.includes("gold") || user.hasEmperorCrown
-        ? 0xd97706
-        : isBoy
-          ? 0x0284c7
-          : 0xdb2777;
-
-    // Grounded contact shadow under trainer
-    const shMat = new THREE.MeshBasicMaterial({ color: 0x050814, transparent: true, opacity: 0.42, depthWrite: false });
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.58, 16), shMat);
-    sh.rotation.x = -Math.PI / 2;
-    sh.position.y = 0.03;
-    grp.add(sh);
-
-    this.trainerRig = new THREE.Group();
-    grp.add(this.trainerRig);
-
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdbb5, roughness: 0.65 });
-    const torsoMat = new THREE.MeshStandardMaterial({ color: torsoHex, roughness: 0.55 });
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.5 });
-
-    // Legs
-    this.leftLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.26, 4, 8), legMat);
-    this.leftLeg.position.set(-0.14, 0.28, 0);
-    this.leftLeg.castShadow = true;
-    this.rightLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.26, 4, 8), legMat);
-    this.rightLeg.position.set(0.14, 0.28, 0);
-    this.rightLeg.castShadow = true;
-    this.trainerRig.add(this.leftLeg, this.rightLeg);
-
-    // Torso & Backpack
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.34, 4, 10), torsoMat);
-    torso.position.y = 0.72;
-    torso.castShadow = true;
-    this.trainerRig.add(torso);
-
-    const pack = new THREE.Mesh(
-      new THREE.BoxGeometry(0.36, 0.38, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 })
-    );
-    pack.position.set(0, 0.75, 0.22);
-    pack.castShadow = true;
-    this.trainerRig.add(pack);
-
-    // Optional Cape
-    if (user.equipped_accessory && user.equipped_accessory !== "cape_none") {
-      const cape = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.56, 0.68),
-        new THREE.MeshStandardMaterial({ color: 0x7c3aed, side: THREE.DoubleSide, roughness: 0.5 })
-      );
-      cape.position.set(0, 0.68, 0.31);
-      cape.rotation.x = 0.22;
-      this.trainerRig.add(cape);
-    }
-
-    // Arms
-    this.leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.26, 4, 8), skinMat);
-    this.leftArm.position.set(-0.33, 0.74, 0);
-    this.rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.26, 4, 8), skinMat);
-    this.rightArm.position.set(0.33, 0.74, 0);
-    this.trainerRig.add(this.leftArm, this.rightArm);
-
-    // Chibi Head, Eyes & Hair/Safari Hat
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), skinMat);
-    head.position.y = 1.24;
-    head.castShadow = true;
-    this.trainerRig.add(head);
-
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeMat);
-    eyeL.position.set(-0.11, 1.24, -0.31);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = 0.11;
-    this.trainerRig.add(eyeL, eyeR);
-
-    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-    hairCap.position.y = 1.26;
-    hairCap.castShadow = true;
-    this.trainerRig.add(hairCap);
-
-    // Emerald Safari Visor Cap or Golden Emperor Crown
-    if (user.hasEmperorCrown) {
-      const crown = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.26, 0.22, 0.18, 6),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xb45309, emissiveIntensity: 0.4, metalness: 0.65, roughness: 0.25 })
-      );
-      crown.position.y = 1.62;
-      this.trainerRig.add(crown);
-    } else {
-      const brim = new THREE.Mesh(
-        new THREE.BoxGeometry(0.46, 0.06, 0.26),
-        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5 })
-      );
-      brim.position.set(0, 1.41, -0.26);
-      this.trainerRig.add(brim);
-    }
-
-    // 3D Mach Bike & Acro Bike sub-groups attached beneath chibi trainer
-    this.bikeGroup = new THREE.Group();
-    const wheelGeo = new THREE.TorusGeometry(0.24, 0.06, 8, 16);
-    wheelGeo.rotateY(Math.PI / 2);
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
-    this.frontWheel = new THREE.Mesh(wheelGeo, tireMat);
-    this.frontWheel.position.set(0, 0.26, -0.44);
-    this.rearWheel = new THREE.Mesh(wheelGeo, tireMat);
-    this.rearWheel.position.set(0, 0.26, 0.44);
-
-    this.bikeFrameMat = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.45, roughness: 0.35 });
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.92, 8), this.bikeFrameMat);
-    bar.rotation.x = Math.PI / 2;
-    bar.position.set(0, 0.42, 0);
-
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.56, 8), this.bikeFrameMat);
-    handle.rotation.z = Math.PI / 2;
-    handle.position.set(0, 0.68, -0.36);
-
-    this.bikeGroup.add(this.frontWheel, this.rearWheel, bar, handle);
-    this.trainerRig.add(this.bikeGroup);
-
-    this.trainerGroup = grp;
-    this.scene.add(this.trainerGroup);
-    this._syncBikeVisibility();
   }
 
   _syncBikeVisibility() {
-    if (!this.bikeGroup) return;
-    const mode = this.player.bikeMode;
-    this.bikeGroup.visible = mode !== "foot";
-    if (mode === "mach") {
-      this.bikeFrameMat.color.setHex(0xef4444); // Crimson Mach Bike
-    } else if (mode === "acro") {
-      this.bikeFrameMat.color.setHex(0x22d3ee); // Cyan-Lime Acro Stunt Bike
-    }
+    this.trainer?.setBikeMode(this.player.bikeMode);
   }
 
   _emitHint(msg) {
@@ -1133,66 +508,81 @@ export class Safari3DWorld {
   }
 
   _canMoveTo(nx, nz) {
-    if (nx < -WORLD_HALF || nx > WORLD_HALF || nz < -WORLD_HALF || nz > WORLD_HALF) {
-      return false;
+    const r = evaluateMove(this.player.x, this.player.z, nx, nz, this.player.bikeMode, this.colliders);
+    if (r.ok) {
+      if (r.ledgeHop) this._pendingLedgeHop = true;
+      return true;
     }
-
-    // Check Acro Bike White Stepping-Stone Rails: require Acro Bike!
-    for (const r of ACRO_RAILS) {
-      if (nx >= r.xMin && nx <= r.xMax && nz >= r.zMin && nz <= r.zMax) {
-        if (this.player.bikeMode !== "acro") {
-          this._emitHint("White Stepping-Stone Rail! Press [B] or Bike button for ACRO BIKE to cross!");
-          return false;
-        }
-      }
-    }
-
-    // Check Mach Bike Steep Mud / Sandbar Slopes: require Mach Bike while climbing up!
-    for (const s of MACH_SLOPES) {
-      if (nx >= s.xMin && nx <= s.xMax && nz >= s.zMin && nz <= s.zMax) {
-        const climbingUp = s.climbDirZ > 0 ? nz > this.player.z : nz < this.player.z;
-        if (climbingUp && this.player.bikeMode !== "mach") {
-          this._emitHint("Steep Mud Slope! Switch to MACH BIKE [B] for turbo speed to climb!");
-          return false;
-        }
-      }
-    }
-
-    return true;
+    if (r.reason === "rail") this._emitHint("White Stepping-Stone Rail! Press [B] or Bike button for ACRO BIKE to cross!");
+    else if (r.reason === "slope") this._emitHint("Steep Mud Slope! Switch to MACH BIKE [B] for turbo speed to climb!");
+    else if (r.reason === "ledge") this._emitHint("One-way ledge! Hop down from above, or walk around the end to climb back up.");
+    else if (r.reason === "cliff") this._emitHint("Too steep to climb! Look for the carved stone steps.");
+    return false;
   }
 
   _syncTrainerTransform(dt, isMoving = false, speedRatio = 1) {
-    if (!this.trainerGroup) return;
-    const onBike = this.player.bikeMode !== "foot";
+    if (!this.trainerGroup) return { footfall: false };
     this.trainerGroup.position.set(this.player.x, this.player.y, this.player.z);
     this.trainerGroup.rotation.y = this.player.facingYaw;
-
-    // Acro wheelie pitch tilt
     if (this.player.bikeMode === "acro") {
       const targetWheelie = !this.player.onGround || isMoving ? 0.28 : 0.14;
       this.player.wheelieAmount += (targetWheelie - this.player.wheelieAmount) * Math.min(1, dt * 10);
     } else {
       this.player.wheelieAmount *= Math.max(0, 1 - dt * 10);
     }
-    this.trainerRig.rotation.x = this.player.wheelieAmount;
-    this.trainerRig.position.y = onBike ? 0.14 : 0;
+    if (isMoving && this.player.bikeMode === "foot") this.player.walkCycle += dt * 10.5;
+    return this.trainer.update(Math.max(dt, 1e-4), {
+      moving: isMoving,
+      speedRatio,
+      onGround: this.player.onGround,
+      vy: this.player.vy,
+      wheelie: this.player.wheelieAmount,
+      facingYaw: this.player.facingYaw
+    });
+  }
 
-    if (isMoving) {
-      this.player.walkCycle += dt * (onBike ? 15 * speedRatio : 10);
-      const sw = Math.sin(this.player.walkCycle);
-      this.leftLeg.rotation.x = sw * (onBike ? 0.55 : 0.65);
-      this.rightLeg.rotation.x = -sw * (onBike ? 0.55 : 0.65);
-      this.leftArm.rotation.x = onBike ? -0.45 : -sw * 0.55;
-      this.rightArm.rotation.x = onBike ? -0.45 : sw * 0.55;
-      if (onBike) {
-        this.frontWheel.rotation.x -= dt * 14 * speedRatio;
-        this.rearWheel.rotation.x -= dt * 14 * speedRatio;
-      }
-    } else {
-      this.leftLeg.rotation.x *= 0.85;
-      this.rightLeg.rotation.x *= 0.85;
-      this.leftArm.rotation.x = onBike ? -0.45 : this.leftArm.rotation.x * 0.85;
-      this.rightArm.rotation.x = onBike ? -0.45 : this.rightArm.rotation.x * 0.85;
+  _emitLeafBurst(biome) {
+    const tint = LEAF_TINT[biome] || LEAF_TINT.savanna;
+    for (let i = 0; i < 8; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.8 + Math.random() * 1.6;
+      const v = 0.85 + Math.random() * 0.3;
+      this.fx.normal.emit({
+        x: this.player.x + Math.cos(a) * 0.25,
+        y: this.player.y + 0.4 + Math.random() * 0.3,
+        z: this.player.z + Math.sin(a) * 0.25,
+        vx: Math.cos(a) * sp,
+        vy: 2.2 + Math.random() * 1.8,
+        vz: Math.sin(a) * sp,
+        life: 0.9 + Math.random() * 0.5,
+        size: 0.2 + Math.random() * 0.12,
+        color: [tint[0] * v, tint[1] * v, tint[2] * v],
+        tile: PARTICLE_TILES.leaf,
+        gravity: 5.5,
+        drag: 1.4
+      });
+    }
+  }
+
+  _emitDust(count, spread, biome, sizeMul = 1) {
+    const c = DUST_TINT[biome] || DUST_TINT.savanna;
+    for (let i = 0; i < count; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      this.fx.normal.emit({
+        x: this.player.x + Math.cos(a) * spread * 0.4,
+        y: this.player.y + 0.08,
+        z: this.player.z + Math.sin(a) * spread * 0.4,
+        vx: Math.cos(a) * spread,
+        vy: 0.5 + Math.random() * 0.4,
+        vz: Math.sin(a) * spread,
+        life: 0.55 + Math.random() * 0.25,
+        size: 0.3 * sizeMul,
+        sizeEnd: 0.75 * sizeMul,
+        color: c,
+        tile: PARTICLE_TILES.dust,
+        drag: 3,
+        alpha: 0.75
+      });
     }
   }
 
@@ -1204,12 +594,9 @@ export class Safari3DWorld {
     this.stepsLeft = Math.max(0, this.stepsLeft - 1);
     if (this.feederStepsLeft > 0) {
       this.feederStepsLeft = Math.max(0, this.feederStepsLeft - 1);
-      if (this.feederStepsLeft === 0) {
-        this.activeFeederBiome = null;
-      }
+      if (this.feederStepsLeft === 0) this.activeFeederBiome = null;
     }
 
-    // Check if standing inside an encounter tall-grass / coral / rune patch
     let hitZone = null;
     for (const z of this.encounterZones) {
       if (Math.hypot(this.player.x - z.x, this.player.z - z.z) <= z.r) {
@@ -1217,26 +604,19 @@ export class Safari3DWorld {
         break;
       }
     }
-
     if (hitZone) {
       this.audio?.playGrassRustle();
+      this._emitLeafBurst(hitZone.biome);
     } else if (this.player.bikeMode === "foot") {
       this.audio?.playStep();
     }
 
-    this.onStepChanged({
-      stepsLeft: this.stepsLeft,
-      feederStepsLeft: this.feederStepsLeft,
-      activeFeederBiome: this.activeFeederBiome
-    });
-
+    this.onStepChanged({ stepsLeft: this.stepsLeft, feederStepsLeft: this.feederStepsLeft, activeFeederBiome: this.activeFeederBiome });
     if (this.stepsLeft <= 0) return;
-
     if (this.player.encounterGraceSteps > 0) {
       this.player.encounterGraceSteps -= 1;
       return;
     }
-
     if (hitZone) {
       const enclaveStatus = isInsideBikeEnclave(this.player.x, this.player.z);
       const isEnclave = Boolean(hitZone.enclave || enclaveStatus.enclave);
@@ -1244,21 +624,51 @@ export class Safari3DWorld {
       const encounterChance = isEnclave ? 0.34 : feederActive ? 0.28 : 0.22;
       if (Math.random() < encounterChance) {
         this.player.encounterGraceSteps = 4;
-        this.onEncounterTriggered({
-          biome: hitZone.biome,
-          isEnclave,
-          feederActive
-        });
+        this.onEncounterTriggered({ biome: hitZone.biome, isEnclave, feederActive });
       }
+    }
+  }
+
+  _assignPointLights(t) {
+    const emitters = this.assets.lightEmitters;
+    const fx = this.cameraFocus.x;
+    const fz = this.cameraFocus.z;
+    if (this.lightAssignTimer <= 0) {
+      this.lightAssignTimer = 0.25;
+      this.assignedEmitters = emitters
+        .map((e) => ({ e, d: Math.hypot(e.x - fx, e.z - fz) }))
+        .filter((o) => o.d < 22)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, this.pointLights.length)
+        .map((o) => o.e);
+    }
+    for (let i = 0; i < this.pointLights.length; i += 1) {
+      const pl = this.pointLights[i];
+      const e = this.assignedEmitters[i];
+      if (!e) {
+        pl.intensity = 0;
+        continue;
+      }
+      pl.position.set(e.x, e.y, e.z);
+      pl.color.setHex(e.color);
+      pl.distance = e.distance;
+      let k = 1;
+      if (e.magma) k = 0.8 + Math.sin(t * 4.2 + e.x) * 0.15 + Math.sin(t * 11.3 + e.z) * 0.08;
+      else if (e.feeder) k = this.feederStepsLeft > 0 && this.activeFeederBiome === e.feeder ? 1.8 + Math.sin(t * 6) * 0.3 : 0.6;
+      else k = 0.85 + Math.sin(t * 2.4 + e.x) * 0.12;
+      pl.intensity = e.intensity * k;
     }
   }
 
   update(dtSec) {
     const dt = Math.min(0.05, Math.max(0.001, dtSec));
+    this._lastDt = dt;
     this.shaderUniforms.uTime.value += dt;
+    const t = this.shaderUniforms.uTime.value;
     if (this.hintCooldown > 0) this.hintCooldown = Math.max(0, this.hintCooldown - dt);
+    this.lightAssignTimer -= dt;
 
-    // 1. Player Movement (when actively exploring)
+    // 1. Movement
     let moveX = this.joystickVec.x;
     let moveZ = this.joystickVec.y;
     if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) moveZ -= 1;
@@ -1267,9 +677,7 @@ export class Safari3DWorld {
     if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) moveX += 1;
 
     let isMoving = false;
-    const speedMult =
-      this.player.bikeMode === "mach" ? 1.88 : this.player.bikeMode === "acro" ? 1.28 : 1.0;
-
+    const speedMult = this.player.bikeMode === "mach" ? 1.88 : this.player.bikeMode === "acro" ? 1.28 : 1.0;
     if (this.expeditionActive && !this.inBattle && this.stepsLeft > 0) {
       const mag = Math.hypot(moveX, moveZ);
       if (mag > 0.08) {
@@ -1279,9 +687,9 @@ export class Safari3DWorld {
         const baseSpeed = 6.2 * speedMult;
         const candX = this.player.x + nxDir * baseSpeed * dt;
         const candZ = this.player.z + nzDir * baseSpeed * dt;
-
-        let prevX = this.player.x;
-        let prevZ = this.player.z;
+        const prevX = this.player.x;
+        const prevZ = this.player.z;
+        this._pendingLedgeHop = false;
         if (this._canMoveTo(candX, candZ)) {
           this.player.x = candX;
           this.player.z = candZ;
@@ -1290,29 +698,25 @@ export class Safari3DWorld {
         } else if (this._canMoveTo(this.player.x, candZ)) {
           this.player.z = candZ;
         }
-
-        // Smooth yaw turn toward travel vector
+        if (this._pendingLedgeHop && this.player.onGround) {
+          this.player.vy = 3.6;
+          this.player.onGround = false;
+          this.audio?.playHop();
+        }
         const targetYaw = Math.atan2(-nxDir, -nzDir);
         let diff = targetYaw - this.player.facingYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         this.player.facingYaw += diff * Math.min(1, dt * 14);
-
         const moved = Math.hypot(this.player.x - prevX, this.player.z - prevZ);
-        if (moved > 0.0001) {
-          this._checkStepAndEncounter(moved);
-        }
+        if (moved > 0.0001) this._checkStepAndEncounter(moved);
+        else isMoving = false;
       }
     }
 
-    // Vertical hop & terrain snap (keep player elevated smoothly on Acro white rails too!)
-    let groundY = getTerrainHeight(this.player.x, this.player.z);
-    for (const r of ACRO_RAILS) {
-      if (this.player.x >= r.xMin && this.player.x <= r.xMax && this.player.z >= r.zMin && this.player.z <= r.zMax) {
-        groundY += 0.72;
-      }
-    }
-
+    // Vertical: hop / ledge drop / rail ride
+    const groundY = getWalkHeight(this.player.x, this.player.z);
+    const wasAirborne = !this.player.onGround;
     if (!this.player.onGround || this.player.y > groundY + 0.02) {
       this.player.vy -= 18.5 * dt;
       this.player.y += this.player.vy * dt;
@@ -1324,81 +728,114 @@ export class Safari3DWorld {
     } else {
       this.player.y = groundY;
     }
+    if (wasAirborne && this.player.onGround) {
+      this._emitDust(8, 1.6, this.currentBiome, 1);
+      this.addCameraShake(0.03);
+    }
 
     this.shaderUniforms.uPlayerPos.value.set(this.player.x, this.player.y, this.player.z);
-    this._syncTrainerTransform(dt, isMoving, speedMult);
+    const res = this._syncTrainerTransform(dt, isMoving, speedMult);
 
-    // 2. Biome Detection & Smooth Lighting / Fog / Sky Transitions
+    // Footfall dust, Mach mud spray, Acro rail sparks
+    this._fxTimer -= dt;
+    if (res?.footfall && this.player.onGround) this._emitDust(2, 0.6, this.currentBiome, 0.7);
+    if (isMoving && this.player.onGround && this._fxTimer <= 0) {
+      this._fxTimer = 0.045;
+      const back = { x: Math.sin(this.player.facingYaw), z: Math.cos(this.player.facingYaw) };
+      if (this.player.bikeMode === "mach") {
+        for (let i = 0; i < 2; i += 1) {
+          this.fx.normal.emit({
+            x: this.player.x + back.x * 0.45,
+            y: this.player.y + 0.15,
+            z: this.player.z + back.z * 0.45,
+            vx: back.x * 2.5 + (Math.random() - 0.5) * 1.4,
+            vy: 1.8 + Math.random() * 1.4,
+            vz: back.z * 2.5 + (Math.random() - 0.5) * 1.4,
+            life: 0.5,
+            size: 0.12 + Math.random() * 0.08,
+            color: [0.36, 0.25, 0.15],
+            tile: PARTICLE_TILES.orb,
+            gravity: 9
+          });
+        }
+      } else if (this.player.bikeMode === "acro" && isInsideAcroRail(this.player.x, this.player.z)) {
+        this.fx.glow.emit({
+          x: this.player.x + back.x * 0.35,
+          y: this.player.y + 0.05,
+          z: this.player.z + back.z * 0.35,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: 1 + Math.random(),
+          vz: (Math.random() - 0.5) * 1.5,
+          life: 0.4,
+          size: 0.16,
+          sizeEnd: 0.02,
+          color: [0.6, 2.2, 2.6],
+          tile: PARTICLE_TILES.star,
+          gravity: 4
+        });
+      }
+    }
+
+    // 2. Biome lighting / fog transitions
     const detectedBiome = getBiomeAtPosition(this.player.x, this.player.z);
     if (detectedBiome !== this.currentBiome) {
       this.currentBiome = detectedBiome;
       this.onBiomeChanged(detectedBiome);
     }
-
     const bMeta = SAFARI_BIOME_BY_ID[this.currentBiome] || SAFARI_BIOME_BY_ID.savanna;
     const blend = 1 - Math.exp(-3.2 * dt);
     this.skyColor.lerp(new THREE.Color(bMeta.skyHex), blend);
     this.fog.color.lerp(new THREE.Color(bMeta.fogHex), blend);
-    this.fog.density += (bMeta.fogDensity - this.fog.density) * blend;
+    this.fog.density += (bMeta.fogDensity * 0.85 - this.fog.density) * blend;
     this.dirLight.color.lerp(new THREE.Color(bMeta.sunHex), blend);
-    const targetSunInt = this.currentBiome === "ruins" ? 1.05 : this.currentBiome === "crater" ? 1.25 : 1.55;
+    const targetSunInt = this.currentBiome === "ruins" ? 1.1 : this.currentBiome === "crater" ? 1.3 : 1.6;
     this.dirLight.intensity += (targetSunInt - this.dirLight.intensity) * blend;
+    const targetHemi = this.currentBiome === "ruins" ? 0.62 : 0.78;
+    this.hemiLight.intensity += (targetHemi - this.hemiLight.intensity) * blend;
+    this.shaderUniforms.uSkyColor.value.copy(this.skyColor);
+    this.shaderUniforms.uSunColor.value.copy(this.dirLight.color).multiplyScalar(this.dirLight.intensity * 0.7);
 
-    // 3. Pulse Crater Magma PointLights & Pokeblock Feeder Aroma Rings
-    const t = this.shaderUniforms.uTime.value;
-    for (const ml of this.magmaLights) {
-      ml.light.intensity = ml.baseIntensity + Math.sin(t * 4.2 + ml.phase) * 0.55;
-    }
-    if (this.magmaMat) {
-      this.magmaMat.emissiveIntensity = 1.9 + Math.sin(t * 3.5) * 0.45;
-    }
-    for (const fm of this.feederMeshes) {
-      const isActive = this.feederStepsLeft > 0 && this.activeFeederBiome === fm.spot.biome;
-      const sc = isActive ? 1.35 + Math.sin(t * 4) * 0.2 : 1.0;
-      fm.ring.scale.set(sc, sc, 1);
-      fm.ring.material.opacity = isActive ? 0.78 : 0.3;
-    }
+    // 3. Animated assets, lights, particles
+    this.assets.update(t, { activeFeederBiome: this.activeFeederBiome, feederActive: this.feederStepsLeft > 0 });
+    this._assignPointLights(t);
+    this.fx.normal.update(dt);
+    this.fx.glow.update(dt);
 
-    // 4. Update 3D Particle Systems across all 5 Biomes
-    for (const ps of this.particleSystems) {
-      const arr = ps.geo.attributes.position.array;
-      for (let i = 0; i < ps.phases.length; i += 1) {
-        const i3 = i * 3;
-        const ph = ps.phases[i];
-        arr[i3] += Math.sin(t * 1.4 + ph) * ps.drift * dt;
-        arr[i3 + 1] += ps.vy * dt + Math.cos(t * 1.9 + ph) * 0.08 * dt;
-        arr[i3 + 2] += Math.cos(t * 1.3 + ph) * ps.drift * dt;
-        if (arr[i3 + 1] > ps.yMax) arr[i3 + 1] = ps.yMin;
-        if (arr[i3 + 1] < ps.yMin) arr[i3 + 1] = ps.yMax;
-      }
-      ps.geo.attributes.position.needsUpdate = true;
-    }
+    // 4. Critically damped spring camera (translation only) + walk bob + shake
+    if (this.battleFocusPoint) this.cameraDesiredFocus.copy(this.battleFocusPoint);
+    else this.cameraDesiredFocus.set(this.player.x, this.player.y + 0.65, this.player.z);
+    const w = 7.0;
+    const ax = (this.cameraDesiredFocus.x - this.cameraFocus.x) * w * w - this.cameraFocusVel.x * 2 * w;
+    const ay = (this.cameraDesiredFocus.y - this.cameraFocus.y) * w * w - this.cameraFocusVel.y * 2 * w;
+    const az = (this.cameraDesiredFocus.z - this.cameraFocus.z) * w * w - this.cameraFocusVel.z * 2 * w;
+    this.cameraFocusVel.x += ax * dt;
+    this.cameraFocusVel.y += ay * dt;
+    this.cameraFocusVel.z += az * dt;
+    this.cameraFocus.addScaledVector(this.cameraFocusVel, dt);
+    const wz = 5.2;
+    const za = (this.cameraTargetZoom - this.cameraZoom) * wz * wz - this.cameraZoomVel * 2 * wz;
+    this.cameraZoomVel += za * dt;
+    this.cameraZoom += this.cameraZoomVel * dt;
+    this._moveBlend += ((isMoving && this.player.bikeMode === "foot" && !this.inBattle ? 1 : 0) - this._moveBlend) * Math.min(1, dt * 6);
+    this.cameraBob = Math.sin(this.player.walkCycle * 2) * 0.04 * this._moveBlend;
+    this.cameraShake = Math.max(0, this.cameraShake - dt * 0.9);
+    this._applyFixedOverheadCamera(t);
 
-    // 5. Fixed Single-Angle Overhead Camera Smooth Damped Follow & Encounter Zoom
-    if (this.battleFocusPoint) {
-      this.cameraDesiredFocus.copy(this.battleFocusPoint);
-    } else {
-      this.cameraDesiredFocus.set(this.player.x, this.player.y + 0.65, this.player.z);
-    }
-    const camLerp = 1 - Math.exp(-7.2 * dt);
-    this.cameraFocus.lerp(this.cameraDesiredFocus, camLerp);
-    this.cameraZoom += (this.cameraTargetZoom - this.cameraZoom) * (1 - Math.exp(-5.8 * dt));
-    this._applyFixedOverheadCamera();
-
-    // Keep Directional Sun/Moon Shadow Frustum tightly centered around active camera focus
+    // Sun shadow frustum tracks the camera focus
     this.dirLight.target.position.copy(this.cameraFocus);
-    this.dirLight.position.set(
-      this.cameraFocus.x + 13,
-      this.cameraFocus.y + 24,
-      this.cameraFocus.z + 11
-    );
+    this.dirLight.position.set(this.cameraFocus.x + 13, this.cameraFocus.y + 24, this.cameraFocus.z + 11);
+    this.shaderUniforms.uSunDir.value.set(13, 24, 11).normalize();
   }
 
   render() {
-    this.renderer.render(this.scene, this.camera);
+    this.postfx.render(this._lastDt);
   }
 
   dispose() {
+    this.postfx.dispose();
+    this.scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+    });
     this.renderer.dispose();
   }
 }

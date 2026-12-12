@@ -1212,7 +1212,7 @@ function buildOwnProfileView() {
       catches: []
     },
     safariDex: state.safariDex || {
-      totalSpecies: 200,
+      totalSpecies: 275,
       uniqueCount: 0,
       totalCaught: 0,
       shinyCount: 0,
@@ -1621,7 +1621,7 @@ function renderProfileShowroom(opts = {}) {
   const ownedShopItems = (p.ownedIds || []).map((id) => findShopItem(id)).filter(Boolean);
   const ownedShopPets = ownedShopItems.filter((it) => it.slot === "pet");
   const safariDisp = p.safariDex || {
-    totalSpecies: 200,
+    totalSpecies: 275,
     uniqueCount: 0,
     totalCaught: 0,
     shinyCount: 0,
@@ -1694,7 +1694,7 @@ function renderProfileShowroom(opts = {}) {
     btnPokedex.style.gap = "6px";
     btnPokedex.append(
       createSafariIconCanvas("dex", 1),
-      document.createTextNode(`Safari Pokedex (${safariDisp.uniqueCount || 0}/200)`)
+      document.createTextNode(`Safari Pokedex (${safariDisp.uniqueCount || 0}/${safariDisp.totalSpecies || 275})`)
     );
     btnPokedex.addEventListener("click", () => {
       audio.play("click");

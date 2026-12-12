@@ -1,0 +1,1417 @@
+/* ==========================================================================
+   Class Pinboard (Padlet-Style Collaborative Wall) — iPad & Projector Styles
+   Strictly ZERO Unicode emojis and ZERO SVG elements.
+   ========================================================================== */
+
+.padlet-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 640px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(56, 189, 248, 0.35);
+  background: #1e293b;
+  color: #f8fafc;
+  font-family: "Nunito", "Noto Sans TC", sans-serif;
+}
+
+.padlet-shell .hidden {
+  display: none !important;
+}
+
+.padlet-pixel-icon {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.padlet-row-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------------------
+   Top Navigation & Teacher Command Bars
+   -------------------------------------------------------------------------- */
+.padlet-student-topbar {
+  min-height: 56px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: linear-gradient(180deg, #0f172a 0%, #172554 100%);
+  border-bottom: 2px solid rgba(56, 189, 248, 0.32);
+}
+
+.padlet-teacher-row1 {
+  min-height: 52px;
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: #090f1f;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.padlet-teacher-row2 {
+  min-height: 48px;
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #111c38;
+  border-bottom: 2px solid rgba(56, 189, 248, 0.34);
+}
+
+.padlet-prompt-bar {
+  min-height: 48px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: rgba(15, 23, 42, 0.88);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.padlet-prompt-text {
+  font-size: 16px;
+  font-weight: 800;
+  color: #fef08a;
+  line-height: 1.35;
+}
+
+.padlet-class-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #0284c7;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  border: 1.5px solid #7dd3fc;
+}
+
+.padlet-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.padlet-status-pill.is-open {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border: 1.5px solid #10b981;
+}
+
+.padlet-status-pill.is-locked {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+  border: 1.5px solid #f59e0b;
+}
+
+.padlet-status-pill.is-mystery {
+  background: rgba(168, 85, 247, 0.26);
+  color: #e9d5ff;
+  border: 1.5px solid #c084fc;
+}
+
+.padlet-status-pill.is-saved {
+  background: rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  border: 1.5px solid #94a3b8;
+}
+
+/* --------------------------------------------------------------------------
+   Buttons, Selects & Chips (44px-48px+ iPad Touch Targets)
+   -------------------------------------------------------------------------- */
+.padlet-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 13px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 13.5px;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+  color: #f8fafc;
+  background: #334155;
+}
+
+.padlet-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.padlet-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.padlet-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.padlet-btn-primary {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  border-color: #38bdf8;
+}
+
+.padlet-btn-green {
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  border-color: #6ee7b7;
+}
+
+.padlet-btn-gold {
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  border-color: #fde047;
+  color: #fffbeb;
+}
+
+.padlet-btn-purple {
+  background: linear-gradient(180deg, #8b5cf6 0%, #6d28d9 100%);
+  border-color: #ddd6fe;
+}
+
+.padlet-btn-red {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  border-color: #fca5a5;
+}
+
+.padlet-btn-ghost {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.38);
+  color: #e2e8f0;
+}
+
+.padlet-btn-mini {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.padlet-select,
+.padlet-input,
+.padlet-textarea {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1.5px solid rgba(56, 189, 248, 0.4);
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.padlet-select {
+  min-height: 38px;
+  max-width: 280px;
+}
+
+.padlet-textarea {
+  width: 100%;
+  min-height: 118px;
+  font-size: 17px;
+  line-height: 1.48;
+  resize: vertical;
+}
+
+.padlet-class-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.padlet-class-tab {
+  min-height: 36px;
+  padding: 5px 11px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.padlet-class-tab.active {
+  background: #0284c7;
+  border-color: #7dd3fc;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.padlet-chip-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.padlet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1.5px solid rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.padlet-chip:hover {
+  background: rgba(16, 185, 129, 0.3);
+}
+
+.padlet-chip.is-matched {
+  background: #059669;
+  color: #ffffff;
+  border-color: #fef08a;
+}
+
+.padlet-chip-starter {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+}
+
+.padlet-chip-wizard {
+  background: rgba(139, 92, 246, 0.22);
+  border-color: rgba(196, 181, 253, 0.6);
+  color: #ede9fe;
+}
+
+/* --------------------------------------------------------------------------
+   Workspace Split & 4 Board Themes
+   -------------------------------------------------------------------------- */
+.padlet-workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 540px;
+}
+
+.padlet-board-canvas {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 16px 92px;
+  overflow-y: auto;
+  transition: width 0.2s ease;
+}
+
+.padlet-workspace.drawer-open .padlet-board-canvas {
+  width: 72%;
+}
+
+/* Theme 1: Classic Classroom Corkboard */
+.padlet-theme-corkboard {
+  background-color: #9c6b3c;
+  background-image:
+    radial-gradient(rgba(69, 26, 3, 0.18) 1.5px, transparent 1.5px),
+    radial-gradient(rgba(254, 243, 199, 0.12) 1.5px, #9c6b3c 1.5px);
+  background-size: 22px 22px;
+  background-position: 0 0, 11px 11px;
+  box-shadow: inset 0 0 0 8px #5c3a1e;
+}
+
+/* Theme 2: Green School Chalkboard */
+.padlet-theme-chalkboard {
+  background-color: #1c4532;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, transparent 50%, rgba(0, 0, 0, 0.14) 100%);
+  box-shadow: inset 0 0 0 8px #78350f;
+}
+
+/* Theme 3: Harbour Ocean Breeze */
+.padlet-theme-ocean {
+  background: linear-gradient(180deg, #0c4a6e 0%, #0369a1 52%, #0e7490 100%);
+  box-shadow: inset 0 0 0 6px rgba(125, 211, 252, 0.35);
+}
+
+/* Theme 4: Neon Arcade Grid */
+.padlet-theme-arcade {
+  background-color: #0b1026;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(244, 63, 94, 0.11) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* --------------------------------------------------------------------------
+   4 Board Layouts (wall, split_2, columns, comic_4)
+   -------------------------------------------------------------------------- */
+.padlet-wall-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.padlet-columns-grid {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.padlet-columns-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.padlet-columns-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.padlet-columns-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 960px) {
+  .padlet-columns-3,
+  .padlet-columns-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .padlet-columns-2,
+  .padlet-columns-3,
+  .padlet-columns-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.padlet-lane {
+  background: rgba(15, 23, 42, 0.52);
+  border: 2px solid rgba(248, 250, 252, 0.24);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.padlet-lane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid rgba(254, 240, 138, 0.35);
+}
+
+.padlet-lane-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.padlet-comic-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.padlet-comic-row-box {
+  background: rgba(15, 23, 42, 0.62);
+  border: 2px solid rgba(254, 240, 138, 0.42);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.padlet-comic-row-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 900;
+  font-size: 15px;
+  color: #fef08a;
+  margin-bottom: 12px;
+}
+
+.padlet-comic-panels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 980px) {
+  .padlet-comic-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .padlet-comic-panels {
+    grid-template-columns: 1fr;
+  }
+}
+
+.padlet-comic-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.padlet-comic-panel-tag {
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #bae6fd;
+  background: rgba(15, 23, 42, 0.8);
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.padlet-comic-claim-btn {
+  min-height: 150px;
+  border: 2.5px dashed rgba(254, 240, 138, 0.55);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.45);
+  color: #fef08a;
+  font-family: inherit;
+  font-weight: 900;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+}
+
+.padlet-comic-claim-btn:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+}
+
+/* --------------------------------------------------------------------------
+   Sticky-Note Cards & 6 Note Skins (Pastel + 5 Mega Shop Cosmetics)
+   -------------------------------------------------------------------------- */
+@keyframes padletPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(10px);
+    box-shadow: 0 0 0 4px #38bdf8;
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.02) translateY(0);
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes padletEnvelopeFlip {
+  0% {
+    transform: perspective(700px) rotateY(90deg);
+    opacity: 0.3;
+  }
+  100% {
+    transform: perspective(700px) rotateY(0deg);
+    opacity: 1;
+  }
+}
+
+.padlet-card {
+  position: relative;
+  border-radius: 12px;
+  padding: 18px 14px 12px;
+  color: #0f172a;
+  background: #fff9c4;
+  border: 2px solid rgba(15, 23, 42, 0.22);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 8px;
+}
+
+.padlet-card-pop {
+  animation: padletPopIn 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.padlet-envelope-flip {
+  animation: padletEnvelopeFlip 0.55s ease-out;
+}
+
+/* Skin 1: Pixel Notebook */
+.padlet-skin-pixel_notebook {
+  background-color: #f8fafc !important;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 25px,
+    rgba(96, 165, 250, 0.38) 25px,
+    rgba(96, 165, 250, 0.38) 27px
+  ) !important;
+  border: 2.5px solid #334155 !important;
+  padding-left: 26px;
+}
+
+.padlet-skin-pixel_notebook::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 19px;
+  width: 2px;
+  background: rgba(248, 113, 113, 0.75);
+  pointer-events: none;
+}
+
+/* Skin 2: Rune Parchment */
+.padlet-skin-rune_parchment {
+  background: linear-gradient(180deg, #e7c98a 0%, #f5e1b5 15%, #f2d9a0 85%, #dfc07d 100%) !important;
+  border: 3px solid #78350f !important;
+  color: #3f1d06 !important;
+  box-shadow: inset 0 0 0 2px rgba(251, 191, 36, 0.45), 0 8px 18px rgba(15, 23, 42, 0.36);
+}
+
+/* Skin 3: Neon Arcade */
+.padlet-skin-neon_arcade {
+  background: linear-gradient(180deg, #0f172a 0%, #172554 100%) !important;
+  color: #f8fafc !important;
+  border: 2.5px solid #22d3ee !important;
+  box-shadow: inset 0 0 0 2px rgba(244, 63, 94, 0.55), 0 0 18px rgba(34, 211, 238, 0.25);
+}
+
+/* Skin 4: Safari Grass */
+.padlet-skin-safari_grass {
+  background: linear-gradient(180deg, #ecfccb 0%, #d9f99d 86%, #86efac 100%) !important;
+  color: #14532d !important;
+  border: 3px solid #15803d !important;
+  box-shadow: inset 0 6px 0 #92400e, 0 8px 18px rgba(15, 23, 42, 0.32);
+}
+
+/* Skin 5: Royal Scroll */
+.padlet-skin-royal_scroll {
+  background: linear-gradient(180deg, #fde68a 0%, #fffbeb 12%, #fffbeb 88%, #fde68a 100%) !important;
+  color: #451a03 !important;
+  border: 3px solid #d97706 !important;
+  box-shadow: 0 -4px 0 #b45309, 0 4px 0 #b45309, 0 10px 20px rgba(15, 23, 42, 0.38);
+}
+
+/* Golden Pin Frame Override */
+.padlet-card.is-golden-pin {
+  border: 3px solid #fbbf24 !important;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.35), 0 10px 24px rgba(245, 158, 11, 0.45) !important;
+}
+
+.padlet-pinhead-wrap {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.padlet-pet-perch {
+  position: absolute;
+  top: -18px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.padlet-pet-perch img {
+  max-width: 44px;
+  max-height: 44px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.45));
+}
+
+.padlet-card-author-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-right: 36px;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.padlet-author-num {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fef08a;
+  font-size: 12px;
+  margin-right: 5px;
+}
+
+.padlet-pending-ribbon {
+  background: #f59e0b;
+  color: #451a03;
+  font-size: 11.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.padlet-stamps-row {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.padlet-stamp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.padlet-stamp-gold {
+  background: #fef08a;
+  color: #854d0e;
+  border: 1px solid #eab308;
+}
+
+.padlet-stamp-vocab {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #10b981;
+}
+
+.padlet-stamp-wizard {
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #8b5cf6;
+}
+
+.padlet-stamp-hof {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #f97316;
+}
+
+.padlet-card-img-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: zoom-in;
+  border-radius: 9px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.padlet-card-img-btn img {
+  display: block;
+  width: 100%;
+  max-height: 195px;
+  object-fit: cover;
+  border-radius: 9px;
+  border: 1.5px solid rgba(15, 23, 42, 0.16);
+}
+
+/* Primary-School Crisp 17px Reading Typography */
+.padlet-card-body {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.52;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.padlet-vocab-hl {
+  background: rgba(16, 185, 129, 0.28);
+  color: inherit;
+  padding: 0 4px;
+  border-radius: 4px;
+  border-bottom: 2px solid #10b981;
+  font-weight: 900;
+}
+
+/* Mystery Reveal Sealed Envelope Card */
+.padlet-card-sealed {
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%) !important;
+  border: 2.5px dashed #d97706 !important;
+  color: #78350f !important;
+  align-items: center;
+  text-align: center;
+  padding: 22px 14px 18px;
+}
+
+.padlet-sealed-title {
+  font-size: 14px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #92400e;
+}
+
+.padlet-sealed-sub {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b45309;
+}
+
+/* Card Footer: Likes, Comments & Teacher Strip */
+.padlet-teacher-card-strip {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(100, 116, 139, 0.35);
+}
+
+.padlet-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(100, 116, 139, 0.25);
+}
+
+.padlet-reaction-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(100, 116, 139, 0.35);
+  background: rgba(255, 255, 255, 0.72);
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.padlet-skin-neon_arcade .padlet-reaction-btn {
+  background: rgba(15, 23, 42, 0.8);
+  color: #e2e8f0;
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.padlet-reaction-btn.is-liked {
+  background: #ffe4e6;
+  border-color: #f43f5e;
+  color: #be123c;
+}
+
+.padlet-comments-drawer {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(100, 116, 139, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.padlet-comment-item {
+  font-size: 13px;
+  line-height: 1.35;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.padlet-skin-neon_arcade .padlet-comment-item {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.padlet-praise-chips {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.padlet-praise-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #0284c7;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.padlet-comment-form {
+  display: flex;
+  gap: 5px;
+}
+
+.padlet-comment-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1.5px solid #94a3b8;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* --------------------------------------------------------------------------
+   Bottom-Right Student Thumb Button (+ Write a Note, >= 52px Touch Target)
+   -------------------------------------------------------------------------- */
+.padlet-fab-write {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 15;
+  min-height: 54px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  color: #ffffff;
+  border: 2.5px solid #a7f3d0;
+  box-shadow: 0 10px 24px rgba(4, 120, 87, 0.55);
+  cursor: pointer;
+}
+
+.padlet-fab-write:disabled {
+  background: #475569;
+  border-color: #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   Right Collapsible Teacher Drawer (340px) & Checklist Popover
+   -------------------------------------------------------------------------- */
+.padlet-right-drawer {
+  width: 340px;
+  flex-shrink: 0;
+  background: #0b1329;
+  border-left: 2px solid rgba(56, 189, 248, 0.32);
+  display: flex;
+  flex-direction: column;
+  max-height: 760px;
+}
+
+@media (max-width: 900px) {
+  .padlet-workspace {
+    flex-direction: column;
+  }
+  .padlet-workspace.drawer-open .padlet-board-canvas,
+  .padlet-right-drawer {
+    width: 100%;
+  }
+}
+
+.padlet-drawer-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1.5px solid rgba(56, 189, 248, 0.25);
+}
+
+.padlet-drawer-tab {
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: #94a3b8;
+  font-family: inherit;
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+
+.padlet-drawer-tab.active {
+  color: #38bdf8;
+  border-bottom-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.padlet-drawer-body {
+  padding: 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.padlet-queue-card {
+  background: rgba(30, 41, 59, 0.88);
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  border-radius: 11px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.padlet-queue-card img {
+  width: 100%;
+  max-height: 110px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+
+.padlet-checklist-wrap {
+  position: relative;
+}
+
+.padlet-checklist-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  width: 310px;
+  max-height: 320px;
+  overflow-y: auto;
+  background: #0f172a;
+  border: 2px solid #38bdf8;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+}
+
+.padlet-missing-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.padlet-missing-pill {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: rgba(244, 63, 94, 0.18);
+  border: 1px solid rgba(251, 113, 133, 0.5);
+  color: #fecdd3;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* --------------------------------------------------------------------------
+   Modals: Composer, Spotlight Projector, Image Picker, Mini-Games & Penalty
+   -------------------------------------------------------------------------- */
+.padlet-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(2, 6, 23, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.padlet-modal-card {
+  width: 100%;
+  max-width: 640px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 2px solid #38bdf8;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.padlet-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.padlet-modal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+/* Kind-Language Inline Warning & Tired-Word Alert */
+.padlet-kind-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1.5px solid #f87171;
+  color: #fecaca;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.padlet-tired-alert {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* High-Contrast 50-Coin Penalty Popup Modal */
+.padlet-penalty-card {
+  max-width: 440px;
+  text-align: center;
+  align-items: center;
+  border: 3px solid #ef4444;
+  background: linear-gradient(180deg, #1f0910 0%, #0f172a 100%);
+  box-shadow: 0 0 36px rgba(239, 68, 68, 0.55);
+  padding: 26px 22px;
+}
+
+.padlet-penalty-message {
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.55;
+  color: #fef2f2;
+  white-space: pre-line;
+  margin: 8px 0 14px;
+}
+
+/* Spotlight Full-Screen Classroom Projector Overlay */
+.padlet-spotlight-card {
+  max-width: 860px;
+  background: #090f1f;
+  border: 3px solid #fde047;
+  padding: 24px;
+}
+
+.padlet-spotlight-stage {
+  border-radius: 14px;
+  padding: 24px;
+  font-size: 26px;
+  line-height: 1.55;
+}
+
+.padlet-spotlight-stage .padlet-card-body {
+  font-size: 28px;
+}
+
+.padlet-spotlight-stage .padlet-card-img-btn img {
+  max-height: 360px;
+  object-fit: contain;
+  background: rgba(15, 23, 42, 0.12);
+}
+
+/* Color & Skin Swatches in Composer */
+.padlet-swatch-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.padlet-color-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 2.5px solid rgba(148, 163, 184, 0.45);
+  cursor: pointer;
+}
+
+.padlet-color-swatch.active {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #38bdf8;
+}
+
+/* Image Picker Grid */
+.padlet-image-picker-card {
+  max-width: 720px;
+}
+
+.padlet-img-search-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.padlet-img-search-bar input {
+  flex: 1;
+}
+
+.padlet-img-status {
+  font-size: 13px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.padlet-img-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 10px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.padlet-img-tile {
+  background: #1e293b;
+  border: 2px solid rgba(148, 163, 184, 0.3);
+  border-radius: 10px;
+  padding: 6px;
+  color: #e2e8f0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  font-family: inherit;
+}
+
+.padlet-img-tile:hover {
+  border-color: #38bdf8;
+}
+
+.padlet-img-tile img {
+  width: 100%;
+  height: 105px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.padlet-img-caption {
+  font-size: 11.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mini-Games Modal */
+.padlet-minigame-card {
+  max-width: 680px;
+}
+
+.padlet-minigame-reward-pill {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1.5px solid #10b981;
+  color: #a7f3d0;
+  font-weight: 800;
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.padlet-minigame-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.padlet-minigame-mode-card {
+  background: #1e293b;
+  border: 2px solid rgba(99, 102, 241, 0.45);
+  border-radius: 12px;
+  padding: 14px;
+  color: #f8fafc;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.padlet-minigame-mode-card:hover {
+  border-color: #38bdf8;
+  background: #25344d;
+}
+
+.padlet-minigame-mode-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.padlet-minigame-mode-desc {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.padlet-minigame-progress {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 800;
+  color: #7dd3fc;
+  margin-bottom: 8px;
+}
+
+.padlet-minigame-prompt {
+  font-size: 17px;
+  font-weight: 900;
+  color: #fef08a;
+  margin-bottom: 10px;
+}
+
+.padlet-minigame-img {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  margin: 0 auto 12px;
+  border-radius: 10px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+}
+
+.padlet-minigame-quote {
+  background: #1e293b;
+  border-left: 4px solid #38bdf8;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 17px;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+
+.padlet-minigame-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.padlet-minigame-opt {
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  background: #1e293b;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.padlet-minigame-opt.is-correct {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: #10b981;
+  color: #a7f3d0;
+}
+
+.padlet-minigame-opt.is-wrong {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: #ef4444;
+  color: #fecaca;
+}
+
+.padlet-minigame-feedback {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fde047;
+  margin-bottom: 10px;
+}
+
+.padlet-minigame-finish {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 8px;
+  text-align: center;
+}
+
+.padlet-empty-state {
+  background: rgba(15, 23, 42, 0.76);
+  border: 2px dashed rgba(148, 163, 184, 0.45);
+  border-radius: 14px;
+  padding: 36px 20px;
+  text-align: center;
+  max-width: 520px;
+  margin: 32px auto;
+  color: #e2e8f0;
+}
+
+.padlet-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 580px) {
+  .padlet-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.padlet-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.padlet-field label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #93c5fd;
+}

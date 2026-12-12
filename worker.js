@@ -11,6 +11,7 @@ import {
   FURNITURE_ITEMS,
   GAMES_BY_FOLDER,
   isXmasJumbleActive,
+  NOTE_STYLE_ITEMS,
   SAFARI_BIOMES,
   SAFARI_CONFIG,
   SAFARI_RARITIES,
@@ -106,6 +107,25 @@ import {
   resolveWarfareClass
 } from "./lib/warfare.js";
 import { WARFARE_CLASSES } from "./public/defend/defend-units.js";
+import {
+  claimPadletMinigameReward,
+  createPadletBoards,
+  createPadletComment,
+  createPadletPost,
+  fetchKidSafeImages,
+  getHallOfFameSnapshot,
+  getSharedPadletBoardSnapshot,
+  hasClaimedPadletMinigame,
+  listPadletBoards,
+  listPadletTemplates,
+  moderatePadletItem,
+  personalizeHallOfFamePayload,
+  personalizePadletBoardPayload,
+  saveOrLaunchPadletTemplate,
+  togglePadletLike,
+  updatePadletBoard,
+  validateKidSafeImageQuery
+} from "./lib/padlet.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -119,6 +139,7 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/sprites/") && pathname.endsWith(".js")) return true;
   if (pathname.startsWith("/safari/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/defend/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/padlet/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
 const USER_SELECT_SQL =
@@ -146,7 +167,7 @@ function jsonResponse(body, status = 200, extraHeaders = {}, isHttps = true) {
 }
 
 function isAllowedSameOriginPost(request, url) {
-  if (request.method !== "POST") return true;
+  if (request.method !== "POST" && request.method !== "PATCH") return true;
   const fetchSite = (request.headers.get("Sec-Fetch-Site") || "").trim().toLowerCase();
   if (fetchSite === "cross-site") {
     return false;
@@ -652,7 +673,8 @@ async function handleMe(request, env, url) {
         streak_days: profile.streak_days,
         equipped_avatar: profile.equipped_avatar,
         equipped_frame: profile.equipped_frame,
-        equipped_title: profile.equipped_title
+        equipped_title: profile.equipped_title,
+        equipped_note_style: profile.equipped_note_style
       }
     },
     200
@@ -678,6 +700,7 @@ async function handleHub(request, env, url) {
     shopTiers: SHOP_TIERS,
     shopCategories: SHOP_CATEGORIES,
     furnitureItems: FURNITURE_ITEMS,
+    noteStyleItems: NOTE_STYLE_ITEMS,
     wardrobeItems: WARDROBE_ITEMS,
     backgroundItems: BACKGROUND_ITEMS,
     backgroundTiers: BACKGROUND_TIERS,
@@ -1350,6 +1373,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname.startsWith("/hub/") ||
     url.pathname.startsWith("/poh/") ||
     url.pathname.startsWith("/defend/") ||
+    url.pathname.startsWith("/padlet/") ||
     url.pathname.startsWith("/sprites/") ||
     url.pathname === "/shop-sprites.js"
   ) {
@@ -1698,6 +1722,254 @@ async function handleWarfareAdmin(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+/* =========================================================
+   CLASS PINBOARD (PADLET COLLABORATIVE WALL) HANDLERS
+   ========================================================= */
+function padletBoardCachePath(boardId) {
+  return `/shared/padlet/board?id=${encodeURIComponent(String(Number(boardId)))}`;
+}
+
+async function handlePadletBoards(request, env, url) {
+  if (request.method === "GET") {
+    const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+    if (lockedRes) return lockedRes;
+    const result = await listPadletBoards(env.DB, user, {
+      className: url.searchParams.get("class") || "",
+      status: url.searchParams.get("status") || ""
+    });
+    return jsonResponse(result.body, result.status);
+  }
+
+  if (request.method === "POST") {
+    const { user, errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const body = (await parseJsonBody(request)) || {};
+    const result = await createPadletBoards(env.DB, user, body);
+    if (result.body?.ok && Array.isArray(result.body.boards)) {
+      for (const b of result.body.boards) {
+        if (b?.id) void purgeSharedEdgeCache(padletBoardCachePath(b.id));
+      }
+    }
+    return jsonResponse(result.body, result.status);
+  }
+
+  return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET, POST" });
+}
+
+async function handlePadletBoardPatch(request, env, url, boardId) {
+  if (request.method !== "PATCH") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "PATCH" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await updatePadletBoard(env.DB, user, boardId, body);
+  if (result.body?.ok) {
+    await purgeSharedEdgeCache(padletBoardCachePath(boardId));
+    if (Array.isArray(result.body.boards)) {
+      for (const b of result.body.boards) {
+        if (b?.id) void purgeSharedEdgeCache(padletBoardCachePath(b.id));
+      }
+    }
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePadletBoardGet(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+
+  const boardId = Number(url.searchParams.get("boardId") || url.searchParams.get("id") || 0);
+  if (!Number.isInteger(boardId) || boardId <= 0) {
+    return jsonResponse({ ok: false, error: "Missing or invalid boardId." }, 400);
+  }
+
+  const cachePath = padletBoardCachePath(boardId);
+  const forceFresh = isStaffUser(user) && url.searchParams.get("sync") === "1";
+  if (forceFresh) {
+    await purgeSharedEdgeCache(cachePath);
+  }
+
+  // Edge-cached for 6 seconds so all 30 classroom iPads share 1 D1 read per cycle
+  const snapshot = await withSharedEdgeCache(cachePath, 6, () => getSharedPadletBoardSnapshot(env.DB, boardId));
+
+  let minigameClaimed = false;
+  if (snapshot?.ok && !isStaffUser(user) && url.searchParams.get("poll") !== "1") {
+    minigameClaimed = await hasClaimedPadletMinigame(env.DB, user.login_id, boardId);
+  }
+
+  const personalized = personalizePadletBoardPayload(snapshot, user, { minigameClaimed });
+  return jsonResponse(personalized.body, personalized.status);
+}
+
+async function handlePadletHallOfFame(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+
+  const snapshot = await withSharedEdgeCache("/shared/padlet/hof", 15, () => getHallOfFameSnapshot(env.DB));
+  return jsonResponse(personalizeHallOfFamePayload(snapshot, user), 200);
+}
+
+async function handlePadletTemplates(request, env, url) {
+  if (request.method === "GET") {
+    const { errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const result = await listPadletTemplates(env.DB);
+    return jsonResponse(result.body, result.status);
+  }
+  if (request.method === "POST") {
+    const { user, errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const body = (await parseJsonBody(request)) || {};
+    const result = await saveOrLaunchPadletTemplate(env.DB, user, body);
+    if (result.body?.ok && Array.isArray(result.body.boards)) {
+      for (const b of result.body.boards) {
+        if (b?.id) void purgeSharedEdgeCache(padletBoardCachePath(b.id));
+      }
+    }
+    return jsonResponse(result.body, result.status);
+  }
+  return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET, POST" });
+}
+
+async function handlePadletPost(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await createPadletPost(env.DB, user, body);
+  if (result.body?.ok && result.body.boardId) {
+    await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+    if (result.body.bondClass) {
+      void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(result.body.bondClass)}`);
+    }
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePadletModerate(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await moderatePadletItem(env.DB, user, body);
+  if (result.body?.ok) {
+    if (result.body.boardId) {
+      await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+    }
+    if (result.body.purgeHof) {
+      await purgeSharedEdgeCache("/shared/padlet/hof");
+    }
+    if (result.body.bondClass) {
+      void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(result.body.bondClass)}`);
+    }
+    if (Array.isArray(result.body.bondClasses)) {
+      for (const cls of result.body.bondClasses) {
+        if (cls) void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(cls)}`);
+      }
+    }
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePadletLike(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await togglePadletLike(env.DB, user, body);
+  if (result.body?.ok) {
+    if (result.body.boardId) {
+      await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+    }
+    if (result.body.purgeHof) {
+      await purgeSharedEdgeCache("/shared/padlet/hof");
+    }
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePadletComment(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await createPadletComment(env.DB, user, body);
+  if (result.body?.ok && result.body.boardId) {
+    await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePadletMinigameClaim(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await claimPadletMinigameReward(env.DB, user, body);
+  if (result.body?.ok && result.body.bondClass) {
+    void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(result.body.bondClass)}`);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePadletImageSearch(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+
+  const rawQ = url.searchParams.get("q") || "";
+  const validated = validateKidSafeImageQuery(rawQ);
+  if (!validated.ok) {
+    return jsonResponse({ ok: false, blocked: Boolean(validated.blocked), error: validated.error }, 400);
+  }
+
+  const cacheKey = `/shared/padlet/img?q=${encodeURIComponent(validated.normalizedQuery.toLowerCase())}`;
+  const data = await withSharedEdgeCache(cacheKey, 86400, () =>
+    fetchKidSafeImages(validated.normalizedQuery, env)
+  );
+  return jsonResponse(data, 200);
+}
+
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
@@ -1758,7 +2030,17 @@ const API_ROUTES = {
   "/api/warfare": handleWarfareGet,
   "/api/warfare/build": handleWarfareBuild,
   "/api/warfare/wave-result": handleWarfareWaveResult,
-  "/api/warfare/admin": handleWarfareAdmin
+  "/api/warfare/admin": handleWarfareAdmin,
+  "/api/padlet/boards": handlePadletBoards,
+  "/api/padlet/board": handlePadletBoardGet,
+  "/api/padlet/hall-of-fame": handlePadletHallOfFame,
+  "/api/padlet/templates": handlePadletTemplates,
+  "/api/padlet/post": handlePadletPost,
+  "/api/padlet/moderate": handlePadletModerate,
+  "/api/padlet/like": handlePadletLike,
+  "/api/padlet/comment": handlePadletComment,
+  "/api/padlet/minigame-claim": handlePadletMinigameClaim,
+  "/api/padlet/image-search": handlePadletImageSearch
 };
 
 export default {
@@ -1771,6 +2053,13 @@ export default {
           return jsonResponse({ ok: false, error: "Cross-site request blocked." }, 403);
         }
         return await apiHandler(request, env, url);
+      }
+      const padletPatchMatch = /^\/api\/padlet\/boards\/(\d+)$/.exec(url.pathname);
+      if (padletPatchMatch) {
+        if (!isAllowedSameOriginPost(request, url)) {
+          return jsonResponse({ ok: false, error: "Cross-site request blocked." }, 403);
+        }
+        return await handlePadletBoardPatch(request, env, url, Number(padletPatchMatch[1]));
       }
       if (url.pathname.startsWith("/api/")) {
         return jsonResponse({ ok: false, error: "Not found." }, 404);

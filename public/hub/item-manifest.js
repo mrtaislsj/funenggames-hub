@@ -529,15 +529,15 @@ export const RASTER_ITEMS = {
     "kind": "pixel-16bit"
   },
   "rod_bamboo": {
-    "src": "/hub/assets/fishing/rod_bamboo.png?v=1",
+    "src": "/hub/assets/fishing/rod_bamboo.png?v=2",
     "kind": "pixel-16bit"
   },
   "rod_carbon": {
-    "src": "/hub/assets/fishing/rod_carbon.png?v=1",
+    "src": "/hub/assets/fishing/rod_carbon.png?v=2",
     "kind": "pixel-16bit"
   },
   "rod_moonlight": {
-    "src": "/hub/assets/fishing/rod_moonlight.png?v=1",
+    "src": "/hub/assets/fishing/rod_moonlight.png?v=2",
     "kind": "pixel-16bit"
   },
   "labubu_plush": { "src": "/hub/assets/items/labubu_plush.png?v=20", "kind": "pixel-16bit" },

@@ -669,6 +669,36 @@ export function createFishingZoneController(options) {
     }
     ctx.globalAlpha = 1;
 
+    // Subtle underwater swimming fish silhouettes below shoreline
+    const drawFishShadow = (fx, fy, dir, len, tint, alpha) => {
+      const ix = Math.floor(fx);
+      const iy = Math.floor(fy);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = tint;
+      // Torpedo fish silhouette + dorsal peak + forked pixel tail
+      ctx.fillRect(ix - Math.floor(len * 0.5), iy - 2, len, 4);
+      ctx.fillRect(ix - Math.floor(len * 0.35), iy - 3, Math.floor(len * 0.65), 6);
+      ctx.fillRect(ix - (dir > 0 ? 1 : 2), iy - 5, 3, 2);
+      const tailX = dir > 0 ? ix - Math.floor(len * 0.5) - 3 : ix + Math.ceil(len * 0.5);
+      ctx.fillRect(tailX, iy - 3, 3, 2);
+      ctx.fillRect(tailX, iy + 1, 3, 2);
+      ctx.fillRect(tailX + (dir > 0 ? 2 : 0), iy - 1, 1, 2);
+      ctx.restore();
+    };
+
+    for (let s = 0; s < 3; s += 1) {
+      const dir = s % 2 === 0 ? 1 : -1;
+      const speed = 13 + s * 5;
+      const span = W + 48;
+      const rawX = ((tSec * speed + s * 157) % span);
+      const sx = dir > 0 ? rawX - 24 : W + 24 - rawX;
+      const sy = horizonPx + 20 + s * 22 + Math.sin(tSec * 1.8 + s * 2.1) * 3;
+      if (sy < H - 10) {
+        drawFishShadow(sx, sy, dir, 12 + s * 3, "#04111f", 0.24);
+      }
+    }
+
     // Expanding circular pixel ripples
     ripples = ripples.filter((rp) => {
       rp.r += 24 * dt;
@@ -715,30 +745,42 @@ export function createFishingZoneController(options) {
       }
     });
 
-    // Draw Angler Pier Silhouette + Selected 32-Bit Rod Pole & Fishing Line
-    const baseX = Math.floor(W * 0.06);
-    const baseY = Math.floor(H * 0.69);
-    const rodBend = phase === "reeling" || phase === "bitten" ? Math.sin(tSec * 16) * 5 + 14 : 0;
-    const tipX = Math.floor(W * 0.24);
-    const tipY = Math.floor(H * 0.36 + rodBend);
+    // Draw Tier-Specific 32-Bit Pixel Rod, Animated Reel, Line Guides & Float Bobber
+    const rodTier = rod?.rodTier || 1;
+    const buttX = Math.floor(W * 0.022);
+    const buttY = Math.floor(H * 0.80);
+    const foreX = Math.floor(W * 0.088);
+    const foreY = Math.floor(H * 0.65);
+    const rodBend =
+      phase === "reeling"
+        ? (holdingReel ? 18 : 13) + Math.sin(tSec * 19) * 4.5
+        : phase === "bitten"
+          ? 14 + Math.sin(tSec * 22) * 5
+          : Math.sin(tSec * 1.8) * 1.2;
+    const ctrlX = W * 0.165;
+    const ctrlY = H * 0.43 + rodBend * 0.48;
+    const tipX = Math.floor(W * 0.255 + rodBend * 0.22);
+    const tipY = Math.floor(H * 0.31 + rodBend);
 
-    // Tapered rod pole in rod's signature colors
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(baseX, baseY);
-    ctx.quadraticCurveTo(W * 0.16, H * 0.45 + rodBend * 0.5, tipX, tipY);
-    ctx.stroke();
+    const rodPt = (t) => {
+      const u = 1 - t;
+      return [
+        u * u * foreX + 2 * u * t * ctrlX + t * t * tipX,
+        u * u * foreY + 2 * u * t * ctrlY + t * t * tipY
+      ];
+    };
 
-    ctx.strokeStyle = rod?.rodColor || "#84cc16";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(baseX, baseY);
-    ctx.quadraticCurveTo(W * 0.16, H * 0.45 + rodBend * 0.5, tipX, tipY);
-    ctx.stroke();
+    const guideTs = [0.28, 0.55, 0.80, 0.98];
+    const guideCoords = guideTs.map((gt) => {
+      const [gx, gy] = rodPt(gt);
+      return [Math.floor(gx + 2), Math.floor(gy + 3)];
+    });
+    const reelX = Math.floor(foreX + 5);
+    const reelY = Math.floor(foreY + 6);
 
+    // 1. Bobber + Hooked Fish Shadow + Threaded Line (drawn behind rod shaft overlap)
     if (phase === "waiting" || phase === "bitten" || phase === "reeling") {
-      const bx = bobberX * W + (phase === "bitten" || phase === "reeling" ? Math.sin(tSec * 28) * 3 : 0);
+      const bx = bobberX * W + (phase === "bitten" || phase === "reeling" ? Math.sin(tSec * 28) * 3.5 : 0);
       const by =
         bobberY * H +
         (phase === "waiting"
@@ -747,13 +789,26 @@ export function createFishingZoneController(options) {
             ? 4 + Math.sin(tSec * 24) * 2.5
             : 0);
 
-      // Fishing line
-      ctx.strokeStyle = "rgba(226, 232, 240, 0.85)";
-      ctx.lineWidth = 1.25;
+      // Hooked thrashing fish shadow darting beneath the bobber during bite/reel!
+      if (phase === "bitten" || phase === "reeling") {
+        const fightOffset = Math.sin(tSec * 9.5) * 12;
+        const fightDir = Math.cos(tSec * 9.5) >= 0 ? 1 : -1;
+        drawFishShadow(bx + fightOffset, by + 9 + Math.sin(tSec * 15) * 2, fightDir, 16, "#020617", 0.48);
+        if (activeBite?.rarity?.color) {
+          drawFishShadow(bx + fightOffset, by + 8, fightDir, 12, activeBite.rarity.color, 0.26);
+        }
+      }
+
+      // Line threaded from reel -> underside eye-ring guides -> rod tip -> water float
+      ctx.strokeStyle =
+        rodTier === 3 ? "rgba(253, 242, 248, 0.9)" : rodTier === 2 ? "rgba(186, 230, 253, 0.88)" : "rgba(226, 232, 240, 0.85)";
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
+      ctx.moveTo(reelX + 2, reelY - 1);
+      guideCoords.forEach(([gx, gy]) => ctx.lineTo(gx, gy));
+      ctx.lineTo(tipX, tipY);
       const midSagY = phase === "reeling" ? (tipY + by) * 0.5 - 2 : (tipY + by) * 0.5 + 16;
-      ctx.quadraticCurveTo((tipX + bx) * 0.5, midSagY, bx, by);
+      ctx.quadraticCurveTo((tipX + bx) * 0.5, midSagY, bx, by - 4);
       ctx.stroke();
 
       // Occasional ripple while waiting or thrashing
@@ -761,20 +816,168 @@ export function createFishingZoneController(options) {
         ripples.push({ x: bx, y: by + 2, r: 3, maxR: phase === "waiting" ? 18 : 28, alpha: 0.7 });
       }
 
-      // Iso night/day float bobber + subtle glow
+      // Float glow aura on water
       ctx.fillStyle = loc?.bobberGlow || "#fde047";
-      ctx.globalAlpha = phase === "bitten" || phase === "reeling" ? 0.5 : 0.25;
+      ctx.globalAlpha = phase === "bitten" || phase === "reeling" ? 0.5 : 0.24;
       ctx.beginPath();
-      ctx.arc(bx, by, 9, 0, Math.PI * 2);
+      ctx.arc(bx, by, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
 
+      // Tier-specific crisp pixel bobber float
+      const ibx = Math.floor(bx);
+      const iby = Math.floor(by);
+      if (rodTier === 3) {
+        // Enchanted Starlight Pink-Crystal Winged Float
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(ibx - 4, iby - 6, 8, 10);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(ibx - 1, iby - 9, 2, 3);
+        ctx.fillRect(ibx - 5, iby - 3, 2, 3);
+        ctx.fillRect(ibx + 3, iby - 3, 2, 3);
+        ctx.fillStyle = "#f472b6";
+        ctx.fillRect(ibx - 3, iby - 5, 6, 7);
+        ctx.fillStyle = "#67e8f9";
+        ctx.fillRect(ibx - 1, iby - 3, 2, 3);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(ibx - 2, iby - 4, 1, 1);
+      } else if (rodTier === 2) {
+        // Sai Kung Glowing Neon-Green Electronic Night Iso Float
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(ibx - 3, iby - 6, 6, 10);
+        ctx.fillStyle = "#dcfce7";
+        ctx.fillRect(ibx - 1, iby - 10, 2, 4);
+        ctx.fillStyle = "#4ade80";
+        ctx.fillRect(ibx - 2, iby - 5, 4, 4);
+        ctx.fillStyle = "#fb923c";
+        ctx.fillRect(ibx - 2, iby - 1, 4, 2);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(ibx - 2, iby + 1, 4, 2);
+      } else {
+        // Classic Red-and-White Creek Bobber
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(ibx - 4, iby - 5, 8, 8);
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(ibx - 1, iby - 8, 2, 3);
+        ctx.fillStyle = rod?.floatColor || "#ef4444";
+        ctx.fillRect(ibx - 3, iby - 4, 6, 3);
+        ctx.fillStyle = "#fecaca";
+        ctx.fillRect(ibx - 2, iby - 4, 2, 1);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(ibx - 3, iby - 1, 6, 3);
+      }
+    }
+
+    // 2. Eye-ring line guides underneath rod blank
+    guideCoords.forEach(([gx, gy]) => {
       ctx.fillStyle = "#0f172a";
-      ctx.fillRect(Math.floor(bx) - 3, Math.floor(by) - 5, 6, 8);
-      ctx.fillStyle = rod?.floatColor || "#ef4444";
-      ctx.fillRect(Math.floor(bx) - 2, Math.floor(by) - 4, 4, 4);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.floor(bx) - 2, Math.floor(by), 4, 2);
+      ctx.fillRect(gx - 1, gy - 2, 3, 3);
+      ctx.fillStyle = rodTier === 3 ? "#fef08a" : rodTier === 2 ? "#38bdf8" : "#eab308";
+      ctx.fillRect(gx, gy - 1, 1, 1);
+    });
+
+    // 3. Mounted Pixel Reel (with spinning crank handle while reeling!)
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(reelX - 5, reelY - 5, 10, 10);
+    if (rodTier === 3) {
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(reelX - 4, reelY - 4, 8, 8);
+      ctx.fillStyle = "#f472b6";
+      ctx.fillRect(reelX - 2, reelY - 2, 4, 4);
+      ctx.fillStyle = "#67e8f9";
+      ctx.fillRect(reelX - 1, reelY - 1, 2, 2);
+    } else if (rodTier === 2) {
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(reelX - 4, reelY - 4, 8, 7);
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(reelX - 2, reelY - 3, 5, 4);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(reelX + 1, reelY - 4, 3, 3);
+    } else {
+      ctx.fillStyle = "#eab308";
+      ctx.fillRect(reelX - 4, reelY - 4, 8, 8);
+      ctx.fillStyle = "#fef3c7";
+      ctx.fillRect(reelX - 2, reelY - 2, 4, 4);
+    }
+    const crankAng = phase === "reeling" && holdingReel ? tSec * 22 : phase === "reeling" ? tSec * 5 : 0.8;
+    const knobX = Math.round(reelX + Math.cos(crankAng) * 5);
+    const knobY = Math.round(reelY + Math.sin(crankAng) * 5);
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(reelX, reelY);
+    ctx.lineTo(knobX, knobY);
+    ctx.stroke();
+    ctx.fillStyle = rodTier === 3 ? "#f472b6" : rodTier === 2 ? "#38bdf8" : "#78350f";
+    ctx.fillRect(knobX - 1, knobY - 1, 3, 3);
+
+    // 4. Contoured Grip Handle (butt -> fore-grip)
+    const gripSteps = 14;
+    for (let i = 0; i <= gripSteps; i += 1) {
+      const gt = i / gripSteps;
+      const gx = Math.round(buttX + (foreX - buttX) * gt);
+      const gy = Math.round(buttY + (foreY - buttY) * gt);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(gx - 4, gy - 4, 8, 8);
+      if (i === 0 || i === gripSteps) {
+        ctx.fillStyle = rodTier === 2 ? "#38bdf8" : "#fbbf24";
+      } else if (rodTier === 3) {
+        ctx.fillStyle = i % 3 === 0 ? "#fbbf24" : "#6d28d9";
+      } else if (rodTier === 2) {
+        ctx.fillStyle = i >= 5 && i <= 8 ? "#0284c7" : "#1e293b";
+      } else {
+        ctx.fillStyle = i % 3 === 0 ? "#78350f" : rod?.gripColor || "#b45309";
+      }
+      ctx.fillRect(gx - 2, gy - 2, 5, 5);
+    }
+
+    // 5. Tapered Segmented Pixel Rod Blank (fore-grip -> dynamic curved tip)
+    const blankSteps = 34;
+    const primaryCol = rod?.rodColor || "#84cc16";
+    const hiCol = rodTier === 3 ? "#fef9c3" : rodTier === 2 ? "#bae6fd" : "#d9f99d";
+    for (let i = 0; i <= blankSteps; i += 1) {
+      const bt = i / blankSteps;
+      const [rx, ry] = rodPt(bt);
+      const px = Math.round(rx);
+      const py = Math.round(ry);
+      const rad = bt < 0.35 ? 3 : bt < 0.75 ? 2 : 1;
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(px - rad - 1, py - rad - 1, rad * 2 + 3, rad * 2 + 3);
+    }
+    for (let i = 0; i <= blankSteps; i += 1) {
+      const bt = i / blankSteps;
+      const [rx, ry] = rodPt(bt);
+      const px = Math.round(rx);
+      const py = Math.round(ry);
+      const rad = bt < 0.35 ? 2 : bt < 0.75 ? 1 : 1;
+
+      const isNode = i === 10 || i === 20 || i === 28;
+      if (rodTier === 1 && isNode) {
+        ctx.fillStyle = "#dc2626";
+      } else if (rodTier === 2 && bt > 0.88) {
+        ctx.fillStyle = "#dcfce7";
+      } else if (rodTier === 2 && i % 3 === 0) {
+        ctx.fillStyle = "#0f172a";
+      } else if (rodTier === 3 && isNode) {
+        ctx.fillStyle = "#67e8f9";
+      } else {
+        ctx.fillStyle = primaryCol;
+      }
+      ctx.fillRect(px - rad, py - rad, rad * 2 + 1, rad * 2 + 1);
+      ctx.fillStyle = hiCol;
+      ctx.fillRect(px - rad, py - rad, 1, 1);
+    }
+
+    // Tier 3 Celestial Crescent Finial & Twinkling Starlight Motes
+    if (rodTier === 3) {
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(tipX - 2, tipY - 2, 4, 4);
+      ctx.fillStyle = "#67e8f9";
+      ctx.fillRect(tipX, tipY - 1, 2, 2);
+      if (Math.sin(tSec * 5) > -0.2) {
+        ctx.fillStyle = "#fef9c3";
+        ctx.fillRect(tipX - 10, tipY - 6, 2, 2);
+      }
     }
 
     // Splash particles

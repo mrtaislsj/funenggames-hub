@@ -7,6 +7,15 @@ import {
 import { RASTER_ITEMS } from "./item-manifest.js";
 import { getFurnitureDataUrl, renderFurnitureSprite } from "./city-renderer.js";
 import { ShopSprites } from "../shop-sprites.js?v=5";
+import { getNoteStyleDataUrl } from "../padlet/padlet-icons.js?v=1";
+
+const NOTE_STYLE_IDS = new Set([
+  "pixel_notebook",
+  "rune_parchment",
+  "neon_arcade",
+  "safari_grass",
+  "royal_scroll"
+]);
 
 export {
   createAnimatedStudentCanvas,
@@ -30,6 +39,16 @@ function escapeAttr(str) {
 export function renderItemSprite(itemId, { name = "", tier = 1 } = {}) {
   if (String(itemId || "").startsWith("furn_")) {
     return renderFurnitureSprite(itemId, name);
+  }
+  if (NOTE_STYLE_IDS.has(itemId)) {
+    const safeAlt = escapeAttr(name || itemId);
+    const safeSrc = escapeAttr(getNoteStyleDataUrl(itemId, 160));
+    return `
+      <div class="sprite-stage">
+        <div class="stage-aura"></div>
+        <img class="sprite-img-pixel" src="${safeSrc}" alt="${safeAlt}" loading="lazy" decoding="async" />
+        <div class="stage-sheen"></div>
+      </div>`;
   }
   const tierClass =
     tier >= 7

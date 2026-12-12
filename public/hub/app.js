@@ -18,7 +18,7 @@ import {
   getPohRoomAnchors,
   renderHouseExteriorImg
 } from "./city-renderer.js";
-import { createFishingZoneController } from "./fishing-zone.js";
+import { createFishingZoneController } from "./fishing-zone.js?v=2";
 import { createClassPetController } from "./class-pet.js?v=6";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=3";
@@ -34,6 +34,8 @@ import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
 import { createDefendController, createDefendIconCanvas } from "../defend/defend-ui.js?v=2";
 import { formatCampaignCountdown } from "../defend/defend-units.js?v=2";
 import { createWordwallCardIconCanvas, createWordwallController } from "./wordwall.js?v=1";
+import { createPadletController } from "../padlet/padlet-board.js?v=1";
+import { createPadletIconCanvas, renderNoteStylePreviewCanvas } from "../padlet/padlet-icons.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -80,12 +82,14 @@ const CATEGORY_LABELS = {
   tech: "📱 TECH & GADGETS",
   trophies: "🏆 TROPHIES & FUN",
   fishing: "🎣 FISHING RODS (3 TIERS)",
-  furniture: "🛋️ HOUSE & FURNITURE"
+  furniture: "🛋️ HOUSE & FURNITURE",
+  note_styles: "PINBOARD NOTES"
 };
 
 function getItemCategory(item) {
   if (!item) return "trophies";
   if (item.category) return item.category;
+  if (item.slot === "note_style") return "note_styles";
   if (item.slot === "furniture") return "furniture";
   if (item.slot === "vehicle") return "vehicles";
   if (item.slot === "pet") return "pets";
@@ -112,7 +116,8 @@ const SLOT_LABELS = {
   rings: "💍 RING",
   cape: "🦸 CAPE & BACK",
   accessory: "🎒 CAPE & BACK",
-  background: "🖼️ BACKGROUND"
+  background: "🖼️ BACKGROUND",
+  note_style: "PINBOARD NOTE SKIN"
 };
 
 const WARDROBE_GROUP_TABS = [
@@ -185,6 +190,7 @@ const state = {
   shopTiers: [],
   shopCategories: [],
   furnitureItems: [],
+  noteStyleItems: [],
   wardrobeItems: [],
   backgroundItems: [],
   backgroundTiers: [],
@@ -837,7 +843,8 @@ function renderShop() {
   const allCatalogItems = [
     ...state.shopItems.map((i) => ({ ...i, category: getItemCategory(i) })),
     ...state.furnitureItems.map((i) => ({ ...i, category: "furniture" })),
-    ...state.fishingRods.map((r) => ({ ...r, category: "fishing", slot: "fishing_rod", tier: r.rodTier }))
+    ...state.fishingRods.map((r) => ({ ...r, category: "fishing", slot: "fishing_rod", tier: r.rodTier })),
+    ...state.noteStyleItems.map((n) => ({ ...n, category: "note_styles", slot: "note_style" }))
   ];
 
   const catBar = document.getElementById("shopSlotBar");
@@ -969,12 +976,14 @@ function renderShop() {
       const owned = state.ownedIds.includes(item.id);
       const isFurniture = item.slot === "furniture";
       const isFishingRod = item.slot === "fishing_rod";
+      const isNoteStyle = item.slot === "note_style";
       const equipped =
         !isFurniture &&
         !isFishingRod &&
         ((item.slot === "vehicle" && state.user?.equipped_vehicle === item.id) ||
           (item.slot === "pet" && state.user?.equipped_pet === item.id) ||
-          (item.slot === "gadget" && state.user?.equipped_gadget === item.id));
+          (item.slot === "gadget" && state.user?.equipped_gadget === item.id) ||
+          (isNoteStyle && state.user?.equipped_note_style === item.id));
 
       const card = document.createElement("div");
       card.className = `shop-card tier-${item.tier || 1}${owned ? " owned" : ""}`;
@@ -996,14 +1005,16 @@ function renderShop() {
 
       const tierTag = document.createElement("span");
       tierTag.className = "tier-pill";
-      tierTag.style.color = isFurniture ? "#34d399" : isFishingRod ? "#38bdf8" : tierColors[item.tier] || "#38bdf8";
+      tierTag.style.color = isFurniture ? "#34d399" : isFishingRod ? "#38bdf8" : isNoteStyle ? "#fef08a" : tierColors[item.tier] || "#38bdf8";
       tierTag.textContent = isFurniture
         ? "🛋️ HOUSE ITEM"
         : isFishingRod
           ? `🎣 ROD · TIER ${item.rodTier}`
-          : item.tier >= 7
-            ? `#${item.num} · MYTHICAL TIER 7`
-            : `#${item.num} · TIER ${item.tier}`;
+          : isNoteStyle
+            ? `PINBOARD SKIN · TIER ${item.tier}`
+            : item.tier >= 7
+              ? `#${item.num} · MYTHICAL TIER 7`
+              : `#${item.num} · TIER ${item.tier}`;
 
       const catTag = document.createElement("span");
       catTag.className = "tag track";
@@ -1061,6 +1072,16 @@ function renderShop() {
           audio.play("click");
           switchView("fishing");
         });
+      } else if (isNoteStyle) {
+        if (equipped) {
+          actionBtn.className = "btn-green";
+          actionBtn.textContent = "Equipped on Pinboard (Reset)";
+          actionBtn.addEventListener("click", () => equipItem({ slot: "note_style", itemId: null }));
+        } else {
+          actionBtn.className = "btn-ghost";
+          actionBtn.textContent = "Use on Pinboard";
+          actionBtn.addEventListener("click", () => equipItem({ itemId: item.id }));
+        }
       } else if (equipped) {
         actionBtn.className = "btn-green";
         actionBtn.textContent = "✓ On Profile (Remove)";
@@ -1120,8 +1141,13 @@ function openShopInspectModal(item) {
   descEl.textContent = item.desc || "";
 
   const isFurn = item.slot === "furniture" || String(item.id).startsWith("furn_");
+  const isNoteStyle = item.slot === "note_style";
   const isPoke = ShopSprites.isPokemon(item.id);
-  if (isPoke && RASTER_ITEMS[item.id]?.src) {
+  if (isNoteStyle) {
+    gifEl.classList.add("hidden");
+    canvasEl.classList.remove("hidden");
+    renderNoteStylePreviewCanvas(item.id, canvasEl, { width: 240, height: 240 });
+  } else if (isPoke && RASTER_ITEMS[item.id]?.src) {
     canvasEl.classList.add("hidden");
     gifEl.classList.remove("hidden");
     gifEl.src = RASTER_ITEMS[item.id].src;
@@ -1144,7 +1170,8 @@ function openShopInspectModal(item) {
     !isFishingRod &&
     ((item.slot === "vehicle" && state.user?.equipped_vehicle === item.id) ||
       (item.slot === "pet" && state.user?.equipped_pet === item.id) ||
-      (item.slot === "gadget" && state.user?.equipped_gadget === item.id));
+      (item.slot === "gadget" && state.user?.equipped_gadget === item.id) ||
+      (isNoteStyle && state.user?.equipped_note_style === item.id));
   const userPts = state.user?.points ?? 0;
 
   const newBtn = actionBtn.cloneNode(true);
@@ -1178,6 +1205,22 @@ function openShopInspectModal(item) {
       closeShopInspectModal();
       switchView("fishing");
     });
+  } else if (isNoteStyle) {
+    if (equipped) {
+      newBtn.className = "btn-green";
+      newBtn.textContent = "Equipped on Pinboard (Reset)";
+      newBtn.addEventListener("click", async () => {
+        await equipItem({ slot: "note_style", itemId: null });
+        closeShopInspectModal();
+      });
+    } else {
+      newBtn.className = "btn-ghost";
+      newBtn.textContent = "Use on Pinboard";
+      newBtn.addEventListener("click", async () => {
+        await equipItem({ itemId: item.id });
+        closeShopInspectModal();
+      });
+    }
   } else if (equipped) {
     newBtn.className = "btn-green";
     newBtn.textContent = "On Profile (Remove)";
@@ -4469,6 +4512,73 @@ async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
   ctx.drawImage(iconCvs, 0, 0);
 })();
 
+(function paintPadletNavCanvas() {
+  const navCvs = document.getElementById("padletNavIcon");
+  if (!navCvs) return;
+  const iconCvs = createPadletIconCanvas("pin_gold", 1);
+  navCvs.width = iconCvs.width;
+  navCvs.height = iconCvs.height;
+  const ctx = navCvs.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(iconCvs, 0, 0);
+})();
+
+const padletCtrl = createPadletController({
+  container: document.getElementById("padletRoot"),
+  getUser: () => state.user,
+  getOwnedIds: () => state.ownedIds || [],
+  onPointsChanged: (pts) => {
+    if (state.user) state.user.points = pts;
+    renderWelcomeHud();
+  },
+  onBackToHub: () => switchView("home"),
+  onNotify: (msg) => showBanner(msg)
+});
+
+(function paintFishingNavCanvas() {
+  const navCvs = document.getElementById("fishingNavIcon");
+  if (!navCvs) return;
+  const grid = [
+    "...KKKKK....",
+    "..KRRRRRK...",
+    ".KRK...KLK..",
+    ".KRK....L...",
+    ".KRK...KPK..",
+    ".KRK..KCCCK.",
+    ".KRK.KCCWCK.",
+    ".KRK.KCCCCK.",
+    ".KHK.KBBBBK.",
+    ".KHK..KCCK..",
+    ".KHK.KC..CK.",
+    "..K..KK..KK."
+  ];
+  const pal = {
+    K: "#090d16",
+    R: "#d97706",
+    H: "#fbbf24",
+    L: "#e2e8f0",
+    P: "#ef4444",
+    C: "#38bdf8",
+    B: "#0284c7",
+    W: "#ffffff"
+  };
+  const scale = 2;
+  navCvs.width = 12 * scale;
+  navCvs.height = 12 * scale;
+  const ctx = navCvs.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, navCvs.width, navCvs.height);
+  for (let y = 0; y < grid.length; y += 1) {
+    const row = grid[y];
+    for (let x = 0; x < row.length; x += 1) {
+      const hex = pal[row[x]];
+      if (!hex) continue;
+      ctx.fillStyle = hex;
+      ctx.fillRect(x * scale, y * scale, scale, scale);
+    }
+  }
+})();
+
 const defendCtrl = createDefendController({
   container: document.getElementById("defendRoot"),
   getUser: () => state.user,
@@ -4577,6 +4687,13 @@ function syncFeatureLockBadges() {
     if (spanEl) spanEl.textContent = defendLocked ? "DEFEND! [Locked]" : "DEFEND!";
     defendBtn.style.opacity = defendLocked ? "0.55" : "";
   }
+  const padletBtn = document.getElementById("padletNavBtn");
+  if (padletBtn) {
+    const padletLocked = !isStaff && Boolean(features.padlet);
+    const spanEl = padletBtn.querySelector("span");
+    if (spanEl) spanEl.textContent = padletLocked ? "Class Pinboard [Locked]" : "Class Pinboard";
+    padletBtn.style.opacity = padletLocked ? "0.55" : "";
+  }
 }
 
 const activityZoneDropdown = document.getElementById("activityZoneDropdown");
@@ -4605,6 +4722,7 @@ function openActivityZoneMenu() {
 function switchView(view, opts = {}) {
   closeActivityZoneMenu();
   const lockableViews = {
+    padlet: "Class Pinboard",
     safari: "Safari Zone",
     defend: "DEFEND!",
     fishing: "Fishing Zone",
@@ -4635,6 +4753,9 @@ function switchView(view, opts = {}) {
   if (state.activeView === "poh" && view !== "poh") {
     pohCtrl.unmount();
   }
+  if (state.activeView === "padlet" && view !== "padlet") {
+    padletCtrl.unmount();
+  }
   if (view === "home" && state.activeView === "home" && state.activeSubject) {
     state.activeSubject = null;
     renderSubjectChooser();
@@ -4647,9 +4768,10 @@ function switchView(view, opts = {}) {
     "active",
     ["safari", "defend", "fishing"].includes(view)
   );
-  ["home", "shop", "city", "poh", "safari", "defend", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
+  ["home", "padlet", "shop", "city", "poh", "safari", "defend", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`)?.classList.toggle("hidden", v !== view);
   });
+  if (view === "padlet") padletCtrl.mount(opts);
   if (view === "shop") renderShop();
   if (view === "city") loadCity();
   if (view === "safari") safariCtrl.mount();
@@ -4697,6 +4819,7 @@ function redirectToLoginNow(reason = "timed_out") {
     defendCtrl.unmount();
     fishingCtrl.unmount();
     pohCtrl.unmount();
+    padletCtrl.unmount();
   } catch {
     // ignore
   }
@@ -4808,6 +4931,7 @@ async function loadHubData() {
   state.shopTiers = data.shopTiers || [];
   state.shopCategories = data.shopCategories || [];
   state.furnitureItems = data.furnitureItems || [];
+  state.noteStyleItems = data.noteStyleItems || [];
   state.wardrobeItems = data.wardrobeItems || [];
   state.backgroundItems = data.backgroundItems || [];
   state.backgroundTiers = data.backgroundTiers || [];
@@ -4954,6 +5078,12 @@ document.getElementById("shopGoProfileBtn")?.addEventListener("click", () => {
   audio.play("click");
   state.profileTab = "wardrobe";
   switchView("profile");
+});
+
+document.getElementById("adminOpenPadletBtn")?.addEventListener("click", () => {
+  audio.play("click");
+  const targetCls = state.adminClassFilter && state.adminClassFilter !== "All" ? state.adminClassFilter : "4A";
+  switchView("padlet", { className: targetCls });
 });
 
 document.getElementById("classmatesFilterBar").addEventListener("click", (e) => {

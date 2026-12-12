@@ -83,7 +83,7 @@ export const POH_ROOM_TYPES = {
     unlockCost: 260,
     defaultWall: "wall_garden_stone",
     defaultFloor: "floor_marble_white",
-    desc: "Sunlit sanctuary where your Cosmic Kirby, Dragonite, Rayquaza & beloved pets roam freely!",
+    desc: "Sunlit sanctuary where your Cosmic Kirby, Jade Dragon, Phoenix & beloved pets roam freely!",
     hotspots: [
       { id: "centerpiece", label: "Sanctuary Perch", gx: 2.5, gy: 2.4, defaultRot: 0, accepts: ["pets", "furniture"] },
       { id: "left_alcove", label: "Plushie Den", gx: 0.7, gy: 2.6, defaultRot: 1, accepts: ["pets", "plushies", "furniture"] },

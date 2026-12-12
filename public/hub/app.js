@@ -66,7 +66,7 @@ const HOUSE_SIZE_RANK = { small: 1, medium: 2, large: 3, mansion: 4 };
 
 const CATEGORY_LABELS = {
   vehicles: "🚗 VEHICLES & RIDES",
-  pets: "🐾 PETS & POKÉMON",
+  pets: "🐾 PETS & COMPANIONS",
   plushies: "🧸 PLUSHIES & TOYS",
   tech: "📱 TECH & GADGETS",
   trophies: "🏆 TROPHIES & FUN",
@@ -728,7 +728,7 @@ function renderShop() {
     : [
         { id: "all", label: "✨ All Items" },
         { id: "vehicles", label: "🚗 Vehicles & Rides" },
-        { id: "pets", label: "🐾 Pets & Pokémon" },
+        { id: "pets", label: "🐾 Pets & Companions" },
         { id: "plushies", label: "🧸 Plushies & Toys" },
         { id: "tech", label: "📱 Tech & Gadgets" },
         { id: "trophies", label: "🏆 Trophies & Fun" },
@@ -1769,11 +1769,12 @@ function renderProfileFishDisplay(root, profile, { compactPreview = false } = {}
     });
     headBtns.appendChild(viewAllBtn);
   }
+  const fishFee = state.fishingConfig?.admissionCoins ?? 40;
   if (!profile.readOnly) {
     const goFishBtn = document.createElement("button");
     goFishBtn.type = "button";
     goFishBtn.className = "btn-gold mini-btn";
-    goFishBtn.textContent = "🎣 Fish Now (🪙 150 · 3 Min)";
+    goFishBtn.textContent = `🎣 Fish Now (🪙 ${fishFee} · 1.5 Min)`;
     goFishBtn.addEventListener("click", () => {
       audio.play("portal");
       switchView("fishing");
@@ -1787,7 +1788,7 @@ function renderProfileFishDisplay(root, profile, { compactPreview = false } = {}
     if (catches.length === 0) {
       const empty = document.createElement("div");
       empty.className = "fish-display-empty";
-      empty.textContent = "No fish caught yet! Buy a Fishing Rod in Mega Shop and enter the Fishing Zone (150 coins / 3 min) to fill your Fish Display!";
+      empty.textContent = `No fish caught yet! Buy a Fishing Rod in Mega Shop and enter the Fishing Zone (${fishFee} coins / 1.5 min) to fill your Fish Display!`;
       section.appendChild(empty);
     } else {
       const strip = document.createElement("div");
@@ -4098,7 +4099,7 @@ const fishingCtrl = createFishingZoneController({
     if (finalDisplay) state.fishDisplay = finalDisplay;
     state.profileTab = "fish";
     switchView("profile");
-    showBanner("⏰ 3-minute Fishing Zone pass ended! Welcome back to your Profile Fish Display!");
+    showBanner("⏰ 1.5-minute Fishing Zone pass ended! Welcome back to your Profile Fish Display!");
     requestAnimationFrame(() => {
       document.getElementById("profileFishDisplay")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });

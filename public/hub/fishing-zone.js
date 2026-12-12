@@ -2,11 +2,11 @@
  * Fishing Zone Frontend Engine
  * ----------------------------
  * Sci4au4v2-inspired crisp 32-bit pixel-art fishing arcade view:
- * - 150 coins per 3-minute admission (wall-clock synced to server expiresMs)
+ * - 40 coins per 1.5-minute admission (wall-clock synced to server expiresMs)
  * - 5 crisp 32-bit organic-foliage locations + 3 Mega Store Rod Tiers
  * - 70 exclusive fish (14 per location, very_common -> mystical)
  * - Animated canvas water/foliage particles/bobber/splashes + tension bar reeling
- * - Automatic 3-minute expiry redirect back to Student Profile Fish Display
+ * - Automatic 1.5-minute expiry redirect back to Student Profile Fish Display
  */
 
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=1";
@@ -401,7 +401,8 @@ export function createFishingZoneController(options) {
     resetAmbientMotes();
     render();
     if (res.data.chargedCoins > 0) {
-      onNotify?.(`🎟️ Paid 150 coins! You have 3:00 to fish across 5 locations!`);
+      const fee = fishingData?.config?.admissionCoins ?? 40;
+      onNotify?.(`🎟️ Paid ${fee} coins! You have 1:30 to fish across 5 locations!`);
     }
   }
 
@@ -576,7 +577,7 @@ export function createFishingZoneController(options) {
     const dt = Math.min(0.05, Math.max(0.001, (ts - (lastFrameTs || ts)) / 1000));
     lastFrameTs = ts;
 
-    // 1. Live wall-clock check against server-authoritative 3:00 expiration
+    // 1. Live wall-clock check against server-authoritative 1.5-minute expiration
     if (fishingData?.activeSession && phase !== "expired") {
       const rem = sessionExpiresAtClientMs - Date.now();
       const timerEl = container.querySelector("#fishTimerBadge");
@@ -822,7 +823,7 @@ export function createFishingZoneController(options) {
       container.innerHTML = `
         <div class="fishing-expired-card">
           <div class="fishing-expired-icon">⏰</div>
-          <h2 class="display-font">3 MINUTES UP! TIME'S OVER!</h2>
+          <h2 class="display-font">1.5 MINUTES UP! TIME'S OVER!</h2>
           <p>Returning to your Profile Page to show off your <strong>Fish Display (${fishDisplay.uniqueCount} / 70 Species)</strong>...</p>
           <div class="fishing-expired-bar"><span></span></div>
         </div>
@@ -831,7 +832,7 @@ export function createFishingZoneController(options) {
     }
 
     // ---------------------------------------------------------
-    // MODE 2: LOBBY (CHOOSE LOCATION + 3 MEGA STORE RODS + 150 COIN PASS)
+    // MODE 2: LOBBY (CHOOSE LOCATION + 3 MEGA STORE RODS + 40 COIN PASS)
     // ---------------------------------------------------------
     if (!session) {
       const previewLoc = locations.find((l) => l.id === lobbyPreviewLocId) || locations[0];
@@ -840,7 +841,8 @@ export function createFishingZoneController(options) {
       const locCaught = fishDisplay.byLocation?.[previewLoc?.id]?.caughtUnique || 0;
       const selectedRod = rods.find((r) => r.id === selectedRodId);
       const hasAnyRod = ownedRods.size > 0;
-      const canEnter = hasAnyRod && coins >= 150 && ownedRods.has(selectedRodId);
+      const admissionCoins = fishingData?.config?.admissionCoins ?? 40;
+      const canEnter = hasAnyRod && coins >= admissionCoins && ownedRods.has(selectedRodId);
 
       container.innerHTML = `
         <div class="fishing-lobby-shell">
@@ -848,14 +850,14 @@ export function createFishingZoneController(options) {
             <div>
               <span class="pill-cyan">🎣 HARBOUR &amp; CREEK EXPEDITION</span>
               <h2 class="display-font" style="margin:6px 0 4px;">FISHING ZONE · 70 EXCLUSIVE SPECIES</h2>
-              <p class="fishing-hero-sub">Pay <strong>🪙 150 Coins per 3-minute admission</strong>. Fish across <strong>5 crisp 32-bit locations</strong> using <strong>3 Tiered Mega Store Rods</strong>! Every fish is saved forever to your Profile Fish Display.</p>
+              <p class="fishing-hero-sub">Pay <strong>🪙 ${admissionCoins} Coins per 1.5-minute admission</strong>. Fish across <strong>5 crisp 32-bit locations</strong> using <strong>3 Tiered Mega Store Rods</strong>! Every fish is saved forever to your Profile Fish Display.</p>
             </div>
             <div class="fishing-hero-cta">
               <div class="fishing-dex-pill">🐟 Fish Display: <strong>${fishDisplay.uniqueCount} / ${fishDisplay.totalSpecies}</strong> Species</div>
               <button type="button" id="fishEnterBtn" class="btn-gold fishing-enter-btn" ${canEnter ? "" : "disabled"}>
-                ${hasAnyRod ? "🎟️ Pay 150 Coins &amp; Fish (3:00)" : "🔒 Buy a Rod First to Enter"}
+                ${hasAnyRod ? `🎟️ Pay ${admissionCoins} Coins &amp; Fish (1:30)` : "🔒 Buy a Rod First to Enter"}
               </button>
-              ${coins < 150 && hasAnyRod ? `<div class="fishing-warn-note">Need ${150 - coins} more coins for admission! Play English quests to earn coins.</div>` : ""}
+              ${coins < admissionCoins && hasAnyRod ? `<div class="fishing-warn-note">Need ${admissionCoins - coins} more coins for admission! Play English quests to earn coins.</div>` : ""}
             </div>
           </div>
 
@@ -974,7 +976,7 @@ export function createFishingZoneController(options) {
     }
 
     // ---------------------------------------------------------
-    // MODE 3: ACTIVE 3-MINUTE FISHING STAGE
+    // MODE 3: ACTIVE 1.5-MINUTE FISHING STAGE
     // ---------------------------------------------------------
     const curLoc = locations.find((l) => l.id === selectedLocationId) || locations[0];
     const curRod = rods.find((r) => r.id === selectedRodId) || rods[0];

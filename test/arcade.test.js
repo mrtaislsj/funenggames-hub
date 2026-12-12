@@ -186,18 +186,29 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(MAX_DAILY_POINTS_PER_GAME).toBe(120);
   });
 
-  it("handles 132-item reward shop purchases, 3-slot showroom equip/unequip, read-only classmate profiles, and gender rules", async () => {
+  it("handles 125-item reward shop purchases, 3-slot showroom equip/unequip, read-only classmate profiles, and gender rules", async () => {
     const aliceCookie = await loginAs("slsj23002", "20160512"); // 4A #2 -> girl
     const bobCookie = await loginAs("slsj23003", "20160601"); // 3A #5 -> girl
 
-    // Verify exact 132-item catalog (niche -> expensive -> mythical Tier 7) & boy/girl gender mapping
-    expect(SHOP_ITEMS).toHaveLength(132);
+    // Verify 125-item catalog (Pokémon removed from Mega Store while sprites stay intact) & boy/girl gender mapping
+    expect(SHOP_ITEMS).toHaveLength(125);
+    expect(SHOP_ITEMS.some((it) => ["magikarp", "pikachu", "charizard", "mewtwo", "shiny_mew"].includes(it.id))).toBe(false);
     expect(getStudentGender("3A", 2)).toBe("boy");
     expect(getStudentGender("3A", 5)).toBe("girl");
     expect(getStudentGender("3A", 23)).toBe("boy");
     expect(getStudentGender("4A", 2)).toBe("girl");
     expect(getStudentGender("4A", 3)).toBe("boy");
     expect(getStudentGender("4A", 25)).toBe("boy");
+
+    // Attempting to buy a removed Pokémon from Mega Store returns 400
+    const buyRemovedPokemon = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ itemId: "pikachu" })
+      })
+    );
+    expect(buyRemovedPokemon.status).toBe(400);
 
     // Try buying expensive item (250,000 coins) with only 120 coins
     const tooExpensive = await exports.default.fetch(
@@ -209,7 +220,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     );
     expect(tooExpensive.status).toBe(400);
 
-    // Buy 3 items across the 3 showroom slots: vehicle (cardboard_fort=32), pet (magikarp=20), gadget (siumai=10)
+    // Buy 3 items across the 3 showroom slots: vehicle (cardboard_fort=32), pet (bag_goldfish=15), gadget (siumai=10)
     const buyCar = await exports.default.fetch(
       new Request(`${ORIGIN}/api/shop/buy`, {
         method: "POST",
@@ -224,11 +235,11 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       new Request(`${ORIGIN}/api/shop/buy`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: aliceCookie },
-        body: JSON.stringify({ itemId: "magikarp" })
+        body: JSON.stringify({ itemId: "bag_goldfish" })
       })
     );
     expect(buyPet.status).toBe(200);
-    expect((await buyPet.json()).equipped.equipped_pet).toBe("magikarp");
+    expect((await buyPet.json()).equipped.equipped_pet).toBe("bag_goldfish");
 
     const buyGadget = await exports.default.fetch(
       new Request(`${ORIGIN}/api/shop/buy`, {
@@ -239,10 +250,10 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     );
     expect(buyGadget.status).toBe(200);
     const gadgetData = await buyGadget.json();
-    expect(gadgetData.points).toBe(58); // 120 - 32 - 20 - 10
+    expect(gadgetData.points).toBe(63); // 120 - 32 - 15 - 10
     expect(gadgetData.equipped).toMatchObject({
       equipped_vehicle: "cardboard_fort",
-      equipped_pet: "magikarp",
+      equipped_pet: "bag_goldfish",
       equipped_gadget: "siumai"
     });
 
@@ -261,7 +272,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       new Request(`${ORIGIN}/api/shop/equip`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: aliceCookie },
-        body: JSON.stringify({ itemId: "pikachu" })
+        body: JSON.stringify({ itemId: "clownfish" })
       })
     );
     expect(unownedEquip.status).toBe(403);
@@ -282,11 +293,11 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       new Request(`${ORIGIN}/api/shop/equip`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: aliceCookie },
-        body: JSON.stringify({ itemId: "magikarp" })
+        body: JSON.stringify({ itemId: "bag_goldfish" })
       })
     );
     expect(reEquipPet.status).toBe(200);
-    expect((await reEquipPet.json()).equipped.equipped_pet).toBe("magikarp");
+    expect((await reEquipPet.json()).equipped.equipped_pet).toBe("bag_goldfish");
 
     // Classmate (Bob) visits Alice's profile in read-only mode (privacy check: no login_id/full_name/password/points)
     const visitRes = await exports.default.fetch(
@@ -300,7 +311,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       class_number: 2,
       gender: "girl",
       equipped_vehicle: "cardboard_fort",
-      equipped_pet: "magikarp",
+      equipped_pet: "bag_goldfish",
       equipped_gadget: "siumai",
       isSelf: false,
       readOnly: true
@@ -1139,7 +1150,9 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(body.placedItems).toHaveLength(4);
   });
 
-  it("supports Fishing Zone: 3 Mega Store Rod Tiers, 150-coin 3-minute admission, 5 locations / 70 exclusive fish, and public Profile Fish Display", async () => {
+  it("supports Fishing Zone: 3 Mega Store Rod Tiers, 40-coin 1.5-minute admission, 5 locations / 70 exclusive fish, and public Profile Fish Display", async () => {
+    expect(FISHING_CONFIG.admissionCoins).toBe(40);
+    expect(FISHING_CONFIG.durationMs).toBe(90_000);
     expect(FISHING_LOCATIONS).toHaveLength(5);
     expect(FISHING_RODS).toHaveLength(3);
     expect(FISHING_RODS.map((r) => r.rodTier)).toEqual([1, 2, 3]);
@@ -1191,7 +1204,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     );
     expect(buyT2.status).toBe(200);
 
-    // 3. Pay 150 coins for 3-minute admission with Tier 2 rod at Sakura Lantern Sanctuary
+    // 3. Pay 40 coins for 1.5-minute admission with Tier 2 rod at Sakura Lantern Sanctuary
     const enterRes = await exports.default.fetch(
       new Request(`${ORIGIN}/api/fishing/enter`, {
         method: "POST",
@@ -1201,7 +1214,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     );
     expect(enterRes.status).toBe(200);
     const enterBody = await enterRes.json();
-    expect(enterBody.chargedCoins).toBe(150);
+    expect(enterBody.chargedCoins).toBe(40);
     expect(enterBody.activeSession.locationId).toBe("loc_sakura_koipond");
     expect(enterBody.activeSession.expiresMs - enterBody.activeSession.startedMs).toBe(FISHING_CONFIG.durationMs);
 
@@ -1244,7 +1257,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     expect(catchBody.fishDisplay.uniqueCount).toBe(1);
     expect(catchBody.fishDisplay.totalCaught).toBe(1);
 
-    // 5. Simulate 3 minutes elapsed -> biting fails with 409 expired, and classmate read-only profile displays caught fish with zero PII
+    // 5. Simulate 1.5 minutes elapsed -> biting fails with 409 expired, and classmate read-only profile displays caught fish with zero PII
     await env.DB.prepare("UPDATE fishing_sessions SET expires_ms = ? WHERE login_id = 'slsj23002'")
       .bind(Date.now() - 5000)
       .run();

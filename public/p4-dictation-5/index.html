@@ -1,0 +1,4901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CHRONICLE CROSSING: Teleprompter Bridge-Builder | P.4 Dictation 5</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg-deep: #080b1a;
+    --bg-panel: #121833;
+    --bg-panel-hi: #1b244a;
+    --bg-parchment: #221c35;
+    --border-gold: #d9a04e;
+    --border-gold-hi: #ffe39e;
+    --border-slate: #43507a;
+    --cyan-glow: #58f3ff;
+    --cyan-dim: #1c8fb0;
+    --text-main: #f5ecd7;
+    --text-muted: #a4b1d6;
+    --text-gold: #ffd479;
+    --accent-mint: #4de6a8;
+    --accent-crimson: #f0546e;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: "Courier New", Consolas, "Lucida Console", monospace;
+    touch-action: none;
+  }
+
+  #gameViewport {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg-deep);
+  }
+
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* Pixel-Framed Top HUD */
+  #topHud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    background: linear-gradient(180deg, rgba(11, 15, 35, 0.96) 0%, rgba(18, 24, 51, 0.90) 100%);
+    border-bottom: 3px solid var(--border-gold);
+    box-shadow: 0 3px 0 #050712, 0 8px 20px rgba(0, 0, 0, 0.65);
+    padding: 7px 12px 6px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  body.has-hub-bar #topHud {
+    padding-right: 325px;
+  }
+
+  @media (max-width: 980px) {
+    body.has-hub-bar #topHud {
+      padding-top: 48px;
+      padding-right: 12px;
+    }
+  }
+
+  .hud-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .brand-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 9px;
+    background: #1a2145;
+    border: 2px solid var(--border-gold);
+    box-shadow: inset 0 0 0 1px #080b1a;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--border-gold-hi);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .hud-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(10, 14, 32, 0.78);
+    border: 2px solid var(--border-slate);
+    padding: 3px 6px;
+  }
+
+  .px-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    background: #1e2852;
+    color: var(--text-main);
+    border: 2px solid #59699c;
+    box-shadow: 0 2px 0 #070a17;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.06s steps(2), border-color 0.1s;
+  }
+
+  .px-btn:hover {
+    background: #28356b;
+    border-color: var(--border-gold-hi);
+    color: #ffffff;
+  }
+
+  .px-btn:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+
+  .px-btn.gold {
+    background: #4e3418;
+    border-color: var(--border-gold);
+    color: var(--border-gold-hi);
+  }
+
+  .px-btn.gold:hover {
+    background: #684620;
+    border-color: #fff2c2;
+  }
+
+  .px-btn.cyan {
+    background: #12364d;
+    border-color: var(--cyan-glow);
+    color: #d6fcff;
+  }
+
+  .px-btn.active-toggle {
+    background: #2b423b;
+    border-color: var(--accent-mint);
+    color: #caffea;
+  }
+
+  .px-select {
+    background: #111733;
+    color: var(--text-main);
+    border: 2px solid #536293;
+    padding: 3px 6px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    max-width: 155px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .px-slider-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-gold);
+  }
+
+  .px-slider {
+    width: 68px;
+    accent-color: #e8b967;
+    cursor: pointer;
+  }
+
+  canvas.px-icon {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  /* Progress Minimap Strip */
+  #minimapRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  #minimapCanvas {
+    flex: 1;
+    height: 16px;
+    background: #090d1f;
+    border: 2px solid #3c4973;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: default;
+  }
+
+  .hud-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    background: #101631;
+    border: 2px solid #3e4c78;
+    color: var(--text-main);
+  }
+
+  .stat-pill .val {
+    color: var(--text-gold);
+  }
+
+  /* Bottom Tactical Scribe Powers Dock & Controls Hint */
+  #bottomHud {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+    z-index: 18;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .powers-dock {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(10, 14, 32, 0.92);
+    border: 3px solid var(--border-gold);
+    box-shadow: 0 4px 0 #050712, 0 8px 24px rgba(0, 0, 0, 0.7);
+    padding: 6px 8px;
+    pointer-events: auto;
+  }
+
+  .power-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: #182147;
+    border: 2px solid #536396;
+    padding: 5px 9px;
+    color: var(--text-main);
+    font-family: inherit;
+    cursor: pointer;
+    text-align: left;
+    transition: transform 0.06s steps(2), border-color 0.1s;
+  }
+
+  .power-btn:hover:not(:disabled) {
+    background: #233066;
+    border-color: var(--cyan-glow);
+  }
+
+  .power-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .power-btn.power-active {
+    border-color: var(--accent-mint);
+    background: #1b3c3a;
+    box-shadow: 0 0 12px rgba(77, 230, 168, 0.35);
+  }
+
+  .power-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .power-title {
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--border-gold-hi);
+    letter-spacing: 0.03em;
+  }
+
+  .power-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  .power-charges {
+    padding: 2px 5px;
+    background: #0a0e22;
+    border: 1px solid var(--border-gold);
+    color: var(--cyan-glow);
+    font-size: 11px;
+    font-weight: 900;
+  }
+
+  .controls-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(10, 14, 32, 0.88);
+    border: 2px solid #41507d;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    pointer-events: auto;
+  }
+
+  .key-cap {
+    display: inline-block;
+    padding: 1px 5px;
+    background: #1e2852;
+    border: 1px solid var(--border-gold);
+    color: var(--border-gold-hi);
+    font-weight: 900;
+    font-size: 10px;
+  }
+
+  /* Modals (Stage Select, Custom Dictation Studio, Scribe's Ledger) */
+  .px-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(5, 8, 20, 0.84);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .px-modal-backdrop.open {
+    display: flex;
+  }
+
+  .px-modal {
+    width: min(820px, 96vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    background: linear-gradient(180deg, #1a1730 0%, #12152e 100%);
+    border: 4px solid var(--border-gold);
+    box-shadow: 0 0 0 3px #070a17, 0 20px 55px rgba(0, 0, 0, 0.85);
+    padding: 18px 20px;
+    color: var(--text-main);
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 2px solid #4c3d2a;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+
+  .modal-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--border-gold-hi);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .stage-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .stage-card {
+    background: #131a38;
+    border: 2px solid #4d5d8f;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .stage-card.active-stage {
+    border-color: var(--border-gold-hi);
+    background: #212447;
+  }
+
+  .stage-card h3 {
+    font-size: 14px;
+    color: var(--border-gold-hi);
+    margin-bottom: 4px;
+  }
+
+  .stage-card p {
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-muted);
+  }
+
+  .stage-meta {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--cyan-glow);
+  }
+
+  /* Custom Dictation Studio */
+  .studio-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 900;
+    color: var(--text-gold);
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+
+  .px-input, .px-textarea {
+    width: 100%;
+    background: #0b0f24;
+    color: var(--text-main);
+    border: 2px solid #4b5b8c;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 13px;
+    margin-bottom: 12px;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .px-textarea {
+    min-height: 105px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+
+  .px-input:focus, .px-textarea:focus {
+    border-color: var(--cyan-glow);
+  }
+
+  .word-chip-box {
+    background: #0b0f24;
+    border: 2px solid #3f4e7a;
+    padding: 10px;
+    max-height: 175px;
+    overflow-y: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .studio-word-chip {
+    padding: 3px 7px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    background: #1a2347;
+    color: var(--text-muted);
+    border: 2px solid #394770;
+    cursor: pointer;
+  }
+
+  .studio-word-chip.is-chasm {
+    background: #4e3418;
+    color: var(--border-gold-hi);
+    border-color: var(--border-gold);
+  }
+
+  .saved-custom-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  /* Scribe's Ledger Post-Level Report */
+  .ledger-banner {
+    background: linear-gradient(90deg, #2d2015 0%, #432e18 50%, #2d2015 100%);
+    border: 2px solid var(--border-gold);
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .ledger-student {
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--border-gold-hi);
+  }
+
+  .ledger-coin-award {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 10px;
+    background: #121833;
+    border: 2px solid var(--accent-mint);
+    color: var(--accent-mint);
+    font-size: 12px;
+    font-weight: 900;
+  }
+
+  .ledger-stars {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 10px 0 14px 0;
+  }
+
+  .ledger-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .metric-box {
+    background: #101631;
+    border: 2px solid #445382;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .metric-box .lbl {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .metric-box .num {
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--border-gold-hi);
+  }
+
+  .ledger-table-wrap {
+    background: #0c1126;
+    border: 2px solid #3f4e7a;
+    max-height: 210px;
+    overflow-y: auto;
+    margin-bottom: 16px;
+  }
+
+  table.ledger-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  table.ledger-table th, table.ledger-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid #232d52;
+    text-align: left;
+  }
+
+  table.ledger-table th {
+    background: #172045;
+    color: var(--text-gold);
+    text-transform: uppercase;
+    font-size: 11px;
+    position: sticky;
+    top: 0;
+  }
+
+  .attempt-typo {
+    color: var(--accent-crimson);
+    font-weight: 800;
+  }
+
+  .attempt-target {
+    color: var(--accent-mint);
+    font-weight: 900;
+  }
+
+  .flawless-seal {
+    padding: 16px;
+    text-align: center;
+    color: var(--accent-mint);
+    font-weight: 900;
+    font-size: 14px;
+    letter-spacing: 0.05em;
+  }
+
+  .modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  /* Start / Ready Banner Overlay */
+  #readyBanner {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 30;
+    background: linear-gradient(180deg, rgba(20, 24, 52, 0.97) 0%, rgba(12, 15, 34, 0.97) 100%);
+    border: 4px solid var(--border-gold);
+    box-shadow: 0 0 0 3px #060814, 0 18px 48px rgba(0, 0, 0, 0.85);
+    padding: 20px 26px;
+    width: min(540px, 92vw);
+    text-align: center;
+  }
+
+  #readyBanner.hidden {
+    display: none;
+  }
+
+  #readyBanner h1 {
+    font-size: 20px;
+    color: var(--border-gold-hi);
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+
+  #readyBanner .sub {
+    font-size: 12px;
+    color: var(--cyan-glow);
+    font-weight: 800;
+    margin-bottom: 12px;
+  }
+
+  #readyBanner p {
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+  }
+
+  .ready-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  @media (max-width: 720px) {
+    .controls-bar {
+      display: none;
+    }
+    .power-sub {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="gameViewport">
+  <canvas id="gameCanvas"></canvas>
+</div>
+
+<!-- Top Pixel-Framed Voice, Pacing & Minimap HUD -->
+<header id="topHud">
+  <div class="hud-row">
+    <div class="brand-badge">
+      <canvas class="px-icon" data-icon="quill" width="14" height="14"></canvas>
+      <span>CHRONICLE CROSSING</span>
+    </div>
+
+    <div class="hud-group">
+      <button type="button" class="px-btn gold" id="btnStageMenu" title="Select Stage">
+        <canvas class="px-icon" data-icon="book" width="12" height="12"></canvas>
+        <span id="currentStageLabel">P.4 DICTATION 5</span>
+      </button>
+      <button type="button" class="px-btn" id="btnCustomStudio" title="Open Custom Dictation Studio">
+        <canvas class="px-icon" data-icon="gear" width="12" height="12"></canvas>
+        <span>STUDIO</span>
+      </button>
+    </div>
+
+    <div class="hud-group">
+      <button type="button" class="px-btn cyan" id="btnPlayPause" title="Play or Pause Narration [Alt+P]">
+        <canvas class="px-icon" id="iconPlayPause" data-icon="play" width="12" height="12"></canvas>
+        <span id="lblPlayPause">START</span>
+      </button>
+      <button type="button" class="px-btn" id="btnReplaySentence" title="Replay Current Sentence [Alt+S]">
+        <canvas class="px-icon" data-icon="replay" width="12" height="12"></canvas>
+        <span>SENTENCE</span>
+      </button>
+      <button type="button" class="px-btn" id="btnReplayWord" title="Replay Target Word [Alt+R]">
+        <canvas class="px-icon" data-icon="speaker" width="12" height="12"></canvas>
+        <span>WORD</span>
+      </button>
+      <button type="button" class="px-btn" id="btnShuffleRunes" title="Shuffle Floating Runes [Space]">
+        <canvas class="px-icon" data-icon="shuffle" width="12" height="12"></canvas>
+        <span>SHUFFLE</span>
+      </button>
+    </div>
+
+    <div class="hud-group">
+      <select id="voiceSelect" class="px-select" title="Narrator Voice">
+        <option value="">Default Voice</option>
+      </select>
+      <label class="px-slider-wrap" title="Speech Rate">
+        <span id="rateValueLabel">0.85x</span>
+        <input type="range" id="rateSlider" class="px-slider" min="0.6" max="1.2" step="0.05" value="0.85">
+      </label>
+    </div>
+
+    <div class="hud-group">
+      <button type="button" class="px-btn active-toggle" id="btnOccurrenceToggle" title="Toggle All Occurrences vs First Occurrence Only">
+        <span id="lblOccurrence">ALL CHASMS</span>
+      </button>
+      <button type="button" class="px-btn" id="btnPacingToggle" title="Toggle Continuous Flow vs Sentence-by-Sentence Practice">
+        <span id="lblPacing">FLOW: CONT.</span>
+      </button>
+      <button type="button" class="px-btn" id="btnDifficultyToggle" title="Toggle Decoy Rune Difficulty">
+        <span id="lblDifficulty">DECOYS: 0</span>
+      </button>
+      <button type="button" class="px-btn" id="btnMuteAudio" title="Mute or Unmute Sound Effects">
+        <canvas class="px-icon" id="iconMuteAudio" data-icon="speaker" width="12" height="12"></canvas>
+      </button>
+    </div>
+  </div>
+
+  <div id="minimapRow">
+    <canvas id="minimapCanvas" width="600" height="16"></canvas>
+    <div class="hud-stats">
+      <div class="stat-pill"><span>BRIDGES</span><span class="val" id="statBridges">0/35</span></div>
+      <div class="stat-pill"><span>STREAK</span><span class="val" id="statStreak">x0</span></div>
+      <div class="stat-pill"><span>SCORE</span><span class="val" id="statScore">0</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- Center Start Overlay -->
+<section id="readyBanner">
+  <h1>CHRONICLE CROSSING</h1>
+  <div class="sub" id="readyStageSub">P.4 DICTATION 5 - FIRST DAY AT SCHOOL &amp; REFLEXIVE PRONOUNS</div>
+  <p>
+    Listen to the narrator as the Arcane Scribe walks across the Sky-Library causeway.
+    Forge broken chasms by dragging runic tiles, clicking letters, or typing directly on your keyboard.
+    Spaces inside two-word phrases are pre-locked as stone center pillars so you can spell continuously!
+  </p>
+  <div class="ready-actions">
+    <button type="button" class="px-btn gold" id="btnBeginCrossing">
+      <canvas class="px-icon" data-icon="play" width="12" height="12"></canvas>
+      <span>BEGIN DICTATION CROSSING</span>
+    </button>
+    <button type="button" class="px-btn" id="btnReadyStages">
+      <canvas class="px-icon" data-icon="book" width="12" height="12"></canvas>
+      <span>STAGES &amp; STUDIO</span>
+    </button>
+  </div>
+</section>
+
+<!-- Bottom Tactical Scribe Powers & Input Hints -->
+<footer id="bottomHud">
+  <div class="powers-dock">
+    <button type="button" class="power-btn" id="btnPowerHorn" title="Echo Horn [1]: Re-speaks target word slowly and highlights vowel slots">
+      <canvas class="px-icon" data-icon="horn" width="16" height="16"></canvas>
+      <div class="power-meta">
+        <span class="power-title">[1] ECHO HORN</span>
+        <span class="power-sub">Slow voice + vowels</span>
+      </div>
+      <span class="power-charges" id="chargesHorn">1</span>
+    </button>
+
+    <button type="button" class="power-btn" id="btnPowerQuill" title="Chrono Quill [2]: Slows Scribe walking speed by 50% for 8s">
+      <canvas class="px-icon" data-icon="hourglass" width="16" height="16"></canvas>
+      <div class="power-meta">
+        <span class="power-title">[2] CHRONO QUILL</span>
+        <span class="power-sub" id="quillTimerSub">50% walk speed (8s)</span>
+      </div>
+      <span class="power-charges" id="chargesQuill">1</span>
+    </button>
+
+    <button type="button" class="power-btn" id="btnPowerMaster" title="Master Rune [3]: Automatically snaps the next correct letter into place">
+      <canvas class="px-icon" data-icon="spark" width="16" height="16"></canvas>
+      <div class="power-meta">
+        <span class="power-title">[3] MASTER RUNE</span>
+        <span class="power-sub">Auto-forge next rune</span>
+      </div>
+      <span class="power-charges" id="chargesMaster">1</span>
+    </button>
+  </div>
+
+  <div class="controls-bar">
+    <span><span class="key-cap">DRAG / CLICK</span> OR <span class="key-cap">A-Z</span> SPELL</span>
+    <span><span class="key-cap">BACKSPACE</span> UNDO</span>
+    <span><span class="key-cap">SPACE</span> SHUFFLE</span>
+    <span><span class="key-cap">1-3</span> POWERS</span>
+  </div>
+</footer>
+
+<!-- Stage Selector Modal -->
+<div class="px-modal-backdrop" id="stageSelectModal" role="dialog" aria-modal="true">
+  <div class="px-modal">
+    <div class="modal-header">
+      <div class="modal-title">
+        <canvas class="px-icon" data-icon="book" width="18" height="18"></canvas>
+        <span>CAMPAIGN CHRONICLES &amp; SAVED SETS</span>
+      </div>
+      <button type="button" class="px-btn" id="btnCloseStages">CLOSE</button>
+    </div>
+    <div class="stage-grid" id="stageCardsGrid"></div>
+    <div class="modal-actions">
+      <button type="button" class="px-btn gold" id="btnOpenStudioFromStages">
+        <canvas class="px-icon" data-icon="gear" width="12" height="12"></canvas>
+        <span>OPEN CUSTOM DICTATION STUDIO</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Custom Dictation Studio Modal -->
+<div class="px-modal-backdrop" id="customStudioModal" role="dialog" aria-modal="true">
+  <div class="px-modal">
+    <div class="modal-header">
+      <div class="modal-title">
+        <canvas class="px-icon" data-icon="quill" width="18" height="18"></canvas>
+        <span>CUSTOM DICTATION STUDIO</span>
+      </div>
+      <button type="button" class="px-btn" id="btnCloseStudio">CLOSE</button>
+    </div>
+
+    <label class="studio-label" for="studioTitleInput">STAGE TITLE</label>
+    <input type="text" id="studioTitleInput" class="px-input" maxlength="60" placeholder="e.g. Unit 6 Practice Passage">
+
+    <label class="studio-label" for="studioPassageInput">DICTATION PASSAGE (PASTE OR TYPE)</label>
+    <textarea id="studioPassageInput" class="px-textarea" placeholder="Paste any dictation passage here..."></textarea>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+      <span class="studio-label" style="margin:0;">CLICK WORDS TO TOGGLE CHASM TARGETS (<span id="studioTargetCount">0</span> SELECTED)</span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="px-btn" id="btnStudioSelectLong">AUTO 5+ LETTERS</button>
+        <button type="button" class="px-btn" id="btnStudioClearTargets">CLEAR TARGETS</button>
+      </div>
+    </div>
+    <div class="word-chip-box" id="studioWordChips"></div>
+
+    <div style="margin-bottom:14px;">
+      <span class="studio-label">SAVED CUSTOM SETS (LOCALSTORAGE)</span>
+      <div class="saved-custom-list" id="savedCustomList"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="px-btn" id="btnSaveCustomStage">SAVE TO LIBRARY</button>
+      <button type="button" class="px-btn gold" id="btnPlayCustomStage">
+        <canvas class="px-icon" data-icon="play" width="12" height="12"></canvas>
+        <span>LAUNCH CUSTOM CROSSING</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Post-Level Scribe's Ledger Report Modal -->
+<div class="px-modal-backdrop" id="scribesLedgerModal" role="dialog" aria-modal="true">
+  <div class="px-modal">
+    <div class="modal-header">
+      <div class="modal-title">
+        <canvas class="px-icon" data-icon="trophy" width="18" height="18"></canvas>
+        <span>THE SCRIBE'S LEDGER - CROSSING COMPLETE</span>
+      </div>
+      <button type="button" class="px-btn" id="btnCloseLedger">CLOSE</button>
+    </div>
+
+    <div class="ledger-banner">
+      <div class="ledger-student" id="ledgerStudentLine">SCRIBE: STUDENT</div>
+      <div class="ledger-coin-award">
+        <canvas class="px-icon" data-icon="coin" width="14" height="14"></canvas>
+        <span id="ledgerCoinStatus">+30 COINS AWARDED</span>
+      </div>
+    </div>
+
+    <div class="ledger-stars" id="ledgerStarsRow"></div>
+
+    <div class="ledger-metrics">
+      <div class="metric-box">
+        <div class="lbl">ACCURACY</div>
+        <div class="num" id="ledgerAccuracy">100%</div>
+      </div>
+      <div class="metric-box">
+        <div class="lbl">MAX STREAK</div>
+        <div class="num" id="ledgerStreak">x0</div>
+      </div>
+      <div class="metric-box">
+        <div class="lbl">TIME</div>
+        <div class="num" id="ledgerTime">0:00</div>
+      </div>
+      <div class="metric-box">
+        <div class="lbl">CHRONICLE SCORE</div>
+        <div class="num" id="ledgerScore">0</div>
+      </div>
+    </div>
+
+    <span class="studio-label">MISSED WORDS COMPARISON (FIRST ATTEMPT VS. CORRECT SPELLING)</span>
+    <div class="ledger-table-wrap" id="ledgerMissedContainer"></div>
+
+    <div class="modal-actions">
+      <button type="button" class="px-btn cyan" id="btnRetryMissed">
+        <canvas class="px-icon" data-icon="replay" width="12" height="12"></canvas>
+        <span>RETRY MISSED WORDS</span>
+      </button>
+      <button type="button" class="px-btn gold" id="btnReplayFullStage">
+        <canvas class="px-icon" data-icon="play" width="12" height="12"></canvas>
+        <span>REPLAY FULL STAGE</span>
+      </button>
+      <button type="button" class="px-btn" id="btnLedgerStages">
+        <canvas class="px-icon" data-icon="book" width="12" height="12"></canvas>
+        <span>STAGE SELECT</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // =========================================================================
+  // BUILT-IN CAMPAIGN STAGES (DEFAULT = P.4 DICTATION 5)
+  // =========================================================================
+  const BUILTIN_STAGES = [
+    {
+      id: "p4-dictation-5",
+      title: "P.4 Dictation 5",
+      subtitle: "First Day at School & Reflexive Pronouns",
+      passage:
+        "When I started school, I was six. I was nervous the night before! Then Mum said my brothers and I must pack our school bags by ourselves. This was not a problem for my older brothers. They could pack their bags by themselves, but I did not know what to take so I packed my teddy bear and my pillow. Fortunately, Mum found out and she helped me pack my bag. My first day at school was great!\n\n" +
+        "My sister Jenny is very independent. She does not want anyone to help her. When Jenny was three years old, she got dressed by herself for a party.",
+      targets: [
+        "started", "nervous", "before", "brothers", "must", "pack", "our", "by ourselves",
+        "problem", "could", "by themselves", "packed", "teddy bear", "pillow", "Fortunately",
+        "found out", "helped", "first", "independent", "want", "anyone", "years old",
+        "got dressed", "by herself", "party"
+      ]
+    },
+    {
+      id: "stage-2-park",
+      title: "Stage 2: Sunday at the Park",
+      subtitle: "Bonus Chronicle - Simple Past Actions",
+      passage:
+        "Last Sunday, Lily visited a sunny park with her brother. In the morning, she was hungry and thirsty. They bought fresh bread and juice at a small shop. Then, they walked across a wooden bridge and watched the ducks!\n\n" +
+        "Did they play games in the afternoon? Yes, they jumped and laughed together on the grass. Lily didn't want to go home early. It was a wonderful holiday.",
+      targets: [
+        "visited", "sunny", "brother", "morning", "hungry", "thirsty", "bought", "fresh",
+        "bread", "walked", "wooden", "bridge", "watched", "afternoon", "jumped", "laughed",
+        "together", "didn't", "early", "wonderful", "holiday"
+      ]
+    },
+    {
+      id: "stage-3-library",
+      title: "Stage 3: The Sky Library",
+      subtitle: "Bonus Chronicle - Daily Habits & Study",
+      passage:
+        "Sam is a polite and helpful student. Two years ago, he was shy and quiet in class. He didn't ask questions or read storybooks. Now, he visits the school library every afternoon and reads exciting stories.\n\n" +
+        "Yesterday, Sam helped his classmates with their English homework. His teacher smiled and gave him a gold star! Sam feels proud and hard-working every day.",
+      targets: [
+        "polite", "helpful", "student", "quiet", "didn't", "questions", "storybooks",
+        "visits", "library", "every", "exciting", "stories", "Yesterday", "helped",
+        "classmates", "English", "homework", "teacher", "smiled", "proud", "hard-working"
+      ]
+    }
+  ];
+
+  const CUSTOM_STORAGE_KEY = "chronicle_crossing_custom_stages_v1";
+
+  // =========================================================================
+  // 1. PIXEL ART ATLAS (100% PROCEDURAL INTEGER MATRICES, ZERO IMAGES/SVGS)
+  // =========================================================================
+  class PixelArtAtlas {
+    constructor() {
+      // 32-bit Twilight Indigo, Sandstone Gold, Slate & Arcane Cyan Palette
+      this.palette = {
+        ".": null,
+        "0": "#070a16", // Deep outline ink
+        "1": "#111731", // Midnight indigo dark
+        "2": "#1d2752", // Indigo robe mid
+        "3": "#2f3e78", // Indigo robe light
+        "4": "#4a5d9e", // Slate highlight
+        "5": "#6e82bd", // Pale slate
+        "6": "#3b2316", // Dark leather / wood
+        "7": "#694127", // Warm brown leather
+        "8": "#9c6436", // Sandstone shadow
+        "9": "#cf9248", // Sandstone mid
+        "a": "#f0be69", // Warm gold
+        "b": "#ffe8a6", // Bright gold highlight
+        "c": "#f5cfb0", // Skin warm
+        "d": "#d49e7a", // Skin shade
+        "e": "#188aa8", // Arcane cyan deep
+        "f": "#4ceeff", // Arcane cyan bright
+        "g": "#bffbff", // White-cyan core
+        "h": "#9e2842", // Scarf crimson deep
+        "i": "#d93b58", // Scarf crimson mid
+        "j": "#ff6e85", // Scarf crimson bright
+        "k": "#2b334f", // Stone dark
+        "l": "#445075", // Stone mid
+        "m": "#64739e", // Stone light
+        "n": "#298f69", // Mint dark
+        "o": "#52edb0"  // Mint bright
+      };
+
+      this.icons = {};
+      this.scribeFrames = {};
+      this.glyphs = this.buildBitmapFont();
+      this.buildIcons();
+      this.buildScribeFrames();
+    }
+
+    createCanvas(w, h) {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      return { canvas: c, ctx };
+    }
+
+    bakeMatrix(rows, scale = 1, overrideMap = null) {
+      const h = rows.length;
+      const w = rows[0].length;
+      const { canvas, ctx } = this.createCanvas(w * scale, h * scale);
+      for (let y = 0; y < h; y++) {
+        const row = rows[y];
+        for (let x = 0; x < w; x++) {
+          const key = row[x];
+          const col = (overrideMap && overrideMap[key]) || this.palette[key];
+          if (!col) continue;
+          ctx.fillStyle = col;
+          ctx.fillRect(x * scale, y * scale, scale, scale);
+        }
+      }
+      return canvas;
+    }
+
+    buildIcons() {
+      const matrices = {
+        speaker: [
+          "............",
+          "......00....",
+          ".....0aa0.e.",
+          "..0000aa0.f.",
+          ".0999aaa0..f",
+          ".0bbbbaa0e.f",
+          ".0bbbbaa0e.f",
+          ".0999aaa0..f",
+          "..0000aa0.f.",
+          ".....0aa0.e.",
+          "......00....",
+          "............"
+        ],
+        mute: [
+          "............",
+          "......00....",
+          ".....0880...",
+          "..0000880i.i",
+          ".07778880.i.",
+          ".09998880i.i",
+          ".09998880...",
+          ".07778880...",
+          "..0000880...",
+          ".....0880...",
+          "......00....",
+          "............"
+        ],
+        replay: [
+          "............",
+          "...000000...",
+          "..0bbbbbb0..",
+          ".0aa0000aa0.",
+          ".0a0....0a0.",
+          "0baaa0..0a0.",
+          ".0ba0...0a0.",
+          "..00....0a0.",
+          "..0a0000aa0.",
+          "...0aaaaa0..",
+          "....00000...",
+          "............"
+        ],
+        play: [
+          "............",
+          "..00........",
+          "..0b00......",
+          "..0bbb00....",
+          "..0bbbaa00..",
+          "..0bbbaaaa0.",
+          "..0bbbaaaa0.",
+          "..0bbbaa00..",
+          "..0bbb00....",
+          "..0a00......",
+          "..00........",
+          "............"
+        ],
+        pause: [
+          "............",
+          "..000..000..",
+          ".0bbb00bbb0.",
+          ".0baa00baa0.",
+          ".0baa00baa0.",
+          ".0baa00baa0.",
+          ".0baa00baa0.",
+          ".0baa00baa0.",
+          ".0baa00baa0.",
+          ".0999009990.",
+          "..000..000..",
+          "............"
+        ],
+        star: [
+          ".....00.....",
+          "....0bb0....",
+          "....0bb0....",
+          "0000bbbb0000",
+          "0bbbbbbbbbb0",
+          ".0bbbaaaab0.",
+          "..0bbaaa90..",
+          "..0ba00a90..",
+          ".0ba0..0a90.",
+          ".090....090.",
+          "............",
+          "............"
+        ],
+        starEmpty: [
+          ".....00.....",
+          "....0440....",
+          "....0220....",
+          "000042240000",
+          "044221122440",
+          ".0421111240.",
+          "..04211240..",
+          "..04200240..",
+          ".0420..0240.",
+          ".040....040.",
+          "............",
+          "............"
+        ],
+        padlock: [
+          "....0000....",
+          "...0bbbb0...",
+          "..0a0000a0..",
+          "..0a0..0a0..",
+          ".00a0000a00.",
+          ".0bbbbbbbb0.",
+          ".0baa00aab0.",
+          ".0baa00aab0.",
+          ".0999aa9990.",
+          ".0888888880.",
+          "..00000000..",
+          "............"
+        ],
+        horn: [
+          "........00..",
+          ".......0fb0.",
+          "......0ffb0.",
+          ".00..0efab0.",
+          "0bb0099aab0.",
+          "0bbbb99aab0.",
+          "0998889aab0.",
+          ".00..089ab0.",
+          "......099b0.",
+          ".......09b0.",
+          "........00..",
+          "............"
+        ],
+        quill: [
+          ".........00.",
+          ".......00fg0",
+          "......0ffgf0",
+          ".....0effe0.",
+          "....0efee0..",
+          "...0efee0...",
+          "..09fee0....",
+          "..0ba00.....",
+          ".0ba0.......",
+          "0ba0........",
+          "00..........",
+          "............"
+        ],
+        hourglass: [
+          ".0000000000.",
+          ".0bbbbbbbb0.",
+          "..0fggggf0..",
+          "...0ffff0...",
+          "....0ef0....",
+          "....0fe0....",
+          "...0e..e0...",
+          "..0e.ff.e0..",
+          ".0ebffffbe0.",
+          ".0bbbbbbbb0.",
+          ".0000000000.",
+          "............"
+        ],
+        gear: [
+          "....0000....",
+          "..0.0mm0.0..",
+          ".0m0mmmm0m0.",
+          "..0mm00mm0..",
+          "00mm0..0mm00",
+          "0mmm0..0mmm0",
+          "00mm0..0mm00",
+          "..0mm00mm0..",
+          ".0l0llll0l0.",
+          "..0.0ll0.0..",
+          "....0000....",
+          "............"
+        ],
+        trophy: [
+          ".0000000000.",
+          "0bbbbbbbbbb0",
+          "0b0baaaab0b0",
+          "0b0baaaab0b0",
+          ".009aaaa900.",
+          "...09aa90...",
+          "....0aa0....",
+          "....0aa0....",
+          "...0bbbb0...",
+          "..09999990..",
+          "..00000000..",
+          "............"
+        ],
+        coin: [
+          "...000000...",
+          "..0bbbbbb0..",
+          ".0baaaaaab0.",
+          ".0ba9009ab0.",
+          "0ba9b009aab0",
+          "0ba9b009aab0",
+          "0ba9b009aab0",
+          "0ba9b009aab0",
+          ".0ba9009ab0.",
+          ".09aaaaaa90.",
+          "..08888880..",
+          "...000000..."
+        ],
+        shuffle: [
+          "............",
+          ".......00...",
+          ".000..0ff0..",
+          "0fff00ffff0.",
+          "...0ff0.00..",
+          "....0e0.....",
+          "...0ff0.00..",
+          "0fff00ffff0.",
+          ".000..0ff0..",
+          ".......00...",
+          "............",
+          "............"
+        ],
+        book: [
+          ".0000..0000.",
+          "0bbbb00bbbb0",
+          "0b99b00b99b0",
+          "0bbbb00bbbb0",
+          "0b88b00b88b0",
+          "0bbbb00bbbb0",
+          "0b88b00b88b0",
+          "0bbbb00bbbb0",
+          "099990099990",
+          ".0000000000.",
+          "............",
+          "............"
+        ],
+        spark: [
+          ".....00.....",
+          ".....fg.....",
+          "....0fg0....",
+          "..0.0fg0.0..",
+          ".0ffggggff0.",
+          "0gggggggggg0",
+          ".0ffggggff0.",
+          "..0.0fg0.0..",
+          "....0fg0....",
+          ".....fg.....",
+          ".....00.....",
+          "............"
+        ],
+        check: [
+          "............",
+          ".........00.",
+          "........0oo0",
+          ".......0oo0.",
+          "..00..0oo0..",
+          ".0oo00oo0...",
+          ".0ooooo0....",
+          "..0ooo0.....",
+          "...0o0......",
+          "....0.......",
+          "............",
+          "............"
+        ],
+        cross: [
+          "............",
+          ".00......00.",
+          "0jj0....0jj0",
+          ".0jj0..0jj0.",
+          "..0jj00jj0..",
+          "...0jjjj0...",
+          "...0iiii0...",
+          "..0ii00ii0..",
+          ".0ii0..0ii0.",
+          "0hh0....0hh0",
+          ".00......00.",
+          "............"
+        ]
+      };
+
+      for (const [name, mat] of Object.entries(matrices)) {
+        this.icons[name] = mat;
+      }
+      this.bakedIcons = {};
+      for (const [name, mat] of Object.entries(matrices)) {
+        this.bakedIcons[name] = this.bakeMatrix(mat, 1);
+      }
+    }
+
+    stampIcon(canvasEl, iconName) {
+      const mat = this.icons[iconName];
+      if (!mat || !canvasEl) return;
+      const ctx = canvasEl.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      const scale = Math.max(1, Math.floor(Math.min(canvasEl.width, canvasEl.height) / 12));
+      const offX = Math.floor((canvasEl.width - 12 * scale) / 2);
+      const offY = Math.floor((canvasEl.height - 12 * scale) / 2);
+      for (let y = 0; y < mat.length; y++) {
+        for (let x = 0; x < mat[y].length; x++) {
+          const col = this.palette[mat[y][x]];
+          if (!col) continue;
+          ctx.fillStyle = col;
+          ctx.fillRect(offX + x * scale, offY + y * scale, scale, scale);
+        }
+      }
+    }
+
+    // Build 20x28 integer pixel-grid sprites for the Arcane Scribe across all animations
+    buildScribeFrames() {
+      const makeFrame = (opts) => {
+        const {
+          bobY = 0,
+          leanX = 0,
+          leftLeg = 0,
+          rightLeg = 0,
+          leftArm = "side",
+          rightArm = "quill",
+          wideEyes = false
+        } = opts;
+
+        const W = 22;
+        const H = 28;
+        const grid = Array.from({ length: H }, () => Array(W).fill("."));
+        const set = (x, y, c) => {
+          const rx = Math.round(x);
+          const ry = Math.round(y);
+          if (rx >= 0 && rx < W && ry >= 0 && ry < H) grid[ry][rx] = c;
+        };
+        const rect = (x, y, w, h, c) => {
+          for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) set(x + xx, y + yy, c);
+        };
+
+        const hx = 6 + leanX;
+        const hy = 2 + bobY;
+
+        // Pointed Arcane Scribe Hat & Gold Trim
+        rect(hx + 3, hy, 3, 2, "2");
+        rect(hx + 2, hy + 2, 5, 2, "3");
+        rect(hx + 1, hy + 4, 7, 2, "2");
+        rect(hx - 1, hy + 6, 11, 1, "a");
+        rect(hx - 2, hy + 7, 13, 1, "0");
+
+        // Head, Hair & Glowing Spectacles
+        rect(hx + 1, hy + 8, 8, 5, "c");
+        rect(hx + 1, hy + 8, 2, 5, "7");
+        rect(hx + 2, hy + 12, 6, 1, "d");
+        if (wideEyes) {
+          rect(hx + 4, hy + 9, 2, 2, "g");
+          rect(hx + 7, hy + 9, 2, 2, "g");
+          set(hx + 5, hy + 10, "0");
+          set(hx + 8, hy + 10, "0");
+        } else {
+          rect(hx + 4, hy + 9, 2, 2, "f");
+          rect(hx + 7, hy + 9, 2, 2, "f");
+          set(hx + 6, hy + 9, "a");
+        }
+
+        // Scarf Collar Knot
+        const tx = 6 + Math.round(leanX * 0.6);
+        const ty = hy + 13;
+        rect(tx, ty, 9, 2, "i");
+        rect(tx + 2, ty, 5, 1, "j");
+        set(tx + 7, ty + 1, "a");
+
+        // Indigo & Gold Robe Torso
+        rect(tx + 1, ty + 2, 7, 7, "2");
+        rect(tx + 2, ty + 2, 4, 6, "3");
+        rect(tx + 4, ty + 2, 1, 7, "a"); // gold center trim
+        rect(tx + 1, ty + 5, 7, 1, "8"); // leather belt
+        set(tx + 4, ty + 5, "b"); // gold belt buckle
+        rect(tx, ty + 8, 9, 2, "1");
+        rect(tx + 1, ty + 9, 7, 1, "a"); // robe hem gold
+
+        // Left Arm
+        if (leftArm === "up") {
+          rect(tx - 2, ty + 1, 2, 4, "3");
+          set(tx - 2, ty, "c");
+        } else if (leftArm === "windmill1") {
+          rect(tx - 3, ty, 3, 2, "3");
+          set(tx - 4, ty - 1, "c");
+        } else if (leftArm === "windmill2") {
+          rect(tx - 3, ty + 4, 3, 2, "3");
+          set(tx - 4, ty + 5, "c");
+        } else {
+          rect(tx - 1, ty + 3, 2, 4, "2");
+          set(tx - 1, ty + 7, "c");
+        }
+
+        // Right Arm + Arcane Quill Staff
+        if (rightArm === "victory") {
+          rect(tx + 8, ty, 2, 4, "3");
+          set(tx + 9, ty - 1, "c");
+          rect(tx + 10, ty - 6, 1, 6, "a");
+          rect(tx + 10, ty - 9, 2, 3, "f");
+          set(tx + 11, ty - 10, "g");
+        } else if (rightArm === "windmill1") {
+          rect(tx + 8, ty + 3, 3, 2, "3");
+          set(tx + 11, ty + 4, "c");
+          rect(tx + 12, ty + 1, 2, 3, "f");
+        } else if (rightArm === "windmill2") {
+          rect(tx + 8, ty - 1, 3, 2, "3");
+          set(tx + 11, ty - 2, "c");
+          rect(tx + 12, ty - 5, 2, 3, "g");
+        } else {
+          rect(tx + 8, ty + 3, 2, 4, "3");
+          set(tx + 9, ty + 6, "c");
+          rect(tx + 10, ty + 1, 1, 7, "9");
+          rect(tx + 10, ty - 2, 2, 3, "f");
+          set(tx + 11, ty - 3, "g");
+        }
+
+        // Boots & Legs
+        const ly = ty + 10;
+        rect(tx + 2 + leftLeg, ly, 2, 3, "6");
+        rect(tx + 2 + leftLeg, ly + 2, 3, 2, "7");
+        rect(tx + 5 + rightLeg, ly, 2, 3, "6");
+        rect(tx + 5 + rightLeg, ly + 2, 3, 2, "8");
+
+        return this.bakeMatrix(grid.map((r) => r.join("")), 1);
+      };
+
+      this.scribeFrames = {
+        idle: [
+          makeFrame({ bobY: 0 }),
+          makeFrame({ bobY: 0 }),
+          makeFrame({ bobY: 1 }),
+          makeFrame({ bobY: 1 })
+        ],
+        walk: [
+          makeFrame({ bobY: 0, leftLeg: -2, rightLeg: 2 }),
+          makeFrame({ bobY: -1, leftLeg: -1, rightLeg: 1 }),
+          makeFrame({ bobY: 0, leftLeg: 0, rightLeg: 0 }),
+          makeFrame({ bobY: 0, leftLeg: 2, rightLeg: -2 }),
+          makeFrame({ bobY: -1, leftLeg: 1, rightLeg: -1 }),
+          makeFrame({ bobY: 0, leftLeg: 0, rightLeg: 0 })
+        ],
+        teeter: [
+          makeFrame({ leanX: 2, bobY: 0, leftLeg: 1, rightLeg: 2, leftArm: "windmill1", rightArm: "windmill1", wideEyes: true }),
+          makeFrame({ leanX: 3, bobY: -1, leftLeg: 1, rightLeg: 3, leftArm: "windmill2", rightArm: "windmill2", wideEyes: true }),
+          makeFrame({ leanX: 1, bobY: 0, leftLeg: 1, rightLeg: 2, leftArm: "windmill1", rightArm: "windmill2", wideEyes: true }),
+          makeFrame({ leanX: 2, bobY: 1, leftLeg: 1, rightLeg: 3, leftArm: "windmill2", rightArm: "windmill1", wideEyes: true })
+        ],
+        leap: [
+          makeFrame({ bobY: 1, leftLeg: -2, rightLeg: 1, leftArm: "up", rightArm: "victory" }),
+          makeFrame({ bobY: -2, leanX: 1, leftLeg: -2, rightLeg: 2, leftArm: "up", rightArm: "victory" }),
+          makeFrame({ bobY: 1, leftLeg: 0, rightLeg: 1 })
+        ],
+        stumble: [
+          makeFrame({ leanX: -2, bobY: 1, leftLeg: -1, rightLeg: 1, leftArm: "windmill1", wideEyes: true }),
+          makeFrame({ leanX: -1, bobY: 1, leftLeg: 0, rightLeg: 0, wideEyes: true }),
+          makeFrame({ leanX: 0, bobY: 0 })
+        ],
+        victory: [
+          makeFrame({ bobY: 0, leftArm: "up", rightArm: "victory" }),
+          makeFrame({ bobY: -1, leftArm: "up", rightArm: "victory" }),
+          makeFrame({ bobY: -2, leftArm: "up", rightArm: "victory" }),
+          makeFrame({ bobY: -1, leftArm: "up", rightArm: "victory" })
+        ]
+      };
+    }
+
+    // Crisp 5x7 Pixel Bitmap Font (A-Z, a-z mapped to clean uppercase/small-caps or true upper/lower, 0-9, punctuation)
+    buildBitmapFont() {
+      const raw = {
+        "A": ["01110","10001","10001","11111","10001","10001","10001"],
+        "B": ["11110","10001","10001","11110","10001","10001","11110"],
+        "C": ["01111","10000","10000","10000","10000","10000","01111"],
+        "D": ["11110","10001","10001","10001","10001","10001","11110"],
+        "E": ["11111","10000","10000","11110","10000","10000","11111"],
+        "F": ["11111","10000","10000","11110","10000","10000","10000"],
+        "G": ["01111","10000","10000","10111","10001","10001","01111"],
+        "H": ["10001","10001","10001","11111","10001","10001","10001"],
+        "I": ["01110","00100","00100","00100","00100","00100","01110"],
+        "J": ["00111","00010","00010","00010","10010","10010","01100"],
+        "K": ["10001","10010","10100","11000","10100","10010","10001"],
+        "L": ["10000","10000","10000","10000","10000","10000","11111"],
+        "M": ["10001","11011","10101","10101","10001","10001","10001"],
+        "N": ["10001","11001","10101","10011","10001","10001","10001"],
+        "O": ["01110","10001","10001","10001","10001","10001","01110"],
+        "P": ["11110","10001","10001","11110","10000","10000","10000"],
+        "Q": ["01110","10001","10001","10001","10101","10010","01101"],
+        "R": ["11110","10001","10001","11110","10100","10010","10001"],
+        "S": ["01111","10000","10000","01110","00001","00001","11110"],
+        "T": ["11111","00100","00100","00100","00100","00100","00100"],
+        "U": ["10001","10001","10001","10001","10001","10001","01110"],
+        "V": ["10001","10001","10001","10001","10001","01010","00100"],
+        "W": ["10001","10001","10001","10101","10101","11011","10001"],
+        "X": ["10001","10001","01010","00100","01010","10001","10001"],
+        "Y": ["10001","10001","01010","00100","00100","00100","00100"],
+        "Z": ["11111","00001","00010","00100","01000","10000","11111"],
+        // True lowercase glyphs so passage capitalization ("Football" vs "weak") is crystal clear!
+        "a": ["00000","00000","01110","00001","01111","10001","01111"],
+        "b": ["10000","10000","11110","10001","10001","10001","11110"],
+        "c": ["00000","00000","01111","10000","10000","10000","01111"],
+        "d": ["00001","00001","01111","10001","10001","10001","01111"],
+        "e": ["00000","00000","01110","10001","11111","10000","01111"],
+        "f": ["00110","01001","01000","11110","01000","01000","01000"],
+        "g": ["00000","01111","10001","10001","01111","00001","01110"],
+        "h": ["10000","10000","11110","10001","10001","10001","10001"],
+        "i": ["00100","00000","01100","00100","00100","00100","01110"],
+        "j": ["00010","00000","00110","00010","00010","10010","01100"],
+        "k": ["10000","10000","10010","10100","11000","10100","10010"],
+        "l": ["01100","00100","00100","00100","00100","00100","01110"],
+        "m": ["00000","00000","11010","10101","10101","10001","10001"],
+        "n": ["00000","00000","11110","10001","10001","10001","10001"],
+        "o": ["00000","00000","01110","10001","10001","10001","01110"],
+        "p": ["00000","11110","10001","10001","11110","10000","10000"],
+        "q": ["00000","01111","10001","10001","01111","00001","00001"],
+        "r": ["00000","00000","10110","11001","10000","10000","10000"],
+        "s": ["00000","00000","01111","10000","01110","00001","11110"],
+        "t": ["01000","01000","11110","01000","01000","01001","00110"],
+        "u": ["00000","00000","10001","10001","10001","10001","01111"],
+        "v": ["00000","00000","10001","10001","10001","01010","00100"],
+        "w": ["00000","00000","10001","10101","10101","11011","10001"],
+        "x": ["00000","00000","10001","01010","00100","01010","10001"],
+        "y": ["00000","10001","10001","10001","01111","00001","01110"],
+        "z": ["00000","00000","11111","00010","00100","01000","11111"],
+        "0": ["01110","10011","10101","10101","10101","11001","01110"],
+        "1": ["00100","01100","00100","00100","00100","00100","01110"],
+        "2": ["01110","10001","00001","00110","01000","10000","11111"],
+        "3": ["11110","00001","00001","01110","00001","00001","11110"],
+        "4": ["00010","00110","01010","10010","11111","00010","00010"],
+        "5": ["11111","10000","11110","00001","00001","10001","01110"],
+        "6": ["01110","10000","11110","10001","10001","10001","01110"],
+        "7": ["11111","00001","00010","00100","01000","01000","01000"],
+        "8": ["01110","10001","10001","01110","10001","10001","01110"],
+        "9": ["01110","10001","10001","01111","00001","00001","01110"],
+        "-": ["00000","00000","00000","11111","00000","00000","00000"],
+        "'": ["00110","00110","00100","00000","00000","00000","00000"],
+        ".": ["00000","00000","00000","00000","00000","01100","01100"],
+        ",": ["00000","00000","00000","00000","00110","00010","00100"],
+        "!": ["00100","00100","00100","00100","00100","00000","00100"],
+        "?": ["01110","10001","00001","00110","00100","00000","00100"],
+        ":": ["00000","00100","00100","00000","00100","00100","00000"],
+        "+": ["00000","00100","00100","11111","00100","00100","00000"],
+        "*": ["00100","10101","01110","11111","01110","10101","00100"],
+        "/": ["00001","00010","00010","00100","01000","01000","10000"],
+        "%": ["11001","11010","00010","00100","01000","01011","10011"],
+        " ": ["00000","00000","00000","00000","00000","00000","00000"],
+        "[": ["01110","01000","01000","01000","01000","01000","01110"],
+        "]": ["01110","00010","00010","00010","00010","00010","01110"]
+      };
+      return raw;
+    }
+
+    measureBitmapText(text, scale = 2) {
+      if (!text) return 0;
+      return text.length * 6 * scale - scale;
+    }
+
+    drawBitmapText(ctx, text, x, y, scale = 2, color = "#f5ecd7", shadowColor = "#070a16") {
+      if (!text) return;
+      let cx = Math.round(x);
+      const cy = Math.round(y);
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const g = this.glyphs[ch] || this.glyphs[ch.toUpperCase()] || this.glyphs[" "];
+        if (shadowColor) {
+          ctx.fillStyle = shadowColor;
+          for (let r = 0; r < 7; r++) {
+            for (let c = 0; c < 5; c++) {
+              if (g[r][c] === "1") {
+                ctx.fillRect(cx + c * scale + scale, cy + r * scale + scale, scale, scale);
+              }
+            }
+          }
+        }
+        ctx.fillStyle = color;
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 5; c++) {
+            if (g[r][c] === "1") {
+              ctx.fillRect(cx + c * scale, cy + r * scale, scale, scale);
+            }
+          }
+        }
+        cx += 6 * scale;
+      }
+    }
+
+    // Bake the 5 Parallax Sky-Library Layers into crisp offscreen tileable canvases
+    bakeParallaxLayers() {
+      const bayer4 = [
+        [0, 8, 2, 10],
+        [12, 4, 14, 6],
+        [3, 11, 1, 9],
+        [15, 7, 13, 5]
+      ];
+
+      // Layer 1: Dithered Twilight Sky + Aurora Ribbons
+      const sky = this.createCanvas(320, 200);
+      const skyBands = ["#060916", "#0b1026", "#131b3d", "#1e2452", "#2b2859", "#3c2d57", "#4f3654"];
+      for (let y = 0; y < 200; y++) {
+        const t = (y / 199) * (skyBands.length - 1);
+        const idx = Math.min(skyBands.length - 2, Math.floor(t));
+        const frac = t - idx;
+        for (let x = 0; x < 320; x++) {
+          const threshold = (bayer4[y & 3][x & 3] + 0.5) / 16;
+          sky.ctx.fillStyle = frac > threshold ? skyBands[idx + 1] : skyBands[idx];
+          sky.ctx.fillRect(x, y, 1, 1);
+        }
+      }
+      // Dithered Arcane Aurora Ribbon
+      for (let x = 0; x < 320; x++) {
+        const ay = Math.floor(38 + Math.sin(x * 0.039) * 12 + Math.cos(x * 0.078) * 6);
+        for (let dy = -9; dy <= 9; dy++) {
+          const py = ay + dy;
+          if (py < 4 || py >= 120) continue;
+          const density = 1 - Math.abs(dy) / 10;
+          const threshold = (bayer4[py & 3][x & 3] + 0.5) / 16;
+          if (density * 0.62 > threshold) {
+            sky.ctx.fillStyle = dy < 0 ? "#246d82" : "#3a4587";
+            sky.ctx.fillRect(x, py, 1, 1);
+          }
+        }
+      }
+
+      // Layer 2: Drifting Volumetric Pixel Clouds with Warm Gold Rim-Lighting
+      const clouds = this.createCanvas(360, 140);
+      const drawCloudCluster = (cx, cy, puffs) => {
+        // Base shadow
+        puffs.forEach(([dx, dy, r]) => {
+          this.fillPixelCircle(clouds.ctx, cx + dx, cy + dy + 3, r, "#1a1f42");
+        });
+        // Mid body
+        puffs.forEach(([dx, dy, r]) => {
+          this.fillPixelCircle(clouds.ctx, cx + dx, cy + dy, r, "#2b325c");
+        });
+        // Upper warm rim highlight
+        puffs.forEach(([dx, dy, r]) => {
+          this.fillPixelArcRim(clouds.ctx, cx + dx, cy + dy - 1, r, "#d99d55", "#ffe09c");
+        });
+      };
+      drawCloudCluster(65, 52, [[-24, 6, 14], [-8, 0, 20], [12, 2, 17], [28, 8, 12]]);
+      drawCloudCluster(205, 78, [[-28, 6, 15], [-10, -2, 22], [14, 1, 19], [32, 7, 13]]);
+      drawCloudCluster(315, 44, [[-18, 4, 12], [0, 0, 16], [16, 5, 11]]);
+
+      // Layer 3: Distant Floating Ruined Aqueducts & Clockwork Spires
+      const ruins = this.createCanvas(420, 180);
+      const rctx = ruins.ctx;
+      // Floating Island 1 with Ruined Aqueduct Arches
+      rctx.fillStyle = "#182042";
+      rctx.fillRect(24, 98, 156, 14);
+      // Tapered floating rock underside
+      for (let i = 0; i < 24; i++) {
+        rctx.fillStyle = i < 10 ? "#141a38" : "#0e132b";
+        rctx.fillRect(36 + i * 2.5, 112 + i, Math.max(8, 132 - i * 5), 1);
+      }
+      // Aqueduct pillars and arches
+      for (let a = 0; a < 4; a++) {
+        const ax = 34 + a * 36;
+        rctx.fillStyle = "#242e59";
+        rctx.fillRect(ax, 58, 10, 40);
+        rctx.fillStyle = "#35437a";
+        rctx.fillRect(ax, 58, 2, 40);
+        if (a < 3) {
+          rctx.fillStyle = "#242e59";
+          rctx.fillRect(ax + 10, 56, 26, 8);
+          rctx.fillStyle = "#9c703e";
+          rctx.fillRect(ax + 8, 54, 30, 2);
+        }
+      }
+      // Clockwork Spire Island 2
+      rctx.fillStyle = "#1a2247";
+      rctx.fillRect(248, 106, 118, 12);
+      for (let i = 0; i < 22; i++) {
+        rctx.fillStyle = "#111733";
+        rctx.fillRect(260 + i * 2.2, 118 + i, Math.max(6, 94 - i * 4), 1);
+      }
+      // Tall Spire Tower
+      rctx.fillStyle = "#232d57";
+      rctx.fillRect(290, 34, 34, 72);
+      rctx.fillStyle = "#36447d";
+      rctx.fillRect(290, 34, 4, 72);
+      // Spire roof
+      for (let i = 0; i < 18; i++) {
+        rctx.fillStyle = i % 4 === 0 ? "#b88340" : "#2d3a6e";
+        rctx.fillRect(290 + i, 34 - i, Math.max(2, 34 - i * 2), 1);
+      }
+      // Glowing spire library windows
+      rctx.fillStyle = "#ffd479";
+      rctx.fillRect(304, 52, 6, 10);
+      rctx.fillRect(298, 72, 5, 8);
+      rctx.fillRect(311, 72, 5, 8);
+
+      // Layer 4: Midground Misty Waterfalls & Lower Cloud Sea
+      const falls = this.createCanvas(360, 190);
+      const fctx = falls.ctx;
+      const basinX = [52, 224];
+      basinX.forEach((bx) => {
+        fctx.fillStyle = "#222c54";
+        fctx.fillRect(bx, 86, 66, 12);
+        fctx.fillStyle = "#3e4e87";
+        fctx.fillRect(bx, 86, 66, 2);
+        for (let i = 0; i < 14; i++) {
+          fctx.fillStyle = "#161d3b";
+          fctx.fillRect(bx + 6 + i * 2, 98 + i, Math.max(10, 54 - i * 4), 1);
+        }
+      });
+      // Lower cloud sea mist
+      for (let x = 0; x < 360; x += 18) {
+        this.fillPixelCircle(fctx, x + 9, 178 + ((x * 7) % 9), 18, "#161e3f");
+        this.fillPixelCircle(fctx, x + 4, 184, 15, "#212b57");
+      }
+
+      // Layer 5: Foreground Hanging Arcane Lanterns & Swaying Pixel Vines
+      const fg = this.createCanvas(380, 200);
+      const fgctx = fg.ctx;
+      [74, 264].forEach((lx, idx) => {
+        const chainLen = idx === 0 ? 28 : 20;
+        fgctx.fillStyle = "#090c1c";
+        for (let y = 0; y < chainLen; y += 3) {
+          fgctx.fillRect(lx, y, 2, 2);
+        }
+        // Lantern cage
+        fgctx.fillRect(lx - 5, chainLen, 12, 3);
+        fgctx.fillRect(lx - 4, chainLen + 3, 10, 11);
+        fgctx.fillRect(lx - 3, chainLen + 14, 8, 2);
+        // Glowing core
+        fgctx.fillStyle = idx === 0 ? "#58f3ff" : "#ffd479";
+        fgctx.fillRect(lx - 2, chainLen + 5, 6, 7);
+        fgctx.fillStyle = "#ffffff";
+        fgctx.fillRect(lx, chainLen + 7, 2, 3);
+      });
+      // Top ivy silhouettes
+      for (let x = 0; x < 380; x += 26) {
+        const vh = 8 + ((x * 13) % 18);
+        fgctx.fillStyle = "#070a17";
+        for (let y = 0; y < vh; y += 3) {
+          fgctx.fillRect(x + ((y * 3) % 5), y, 4, 3);
+        }
+      }
+
+      return {
+        sky: sky.canvas,
+        clouds: clouds.canvas,
+        ruins: ruins.canvas,
+        falls: falls.canvas,
+        fg: fg.canvas
+      };
+    }
+
+    fillPixelCircle(ctx, cx, cy, r, color) {
+      ctx.fillStyle = color;
+      const r2 = r * r;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy <= r2) {
+            ctx.fillRect(Math.round(cx + dx), Math.round(cy + dy), 1, 1);
+          }
+        }
+      }
+    }
+
+    fillPixelArcRim(ctx, cx, cy, r, colMid, colBright) {
+      const r2 = r * r;
+      const inner2 = (r - 2) * (r - 2);
+      for (let dy = -r; dy <= -1; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= r2 && d2 >= inner2) {
+            ctx.fillStyle = dy < -r * 0.55 ? colBright : colMid;
+            ctx.fillRect(Math.round(cx + dx), Math.round(cy + dy), 1, 1);
+          }
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 2. SOUND ENGINE (100% PROCEDURAL WEB AUDIO SYNTHESIS + ECHO LOW-PASS)
+  // =========================================================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.filter = null;
+      this.muted = false;
+      this.echoFocus = false;
+      // Ascending C-major pentatonic frequencies (C5 -> G6)
+      this.pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+    }
+
+    ensure() {
+      if (this.muted) return false;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        this.ctx = new AC();
+        this.filter = this.ctx.createBiquadFilter();
+        this.filter.type = "lowpass";
+        this.filter.frequency.value = 16000;
+        this.filter.Q.value = 0.8;
+
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.34;
+        this.filter.connect(this.master);
+        this.master.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      return true;
+    }
+
+    setMuted(m) {
+      this.muted = Boolean(m);
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.34, this.ctx.currentTime, 0.03);
+      }
+    }
+
+    setEchoFocus(active) {
+      if (this.echoFocus === active) return;
+      this.echoFocus = active;
+      if (!this.filter || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      this.filter.frequency.setTargetAtTime(active ? 1050 : 16000, now, 0.14);
+    }
+
+    noiseBurst(duration = 0.05, freq = 1400, gainVal = 0.25) {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const len = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(freq, now);
+      bp.Q.setValueAtTime(2.2, now);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gainVal, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.filter);
+      src.start(now);
+    }
+
+    playPickup() {
+      if (!this.ensure()) return;
+      this.noiseBurst(0.035, 1900, 0.22);
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.045);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.connect(g);
+      g.connect(this.filter);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    }
+
+    playSlotCorrect(streakIndex = 0) {
+      if (!this.ensure()) return;
+      // Tactile stone-on-stone clack
+      this.noiseBurst(0.055, 1150, 0.30);
+      const now = this.ctx.currentTime;
+      const clack = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      clack.type = "square";
+      clack.frequency.setValueAtTime(185, now);
+      clack.frequency.exponentialRampToValueAtTime(92, now + 0.05);
+      cg.gain.setValueAtTime(0.16, now);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      clack.connect(cg);
+      cg.connect(this.filter);
+      clack.start(now);
+      clack.stop(now + 0.065);
+
+      // Ascending pentatonic chime
+      const note = this.pentatonic[streakIndex % this.pentatonic.length];
+      const chime = this.ctx.createOscillator();
+      const chg = this.ctx.createGain();
+      chime.type = "sine";
+      chime.frequency.setValueAtTime(note, now + 0.015);
+      chg.gain.setValueAtTime(0.24, now + 0.015);
+      chg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      chime.connect(chg);
+      chg.connect(this.filter);
+      chime.start(now + 0.015);
+      chime.stop(now + 0.30);
+    }
+
+    playUndo() {
+      if (!this.ensure()) return;
+      this.noiseBurst(0.04, 900, 0.16);
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(250, now + 0.08);
+      g.gain.setValueAtTime(0.16, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(g);
+      g.connect(this.filter);
+      osc.start(now);
+      osc.stop(now + 0.095);
+    }
+
+    playReject() {
+      if (!this.ensure()) return;
+      this.noiseBurst(0.12, 480, 0.34);
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.linearRampToValueAtTime(98, now + 0.18);
+      g.gain.setValueAtTime(0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+      osc.connect(g);
+      g.connect(this.filter);
+      osc.start(now);
+      osc.stop(now + 0.21);
+    }
+
+    playBridgeForge() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      // Low-end stone thud
+      const sub = this.ctx.createOscillator();
+      const sg = this.ctx.createGain();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(128, now);
+      sub.frequency.exponentialRampToValueAtTime(46, now + 0.24);
+      sg.gain.setValueAtTime(0.42, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+      sub.connect(sg);
+      sg.connect(this.master); // bypass echo lowpass for crisp lock impact
+      sub.start(now);
+      sub.stop(now + 0.28);
+
+      // Metallic arcane lock ring
+      [783.99, 1046.5, 1567.98].forEach((freq, i) => {
+        const ring = this.ctx.createOscillator();
+        const rg = this.ctx.createGain();
+        ring.type = i === 1 ? "triangle" : "sine";
+        ring.frequency.setValueAtTime(freq, now + i * 0.035);
+        rg.gain.setValueAtTime(0.17, now + i * 0.035);
+        rg.gain.exponentialRampToValueAtTime(0.001, now + 0.45 + i * 0.06);
+        ring.connect(rg);
+        rg.connect(this.master);
+        ring.start(now + i * 0.035);
+        ring.stop(now + 0.52 + i * 0.06);
+      });
+    }
+
+    playTeeterPulse() {
+      if (!this.ensure()) return;
+      // Subtle wind rush + soft sonar pulse
+      this.noiseBurst(0.32, 620, 0.12);
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(330, now + 0.28);
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+      osc.connect(g);
+      g.connect(this.filter);
+      osc.start(now);
+      osc.stop(now + 0.32);
+    }
+
+    playPower(type) {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const notes =
+        type === "horn" ? [392, 523.25, 659.25] :
+        type === "quill" ? [880, 659.25, 523.25] :
+        [523.25, 783.99, 1046.5, 1318.51];
+      notes.forEach((f, idx) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = type === "horn" ? "triangle" : "sine";
+        o.frequency.setValueAtTime(f, now + idx * 0.055);
+        g.gain.setValueAtTime(0.20, now + idx * 0.055);
+        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.26);
+        o.connect(g);
+        g.connect(this.master);
+        o.start(now + idx * 0.055);
+        o.stop(now + idx * 0.055 + 0.28);
+      });
+    }
+
+    playVictory() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(f, now + i * 0.09);
+        g.gain.setValueAtTime(0.24, now + i * 0.09);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.45);
+        o.connect(g);
+        g.connect(this.master);
+        o.start(now + i * 0.09);
+        o.stop(now + i * 0.09 + 0.48);
+      });
+    }
+  }
+
+  // =========================================================================
+  // 3. SPEECH CONTROLLER (WEB SPEECH API + BOUNDARY & FALLBACK INTERPOLATOR)
+  // =========================================================================
+  class SpeechController {
+    constructor() {
+      this.synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
+      this.voices = [];
+      this.selectedVoiceURI = "";
+      this.rate = 0.85;
+      this.activeTokenCallback = null;
+      this.sentenceEndCallback = null;
+      this.currentSentence = null;
+      this.speakingSentence = false;
+      this.lastBoundaryAt = 0;
+      this.utteranceId = 0;
+
+      if (this.synth) {
+        this.refreshVoices();
+        if (typeof this.synth.addEventListener === "function") {
+          this.synth.addEventListener("voiceschanged", () => this.refreshVoices());
+        } else {
+          this.synth.onvoiceschanged = () => this.refreshVoices();
+        }
+      }
+    }
+
+    refreshVoices() {
+      if (!this.synth) return [];
+      const all = this.synth.getVoices() || [];
+      const eng = all.filter((v) => /^en(-|_|$)/i.test(v.lang));
+      this.voices = eng.length > 0 ? eng : all;
+      if (!this.selectedVoiceURI && this.voices.length > 0) {
+        const preferred =
+          this.voices.find((v) => /en-GB|en-HK|United Kingdom|Google UK/i.test(`${v.lang} ${v.name}`)) ||
+          this.voices.find((v) => /en-US|English/i.test(`${v.lang} ${v.name}`)) ||
+          this.voices[0];
+        if (preferred) this.selectedVoiceURI = preferred.voiceURI;
+      }
+      if (this.onVoicesUpdated) this.onVoicesUpdated(this.voices, this.selectedVoiceURI);
+      return this.voices;
+    }
+
+    getVoice() {
+      if (!this.voices.length) return null;
+      return this.voices.find((v) => v.voiceURI === this.selectedVoiceURI) || this.voices[0];
+    }
+
+    stop() {
+      this.utteranceId += 1;
+      this.speakingSentence = false;
+      if (this.synth) {
+        try {
+          this.synth.cancel();
+        } catch {
+          // ignore browser speech cancel quirks
+        }
+      }
+    }
+
+    speakSentence(sentenceObj, onWordToken, onDone) {
+      this.stop();
+      const myId = this.utteranceId;
+      this.currentSentence = sentenceObj;
+      this.activeTokenCallback = onWordToken;
+      this.sentenceEndCallback = onDone;
+
+      if (!this.synth || !sentenceObj || !sentenceObj.text.trim()) {
+        this.speakingSentence = false;
+        return;
+      }
+
+      try {
+        const u = new SpeechSynthesisUtterance(sentenceObj.text);
+        const v = this.getVoice();
+        if (v) u.voice = v;
+        u.lang = (v && v.lang) || "en-GB";
+        u.rate = Math.max(0.5, Math.min(1.4, this.rate));
+        u.pitch = 1.0;
+
+        this.speakingSentence = true;
+        u.onboundary = (ev) => {
+          if (myId !== this.utteranceId) return;
+          if (typeof ev.charIndex === "number") {
+            this.lastBoundaryAt = performance.now();
+            const cIdx = ev.charIndex;
+            let matchedIdx = -1;
+            for (let i = 0; i < sentenceObj.segmentRefs.length; i++) {
+              const ref = sentenceObj.segmentRefs[i];
+              if (cIdx >= ref.charStart - 1 && cIdx <= ref.charEnd + 1) {
+                matchedIdx = ref.segIndex;
+                break;
+              }
+              if (ref.charStart <= cIdx) {
+                matchedIdx = ref.segIndex;
+              }
+            }
+            if (matchedIdx >= 0 && onWordToken) {
+              onWordToken(matchedIdx);
+            }
+          }
+        };
+
+        u.onend = () => {
+          if (myId !== this.utteranceId) return;
+          this.speakingSentence = false;
+          if (onDone) onDone();
+        };
+
+        u.onerror = () => {
+          if (myId !== this.utteranceId) return;
+          this.speakingSentence = false;
+        };
+
+        this.synth.speak(u);
+      } catch {
+        this.speakingSentence = false;
+      }
+    }
+
+    speakSingleWord(word, customRate = 0.8) {
+      if (!this.synth || !word) return;
+      this.utteranceId += 1;
+      this.speakingSentence = false;
+      try {
+        this.synth.cancel();
+        const u = new SpeechSynthesisUtterance(word);
+        const v = this.getVoice();
+        if (v) u.voice = v;
+        u.lang = (v && v.lang) || "en-GB";
+        u.rate = Math.max(0.5, Math.min(1.3, customRate));
+        u.pitch = 1.02;
+        this.synth.speak(u);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  // =========================================================================
+  // 4. STAGE PARSER (TOKENIZER, CASE-INSENSITIVE CHASMS, LOCKED - AND ')
+  // =========================================================================
+  class StageParser {
+    static cleanLexeme(raw) {
+      return String(raw || "")
+        .replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "")
+        .trim();
+    }
+
+    static parse(stageDef, occurrenceMode = "all", atlas) {
+      const targetSet = new Set();
+      const phraseTargetSet = new Set();
+      (stageDef.targets || []).forEach((w) => {
+        const clean = StageParser.cleanLexeme(w).replace(/\s+/g, " ").toLowerCase();
+        if (!clean) return;
+        if (clean.includes(" ")) phraseTargetSet.add(clean);
+        else targetSet.add(clean);
+      });
+
+      const seenTargets = new Set();
+      const paragraphs = String(stageDef.passage || "")
+        .trim()
+        .split(/\n\s*\n+/)
+        .filter(Boolean);
+
+      const segments = [];
+      const sentences = [];
+      const chasms = [];
+
+      let worldX = 120;
+      const SLOT_W = 30;
+      const KEYSTONE_W = 20;
+      const PILLAR_W = 24;
+
+      const pushStone = (text, sentIndex, padExtra = 6) => {
+        const textW = atlas ? atlas.measureBitmapText(text, 2) : text.length * 12;
+        const segW = Math.max(text.length <= 2 ? 26 : 46, textW + (text.length <= 2 ? 14 : 24));
+        const segIndex = segments.length;
+        segments.push({
+          type: "stone",
+          text,
+          worldX,
+          width: segW,
+          sentenceIndex: sentIndex,
+          springY: 0,
+          springVy: 0
+        });
+        worldX += segW + padExtra;
+        return segIndex;
+      };
+
+      paragraphs.forEach((paraText, pIdx) => {
+        if (pIdx > 0) {
+          segments.push({
+            type: "milestone",
+            label: `PARA ${pIdx + 1}`,
+            worldX,
+            width: 58,
+            sentenceIndex: sentences.length
+          });
+          worldX += 70;
+        }
+
+        const rawSentences = paraText.match(/[^.!?]+[.!?]*/g) || [paraText];
+        rawSentences.forEach((rawSent) => {
+          const sentText = rawSent.trim();
+          if (!sentText) return;
+
+          const sentIndex = sentences.length;
+          const segmentRefs = [];
+          const firstSegIndex = segments.length;
+
+          const tokens = [];
+          const tokenRegex = /\S+/g;
+          let match;
+          while ((match = tokenRegex.exec(sentText)) !== null) {
+            const rawToken = match[0];
+            const charStart = match.index;
+            const charEnd = charStart + rawToken.length;
+            const leadMatch = rawToken.match(/^[^A-Za-z0-9]+/);
+            const trailMatch = rawToken.match(/[^A-Za-z0-9]+$/);
+            const leadingPunct = leadMatch ? leadMatch[0] : "";
+            const trailingPunct = trailMatch && (!leadMatch || trailMatch.index > 0) ? trailMatch[0] : "";
+            const coreStart = leadingPunct.length;
+            const coreEnd = rawToken.length - trailingPunct.length;
+            const coreWord = coreEnd > coreStart ? rawToken.slice(coreStart, coreEnd) : "";
+            tokens.push({
+              rawToken,
+              charStart,
+              charEnd,
+              leadingPunct,
+              trailingPunct,
+              coreWord,
+              lowerCore: coreWord.toLowerCase()
+            });
+          }
+
+          for (let ti = 0; ti < tokens.length; ti++) {
+            const tok = tokens[ti];
+            let isChasm = false;
+            let matchedCore = tok.coreWord;
+            let leadingPunct = tok.leadingPunct;
+            let trailingPunct = tok.trailingPunct;
+            let charStart = tok.charStart;
+            let charEnd = tok.charEnd;
+            let consumedTwo = false;
+
+            // Check consecutive two-word phrase target first
+            if (ti + 1 < tokens.length) {
+              const nextTok = tokens[ti + 1];
+              if (tok.coreWord && nextTok.coreWord && !tok.trailingPunct && !nextTok.leadingPunct) {
+                const phraseKey = `${tok.lowerCore} ${nextTok.lowerCore}`;
+                if (phraseTargetSet.has(phraseKey)) {
+                  consumedTwo = true;
+                  charEnd = nextTok.charEnd;
+                  if (occurrenceMode === "all" || !seenTargets.has(phraseKey)) {
+                    isChasm = true;
+                    seenTargets.add(phraseKey);
+                    matchedCore = `${tok.coreWord} ${nextTok.coreWord}`;
+                    trailingPunct = nextTok.trailingPunct;
+                  }
+                }
+              }
+            }
+
+            if (!consumedTwo && tok.coreWord && /[A-Za-z]/.test(tok.coreWord) && targetSet.has(tok.lowerCore)) {
+              if (occurrenceMode === "all" || !seenTargets.has(tok.lowerCore)) {
+                isChasm = true;
+                seenTargets.add(tok.lowerCore);
+              }
+            }
+
+            if (!isChasm) {
+              const segIdx1 = pushStone(tok.rawToken, sentIndex, 6);
+              segmentRefs.push({ charStart: tok.charStart, charEnd: tok.charEnd, segIndex: segIdx1 });
+              if (consumedTwo) {
+                const nextTok = tokens[ti + 1];
+                const segIdx2 = pushStone(nextTok.rawToken, sentIndex, 6);
+                segmentRefs.push({ charStart: nextTok.charStart, charEnd: nextTok.charEnd, segIndex: segIdx2 });
+                ti += 1;
+              }
+            } else {
+              if (leadingPunct) {
+                pushStone(leadingPunct, sentIndex, 4);
+              }
+
+              const slots = [];
+              let slotOffset = 8;
+              for (let i = 0; i < matchedCore.length; i++) {
+                const ch = matchedCore[i];
+                const isSpace = ch === " ";
+                const isPunct = ch === "-" || ch === "'" || isSpace;
+                const sw = isSpace ? PILLAR_W : isPunct ? KEYSTONE_W : SLOT_W;
+                slots.push({
+                  index: i,
+                  expected: ch,
+                  current: isPunct ? ch : null,
+                  locked: isPunct,
+                  isPunct,
+                  isSpace,
+                  relX: slotOffset,
+                  width: sw,
+                  runeId: null,
+                  firstTriedChar: isPunct ? ch : null,
+                  slamAnim: isPunct ? 1 : 0,
+                  springY: 0,
+                  springVy: 0,
+                  vowelGlow: 0
+                });
+                slotOffset += sw + 4;
+              }
+              const slotsTotalW = slotOffset + 4;
+
+              const chasmObj = {
+                type: "chasm",
+                chasmIndex: chasms.length,
+                word: matchedCore,
+                trailingPunct,
+                worldX,
+                width: slotsTotalW,
+                sentenceIndex: sentIndex,
+                slots,
+                forged: false,
+                mistakes: 0,
+                forgeFlash: 0
+              };
+              const actualChasmSegIdx = segments.length;
+              segmentRefs.push({ charStart, charEnd, segIndex: actualChasmSegIdx });
+              segments.push(chasmObj);
+              chasms.push(chasmObj);
+              worldX += slotsTotalW + 6;
+
+              if (trailingPunct) {
+                pushStone(trailingPunct, sentIndex, 6);
+              }
+              if (consumedTwo) {
+                ti += 1;
+              }
+            }
+          }
+
+          const lastSeg = segments[segments.length - 1];
+          const firstSeg = segments[firstSegIndex] || lastSeg;
+          sentences.push({
+            index: sentIndex,
+            text: sentText,
+            firstSegIndex,
+            lastSegIndex: segments.length - 1,
+            startX: firstSeg ? firstSeg.worldX : worldX,
+            endX: lastSeg ? lastSeg.worldX + lastSeg.width : worldX,
+            segmentRefs
+          });
+        });
+      });
+
+      // Final Sanctuary Finish Pedestal
+      const finishX = worldX + 18;
+      segments.push({
+        type: "finish",
+        text: "CHRONICLE ARCH",
+        worldX: finishX,
+        width: 110,
+        sentenceIndex: Math.max(0, sentences.length - 1),
+        springY: 0,
+        springVy: 0
+      });
+
+      return {
+        title: stageDef.title,
+        subtitle: stageDef.subtitle || "Custom Chronicle",
+        isRetryRun: Boolean(stageDef.isRetryRun),
+        segments,
+        sentences,
+        chasms,
+        finishX: finishX + 45,
+        totalWidth: finishX + 180
+      };
+    }
+
+    static loadCustomStages() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    static saveCustomStages(list) {
+      try {
+        localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(list));
+      } catch {
+        // ignore quota errors
+      }
+    }
+  }
+
+  // =========================================================================
+  // 5. PARTICLE SYSTEM (DUST MOTES, RUNE EMBERS, CRUMBLE, POPUPS, RINGS)
+  // =========================================================================
+  class ParticleSystem {
+    constructor() {
+      this.particles = [];
+      this.popups = [];
+      this.rings = [];
+      this.motes = [];
+      for (let i = 0; i < 42; i++) {
+        this.motes.push({
+          x: Math.random() * 1600,
+          y: Math.random() * 700,
+          vx: -8 - Math.random() * 14,
+          vy: -3 + Math.random() * 6,
+          size: Math.random() < 0.65 ? 2 : 3,
+          color: Math.random() < 0.5 ? "#ffe39e" : "#58f3ff",
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    clear() {
+      this.particles.length = 0;
+      this.popups.length = 0;
+      this.rings.length = 0;
+    }
+
+    spawnDust(x, y, count = 10, color = "#d9c49e") {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.PI + (Math.random() - 0.5) * Math.PI;
+        const spd = 25 + Math.random() * 75;
+        this.particles.push({
+          x: x + (Math.random() - 0.5) * 16,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 20,
+          gravity: 160,
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6,
+          size: 2 + Math.floor(Math.random() * 3),
+          color
+        });
+      }
+    }
+
+    spawnMortarSparks(x, y, count = 14) {
+      const cols = ["#ffe8a6", "#f0be69", "#58f3ff"];
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 35 + Math.random() * 120;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 45,
+          gravity: 210,
+          life: 0.4 + Math.random() * 0.35,
+          maxLife: 0.75,
+          size: 2 + (i % 2),
+          color: cols[i % cols.length]
+        });
+      }
+    }
+
+    spawnCrumble(x, y) {
+      const cols = ["#f0546e", "#9e2842", "#64739e", "#445075"];
+      for (let i = 0; i < 16; i++) {
+        this.particles.push({
+          x: x + (Math.random() - 0.5) * 20,
+          y: y + (Math.random() - 0.5) * 14,
+          vx: (Math.random() - 0.5) * 140,
+          vy: -40 - Math.random() * 90,
+          gravity: 340,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7,
+          size: 3 + (i % 2),
+          color: cols[i % cols.length]
+        });
+      }
+    }
+
+    spawnEmber(x, y) {
+      this.particles.push({
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 16,
+        vy: -22 - Math.random() * 28,
+        gravity: -4,
+        life: 0.8 + Math.random() * 0.6,
+        maxLife: 1.4,
+        size: 2,
+        color: Math.random() < 0.6 ? "#58f3ff" : "#ffd479"
+      });
+    }
+
+    spawnRing(x, y, color = "#58f3ff", maxRadius = 85) {
+      this.rings.push({ x, y, r: 8, maxRadius, life: 0.65, maxLife: 0.65, color });
+    }
+
+    spawnPopup(x, y, text, color = "#ffe8a6") {
+      this.popups.push({ x, y, vy: -38, life: 1.15, maxLife: 1.15, text, color });
+    }
+
+    update(dt, viewW, viewH, camX) {
+      // Ambient motes in screen space
+      for (const m of this.motes) {
+        m.x += m.vx * dt;
+        m.y += m.vy * dt + Math.sin(m.phase + performance.now() * 0.002) * 6 * dt;
+        if (m.x < -10) m.x = viewW + 10;
+        if (m.y < -10) m.y = viewH + 10;
+        if (m.y > viewH + 10) m.y = -10;
+      }
+
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          this.particles.splice(i, 1);
+          continue;
+        }
+        p.vy += p.gravity * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      }
+
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        const r = this.rings[i];
+        r.life -= dt;
+        if (r.life <= 0) {
+          this.rings.splice(i, 1);
+          continue;
+        }
+        const progress = 1 - r.life / r.maxLife;
+        r.r = 10 + (r.maxRadius - 10) * progress;
+      }
+
+      for (let i = this.popups.length - 1; i >= 0; i--) {
+        const pop = this.popups[i];
+        pop.life -= dt;
+        if (pop.life <= 0) {
+          this.popups.splice(i, 1);
+          continue;
+        }
+        pop.y += pop.vy * dt;
+        pop.vy *= 0.96;
+      }
+    }
+
+    renderWorld(ctx, camX, camY, atlas) {
+      // Soundwave pixel rings
+      for (const r of this.rings) {
+        const sx = Math.round(r.x - camX);
+        const sy = Math.round(r.y - camY);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, r.life / r.maxLife);
+        ctx.fillStyle = r.color;
+        const steps = 28;
+        for (let i = 0; i < steps; i++) {
+          const a = (i / steps) * Math.PI * 2;
+          const px = sx + Math.round(Math.cos(a) * r.r / 2) * 2;
+          const py = sy + Math.round(Math.sin(a) * (r.r * 0.62) / 2) * 2;
+          ctx.fillRect(px, py, 3, 3);
+        }
+        ctx.restore();
+      }
+
+      // World particles
+      for (const p of this.particles) {
+        const sx = Math.round(p.x - camX);
+        const sy = Math.round(p.y - camY);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, p.life / p.maxLife));
+        ctx.fillRect(sx, sy, p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+
+      // Rising pixel bitmap popups
+      for (const pop of this.popups) {
+        const sx = Math.round(pop.x - camX - atlas.measureBitmapText(pop.text, 2) / 2);
+        const sy = Math.round(pop.y - camY);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (pop.life / pop.maxLife) * 1.4);
+        atlas.drawBitmapText(ctx, pop.text, sx, sy, 2, pop.color, "#070a16");
+        ctx.restore();
+      }
+    }
+
+    renderAmbientMotes(ctx) {
+      for (const m of this.motes) {
+        const twinkle = 0.35 + 0.45 * Math.sin(performance.now() * 0.004 + m.phase);
+        ctx.globalAlpha = twinkle;
+        ctx.fillStyle = m.color;
+        ctx.fillRect(Math.round(m.x), Math.round(m.y), m.size, m.size);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // =========================================================================
+  // 6. BRIDGE GAME ENGINE (60 FPS FIXED TIMESTEP, PHYSICS SCARF, DUAL INPUT)
+  // =========================================================================
+  class BridgeGame {
+    constructor(canvas, atlas, sound, speech, particles) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext("2d");
+      this.ctx.imageSmoothingEnabled = false;
+
+      this.atlas = atlas;
+      this.sound = sound;
+      this.speech = speech;
+      this.particles = particles;
+      this.layers = this.atlas.bakeParallaxLayers();
+
+      // Settings
+      this.occurrenceMode = "all";   // "all" | "first"
+      this.pacingMode = "continuous"; // "continuous" | "sentence"
+      this.decoyCount = 0;           // 0 | 2 | 4
+
+      // Stage & Level Data
+      this.currentStageDef = BUILTIN_STAGES[0];
+      this.level = null;
+
+      // Runtime State
+      this.state = "ready"; // "ready" | "playing" | "paused" | "sentence_wait" | "victory"
+      this.elapsedSeconds = 0;
+      this.hitStopFrames = 0;
+      this.shakeTimer = 0;
+      this.shakeMag = 0;
+      this.shakeDirX = 1;
+
+      // Narrator & Sentence Sync
+      this.currentSentenceIdx = 0;
+      this.narratorTargetX = 130;
+      this.sentenceTimer = 0;
+      this.sentenceEstDuration = 4;
+      this.sentencePauseTimer = 0;
+
+      // Active Chasm & Floating Runes
+      this.activeChasmIdx = 0;
+      this.floatingRunes = [];
+      this.draggedRune = null;
+      this.dragStartScreen = { x: 0, y: 0 };
+      this.dragStartTime = 0;
+      this.hoveredRune = null;
+      this.hoveredSlotIdx = -1;
+
+      // Edge-Teetering & Echo Focus
+      this.isTeetering = false;
+      this.echoVignette = 0;
+      this.teeterRepeatTimer = 0;
+
+      // Tactical Scribe Powers
+      this.powers = { horn: 1, quill: 1, master: 1 };
+      this.chronoTimer = 0;
+
+      // Scoring & Accuracy Metrics
+      this.score = 0;
+      this.wordStreak = 0;
+      this.maxWordStreak = 0;
+      this.letterStreak = 0;
+      this.correctLetters = 0;
+      this.wrongLetters = 0;
+      this.missedRecords = []; // { word, firstAttempt, sentenceText }
+
+      // Protagonist (The Arcane Scribe) + 7-Node Verlet Scarf
+      this.causewayY = 390;
+      this.scribe = {
+        x: 130,
+        y: 390,
+        vy: 0,
+        anim: "idle",
+        animTimer: 0,
+        frameIdx: 0,
+        stumbleTimer: 0,
+        leapArc: null // { startX, endX, t, duration }
+      };
+      this.scarfNodes = Array.from({ length: 7 }, () => ({ x: 130, y: 360, oldX: 130, oldY: 360 }));
+
+      // Camera
+      this.camX = 0;
+      this.camY = 0;
+      this.viewW = window.innerWidth;
+      this.viewH = window.innerHeight;
+
+      // Twinkling Sky Stars
+      this.stars = Array.from({ length: 48 }, (_, i) => ({
+        x: (i * 97) % 900,
+        y: 16 + ((i * 53) % 145),
+        phase: i * 0.9
+      }));
+
+      this.onHudUpdate = null;
+      this.onStageComplete = null;
+
+      this.resize();
+      window.addEventListener("resize", () => this.resize());
+      this.bindCanvasInput();
+      this.loadStage(this.currentStageDef, false);
+    }
+
+    resize() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.viewW = window.innerWidth;
+      this.viewH = window.innerHeight;
+      this.canvas.width = Math.floor(this.viewW * dpr);
+      this.canvas.height = Math.floor(this.viewH * dpr);
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.ctx.imageSmoothingEnabled = false;
+      this.causewayY = Math.max(295, Math.min(this.viewH - 135, Math.round(this.viewH * 0.66)));
+    }
+
+    loadStage(stageDef, autoStart = false) {
+      this.speech.stop();
+      this.sound.setEchoFocus(false);
+      this.particles.clear();
+      this.currentStageDef = stageDef;
+      this.level = StageParser.parse(stageDef, this.occurrenceMode, this.atlas);
+
+      this.state = autoStart ? "playing" : "ready";
+      this.elapsedSeconds = 0;
+      this.hitStopFrames = 0;
+      this.shakeTimer = 0;
+
+      this.currentSentenceIdx = 0;
+      this.activeChasmIdx = 0;
+      this.isTeetering = false;
+      this.echoVignette = 0;
+      this.teeterRepeatTimer = 0;
+      this.chronoTimer = 0;
+      this.powers = { horn: 1, quill: 1, master: 1 };
+
+      this.score = 0;
+      this.wordStreak = 0;
+      this.maxWordStreak = 0;
+      this.letterStreak = 0;
+      this.correctLetters = 0;
+      this.wrongLetters = 0;
+      this.missedRecords = [];
+
+      const startX = 128;
+      this.scribe.x = startX;
+      this.scribe.y = this.causewayY;
+      this.scribe.vy = 0;
+      this.scribe.anim = "idle";
+      this.scribe.frameIdx = 0;
+      this.scribe.stumbleTimer = 0;
+      this.scribe.leapArc = null;
+      this.narratorTargetX = startX;
+
+      for (let i = 0; i < this.scarfNodes.length; i++) {
+        this.scarfNodes[i].x = startX - i * 4;
+        this.scarfNodes[i].y = this.causewayY - 28;
+        this.scarfNodes[i].oldX = this.scarfNodes[i].x;
+        this.scarfNodes[i].oldY = this.scarfNodes[i].y;
+      }
+
+      this.camX = Math.max(0, startX - this.viewW * 0.25);
+      this.camY = 0;
+
+      this.buildFloatingRunesForActiveChasm();
+      if (autoStart) {
+        this.startSentence(0);
+      }
+      if (this.onHudUpdate) this.onHudUpdate();
+    }
+
+    startPlaying() {
+      if (this.state === "ready") {
+        this.sound.ensure();
+        this.state = "playing";
+        this.startSentence(0);
+        if (this.onHudUpdate) this.onHudUpdate();
+      } else if (this.state === "paused") {
+        this.togglePause();
+      } else if (this.state === "sentence_wait") {
+        this.advanceToNextSentence();
+      }
+    }
+
+    togglePause() {
+      if (this.state === "playing" || this.state === "sentence_wait") {
+        this.prevPlayState = this.state;
+        this.state = "paused";
+        this.speech.stop();
+        this.sound.setEchoFocus(false);
+      } else if (this.state === "paused") {
+        this.state = this.prevPlayState || "playing";
+        if (this.state === "playing" && !this.isTeetering) {
+          this.startSentence(this.currentSentenceIdx, true);
+        }
+      }
+      if (this.onHudUpdate) this.onHudUpdate();
+    }
+
+    startSentence(sentIdx, isResume = false) {
+      if (!this.level || sentIdx >= this.level.sentences.length) return;
+      this.currentSentenceIdx = sentIdx;
+      const sent = this.level.sentences[sentIdx];
+      this.sentenceTimer = 0;
+      const chars = Math.max(8, sent.text.length);
+      this.sentenceEstDuration = Math.max(2.2, chars / (12.5 * this.speech.rate));
+      if (!isResume) {
+        this.narratorTargetX = Math.max(this.narratorTargetX, sent.startX + 18);
+      }
+
+      this.speech.speakSentence(
+        sent,
+        (segIdx) => {
+          const seg = this.level.segments[segIdx];
+          if (seg) {
+            this.narratorTargetX = Math.max(this.narratorTargetX, seg.worldX + seg.width * 0.65);
+          }
+        },
+        () => {
+          // Speech finished this sentence: push narrator target to end of sentence
+          this.narratorTargetX = Math.max(this.narratorTargetX, sent.endX + 6);
+        }
+      );
+    }
+
+    replayCurrentSentence() {
+      if (!this.level) return;
+      if (this.state === "ready") {
+        this.startPlaying();
+        return;
+      }
+      this.sound.ensure();
+      this.startSentence(this.currentSentenceIdx, true);
+    }
+
+    replayCurrentWord(rateOverride = null) {
+      const chasm = this.getActiveChasm();
+      if (!chasm) return;
+      this.sound.ensure();
+      const r = rateOverride || Math.min(0.9, this.speech.rate);
+      this.speech.speakSingleWord(chasm.word, r);
+      this.particles.spawnRing(chasm.worldX + chasm.width / 2, this.causewayY - 12, "#58f3ff", 78);
+    }
+
+    getActiveChasm() {
+      if (!this.level || this.activeChasmIdx >= this.level.chasms.length) return null;
+      return this.level.chasms[this.activeChasmIdx];
+    }
+
+    buildFloatingRunesForActiveChasm() {
+      this.floatingRunes = [];
+      this.draggedRune = null;
+      const chasm = this.getActiveChasm();
+      if (!chasm) return;
+
+      const pool = [];
+      chasm.slots.forEach((slot) => {
+        if (!slot.isPunct) {
+          pool.push({ char: slot.expected.toUpperCase(), isDecoy: false });
+        }
+      });
+
+      // Optional decoy tiles on higher difficulties
+      if (this.decoyCount > 0) {
+        const alphabet = "AEIOURSTLNCDMPBGHFWYKV";
+        const existing = new Set(pool.map((p) => p.char));
+        let added = 0;
+        let guard = 0;
+        while (added < this.decoyCount && guard < 60) {
+          guard++;
+          const cand = alphabet[(chasm.chasmIndex * 7 + guard * 5) % alphabet.length];
+          if (!existing.has(cand) || guard > 30) {
+            pool.push({ char: cand, isDecoy: true });
+            added++;
+          }
+        }
+      }
+
+      // Deterministic-fair Fisher-Yates shuffle ensuring scrambled order
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i];
+        pool[i] = pool[j];
+        pool[j] = tmp;
+      }
+      if (pool.length > 1 && pool.every((p, idx) => chasm.slots[idx] && p.char === chasm.slots[idx].expected.toUpperCase())) {
+        const t = pool[0];
+        pool[0] = pool[pool.length - 1];
+        pool[pool.length - 1] = t;
+      }
+
+      pool.forEach((item, idx) => {
+        this.floatingRunes.push({
+          id: `rune-${chasm.chasmIndex}-${idx}`,
+          char: item.char,
+          isDecoy: item.isDecoy,
+          used: false,
+          arcIndex: idx,
+          x: chasm.worldX + chasm.width / 2,
+          y: this.causewayY - 125,
+          homeX: 0,
+          homeY: 0,
+          bobPhase: idx * 0.85,
+          rejectTimer: 0
+        });
+      });
+      this.layoutRuneArc();
+      for (const r of this.floatingRunes) {
+        r.x = r.homeX;
+        r.y = r.homeY;
+      }
+    }
+
+    layoutRuneArc() {
+      const chasm = this.getActiveChasm();
+      if (!chasm || !this.floatingRunes.length) return;
+      const n = this.floatingRunes.length;
+      const centerWorldX = chasm.worldX + chasm.width / 2;
+      // Keep arc comfortably inside visible screen horizontally
+      const minCenter = this.camX + Math.min(240, this.viewW * 0.34);
+      const maxCenter = this.camX + this.viewW - Math.min(240, this.viewW * 0.34);
+      const clampedCenter = Math.max(minCenter, Math.min(maxCenter, centerWorldX));
+
+      const maxSpan = Math.min(this.viewW - 76, Math.max(150, n * 44));
+      const twoRows = n > 10 && maxSpan / n < 36;
+
+      this.floatingRunes.forEach((r, idx) => {
+        let row = 0;
+        let col = idx;
+        let rowCount = n;
+        if (twoRows) {
+          const topCount = Math.ceil(n / 2);
+          if (idx < topCount) {
+            row = 0;
+            col = idx;
+            rowCount = topCount;
+          } else {
+            row = 1;
+            col = idx - topCount;
+            rowCount = n - topCount;
+          }
+        }
+        const t = rowCount === 1 ? 0.5 : col / (rowCount - 1);
+        const angle = (t - 0.5) * Math.PI * 0.72;
+        const rowSpan = Math.min(this.viewW - 80, Math.max(90, (rowCount - 1) * 44));
+        r.homeX = clampedCenter + (t - 0.5) * rowSpan;
+        r.homeY = this.causewayY - (twoRows ? (row === 0 ? 156 : 112) : 132) - Math.cos(angle) * 26;
+      });
+    }
+
+    shuffleFloatingRunes() {
+      if (!this.floatingRunes.length) return;
+      this.sound.playPickup();
+      const indices = this.floatingRunes.map((_, i) => i);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = indices[i];
+        indices[i] = indices[j];
+        indices[j] = t;
+      }
+      const reordered = indices.map((i) => this.floatingRunes[i]);
+      this.floatingRunes = reordered;
+      this.layoutRuneArc();
+    }
+
+    nextOpenSlotIndex(chasm) {
+      if (!chasm) return -1;
+      for (let i = 0; i < chasm.slots.length; i++) {
+        if (!chasm.slots[i].isPunct && chasm.slots[i].current === null) return i;
+      }
+      return -1;
+    }
+
+    lastFilledUnlockedSlotIndex(chasm) {
+      if (!chasm || chasm.forged) return -1;
+      for (let i = chasm.slots.length - 1; i >= 0; i--) {
+        if (!chasm.slots[i].isPunct && chasm.slots[i].current !== null) return i;
+      }
+      return -1;
+    }
+
+    attemptPlaceRune(rune, targetSlotIdx = -1) {
+      const chasm = this.getActiveChasm();
+      if (!chasm || chasm.forged || !rune || rune.used) return;
+      if (this.state === "ready") this.startPlaying();
+
+      const sIdx = targetSlotIdx >= 0 ? targetSlotIdx : this.nextOpenSlotIndex(chasm);
+      if (sIdx < 0 || sIdx >= chasm.slots.length) return;
+      const slot = chasm.slots[sIdx];
+      if (slot.isPunct || slot.current !== null) return;
+
+      const slotWorldX = chasm.worldX + slot.relX + slot.width / 2;
+      const slotWorldY = this.causewayY + 12;
+
+      if (slot.firstTriedChar === null) {
+        // Preserve expected case style if matching, else store lowercase attempt for clear Ledger display
+        slot.firstTriedChar = rune.char.toLowerCase();
+      }
+
+      if (rune.char.toLowerCase() === slot.expected.toLowerCase()) {
+        rune.used = true;
+        slot.current = slot.expected;
+        slot.runeId = rune.id;
+        slot.slamAnim = 1.0;
+        slot.springY = 7;
+        slot.springVy = 28;
+
+        this.correctLetters += 1;
+        this.letterStreak += 1;
+        this.score += 25 + Math.min(50, this.wordStreak * 5);
+
+        this.sound.playSlotCorrect(this.letterStreak - 1);
+        this.particles.spawnDust(slotWorldX, this.causewayY + 4, 8, "#e6cfa8");
+        this.particles.spawnMortarSparks(slotWorldX, this.causewayY + 10, 9);
+
+        // Check if chasm is completely filled
+        if (this.nextOpenSlotIndex(chasm) === -1) {
+          this.forgeChasm(chasm);
+        }
+      } else {
+        this.handleWrongLetter(chasm, slot, rune);
+      }
+
+      if (this.onHudUpdate) this.onHudUpdate();
+    }
+
+    handleWrongLetter(chasm, slot, runeOrNull, typedChar = null) {
+      if (slot && slot.firstTriedChar === null && typedChar) {
+        slot.firstTriedChar = typedChar.toLowerCase();
+      }
+      chasm.mistakes += 1;
+      this.wrongLetters += 1;
+      this.wordStreak = 0;
+      this.letterStreak = 0;
+
+      const sx = chasm.worldX + (slot ? slot.relX + slot.width / 2 : chasm.width / 2);
+      this.particles.spawnCrumble(sx, this.causewayY + 10);
+      this.particles.spawnPopup(sx, this.causewayY - 28, "CRUMBLE!", "#f0546e");
+      this.sound.playReject();
+
+      this.shakeTimer = 0.24;
+      this.shakeMag = 6;
+      this.shakeDirX = Math.random() < 0.5 ? -1 : 1;
+      this.scribe.stumbleTimer = 0.32;
+
+      if (runeOrNull) {
+        runeOrNull.rejectTimer = 0.4;
+      }
+    }
+
+    undoLastLetter() {
+      const chasm = this.getActiveChasm();
+      if (!chasm || chasm.forged) return;
+      const idx = this.lastFilledUnlockedSlotIndex(chasm);
+      if (idx < 0) return;
+      const slot = chasm.slots[idx];
+      const rune = this.floatingRunes.find((r) => r.id === slot.runeId);
+      if (rune) {
+        rune.used = false;
+        rune.x = chasm.worldX + slot.relX + slot.width / 2;
+        rune.y = this.causewayY - 12;
+      }
+      slot.current = null;
+      slot.runeId = null;
+      slot.slamAnim = 0;
+      this.sound.playUndo();
+      if (this.onHudUpdate) this.onHudUpdate();
+    }
+
+    handleKeyType(letter) {
+      const chasm = this.getActiveChasm();
+      if (!chasm || chasm.forged) return;
+      if (this.state === "ready") this.startPlaying();
+
+      const sIdx = this.nextOpenSlotIndex(chasm);
+      if (sIdx < 0) return;
+      const slot = chasm.slots[sIdx];
+
+      const upper = letter.toUpperCase();
+      // Prefer matching non-decoy rune if expected matches, else any unused matching rune
+      let candidate = this.floatingRunes.find((r) => !r.used && r.char === upper && !r.isDecoy);
+      if (!candidate) {
+        candidate = this.floatingRunes.find((r) => !r.used && r.char === upper);
+      }
+
+      if (candidate) {
+        this.attemptPlaceRune(candidate, sIdx);
+      } else {
+        this.handleWrongLetter(chasm, slot, null, letter);
+        if (this.onHudUpdate) this.onHudUpdate();
+      }
+    }
+
+    forgeChasm(chasm) {
+      chasm.forged = true;
+      chasm.forgeFlash = 1.0;
+      this.hitStopFrames = 2;
+      this.shakeTimer = 0.16;
+      this.shakeMag = 4;
+
+      // Record missed word comparison if any mistake occurred on this chasm
+      if (chasm.mistakes > 0) {
+        const firstAttempt = chasm.slots
+          .map((s) => (s.firstTriedChar !== null ? s.firstTriedChar : s.expected))
+          .join("");
+        const sent = this.level.sentences[chasm.sentenceIndex];
+        this.missedRecords.push({
+          word: chasm.word,
+          firstAttempt,
+          sentenceText: sent ? sent.text : chasm.word
+        });
+      }
+
+      const cx = chasm.worldX + chasm.width / 2;
+      this.sound.playBridgeForge();
+      this.particles.spawnMortarSparks(cx, this.causewayY + 8, 22);
+      this.particles.spawnDust(cx, this.causewayY + 14, 14, "#ffe39e");
+
+      if (chasm.mistakes === 0) {
+        this.wordStreak += 1;
+        this.maxWordStreak = Math.max(this.maxWordStreak, this.wordStreak);
+        const bonus = 150 + this.wordStreak * 35;
+        this.score += bonus;
+        this.particles.spawnPopup(cx, this.causewayY - 46, this.wordStreak >= 3 ? `x${this.wordStreak} STREAK!` : "PERFECT!", "#ffe8a6");
+        this.particles.spawnPopup(cx, this.causewayY - 26, `+${bonus}`, "#58f3ff");
+
+        // Earn Tactical Scribe Powers via Streaks!
+        if (this.wordStreak % 3 === 0) {
+          const cycle = (this.wordStreak / 3) % 3;
+          if (cycle === 1) {
+            this.powers.horn += 1;
+            this.particles.spawnPopup(cx, this.causewayY - 68, "+1 ECHO HORN!", "#4de6a8");
+          } else if (cycle === 2) {
+            this.powers.quill += 1;
+            this.particles.spawnPopup(cx, this.causewayY - 68, "+1 CHRONO QUILL!", "#4de6a8");
+          } else {
+            this.powers.master += 1;
+            this.particles.spawnPopup(cx, this.causewayY - 68, "+1 MASTER RUNE!", "#4de6a8");
+          }
+        }
+      } else {
+        this.score += 75;
+        this.particles.spawnPopup(cx, this.causewayY - 34, "BRIDGE FORGED", "#f0be69");
+      }
+
+      const wasTeeteringHere = this.isTeetering;
+      this.isTeetering = false;
+      this.sound.setEchoFocus(false);
+
+      // If Scribe was waiting right at the chasm lip, trigger joyous leap across the bridge!
+      if (wasTeeteringHere || Math.abs(this.scribe.x - (chasm.worldX - 12)) < 36) {
+        this.scribe.leapArc = {
+          startX: this.scribe.x,
+          endX: chasm.worldX + chasm.width + 10,
+          t: 0,
+          duration: Math.max(0.36, Math.min(0.62, chasm.width / 260)),
+          chasm
+        };
+      }
+
+      // Advance to next unforged chasm
+      this.activeChasmIdx += 1;
+      this.buildFloatingRunesForActiveChasm();
+
+      // If speech had finished the current sentence while waiting for teetering, resume flow
+      if (wasTeeteringHere && !this.speech.speakingSentence) {
+        const sent = this.level.sentences[this.currentSentenceIdx];
+        if (sent) {
+          this.narratorTargetX = Math.max(this.narratorTargetX, sent.endX + 8);
+        }
+      }
+
+      if (this.onHudUpdate) this.onHudUpdate();
+    }
+
+    // Tactical Scribe Powers [1], [2], [3]
+    usePowerHorn() {
+      const chasm = this.getActiveChasm();
+      if (!chasm || this.powers.horn <= 0) return;
+      if (this.state === "ready") this.startPlaying();
+      this.powers.horn -= 1;
+      this.sound.playPower("horn");
+      this.replayCurrentWord(0.62);
+      let vowelsLit = 0;
+      for (const s of chasm.slots) {
+        if (!s.isPunct && /[aeiou]/i.test(s.expected)) {
+          s.vowelGlow = 7.0;
+          vowelsLit++;
+        }
+      }
+      this.particles.spawnPopup(
+        chasm.worldX + chasm.width / 2,
+        this.causewayY - 40,
+        vowelsLit > 0 ? "ECHO HORN: VOWELS LIT" : "ECHO HORN",
+        "#58f3ff"
+      );
+      if (this.onHudUpdate) this.onHudUpdate();
+    }
+
+    usePowerQuill() {
+      if (this.powers.quill <= 0) return;
+      if (this.state === "ready") this.startPlaying();
+      this.powers.quill -= 1;
+      this.chronoTimer = 8.0;
+      this.sound.playPower("quill");
+      this.particles.spawnPopup(this.scribe.x, this.scribe.y - 48, "CHRONO QUILL: 50% SPEED", "#4de6a8");
+      if (this.onHudUpdate) this.onHudUpdate();
+    }
+
+    usePowerMaster() {
+      const chasm = this.getActiveChasm();
+      if (!chasm || chasm.forged || this.powers.master <= 0) return;
+      if (this.state === "ready") this.startPlaying();
+      const sIdx = this.nextOpenSlotIndex(chasm);
+      if (sIdx < 0) return;
+      const expectedUpper = chasm.slots[sIdx].expected.toUpperCase();
+      const rune = this.floatingRunes.find((r) => !r.used && r.char === expectedUpper);
+      if (!rune) return;
+      this.powers.master -= 1;
+      this.sound.playPower("master");
+      this.particles.spawnPopup(chasm.worldX + chasm.slots[sIdx].relX, this.causewayY - 44, "MASTER RUNE!", "#ffe8a6");
+      this.attemptPlaceRune(rune, sIdx);
+    }
+
+    advanceToNextSentence() {
+      if (!this.level) return;
+      const nextIdx = this.currentSentenceIdx + 1;
+      if (nextIdx < this.level.sentences.length) {
+        this.state = "playing";
+        this.startSentence(nextIdx);
+      } else {
+        this.state = "playing";
+        this.narratorTargetX = this.level.finishX + 10;
+      }
+      if (this.onHudUpdate) this.onHudUpdate();
+    }
+
+    bindCanvasInput() {
+      const toScreen = (e) => {
+        const rect = this.canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+      };
+
+      this.canvas.addEventListener("pointerdown", (e) => {
+        if (this.state === "paused" || this.state === "victory") return;
+        this.sound.ensure();
+        const pt = toScreen(e);
+        const worldX = pt.x + this.camX;
+        const worldY = pt.y + this.camY;
+
+        // Sentence-by-sentence continue prompt click
+        if (this.state === "sentence_wait") {
+          this.advanceToNextSentence();
+          return;
+        }
+
+        // Hit-test floating runes (reverse order for top-most)
+        for (let i = this.floatingRunes.length - 1; i >= 0; i--) {
+          const r = this.floatingRunes[i];
+          if (r.used) continue;
+          const bobY = Math.sin(performance.now() * 0.0035 + r.bobPhase) * 4;
+          if (Math.abs(worldX - r.x) <= 22 && Math.abs(worldY - (r.y + bobY)) <= 22) {
+            this.draggedRune = r;
+            this.dragStartScreen = pt;
+            this.dragStartTime = performance.now();
+            this.sound.playPickup();
+            this.canvas.setPointerCapture?.(e.pointerId);
+            return;
+          }
+        }
+
+        // Hit-test placed unlocked slots on active chasm to pop/undo on tap
+        const chasm = this.getActiveChasm();
+        if (chasm && !chasm.forged) {
+          for (let i = chasm.slots.length - 1; i >= 0; i--) {
+            const s = chasm.slots[i];
+            if (s.isPunct || s.current === null) continue;
+            const sx = chasm.worldX + s.relX;
+            if (worldX >= sx - 2 && worldX <= sx + s.width + 2 && worldY >= this.causewayY - 12 && worldY <= this.causewayY + 38) {
+              const rune = this.floatingRunes.find((r) => r.id === s.runeId);
+              if (rune) rune.used = false;
+              s.current = null;
+              s.runeId = null;
+              this.sound.playUndo();
+              if (this.onHudUpdate) this.onHudUpdate();
+              return;
+            }
+          }
+        }
+      });
+
+      this.canvas.addEventListener("pointermove", (e) => {
+        const pt = toScreen(e);
+        const worldX = pt.x + this.camX;
+        const worldY = pt.y + this.camY;
+
+        if (this.draggedRune) {
+          this.draggedRune.x = worldX;
+          this.draggedRune.y = worldY;
+          this.hoveredSlotIdx = this.findNearestOpenSlot(worldX, worldY);
+          return;
+        }
+
+        this.hoveredRune = null;
+        for (let i = this.floatingRunes.length - 1; i >= 0; i--) {
+          const r = this.floatingRunes[i];
+          if (r.used) continue;
+          if (Math.abs(worldX - r.x) <= 20 && Math.abs(worldY - r.y) <= 20) {
+            this.hoveredRune = r;
+            break;
+          }
+        }
+      });
+
+      const endDrag = (e) => {
+        if (!this.draggedRune) return;
+        const rune = this.draggedRune;
+        this.draggedRune = null;
+        this.hoveredSlotIdx = -1;
+
+        const pt = toScreen(e);
+        const dist = Math.hypot(pt.x - this.dragStartScreen.x, pt.y - this.dragStartScreen.y);
+        const elapsed = performance.now() - this.dragStartTime;
+
+        // Click / Tap auto-slots into next open slot
+        if (dist < 12 && elapsed < 360) {
+          this.attemptPlaceRune(rune, -1);
+          return;
+        }
+
+        const worldX = pt.x + this.camX;
+        const worldY = pt.y + this.camY;
+        const nearSlot = this.findNearestOpenSlot(worldX, worldY);
+        if (nearSlot >= 0) {
+          this.attemptPlaceRune(rune, nearSlot);
+        } else {
+          const chasm = this.getActiveChasm();
+          if (
+            chasm &&
+            worldX >= chasm.worldX - 36 &&
+            worldX <= chasm.worldX + chasm.width + 36 &&
+            worldY >= this.causewayY - 56 &&
+            worldY <= this.causewayY + 64
+          ) {
+            this.attemptPlaceRune(rune, -1);
+          }
+        }
+      };
+
+      this.canvas.addEventListener("pointerup", endDrag);
+      this.canvas.addEventListener("pointercancel", endDrag);
+    }
+
+    findNearestOpenSlot(worldX, worldY) {
+      const chasm = this.getActiveChasm();
+      if (!chasm || chasm.forged) return -1;
+      if (worldY < this.causewayY - 46 || worldY > this.causewayY + 58) return -1;
+      let bestIdx = -1;
+      let bestDist = 32;
+      for (let i = 0; i < chasm.slots.length; i++) {
+        const s = chasm.slots[i];
+        if (s.isPunct || s.current !== null) continue;
+        const cx = chasm.worldX + s.relX + s.width / 2;
+        const d = Math.abs(worldX - cx);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
+
+    // Fixed-timestep 60 FPS update
+    update(dt) {
+      if (this.hitStopFrames > 0) {
+        this.hitStopFrames -= 1;
+        return;
+      }
+
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      }
+
+      // Smoothly layout & spring floating runes back toward arc homes
+      this.layoutRuneArc();
+      for (const r of this.floatingRunes) {
+        if (r.rejectTimer > 0) r.rejectTimer = Math.max(0, r.rejectTimer - dt);
+        if (r !== this.draggedRune && !r.used) {
+          r.x += (r.homeX - r.x) * Math.min(1, dt * 13);
+          r.y += (r.homeY - r.y) * Math.min(1, dt * 13);
+        }
+      }
+
+      // Spring physics on all forged slots & solid flagstones
+      if (this.level) {
+        for (const seg of this.level.segments) {
+          if (seg.type === "stone" || seg.type === "finish") {
+            seg.springVy += (-180 * seg.springY - 16 * seg.springVy) * dt;
+            seg.springY += seg.springVy * dt;
+          } else if (seg.type === "chasm") {
+            if (seg.forgeFlash > 0) seg.forgeFlash = Math.max(0, seg.forgeFlash - dt * 2.2);
+            for (const s of seg.slots) {
+              if (s.slamAnim > 0 && s.current !== null && !s.isPunct) {
+                s.slamAnim = Math.max(0, s.slamAnim - dt * 5.5);
+              }
+              if (s.vowelGlow > 0) s.vowelGlow = Math.max(0, s.vowelGlow - dt);
+              s.springVy += (-210 * s.springY - 17 * s.springVy) * dt;
+              s.springY += s.springVy * dt;
+            }
+            // Spawn subtle rising abyss rune embers under active chasm
+            if (!seg.forged && seg.chasmIndex === this.activeChasmIdx && Math.random() < 0.25) {
+              this.particles.spawnEmber(seg.worldX + Math.random() * seg.width, this.causewayY + 26);
+            }
+          }
+        }
+      }
+
+      if (this.state === "playing") {
+        this.elapsedSeconds += dt;
+        if (this.chronoTimer > 0) {
+          this.chronoTimer = Math.max(0, this.chronoTimer - dt);
+          if (this.onHudUpdate && Math.floor((this.chronoTimer + dt) * 5) !== Math.floor(this.chronoTimer * 5)) {
+            this.onHudUpdate();
+          }
+        }
+        this.updateGameplay(dt);
+      } else if (this.state === "sentence_wait") {
+        this.elapsedSeconds += dt;
+        this.sentencePauseTimer -= dt;
+        this.scribe.anim = "idle";
+        if (this.sentencePauseTimer <= 0) {
+          this.advanceToNextSentence();
+        }
+      } else if (this.state === "victory") {
+        this.scribe.anim = "victory";
+      } else {
+        this.scribe.anim = "idle";
+      }
+
+      // Advance Scribe sprite animation frames
+      this.scribe.animTimer += dt;
+      const frameDurations = { idle: 0.22, walk: 0.10, teeter: 0.08, leap: 0.14, stumble: 0.10, victory: 0.16 };
+      const dur = frameDurations[this.scribe.anim] || 0.15;
+      if (this.scribe.animTimer >= dur) {
+        this.scribe.animTimer -= dur;
+        const list = this.atlas.scribeFrames[this.scribe.anim] || this.atlas.scribeFrames.idle;
+        this.scribe.frameIdx = (this.scribe.frameIdx + 1) % list.length;
+      }
+
+      // Echo Focus screen vignette interpolation
+      const targetVignette = this.isTeetering ? 1 : 0;
+      this.echoVignette += (targetVignette - this.echoVignette) * Math.min(1, dt * 5);
+
+      // Update Verlet Scarf Physics
+      this.updateScarf(dt);
+
+      // Camera tracks Scribe with look-ahead toward active chasm
+      const activeChasm = this.getActiveChasm();
+      let desiredFocusX = this.scribe.x + this.viewW * 0.22;
+      if (activeChasm) {
+        const chasmCenter = activeChasm.worldX + activeChasm.width * 0.5;
+        if (chasmCenter - this.scribe.x < this.viewW * 0.55) {
+          desiredFocusX = (this.scribe.x + chasmCenter) * 0.5 + this.viewW * 0.06;
+        }
+      }
+      const targetCamX = Math.max(0, desiredFocusX - this.viewW * 0.44);
+      this.camX += (targetCamX - this.camX) * Math.min(1, dt * 6.5);
+
+      this.particles.update(dt, this.viewW, this.viewH, this.camX);
+    }
+
+    updateGameplay(dt) {
+      const sent = this.level.sentences[this.currentSentenceIdx];
+      const activeChasm = this.getActiveChasm();
+
+      // Smooth time-based fallback interpolator alongside Web Speech onboundary
+      if (sent && !this.isTeetering) {
+        this.sentenceTimer += dt * (this.chronoTimer > 0 ? 0.55 : 1.0);
+        const sinceBoundary = performance.now() - this.speech.lastBoundaryAt;
+        if (!this.speech.synth || sinceBoundary > 420 || !this.speech.speakingSentence) {
+          const frac = Math.min(1, this.sentenceTimer / this.sentenceEstDuration);
+          const interpX = sent.startX + (sent.endX - sent.startX) * frac;
+          this.narratorTargetX = Math.max(this.narratorTargetX, interpX);
+        }
+      }
+
+      // Handle Scribe Leap across newly forged bridge
+      if (this.scribe.leapArc) {
+        const arc = this.scribe.leapArc;
+        arc.t += dt / arc.duration;
+        this.scribe.anim = "leap";
+        if (arc.t >= 1) {
+          this.scribe.x = arc.endX;
+          this.scribe.y = this.causewayY;
+          if (arc.chasm && arc.chasm.slots.length > 0) {
+            const lastSlot = arc.chasm.slots[arc.chasm.slots.length - 1];
+            lastSlot.springY = 6;
+            lastSlot.springVy = 22;
+          }
+          this.particles.spawnDust(this.scribe.x, this.causewayY + 2, 7, "#d9c49e");
+          this.scribe.leapArc = null;
+        } else {
+          this.scribe.x = arc.startX + (arc.endX - arc.startX) * arc.t;
+          this.scribe.y = this.causewayY - Math.sin(arc.t * Math.PI) * 34;
+          // Depress bridge tiles underfoot
+          if (arc.chasm && arc.t > 0.45) {
+            for (const s of arc.chasm.slots) {
+              const sx = arc.chasm.worldX + s.relX + s.width / 2;
+              if (Math.abs(this.scribe.x - sx) < 18) {
+                s.springVy = Math.max(s.springVy, 14);
+              }
+            }
+          }
+        }
+        return;
+      }
+
+      // Chasm cliff-lip gate
+      const cliffStopX = activeChasm ? activeChasm.worldX - 12 : Infinity;
+      const speedScale = this.chronoTimer > 0 ? 0.5 : 1.0;
+      const baseWalkSpeed = 92 * this.speech.rate * speedScale;
+      const catchupBonus = Math.max(0, Math.min(85, (this.narratorTargetX - this.scribe.x) * 0.85)) * speedScale;
+      const walkSpeed = baseWalkSpeed + catchupBonus;
+
+      const targetX = Math.min(cliffStopX, Math.max(this.narratorTargetX, this.scribe.x));
+
+      if (activeChasm && this.scribe.x >= cliffStopX - 1.5) {
+        // Reached unforged chasm edge -> Edge-Teetering & Echo Focus Mode!
+        this.scribe.x = cliffStopX;
+        this.scribe.y = this.causewayY;
+        if (!this.isTeetering) {
+          this.isTeetering = true;
+          this.teeterRepeatTimer = 0.35; // speak target word promptly upon arriving at cliff
+          this.sound.setEchoFocus(true);
+        }
+        this.scribe.anim = "teeter";
+        this.teeterRepeatTimer -= dt;
+        if (this.teeterRepeatTimer <= 0) {
+          this.teeterRepeatTimer = 2.5;
+          this.sound.playTeeterPulse();
+          this.speech.speakSingleWord(activeChasm.word, 0.8);
+          this.particles.spawnRing(activeChasm.worldX + activeChasm.width / 2, this.causewayY - 6, "#58f3ff", 95);
+        }
+        return;
+      }
+
+      this.isTeetering = false;
+      this.sound.setEchoFocus(false);
+
+      if (this.scribe.stumbleTimer > 0) {
+        this.scribe.stumbleTimer -= dt;
+        this.scribe.anim = "stumble";
+      } else if (targetX - this.scribe.x > 1.5) {
+        const prevX = this.scribe.x;
+        this.scribe.x = Math.min(targetX, this.scribe.x + walkSpeed * dt);
+        this.scribe.anim = "walk";
+
+        // Subtle spring dip on forged bridge slots & flagstones when stepped across
+        for (const seg of this.level.segments) {
+          if (seg.type === "chasm" && seg.forged) {
+            if (this.scribe.x >= seg.worldX && this.scribe.x <= seg.worldX + seg.width) {
+              for (const s of seg.slots) {
+                const sx = seg.worldX + s.relX + s.width / 2;
+                if (prevX < sx && this.scribe.x >= sx) {
+                  s.springY = 4.5;
+                  s.springVy = 18;
+                }
+              }
+            }
+          } else if (seg.type === "stone") {
+            const cx = seg.worldX + seg.width / 2;
+            if (prevX < cx && this.scribe.x >= cx) {
+              seg.springY = 2.2;
+              seg.springVy = 8;
+            }
+          }
+        }
+      } else {
+        this.scribe.anim = "idle";
+      }
+
+      // Check sentence transition once Scribe crosses end of current sentence
+      if (sent && this.scribe.x >= sent.endX - 4 && !this.speech.speakingSentence) {
+        // Ensure all chasms in this sentence are forged
+        const unforgedInSent = this.level.chasms.some((c) => c.sentenceIndex <= this.currentSentenceIdx && !c.forged);
+        if (!unforgedInSent) {
+          if (this.currentSentenceIdx + 1 < this.level.sentences.length) {
+            if (this.pacingMode === "sentence") {
+              this.state = "sentence_wait";
+              this.sentencePauseTimer = 2.4;
+              if (this.onHudUpdate) this.onHudUpdate();
+            } else {
+              this.startSentence(this.currentSentenceIdx + 1);
+            }
+          } else {
+            this.narratorTargetX = this.level.finishX + 8;
+          }
+        }
+      }
+
+      // Check stage finish!
+      if (!activeChasm && this.scribe.x >= this.level.finishX) {
+        this.completeCrossing();
+      }
+    }
+
+    updateScarf(dt) {
+      const anchorX = this.scribe.x - 4;
+      const anchorY = this.scribe.y - 29;
+      this.scarfNodes[0].x = anchorX;
+      this.scarfNodes[0].y = anchorY;
+
+      const windX = this.isTeetering
+        ? -45 + Math.sin(performance.now() * 0.018) * 32
+        : -26 + Math.sin(performance.now() * 0.006) * 10;
+      const windY = this.isTeetering ? Math.cos(performance.now() * 0.022) * 28 : 14;
+
+      for (let i = 1; i < this.scarfNodes.length; i++) {
+        const n = this.scarfNodes[i];
+        const vx = (n.x - n.oldX) * 0.82;
+        const vy = (n.y - n.oldY) * 0.82;
+        n.oldX = n.x;
+        n.oldY = n.y;
+        n.x += vx + windX * dt * 1.4;
+        n.y += vy + windY * dt * 1.4;
+      }
+
+      // Distance constraint iterations
+      const segLen = 4.2;
+      for (let iter = 0; iter < 3; iter++) {
+        this.scarfNodes[0].x = anchorX;
+        this.scarfNodes[0].y = anchorY;
+        for (let i = 1; i < this.scarfNodes.length; i++) {
+          const a = this.scarfNodes[i - 1];
+          const b = this.scarfNodes[i];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const d = Math.hypot(dx, dy) || 0.001;
+          const diff = (d - segLen) / d;
+          b.x -= dx * diff;
+          b.y -= dy * diff;
+        }
+      }
+    }
+
+    completeCrossing() {
+      if (this.state === "victory") return;
+      this.state = "victory";
+      this.speech.stop();
+      this.sound.setEchoFocus(false);
+      this.sound.playVictory();
+      this.particles.spawnMortarSparks(this.scribe.x, this.scribe.y - 36, 32);
+      this.particles.spawnPopup(this.scribe.x, this.scribe.y - 62, "CHRONICLE COMPLETE!", "#ffe8a6");
+
+      if (this.onHudUpdate) this.onHudUpdate();
+      if (this.onStageComplete) {
+        setTimeout(() => this.onStageComplete(this.buildReport()), 650);
+      }
+    }
+
+    buildReport() {
+      const totalAttempts = this.correctLetters + this.wrongLetters;
+      const accuracy = totalAttempts > 0 ? Math.round((this.correctLetters / totalAttempts) * 100) : 100;
+      const stars = accuracy >= 90 ? 3 : accuracy >= 70 ? 2 : 1;
+      let coins = 15;
+      if (this.level.isRetryRun || this.level.chasms.length < 5) {
+        coins = 10;
+      } else if (accuracy >= 90) {
+        coins = 30;
+      } else if (accuracy >= 75) {
+        coins = 25;
+      } else if (accuracy >= 50) {
+        coins = 20;
+      }
+
+      return {
+        stageTitle: this.level.title,
+        isRetryRun: this.level.isRetryRun,
+        totalChasms: this.level.chasms.length,
+        accuracy,
+        stars,
+        coins,
+        maxStreak: this.maxWordStreak,
+        elapsedSeconds: Math.round(this.elapsedSeconds),
+        score: this.score,
+        missedRecords: this.missedRecords.slice()
+      };
+    }
+
+    // =======================================================================
+    // RENDER PIPELINE (5-LAYER PARALLAX + GOD-RAYS + CAUSEWAY + RUNE ARC)
+    // =======================================================================
+    render() {
+      const ctx = this.ctx;
+      const W = this.viewW;
+      const H = this.viewH;
+      ctx.imageSmoothingEnabled = false;
+
+      let shakeX = 0;
+      let shakeY = 0;
+      if (this.shakeTimer > 0) {
+        const mag = this.shakeMag * (this.shakeTimer / 0.24);
+        shakeX = Math.round((Math.random() * 2 - 0.5) * mag * this.shakeDirX);
+        shakeY = Math.round((Math.random() - 0.5) * mag);
+      }
+      const camX = Math.round(this.camX + shakeX);
+      const camY = Math.round(this.camY + shakeY);
+
+      // 1. Layer 1: Dithered Twilight Sky + Multi-Frame Twinkling Pixel Stars
+      this.drawTiledLayer(ctx, this.layers.sky, camX * 0.04, 0, 3, true);
+      this.renderTwinklingStars(ctx, camX);
+
+      // Diagonal Drifting Pixel God-Rays
+      this.renderGodRays(ctx, camX);
+
+      // 2. Layer 2: Drifting Volumetric Rim-Lit Clouds
+      const cloudDrift = performance.now() * 0.008;
+      this.drawTiledLayer(ctx, this.layers.clouds, camX * 0.12 + cloudDrift, Math.round(H * 0.08), 2, false);
+
+      // 3. Layer 3: Distant Ruined Aqueducts & Rotating Clockwork Spires
+      const ruinsY = Math.max(55, this.causewayY - 265);
+      this.drawTiledLayer(ctx, this.layers.ruins, camX * 0.24, ruinsY, 2, false);
+      this.renderClockworkGears(ctx, camX * 0.24, ruinsY, 2);
+
+      // 4. Layer 4: Midground Misty Waterfalls & Cloud Sea
+      const fallsY = Math.max(95, this.causewayY - 175);
+      this.drawTiledLayer(ctx, this.layers.falls, camX * 0.42, fallsY, 2, false);
+      this.renderAnimatedWaterfalls(ctx, camX * 0.42, fallsY, 2);
+
+      // Fill deep abyss below cloud sea
+      const seaBottom = fallsY + this.layers.falls.height * 2;
+      if (seaBottom < H) {
+        ctx.fillStyle = "#161e3f";
+        ctx.fillRect(0, seaBottom - 4, W, H - seaBottom + 6);
+      }
+
+      // Ambient floating dust motes
+      this.particles.renderAmbientMotes(ctx);
+
+      // Causeway, Chasms, Forged Bridges, Floating Runes & Arcane Scribe
+      this.renderCauseway(ctx, camX, camY);
+      this.renderFloatingRunes(ctx, camX, camY);
+      this.renderScribe(ctx, camX, camY);
+      this.particles.renderWorld(ctx, camX, camY, this.atlas);
+
+      // 5. Layer 5: Foreground Silhouetted Arcane Lanterns & Swaying Foliage
+      this.drawTiledLayer(ctx, this.layers.fg, camX * 1.12, 48, 2, false);
+
+      // Sentence-by-Sentence Breather Prompt
+      if (this.state === "sentence_wait") {
+        const msg = "SENTENCE COMPLETE - PRESS [ENTER] OR CLICK TO CONTINUE";
+        const mw = this.atlas.measureBitmapText(msg, 2) + 28;
+        const bx = Math.round((W - mw) / 2);
+        const by = Math.round(this.causewayY - 190);
+        ctx.fillStyle = "rgba(10, 14, 32, 0.92)";
+        ctx.fillRect(bx, by, mw, 34);
+        ctx.strokeStyle = "#ffd479";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, mw, 34);
+        this.atlas.drawBitmapText(ctx, msg, bx + 14, by + 10, 2, "#ffe8a6", "#070a16");
+      }
+
+      // Echo Focus Mode Screen-Edge Vignette
+      if (this.echoVignette > 0.02) {
+        this.renderEchoFocusVignette(ctx, W, H, this.echoVignette);
+      }
+    }
+
+    drawTiledLayer(ctx, img, scrollX, y, scale, stretchHeight) {
+      const tileW = img.width * scale;
+      const tileH = stretchHeight ? this.viewH : img.height * scale;
+      let startX = -((Math.floor(scrollX) % tileW) + tileW) % tileW;
+      for (let x = startX; x < this.viewW; x += tileW) {
+        ctx.drawImage(img, x, y, tileW, tileH);
+      }
+    }
+
+    renderTwinklingStars(ctx, camX) {
+      const t = performance.now() * 0.003;
+      for (const s of this.stars) {
+        const sx = ((Math.round(s.x - camX * 0.05) % this.viewW) + this.viewW) % this.viewW;
+        const frame = Math.floor((Math.sin(t + s.phase) + 1) * 2); // 0..3
+        if (frame === 0) continue;
+        ctx.fillStyle = frame >= 3 ? "#ffffff" : "#9be8ff";
+        ctx.fillRect(sx, s.y, 2, 2);
+        if (frame >= 3) {
+          ctx.fillStyle = "#58f3ff";
+          ctx.fillRect(sx - 2, s.y, 2, 2);
+          ctx.fillRect(sx + 2, s.y, 2, 2);
+          ctx.fillRect(sx, s.y - 2, 2, 2);
+          ctx.fillRect(sx, s.y + 2, 2, 2);
+        }
+      }
+    }
+
+    renderGodRays(ctx, camX) {
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 224, 156, 0.035)";
+      const drift = (performance.now() * 0.012 - camX * 0.18) % 420;
+      for (let i = -1; i < 5; i++) {
+        const baseX = i * 420 + drift;
+        for (let band = 0; band < this.viewH; band += 8) {
+          ctx.fillRect(Math.round(baseX + band * 0.45), band, 54, 8);
+          ctx.fillRect(Math.round(baseX + 120 + band * 0.45), band, 28, 8);
+        }
+      }
+      ctx.restore();
+    }
+
+    renderClockworkGears(ctx, scrollX, baseY, scale) {
+      const tileW = this.layers.ruins.width * scale;
+      let startX = -((Math.floor(scrollX) % tileW) + tileW) % tileW;
+      const angle = performance.now() * 0.0008;
+      for (let x = startX; x < this.viewW; x += tileW) {
+        const gx = x + 307 * scale;
+        const gy = baseY + 42 * scale;
+        ctx.fillStyle = "#c98a3b";
+        for (let t = 0; t < 8; t++) {
+          const a = angle + (t / 8) * Math.PI * 2;
+          const px = Math.round(gx + Math.cos(a) * 18);
+          const py = Math.round(gy + Math.sin(a) * 18);
+          ctx.fillRect(px - 2, py - 2, 5, 5);
+        }
+      }
+    }
+
+    renderAnimatedWaterfalls(ctx, scrollX, baseY, scale) {
+      const tileW = this.layers.falls.width * scale;
+      let startX = -((Math.floor(scrollX) % tileW) + tileW) % tileW;
+      const flow = Math.floor(performance.now() * 0.045) % 12;
+      const basins = [52, 224];
+      for (let x = startX; x < this.viewW; x += tileW) {
+        for (const bx of basins) {
+          const wx = x + (bx + 20) * scale;
+          const wy = baseY + 96 * scale;
+          const wh = 82 * scale;
+          ctx.fillStyle = "#245d7a";
+          ctx.fillRect(wx, wy, 26 * scale, wh);
+          ctx.fillStyle = "#58f3ff";
+          for (let y = flow; y < wh; y += 12) {
+            ctx.fillRect(wx + 4, wy + y, 6, 6);
+            ctx.fillRect(wx + 20, wy + ((y + 6) % wh), 8, 5);
+            ctx.fillRect(wx + 36, wy + y, 6, 6);
+          }
+          // Base mist foam
+          ctx.fillStyle = "#bffbff";
+          const pulse = Math.sin(performance.now() * 0.006 + bx) * 3;
+          ctx.fillRect(wx - 4, wy + wh - 6 + Math.round(pulse), 26 * scale + 8, 6);
+        }
+      }
+    }
+
+    renderCauseway(ctx, camX, camY) {
+      if (!this.level) return;
+      const cy = this.causewayY - camY;
+
+      for (const seg of this.level.segments) {
+        const sx = Math.round(seg.worldX - camX);
+        if (sx + seg.width < -80 || sx > this.viewW + 80) continue;
+
+        if (seg.type === "stone") {
+          const dip = Math.round(seg.springY);
+          this.drawFlagstone(ctx, sx, cy + dip, seg.width, 46, seg.text);
+        } else if (seg.type === "milestone") {
+          this.drawMilestoneArch(ctx, sx, cy, seg.width, seg.label);
+        } else if (seg.type === "finish") {
+          this.drawFinishSanctuary(ctx, sx, cy, seg.width);
+        } else if (seg.type === "chasm") {
+          this.drawChasm(ctx, seg, sx, cy);
+        }
+      }
+    }
+
+    drawFlagstone(ctx, x, y, w, h, label) {
+      // Deep ancient stone pillar fading down
+      ctx.fillStyle = "#131936";
+      ctx.fillRect(x + 6, y + h, Math.max(8, w - 12), 140);
+      ctx.fillStyle = "#1c244a";
+      ctx.fillRect(x + 8, y + h, 4, 120);
+
+      // Stone block body
+      ctx.fillStyle = "#070a16";
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = "#2b3559";
+      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+      // Warm sandstone top lip
+      ctx.fillStyle = "#cfa05a";
+      ctx.fillRect(x + 2, y + 2, w - 4, 5);
+      ctx.fillStyle = "#ffe39e";
+      ctx.fillRect(x + 4, y + 2, w - 8, 2);
+      // Carved masonry bevel
+      ctx.fillStyle = "#3c4975";
+      ctx.fillRect(x + 4, y + 9, w - 8, h - 15);
+      ctx.fillStyle = "#1d2442";
+      ctx.fillRect(x + 2, y + h - 6, w - 4, 4);
+
+      // Word engraving
+      const tw = this.atlas.measureBitmapText(label, 2);
+      const tx = x + Math.round((w - tw) / 2);
+      this.atlas.drawBitmapText(ctx, label, tx, y + 17, 2, "#f5ecd7", "#0a0e21");
+    }
+
+    drawMilestoneArch(ctx, x, y, w, label) {
+      this.drawFlagstone(ctx, x, y, w, 46, "");
+      ctx.fillStyle = "#232d54";
+      ctx.fillRect(x + 6, y - 58, 10, 58);
+      ctx.fillRect(x + w - 16, y - 58, 10, 58);
+      ctx.fillStyle = "#b88340";
+      ctx.fillRect(x + 2, y - 68, w - 4, 12);
+      ctx.fillStyle = "#ffe39e";
+      ctx.fillRect(x + 4, y - 68, w - 8, 3);
+      const tw = this.atlas.measureBitmapText(label, 1);
+      this.atlas.drawBitmapText(ctx, label, x + Math.round((w - tw) / 2), y - 65, 1, "#080b1a", null);
+    }
+
+    drawFinishSanctuary(ctx, x, y, w) {
+      this.drawFlagstone(ctx, x, y, w, 50, "GOAL");
+      ctx.fillStyle = "#3c2a18";
+      ctx.fillRect(x + 12, y - 74, 12, 74);
+      ctx.fillRect(x + w - 24, y - 74, 12, 74);
+      ctx.fillStyle = "#e8b967";
+      ctx.fillRect(x + 6, y - 86, w - 12, 14);
+      ctx.fillStyle = "#58f3ff";
+      const pulse = Math.round(Math.sin(performance.now() * 0.006) * 3);
+      ctx.fillRect(x + Math.round(w / 2) - 8, y - 54 + pulse, 16, 22);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x + Math.round(w / 2) - 4, y - 48 + pulse, 8, 10);
+    }
+
+    drawChasm(ctx, chasm, sx, cy) {
+      const isActive = chasm.chasmIndex === this.activeChasmIdx && !chasm.forged;
+      const nextSlotIdx = isActive ? this.nextOpenSlotIndex(chasm) : -1;
+
+      // Cracked jagged chasm lip caps on left and right
+      ctx.fillStyle = "#8a6236";
+      ctx.fillRect(sx - 4, cy + 2, 6, 14);
+      ctx.fillRect(sx + chasm.width - 2, cy + 2, 6, 14);
+
+      // Forged glowing golden mortar bridge beam underneath when completed
+      if (chasm.forged) {
+        ctx.fillStyle = chasm.forgeFlash > 0 ? "#ffffff" : "#f0be69";
+        ctx.fillRect(sx + 2, cy + 16, chasm.width - 4, 10);
+        ctx.fillStyle = "#9c6436";
+        ctx.fillRect(sx + 4, cy + 26, chasm.width - 8, 12);
+      }
+
+      for (let i = 0; i < chasm.slots.length; i++) {
+        const s = chasm.slots[i];
+        const bx = sx + s.relX;
+        const slamOffset = s.current !== null && !s.isPunct ? Math.round(-s.slamAnim * 62) : 0;
+        const dipOffset = Math.round(s.springY);
+        const by = cy + slamOffset + dipOffset;
+
+        // Motion-trail pixels while slamming down from above
+        if (s.slamAnim > 0.05 && !s.isPunct) {
+          ctx.fillStyle = "rgba(88, 243, 255, 0.45)";
+          ctx.fillRect(bx + 4, by - 26, s.width - 8, 22);
+          ctx.fillStyle = "rgba(255, 232, 166, 0.65)";
+          ctx.fillRect(bx + 9, by - 40, s.width - 18, 36);
+        }
+
+        if (s.isSpace) {
+          // Pre-locked Stone Center Keystone Pillar between words of a two-word phrase
+          ctx.fillStyle = "#131936";
+          ctx.fillRect(bx + 3, by + 40, s.width - 6, 130);
+          ctx.fillStyle = "#1e274f";
+          ctx.fillRect(bx + 5, by + 40, 4, 115);
+
+          ctx.fillStyle = "#070a16";
+          ctx.fillRect(bx, by + 1, s.width, 41);
+          ctx.fillStyle = "#3c4975";
+          ctx.fillRect(bx + 2, by + 3, s.width - 4, 37);
+          ctx.fillStyle = "#cfa05a";
+          ctx.fillRect(bx + 1, by + 2, s.width - 2, 6);
+          ctx.fillStyle = "#ffe39e";
+          ctx.fillRect(bx + 3, by + 2, s.width - 6, 2);
+          ctx.fillStyle = "#263052";
+          ctx.fillRect(bx + 5, by + 11, 3, 14);
+          ctx.fillRect(bx + s.width - 8, by + 11, 3, 14);
+          ctx.fillStyle = "#5c6d9e";
+          ctx.fillRect(bx + Math.floor(s.width / 2) - 1, by + 11, 2, 13);
+          if (this.atlas.bakedIcons && this.atlas.bakedIcons.padlock) {
+            ctx.drawImage(this.atlas.bakedIcons.padlock, bx + Math.round((s.width - 12) / 2), by + 26, 12, 12);
+          }
+        } else if (s.isPunct) {
+          // Pre-locked Golden Mini-Keystone for '-' and "'" with baked pixel padlock icon
+          ctx.fillStyle = "#070a16";
+          ctx.fillRect(bx, by + 3, s.width, 37);
+          ctx.fillStyle = "#8c5b2b";
+          ctx.fillRect(bx + 2, by + 5, s.width - 4, 33);
+          ctx.fillStyle = "#f0be69";
+          ctx.fillRect(bx + 2, by + 5, s.width - 4, 4);
+          const gw = this.atlas.measureBitmapText(s.expected, 2);
+          this.atlas.drawBitmapText(ctx, s.expected, bx + Math.round((s.width - gw) / 2), by + 10, 2, "#fff5d6", "#070a16");
+          if (this.atlas.bakedIcons && this.atlas.bakedIcons.padlock) {
+            ctx.drawImage(this.atlas.bakedIcons.padlock, bx + Math.round((s.width - 12) / 2), by + 25, 12, 12);
+          }
+        } else if (s.current !== null) {
+          // Placed / Forged Rune Block
+          ctx.fillStyle = "#070a16";
+          ctx.fillRect(bx, by, s.width, 42);
+          ctx.fillStyle = chasm.forged ? "#cfa05a" : "#3b4c7a";
+          ctx.fillRect(bx + 2, by + 2, s.width - 4, 38);
+          ctx.fillStyle = chasm.forged ? "#ffe8a6" : "#58f3ff";
+          ctx.fillRect(bx + 2, by + 2, s.width - 4, 4);
+          ctx.fillStyle = chasm.forged ? "#9c6831" : "#263257";
+          ctx.fillRect(bx + 4, by + 8, s.width - 8, 28);
+
+          // Display canonical capitalization once forged, uppercase rune while filling
+          const dispChar = chasm.forged ? s.expected : s.current.toUpperCase();
+          const gw = this.atlas.measureBitmapText(dispChar, 2);
+          this.atlas.drawBitmapText(
+            ctx,
+            dispChar,
+            bx + Math.round((s.width - gw) / 2),
+            by + 15,
+            2,
+            chasm.forged ? "#fff9e6" : "#dffcff",
+            "#070a16"
+          );
+        } else {
+          // Empty Glowing Chasm Rune Slot
+          const isNext = isActive && i === nextSlotIdx;
+          const isHovered = isActive && i === this.hoveredSlotIdx;
+          const vowelLit = s.vowelGlow > 0;
+          const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.007 + i);
+
+          ctx.fillStyle = "rgba(8, 12, 28, 0.72)";
+          ctx.fillRect(bx, cy + 2, s.width, 38);
+
+          const borderCol = isHovered
+            ? "#4de6a8"
+            : vowelLit
+              ? "#58f3ff"
+              : isNext
+                ? "#ffe39e"
+                : isActive
+                  ? `rgba(88, 243, 255, ${0.35 + pulse * 0.45})`
+                  : "#334069";
+
+          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(bx + 1, cy + 3, s.width - 2, 36);
+
+          if (vowelLit) {
+            // Echo Horn vowel slot indicator ("V")
+            this.atlas.drawBitmapText(ctx, "*", bx + Math.round(s.width / 2) - 3, cy + 16, 1, "#58f3ff", null);
+            ctx.fillStyle = "rgba(88, 243, 255, 0.20)";
+            ctx.fillRect(bx + 2, cy + 4, s.width - 4, 34);
+          } else if (isNext) {
+            ctx.fillStyle = "rgba(255, 227, 158, 0.16)";
+            ctx.fillRect(bx + 2, cy + 4, s.width - 4, 34);
+          }
+        }
+      }
+    }
+
+    renderFloatingRunes(ctx, camX, camY) {
+      const chasm = this.getActiveChasm();
+      if (!chasm || chasm.forged) return;
+
+      const drawTile = (r, isDragged) => {
+        const bob = isDragged ? 0 : Math.sin(performance.now() * 0.0035 + r.bobPhase) * 4;
+        const shake = r.rejectTimer > 0 ? Math.sin(r.rejectTimer * 55) * 5 : 0;
+        const sx = Math.round(r.x - camX - 18 + shake);
+        const sy = Math.round(r.y + bob - camY - 18);
+        const W = 36;
+        const H = 36;
+
+        if (isDragged) {
+          ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+          ctx.fillRect(sx + 4, sy + 8, W, H);
+        }
+
+        const isHi = isDragged || r === this.hoveredRune;
+        ctx.fillStyle = "#070a16";
+        ctx.fillRect(sx, sy, W, H);
+
+        ctx.fillStyle = r.rejectTimer > 0 ? "#9e2842" : isHi ? "#283b6e" : "#1a2347";
+        ctx.fillRect(sx + 2, sy + 2, W - 4, H - 4);
+
+        // Sandstone-gold or cyan border
+        const rim = r.rejectTimer > 0 ? "#f0546e" : isHi ? "#58f3ff" : "#d9a04e";
+        ctx.fillStyle = rim;
+        ctx.fillRect(sx + 2, sy + 2, W - 4, 3);
+        ctx.fillRect(sx + 2, sy + H - 5, W - 4, 3);
+        ctx.fillRect(sx + 2, sy + 2, 3, H - 4);
+        ctx.fillRect(sx + W - 5, sy + 2, 3, H - 4);
+
+        // Corner rune rivets
+        ctx.fillStyle = "#ffe8a6";
+        ctx.fillRect(sx + 4, sy + 4, 2, 2);
+        ctx.fillRect(sx + W - 6, sy + 4, 2, 2);
+
+        const gw = this.atlas.measureBitmapText(r.char, 2);
+        this.atlas.drawBitmapText(ctx, r.char, sx + Math.round((W - gw) / 2), sy + 11, 2, "#fff6dc", "#070a16");
+      };
+
+      for (const r of this.floatingRunes) {
+        if (r.used || r === this.draggedRune) continue;
+        drawTile(r, false);
+      }
+      if (this.draggedRune && !this.draggedRune.used) {
+        drawTile(this.draggedRune, true);
+      }
+    }
+
+    renderScribe(ctx, camX, camY) {
+      // Render dynamic multi-segment physics scarf behind Scribe
+      const scarfCols = ["#ff6e85", "#d93b58", "#9e2842"];
+      for (let i = this.scarfNodes.length - 1; i >= 1; i--) {
+        const a = this.scarfNodes[i - 1];
+        const b = this.scarfNodes[i];
+        const mx = Math.round(((a.x + b.x) * 0.5 - camX) / 2) * 2;
+        const my = Math.round(((a.y + b.y) * 0.5 - camY) / 2) * 2;
+        const bx = Math.round((b.x - camX) / 2) * 2;
+        const by = Math.round((b.y - camY) / 2) * 2;
+        ctx.fillStyle = i === this.scarfNodes.length - 1 ? "#ffd479" : scarfCols[Math.min(2, Math.floor(i / 2))];
+        ctx.fillRect(mx - 2, my - 2, 5, 4);
+        ctx.fillRect(bx - 2, by - 2, 5, 4);
+      }
+
+      const list = this.atlas.scribeFrames[this.scribe.anim] || this.atlas.scribeFrames.idle;
+      const frame = list[this.scribe.frameIdx % list.length];
+      const scale = 2;
+      const sx = Math.round(this.scribe.x - camX - (frame.width * scale) / 2);
+      const sy = Math.round(this.scribe.y - camY - frame.height * scale + 2);
+
+      // Ground drop shadow when on or leaping over solid ground
+      ctx.fillStyle = "rgba(5, 7, 18, 0.5)";
+      ctx.fillRect(Math.round(this.scribe.x - camX - 14), Math.round(this.causewayY - camY - 2), 28, 4);
+
+      ctx.drawImage(frame, sx, sy, frame.width * scale, frame.height * scale);
+
+      // Teetering status prompt
+      if (this.isTeetering) {
+        const tag = "ECHO FOCUS: SPELL WORD!";
+        const tw = this.atlas.measureBitmapText(tag, 1);
+        const tx = Math.round(this.scribe.x - camX - tw / 2);
+        const ty = sy - 14;
+        ctx.fillStyle = "rgba(8, 12, 28, 0.88)";
+        ctx.fillRect(tx - 5, ty - 3, tw + 10, 13);
+        this.atlas.drawBitmapText(ctx, tag, tx, ty, 1, "#58f3ff", null);
+      }
+    }
+
+    renderEchoFocusVignette(ctx, W, H, intensity) {
+      const band = Math.round(36 * intensity);
+      ctx.fillStyle = `rgba(6, 10, 28, ${0.46 * intensity})`;
+      ctx.fillRect(0, 0, W, band);
+      ctx.fillRect(0, H - band, W, band);
+      ctx.fillRect(0, band, band, H - band * 2);
+      ctx.fillRect(W - band, band, band, H - band * 2);
+
+      ctx.strokeStyle = `rgba(88, 243, 255, ${0.35 * intensity})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(band, band, W - band * 2, H - band * 2);
+    }
+  }
+
+  // =========================================================================
+  // 7. UI MANAGER (HUD, MINIMAP, CUSTOM STUDIO, SCRIBE'S LEDGER & HUB COINS)
+  // =========================================================================
+  class UIManager {
+    constructor(game, atlas, sound, speech) {
+      this.game = game;
+      this.atlas = atlas;
+      this.sound = sound;
+      this.speech = speech;
+
+      this.studentName = "Apprentice Scribe";
+      this.customStages = StageParser.loadCustomStages();
+      this.studioTargetSet = new Set();
+
+      this.stampAllStaticIcons();
+      this.detectHubBar();
+      this.fetchHubProfile();
+      this.bindControls();
+
+      this.game.onHudUpdate = () => this.refreshHud();
+      this.game.onStageComplete = (report) => this.openLedger(report);
+      this.speech.onVoicesUpdated = (voices, selected) => this.populateVoices(voices, selected);
+      this.populateVoices(this.speech.voices, this.speech.selectedVoiceURI);
+      this.refreshHud();
+    }
+
+    stampAllStaticIcons() {
+      document.querySelectorAll("canvas.px-icon[data-icon]").forEach((el) => {
+        this.atlas.stampIcon(el, el.getAttribute("data-icon"));
+      });
+    }
+
+    detectHubBar() {
+      const check = () => {
+        if (document.getElementById("funeng-hub-bar")) {
+          document.body.classList.add("has-hub-bar");
+          this.game.resize();
+        }
+      };
+      check();
+      setTimeout(check, 250);
+      setTimeout(check, 1000);
+    }
+
+    async fetchHubProfile() {
+      try {
+        const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.ok && data.user && data.user.display_name) {
+          this.studentName = data.user.display_name;
+        }
+      } catch {
+        // Standalone / offline mode: keep default Apprentice Scribe title
+      }
+    }
+
+    populateVoices(voices, selectedURI) {
+      const sel = document.getElementById("voiceSelect");
+      if (!sel) return;
+      sel.innerHTML = "";
+      if (!voices || voices.length === 0) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "Auto Teleprompter";
+        sel.appendChild(opt);
+        return;
+      }
+      voices.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name.replace(/Microsoft |Google /g, "").slice(0, 22)} (${v.lang})`;
+        if (v.voiceURI === selectedURI) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    bindControls() {
+      const readyBanner = document.getElementById("readyBanner");
+
+      document.getElementById("btnBeginCrossing").addEventListener("click", () => {
+        readyBanner.classList.add("hidden");
+        this.game.startPlaying();
+      });
+
+      document.getElementById("btnPlayPause").addEventListener("click", () => {
+        if (this.game.state === "ready") {
+          readyBanner.classList.add("hidden");
+          this.game.startPlaying();
+        } else {
+          this.game.togglePause();
+        }
+      });
+
+      document.getElementById("btnReplaySentence").addEventListener("click", () => {
+        readyBanner.classList.add("hidden");
+        this.game.replayCurrentSentence();
+      });
+
+      document.getElementById("btnReplayWord").addEventListener("click", () => {
+        this.game.replayCurrentWord();
+      });
+
+      document.getElementById("btnShuffleRunes").addEventListener("click", () => {
+        this.game.shuffleFloatingRunes();
+      });
+
+      document.getElementById("voiceSelect").addEventListener("change", (e) => {
+        this.speech.selectedVoiceURI = e.target.value;
+      });
+
+      const rateSlider = document.getElementById("rateSlider");
+      const rateLabel = document.getElementById("rateValueLabel");
+      rateSlider.addEventListener("input", () => {
+        const val = Number(rateSlider.value);
+        this.speech.rate = val;
+        rateLabel.textContent = `${val.toFixed(2).replace(/0$/, "")}x`;
+      });
+
+      document.getElementById("btnOccurrenceToggle").addEventListener("click", () => {
+        this.game.occurrenceMode = this.game.occurrenceMode === "all" ? "first" : "all";
+        const btn = document.getElementById("btnOccurrenceToggle");
+        document.getElementById("lblOccurrence").textContent =
+          this.game.occurrenceMode === "all" ? "ALL CHASMS" : "1ST ONLY";
+        btn.classList.toggle("active-toggle", this.game.occurrenceMode === "all");
+        const auto = this.game.state === "playing";
+        this.game.loadStage(this.game.currentStageDef, auto);
+      });
+
+      document.getElementById("btnPacingToggle").addEventListener("click", () => {
+        this.game.pacingMode = this.game.pacingMode === "continuous" ? "sentence" : "continuous";
+        const btn = document.getElementById("btnPacingToggle");
+        document.getElementById("lblPacing").textContent =
+          this.game.pacingMode === "continuous" ? "FLOW: CONT." : "FLOW: SENT.";
+        btn.classList.toggle("active-toggle", this.game.pacingMode === "sentence");
+      });
+
+      document.getElementById("btnDifficultyToggle").addEventListener("click", () => {
+        const next = this.game.decoyCount === 0 ? 2 : this.game.decoyCount === 2 ? 4 : 0;
+        this.game.decoyCount = next;
+        document.getElementById("lblDifficulty").textContent = `DECOYS: ${next}`;
+        this.game.buildFloatingRunesForActiveChasm();
+      });
+
+      document.getElementById("btnMuteAudio").addEventListener("click", () => {
+        const next = !this.sound.muted;
+        this.sound.setMuted(next);
+        this.atlas.stampIcon(document.getElementById("iconMuteAudio"), next ? "mute" : "speaker");
+      });
+
+      // Tactical Scribe Powers
+      document.getElementById("btnPowerHorn").addEventListener("click", () => this.game.usePowerHorn());
+      document.getElementById("btnPowerQuill").addEventListener("click", () => this.game.usePowerQuill());
+      document.getElementById("btnPowerMaster").addEventListener("click", () => this.game.usePowerMaster());
+
+      // Modals
+      document.getElementById("btnStageMenu").addEventListener("click", () => this.openStageModal());
+      document.getElementById("btnReadyStages").addEventListener("click", () => this.openStageModal());
+      document.getElementById("btnCloseStages").addEventListener("click", () => this.closeModal("stageSelectModal"));
+      document.getElementById("btnOpenStudioFromStages").addEventListener("click", () => {
+        this.closeModal("stageSelectModal");
+        this.openCustomStudio();
+      });
+
+      document.getElementById("btnCustomStudio").addEventListener("click", () => this.openCustomStudio());
+      document.getElementById("btnCloseStudio").addEventListener("click", () => this.closeModal("customStudioModal"));
+
+      // Custom Studio Controls
+      const passageInput = document.getElementById("studioPassageInput");
+      passageInput.addEventListener("input", () => this.rebuildStudioWordChips());
+
+      document.getElementById("btnStudioSelectLong").addEventListener("click", () => {
+        const tokens = (passageInput.value.match(/[A-Za-z][A-Za-z'-]*/g) || []);
+        tokens.forEach((w) => {
+          if (w.replace(/[-']/g, "").length >= 5) this.studioTargetSet.add(w.toLowerCase());
+        });
+        this.rebuildStudioWordChips();
+      });
+
+      document.getElementById("btnStudioClearTargets").addEventListener("click", () => {
+        this.studioTargetSet.clear();
+        this.rebuildStudioWordChips();
+      });
+
+      document.getElementById("btnSaveCustomStage").addEventListener("click", () => this.saveStudioStage());
+      document.getElementById("btnPlayCustomStage").addEventListener("click", () => this.launchStudioStage());
+
+      // Ledger buttons
+      document.getElementById("btnCloseLedger").addEventListener("click", () => this.closeModal("scribesLedgerModal"));
+      document.getElementById("btnReplayFullStage").addEventListener("click", () => {
+        this.closeModal("scribesLedgerModal");
+        readyBanner.classList.add("hidden");
+        const baseStage = this.lastFullStageDef || BUILTIN_STAGES[0];
+        this.game.loadStage(baseStage, true);
+      });
+      document.getElementById("btnLedgerStages").addEventListener("click", () => {
+        this.closeModal("scribesLedgerModal");
+        this.openStageModal();
+      });
+      document.getElementById("btnRetryMissed").addEventListener("click", () => this.retryMissedWords());
+
+      // Global Keyboard Dual-Input & Shortcuts
+      window.addEventListener("keydown", (e) => {
+        const tag = (e.target && e.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (this.isAnyModalOpen()) return;
+
+        if (e.key === "Enter") {
+          if (this.game.state === "ready") {
+            e.preventDefault();
+            readyBanner.classList.add("hidden");
+            this.game.startPlaying();
+          } else if (this.game.state === "sentence_wait") {
+            e.preventDefault();
+            this.game.advanceToNextSentence();
+          }
+          return;
+        }
+
+        if (e.key === "Backspace") {
+          e.preventDefault();
+          this.game.undoLastLetter();
+          return;
+        }
+
+        if (e.code === "Space") {
+          e.preventDefault();
+          this.game.shuffleFloatingRunes();
+          return;
+        }
+
+        if (e.key === "1") {
+          e.preventDefault();
+          this.game.usePowerHorn();
+          return;
+        }
+        if (e.key === "2") {
+          e.preventDefault();
+          this.game.usePowerQuill();
+          return;
+        }
+        if (e.key === "3") {
+          e.preventDefault();
+          this.game.usePowerMaster();
+          return;
+        }
+
+        if (e.altKey && (e.key === "r" || e.key === "R")) {
+          e.preventDefault();
+          this.game.replayCurrentWord();
+          return;
+        }
+        if (e.altKey && (e.key === "s" || e.key === "S")) {
+          e.preventDefault();
+          this.game.replayCurrentSentence();
+          return;
+        }
+        if (e.altKey && (e.key === "p" || e.key === "P")) {
+          e.preventDefault();
+          this.game.togglePause();
+          return;
+        }
+
+        if (e.key === "-" || e.key === "'") {
+          const chasm = this.game.getActiveChasm();
+          if (chasm) {
+            const ks = chasm.slots.find((s) => s.isPunct && s.expected === e.key);
+            if (ks) {
+              ks.springY = 3;
+              ks.springVy = 12;
+            }
+          }
+          return;
+        }
+
+        if (/^[a-zA-Z]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          readyBanner.classList.add("hidden");
+          this.game.handleKeyType(e.key);
+        }
+      });
+    }
+
+    isAnyModalOpen() {
+      return Boolean(document.querySelector(".px-modal-backdrop.open"));
+    }
+
+    closeModal(id) {
+      document.getElementById(id)?.classList.remove("open");
+    }
+
+    refreshHud() {
+      const lvl = this.game.level;
+      if (!lvl) return;
+
+      document.getElementById("currentStageLabel").textContent = lvl.title.toUpperCase().slice(0, 26);
+      document.getElementById("readyStageSub").textContent = `${lvl.title.toUpperCase()} - ${lvl.subtitle.toUpperCase()}`;
+
+      const forgedCount = lvl.chasms.filter((c) => c.forged).length;
+      document.getElementById("statBridges").textContent = `${forgedCount}/${lvl.chasms.length}`;
+      document.getElementById("statStreak").textContent = `x${this.game.wordStreak}`;
+      document.getElementById("statScore").textContent = String(this.game.score);
+
+      const isPlaying = this.game.state === "playing" || this.game.state === "sentence_wait";
+      document.getElementById("lblPlayPause").textContent =
+        this.game.state === "ready" ? "START" : isPlaying ? "PAUSE" : "RESUME";
+      this.atlas.stampIcon(document.getElementById("iconPlayPause"), isPlaying ? "pause" : "play");
+
+      // Power Charges
+      const p = this.game.powers;
+      document.getElementById("chargesHorn").textContent = String(p.horn);
+      document.getElementById("chargesQuill").textContent = String(p.quill);
+      document.getElementById("chargesMaster").textContent = String(p.master);
+
+      document.getElementById("btnPowerHorn").disabled = p.horn <= 0 || !this.game.getActiveChasm();
+      document.getElementById("btnPowerQuill").disabled = p.quill <= 0 && this.game.chronoTimer <= 0;
+      document.getElementById("btnPowerMaster").disabled = p.master <= 0 || !this.game.getActiveChasm();
+
+      const quillBtn = document.getElementById("btnPowerQuill");
+      quillBtn.classList.toggle("power-active", this.game.chronoTimer > 0);
+      document.getElementById("quillTimerSub").textContent =
+        this.game.chronoTimer > 0 ? `ACTIVE: ${this.game.chronoTimer.toFixed(1)}S` : "50% walk speed (8s)";
+
+      this.renderMinimap();
+    }
+
+    renderMinimap() {
+      const canvas = document.getElementById("minimapCanvas");
+      const lvl = this.game.level;
+      if (!canvas || !lvl) return;
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = "#080c1d";
+      ctx.fillRect(0, 0, W, H);
+
+      // Causeway baseline
+      ctx.fillStyle = "#263259";
+      ctx.fillRect(6, 9, W - 12, 3);
+
+      const totalW = Math.max(1, lvl.totalWidth);
+      const mapX = (wx) => 6 + Math.round((wx / totalW) * (W - 16));
+
+      for (const c of lvl.chasms) {
+        const cx = mapX(c.worldX);
+        const cw = Math.max(4, Math.round((c.width / totalW) * (W - 16)));
+        if (c.forged) {
+          ctx.fillStyle = "#f0be69";
+          ctx.fillRect(cx, 6, cw, 6);
+        } else if (c.chasmIndex === this.game.activeChasmIdx) {
+          ctx.fillStyle = "#58f3ff";
+          ctx.fillRect(cx, 4, cw, 9);
+        } else {
+          ctx.fillStyle = "#f0546e";
+          ctx.fillRect(cx, 7, cw, 4);
+        }
+      }
+
+      // Scribe marker
+      const sx = mapX(this.game.scribe.x);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx - 2, 2, 4, 12);
+      ctx.fillStyle = "#ffe39e";
+      ctx.fillRect(sx - 1, 3, 2, 10);
+    }
+
+    openStageModal() {
+      if (this.game.state === "playing") this.game.togglePause();
+      const grid = document.getElementById("stageCardsGrid");
+      grid.innerHTML = "";
+
+      const allStages = [...BUILTIN_STAGES, ...this.customStages];
+      allStages.forEach((st) => {
+        const parsed = StageParser.parse(st, this.game.occurrenceMode, null);
+        const card = document.createElement("div");
+        card.className = `stage-card${this.game.currentStageDef.id === st.id ? " active-stage" : ""}`;
+
+        const info = document.createElement("div");
+        const h3 = document.createElement("h3");
+        h3.textContent = st.title;
+        const sub = document.createElement("div");
+        sub.className = "stage-meta";
+        sub.textContent = `${parsed.chasms.length} CHASMS | ${parsed.sentences.length} SENTENCES`;
+        const p = document.createElement("p");
+        p.textContent = st.passage.slice(0, 115) + (st.passage.length > 115 ? "..." : "");
+        info.append(h3, sub, p);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "px-btn gold";
+        btn.textContent = "PLAY STAGE";
+        btn.addEventListener("click", () => {
+          this.lastFullStageDef = st;
+          this.closeModal("stageSelectModal");
+          document.getElementById("readyBanner").classList.add("hidden");
+          this.game.loadStage(st, true);
+        });
+
+        card.append(info, btn);
+        grid.appendChild(card);
+      });
+
+      document.getElementById("stageSelectModal").classList.add("open");
+    }
+
+    openCustomStudio(stageToEdit = null) {
+      if (this.game.state === "playing") this.game.togglePause();
+      const base = stageToEdit || {
+        title: "Custom Chronicle",
+        passage: BUILTIN_STAGES[0].passage,
+        targets: BUILTIN_STAGES[0].targets
+      };
+      document.getElementById("studioTitleInput").value = base.title;
+      document.getElementById("studioPassageInput").value = base.passage;
+      this.studioTargetSet = new Set((base.targets || []).map((w) => StageParser.cleanLexeme(w).toLowerCase()).filter(Boolean));
+      this.rebuildStudioWordChips();
+      this.renderSavedCustomList();
+      document.getElementById("customStudioModal").classList.add("open");
+    }
+
+    rebuildStudioWordChips() {
+      const box = document.getElementById("studioWordChips");
+      const text = document.getElementById("studioPassageInput").value;
+      box.innerHTML = "";
+
+      const seen = new Set();
+      const rawTokens = text.match(/[A-Za-z][A-Za-z'-]*/g) || [];
+      rawTokens.forEach((tok) => {
+        const clean = StageParser.cleanLexeme(tok);
+        const lower = clean.toLowerCase();
+        if (!clean || seen.has(lower)) return;
+        seen.add(lower);
+
+        const chip = document.createElement("button");
+        chip.type = "button";
+        const active = this.studioTargetSet.has(lower);
+        chip.className = `studio-word-chip${active ? " is-chasm" : ""}`;
+        chip.textContent = clean;
+        chip.addEventListener("click", () => {
+          if (this.studioTargetSet.has(lower)) this.studioTargetSet.delete(lower);
+          else this.studioTargetSet.add(lower);
+          this.rebuildStudioWordChips();
+        });
+        box.appendChild(chip);
+      });
+
+      document.getElementById("studioTargetCount").textContent = String(this.studioTargetSet.size);
+    }
+
+    buildStudioStageObject() {
+      const title = document.getElementById("studioTitleInput").value.trim() || "Custom Chronicle";
+      const passage = document.getElementById("studioPassageInput").value.trim();
+      const targets = Array.from(this.studioTargetSet);
+      if (!passage) return null;
+      return {
+        id: `custom-${Date.now()}`,
+        title,
+        subtitle: "Custom Dictation Set",
+        passage,
+        targets
+      };
+    }
+
+    saveStudioStage() {
+      const obj = this.buildStudioStageObject();
+      if (!obj) return;
+      this.customStages = this.customStages.filter((s) => s.title.toLowerCase() !== obj.title.toLowerCase());
+      this.customStages.unshift(obj);
+      StageParser.saveCustomStages(this.customStages);
+      this.renderSavedCustomList();
+    }
+
+    launchStudioStage() {
+      const obj = this.buildStudioStageObject();
+      if (!obj) return;
+      this.lastFullStageDef = obj;
+      this.closeModal("customStudioModal");
+      document.getElementById("readyBanner").classList.add("hidden");
+      this.game.loadStage(obj, true);
+    }
+
+    renderSavedCustomList() {
+      const wrap = document.getElementById("savedCustomList");
+      wrap.innerHTML = "";
+      if (!this.customStages.length) {
+        const empty = document.createElement("span");
+        empty.style.fontSize = "11px";
+        empty.style.color = "#8b98bf";
+        empty.textContent = "No custom sets saved yet.";
+        wrap.appendChild(empty);
+        return;
+      }
+
+      this.customStages.forEach((st) => {
+        const loadBtn = document.createElement("button");
+        loadBtn.type = "button";
+        loadBtn.className = "px-btn";
+        loadBtn.textContent = `LOAD: ${st.title}`;
+        loadBtn.addEventListener("click", () => this.openCustomStudio(st));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "px-btn";
+        delBtn.textContent = "DEL";
+        delBtn.addEventListener("click", () => {
+          this.customStages = this.customStages.filter((x) => x.id !== st.id);
+          StageParser.saveCustomStages(this.customStages);
+          this.renderSavedCustomList();
+        });
+
+        wrap.append(loadBtn, delBtn);
+      });
+    }
+
+    async openLedger(report) {
+      if (!this.game.currentStageDef.isRetryRun) {
+        this.lastFullStageDef = this.game.currentStageDef;
+      }
+      this.lastMissedRecords = report.missedRecords || [];
+
+      document.getElementById("ledgerStudentLine").textContent = `SCRIBE: ${this.studentName.toUpperCase()}`;
+      document.getElementById("ledgerAccuracy").textContent = `${report.accuracy}%`;
+      document.getElementById("ledgerStreak").textContent = `x${report.maxStreak}`;
+      const mins = Math.floor(report.elapsedSeconds / 60);
+      const secs = String(report.elapsedSeconds % 60).padStart(2, "0");
+      document.getElementById("ledgerTime").textContent = `${mins}:${secs}`;
+      document.getElementById("ledgerScore").textContent = String(report.score);
+
+      // Render 3 Pixel-Matrix Stars
+      const starsRow = document.getElementById("ledgerStarsRow");
+      starsRow.innerHTML = "";
+      for (let i = 1; i <= 3; i++) {
+        const c = document.createElement("canvas");
+        c.width = 36;
+        c.height = 36;
+        c.className = "px-icon";
+        this.atlas.stampIcon(c, i <= report.stars ? "star" : "starEmpty");
+        starsRow.appendChild(c);
+      }
+
+      // Render Missed Words Comparison Table
+      const missedBox = document.getElementById("ledgerMissedContainer");
+      const retryBtn = document.getElementById("btnRetryMissed");
+      if (this.lastMissedRecords.length === 0) {
+        missedBox.innerHTML = `<div class="flawless-seal">ZERO MISSED WORDS - FLAWLESS CHRONICLE SEAL!</div>`;
+        retryBtn.style.display = "none";
+      } else {
+        retryBtn.style.display = "inline-flex";
+        const tbl = document.createElement("table");
+        tbl.className = "ledger-table";
+        tbl.innerHTML = `<thead><tr><th>#</th><th>FIRST ATTEMPT</th><th>CORRECT SPELLING</th></tr></thead>`;
+        const tbody = document.createElement("tbody");
+        this.lastMissedRecords.forEach((item, idx) => {
+          const tr = document.createElement("tr");
+          const tdNum = document.createElement("td");
+          tdNum.textContent = String(idx + 1);
+          const tdFirst = document.createElement("td");
+          tdFirst.className = "attempt-typo";
+          tdFirst.textContent = item.firstAttempt;
+          const tdTarget = document.createElement("td");
+          tdTarget.className = "attempt-target";
+          tdTarget.textContent = item.word;
+          tr.append(tdNum, tdFirst, tdTarget);
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody);
+        missedBox.innerHTML = "";
+        missedBox.appendChild(tbl);
+      }
+
+      document.getElementById("scribesLedgerModal").classList.add("open");
+
+      // Credit performance-scaled coins to the logged-in student's Hub account
+      const coinEl = document.getElementById("ledgerCoinStatus");
+      const hub = window.FunEngHub;
+      if (hub && typeof hub.awardPoints === "function") {
+        coinEl.textContent = `CREDITING +${report.coins} COINS TO ${this.studentName.toUpperCase()}...`;
+        const kind = report.isRetryRun || report.totalChasms < 5 ? "practice" : "complete";
+        const runId = `p4-dictation-5-${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const data = await hub.awardPoints({
+          points: report.coins,
+          score: report.score,
+          runId,
+          reason: `${report.stageTitle} (${report.accuracy}%)`,
+          kind
+        });
+        if (data) {
+          if (data.cooldown && data.retryAfterSeconds) {
+            coinEl.textContent = `WAIT ${data.retryAfterSeconds}S BEFORE NEXT COIN SUBMIT`;
+          } else if (data.capped && data.message) {
+            coinEl.textContent = data.message.toUpperCase();
+          } else if (typeof data.pointsAwarded === "number" && data.pointsAwarded > 0) {
+            const dq = data.dailyQuestBonus ? " (2X DAILY QUEST!)" : "";
+            coinEl.textContent = `+${data.pointsAwarded} COINS CREDITED TO ${this.studentName.toUpperCase()}${dq}`;
+          } else {
+            coinEl.textContent = `COMPLETED BY ${this.studentName.toUpperCase()}`;
+          }
+        } else {
+          coinEl.textContent = `+${report.coins} SCRIBE COINS (${this.studentName.toUpperCase()})`;
+        }
+      } else {
+        coinEl.textContent = `+${report.coins} SCRIBE COINS (${this.studentName.toUpperCase()})`;
+      }
+    }
+
+    retryMissedWords() {
+      if (!this.lastMissedRecords || !this.lastMissedRecords.length) return;
+      const uniqueSentences = [];
+      const targets = [];
+      this.lastMissedRecords.forEach((rec) => {
+        targets.push(rec.word);
+        if (rec.sentenceText && !uniqueSentences.includes(rec.sentenceText)) {
+          uniqueSentences.push(rec.sentenceText);
+        }
+      });
+
+      const retryStage = {
+        id: `retry-${Date.now()}`,
+        title: "Retry: Missed Words",
+        subtitle: `${targets.length} Missed Chasm${targets.length === 1 ? "" : "s"}`,
+        passage: uniqueSentences.join(" "),
+        targets,
+        isRetryRun: true
+      };
+
+      this.closeModal("scribesLedgerModal");
+      document.getElementById("readyBanner").classList.add("hidden");
+      this.game.loadStage(retryStage, true);
+    }
+  }
+
+  // =========================================================================
+  // BOOTSTRAP & FIXED-TIMESTEP 60 FPS REQUESTANIMATIONFRAME LOOP
+  // =========================================================================
+  const atlas = new PixelArtAtlas();
+  const sound = new SoundEngine();
+  const speech = new SpeechController();
+  const particles = new ParticleSystem();
+  const canvas = document.getElementById("gameCanvas");
+  const game = new BridgeGame(canvas, atlas, sound, speech, particles);
+  new UIManager(game, atlas, sound, speech);
+
+  const FIXED_DT = 1 / 60;
+  let accumulator = 0;
+  let lastTime = performance.now();
+
+  function frame(now) {
+    const rawDt = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+    accumulator += rawDt;
+
+    while (accumulator >= FIXED_DT) {
+      game.update(FIXED_DT);
+      accumulator -= FIXED_DT;
+    }
+    game.render();
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

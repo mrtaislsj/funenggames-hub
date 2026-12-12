@@ -163,4 +163,63 @@ describe("P.3 Dictation 5: Chronicle Crossing hub integration & asset constraint
       expect(html).toContain(`"${word}"`);
     }
   });
+
+  it("registers p4-dictation-5 under P.4 English with track 'Dictation', awards 4A coins, and enforces asset rules", async () => {
+    const entry = GAMES_BY_FOLDER["p4-dictation-5"];
+    expect(entry).toMatchObject({
+      folder: "p4-dictation-5",
+      tag: "P.4",
+      classLevel: "4A",
+      subject: "English",
+      track: "Dictation"
+    });
+
+    const cookie = await loginAs("slsj23002", "20160512");
+    const pageRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/p4-dictation-5/index.html`, {
+        headers: { Cookie: cookie, Accept: "text/html" }
+      })
+    );
+    expect(pageRes.status).toBe(200);
+    const html = await pageRes.text();
+
+    expect(html).toContain('id="funeng-hub-bar" data-game="p4-dictation-5"');
+    expect(html.toLowerCase()).not.toContain("<svg");
+    expect(html.toLowerCase()).not.toContain("image/svg");
+    expect(html).not.toMatch(/\.(png|jpg|jpeg|gif|webp)\b/i);
+    expect(/[^\x09\x0A\x0D\x20-\x7E]/.test(html)).toBe(false);
+
+    expect(html).toContain("P.4 Dictation 5");
+    expect(html).toContain("When I started school, I was six.");
+    expect(html).toContain("When Jenny was three years old, she got dressed by herself for a party.");
+    for (const phrase of [
+      "by ourselves",
+      "by themselves",
+      "teddy bear",
+      "found out",
+      "years old",
+      "got dressed",
+      "by herself"
+    ]) {
+      expect(html).toContain(`"${phrase}"`);
+    }
+
+    const ptsRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          game: "p4-dictation-5",
+          points: 30,
+          score: 5120,
+          runId: "p4-dictation-5-complete-test-1",
+          kind: "complete"
+        })
+      })
+    );
+    expect(ptsRes.status).toBe(200);
+    const ptsData = await ptsRes.json();
+    expect(ptsData.ok).toBe(true);
+    expect(ptsData.pointsAwarded).toBeGreaterThanOrEqual(30);
+  });
 });

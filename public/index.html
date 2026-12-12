@@ -78,16 +78,12 @@
             <span class="stat-pill coins" title="Coins">🪙 <strong id="userPoints">0</strong></span>
             <div class="hud-icon-nav-group" id="hudIconNav" aria-label="Player Shortcuts">
               <button type="button" class="nav-btn hud-icon-nav-btn" data-view="profile" id="profileNavBtn" title="Profile" aria-label="Profile"><canvas id="profileNavIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></button>
+              <button type="button" class="nav-btn hud-icon-nav-btn hud-inbox-icon-btn" id="topInboxBtn" title="Teacher Telex Inbox" aria-label="Teacher Telex Inbox"><canvas id="topInboxIcon" width="24" height="24" class="hud-pixel-icon inbox-pixel-canvas" aria-hidden="true"></canvas><span id="topInboxCount" class="hud-inbox-badge hidden">0</span></button>
               <button type="button" class="nav-btn hud-icon-nav-btn" data-view="classmates" id="classmatesNavBtn" title="Classmates" aria-label="Classmates"><canvas id="classmatesNavIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></button>
               <button type="button" class="nav-btn hud-icon-nav-btn" data-view="leaderboard" id="leaderboardNavBtn" title="Leaderboard" aria-label="Leaderboard"><canvas id="leaderboardNavIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></button>
             </div>
             <span class="stat-pill streak" title="Day Streak">🔥 <strong id="userStreak">0</strong>d</span>
             <div class="hud-utility-bar">
-              <button type="button" id="topInboxBtn" class="hud-inbox-btn" title="Open Teacher Telex Inbox">
-                <canvas id="topInboxIcon" width="12" height="12" class="inbox-pixel-canvas" aria-hidden="true"></canvas>
-                <span>Inbox</span>
-                <span id="topInboxCount" class="hud-inbox-count">0</span>
-              </button>
               <button type="button" id="topHomeBtn" class="btn-ghost mini-btn" title="Go to Home page">🏠 Home</button>
               <button type="button" id="logoutBtn" class="btn-ghost mini-btn" title="Sign out">Log Out</button>
             </div>

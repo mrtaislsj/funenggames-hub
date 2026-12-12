@@ -298,7 +298,7 @@ export function createInboxController({
   };
 
   if (els.topIcon) {
-    drawInboxPixelCanvas(els.topIcon, "envelope_read", 1);
+    drawInboxPixelCanvas(els.topIcon, "envelope_read", 2);
   }
 
   function sfx(name) {
@@ -378,13 +378,19 @@ export function createInboxController({
   function renderTopBadge() {
     const count = state.unreadCount;
     if (els.topCount) {
-      els.topCount.textContent = String(count);
+      els.topCount.textContent = count > 99 ? "99+" : String(count);
+      els.topCount.classList.toggle("hidden", count <= 0);
     }
     if (els.topBtn) {
       els.topBtn.classList.toggle("has-unread", count > 0);
+      els.topBtn.title = count > 0 ? `Teacher Telex Inbox (${count} unread)` : "Teacher Telex Inbox";
+      els.topBtn.setAttribute(
+        "aria-label",
+        count > 0 ? `Teacher Telex Inbox, ${count} unread` : "Teacher Telex Inbox"
+      );
     }
     if (els.topIcon) {
-      drawInboxPixelCanvas(els.topIcon, count > 0 ? "envelope_unread" : "envelope_read", 1);
+      drawInboxPixelCanvas(els.topIcon, count > 0 ? "envelope_unread" : "envelope_read", 2);
     }
     if (els.adminTabBadge) {
       els.adminTabBadge.textContent = count > 0 ? ` (${count})` : "";

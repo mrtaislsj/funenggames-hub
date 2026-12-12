@@ -35,6 +35,7 @@ import {
   careForClassPet,
   catchFishingBite,
   checkLoginLockout,
+  claimWordwallReward,
   clearAccountLoginFailures,
   donateToClassPetPiggyBank,
   ensureHubTables,
@@ -128,6 +129,7 @@ function applySecurityHeaders(headers, isHttps = true) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  headers.set("Content-Security-Policy", "frame-src 'self' https://wordwall.net https://*.wordwall.net");
   if (isHttps) {
     headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
@@ -749,6 +751,49 @@ async function handlePoints(request, env, url) {
         points: result.body.pointsAwarded,
         total: result.body.points,
         dailyQuestBonus: Boolean(result.body.dailyQuestBonus)
+      })
+    );
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleWordwallClaim(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
+  }
+
+  const suppliedLoginId = typeof (body.login_id ?? body.loginId) === "string" ? (body.login_id ?? body.loginId).trim() : "";
+  if (suppliedLoginId && suppliedLoginId.toLowerCase() !== String(user.login_id || "").toLowerCase()) {
+    return jsonResponse({ ok: false, error: "Login ID does not match active session." }, 403);
+  }
+
+  const gameId = typeof (body.game_id ?? body.gameId) === "string" ? (body.game_id ?? body.gameId).trim() : "";
+  const tier = typeof body.tier === "string" ? body.tier.trim().toLowerCase() : "";
+  const activeSeconds = Number(body.active_seconds ?? body.activeSeconds);
+
+  const result = await claimWordwallReward(env.DB, user, { gameId, tier, activeSeconds });
+  if (result.body?.ok && !result.body.alreadyClaimed && result.body.pointsAwarded > 0) {
+    if (result.body.bondClass) {
+      void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(result.body.bondClass)}`);
+    }
+    console.log(
+      JSON.stringify({
+        event: "wordwall_claimed",
+        loginId: user.login_id,
+        gameId,
+        tier: result.body.tier,
+        coins: result.body.pointsAwarded,
+        bonds: result.body.bondsAwarded ?? 0,
+        total: result.body.points
       })
     );
   }
@@ -1661,6 +1706,7 @@ const API_ROUTES = {
   "/api/hub": handleHub,
   "/api/points": handlePoints,
   "/api/score": handlePoints,
+  "/api/wordwall/claim": handleWordwallClaim,
   "/api/leaderboard": handleLeaderboard,
   "/api/profiles": handleProfilesDirectory,
   "/api/profile": handleProfileShowroom,

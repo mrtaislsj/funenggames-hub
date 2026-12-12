@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=27" />
+  <link rel="stylesheet" href="/hub/neon.css?v=28" />
   <link rel="stylesheet" href="/hub/showroom.css?v=26" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
   <link rel="stylesheet" href="/safari/safari.css?v=2" />
@@ -493,7 +493,93 @@
     </div>
   </div>
 
-  <script type="module" src="/hub/app.js?v=51"></script>
+  <!-- WORDWALL ARENA: RESPONSIVE EMBEDDED GAME & PERFORMANCE REWARD MODAL -->
+  <div id="wordwallModal" class="wordwall-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wordwallModalTitle">
+    <div class="wordwall-modal-card">
+      <div class="ww-modal-head">
+        <div class="ww-modal-title-group">
+          <canvas id="wordwallHeadCanvas" width="24" height="24" class="ww-pixel-canvas" aria-hidden="true"></canvas>
+          <div>
+            <h3 id="wordwallModalTitle" class="display-font">Wordwall Arena</h3>
+            <div id="wordwallModalSub" class="ww-modal-sub">P.3 Wordwall Interactive Stage</div>
+          </div>
+        </div>
+        <div class="ww-modal-head-right">
+          <div id="wordwallTimerPill" class="ww-timer-pill" title="Active play timer (pauses automatically when tab is hidden)">
+            <canvas id="wordwallTimerCanvas" width="16" height="16" class="ww-pixel-canvas" aria-hidden="true"></canvas>
+            <span id="wordwallTimerLabel" class="ww-timer-label">ACTIVE</span>
+            <span id="wordwallTimerValue" class="ww-timer-val">00:00</span>
+          </div>
+          <button type="button" id="wordwallModalCloseBtn" class="btn-ghost mini-btn ww-close-btn" aria-label="Close Wordwall game">Close</button>
+        </div>
+      </div>
+
+      <div class="ww-iframe-stage">
+        <iframe id="wordwallIframe" style="width:100%; height:70vh; max-width:100%; border:0;" title="Wordwall Interactive Activity" allowfullscreen allow="fullscreen"></iframe>
+        <div id="wordwallToast" class="ww-toast hidden" role="status" aria-live="polite">
+          <canvas id="wordwallToastCanvas" width="22" height="22" class="ww-pixel-canvas" aria-hidden="true"></canvas>
+          <div id="wordwallToastText" class="ww-toast-text"></div>
+        </div>
+      </div>
+
+      <div id="wordwallRewardBar" class="ww-reward-bar">
+        <div class="ww-reward-top">
+          <div id="wordwallRewardStatus" class="ww-reward-status">Play at least 45s to unlock rewards...</div>
+          <div id="wordwallCountdownPill" class="ww-countdown-pill">45s left</div>
+        </div>
+        <div class="ww-progress-track" aria-hidden="true">
+          <div id="wordwallProgressFill" class="ww-progress-fill" style="width:0%;"></div>
+        </div>
+
+        <div id="wordwallTierGrid" class="ww-tier-grid hidden">
+          <button type="button" class="ww-tier-btn ww-tier-bronze" data-ww-tier="bronze" disabled>
+            <canvas width="24" height="24" class="ww-pixel-canvas ww-tier-medal" aria-hidden="true"></canvas>
+            <div class="ww-tier-info">
+              <div class="ww-tier-name display-font">Bronze</div>
+              <div class="ww-tier-sub">Completed / Practice</div>
+              <div class="ww-tier-payouts">
+                <span class="ww-payout-chip ww-chip-coin">+10 Coins</span>
+                <span class="ww-payout-chip ww-chip-bond">+10 Bonds</span>
+              </div>
+            </div>
+            <span class="ww-tier-state">45s+</span>
+          </button>
+
+          <button type="button" class="ww-tier-btn ww-tier-silver" data-ww-tier="silver" disabled>
+            <canvas width="24" height="24" class="ww-pixel-canvas ww-tier-medal" aria-hidden="true"></canvas>
+            <div class="ww-tier-info">
+              <div class="ww-tier-name display-font">Silver</div>
+              <div class="ww-tier-sub">Good Score</div>
+              <div class="ww-tier-payouts">
+                <span class="ww-payout-chip ww-chip-coin">+15 Coins</span>
+                <span class="ww-payout-chip ww-chip-bond">+15 Bonds</span>
+              </div>
+            </div>
+            <span class="ww-tier-state">50s+</span>
+          </button>
+
+          <button type="button" class="ww-tier-btn ww-tier-gold" data-ww-tier="gold" disabled>
+            <canvas width="24" height="24" class="ww-pixel-canvas ww-tier-medal" aria-hidden="true"></canvas>
+            <div class="ww-tier-info">
+              <div class="ww-tier-name display-font">Gold</div>
+              <div class="ww-tier-sub">Full Marks / Top Score</div>
+              <div class="ww-tier-payouts">
+                <span class="ww-payout-chip ww-chip-coin">+25 Coins</span>
+                <span class="ww-payout-chip ww-chip-bond">+25 Bonds</span>
+              </div>
+            </div>
+            <span class="ww-tier-state">60s+</span>
+          </button>
+        </div>
+
+        <div id="wordwallClaimedBanner" class="ww-claimed-banner hidden">
+          Daily reward claimed today. You can keep practicing in Wordwall as long as you like!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/hub/app.js?v=52"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

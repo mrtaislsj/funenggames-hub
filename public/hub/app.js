@@ -33,9 +33,10 @@ import { startHubNormalDayBgm } from "./hub-bgm.js?v=4";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
 import { createDefendController, createDefendIconCanvas } from "../defend/defend-ui.js?v=2";
 import { formatCampaignCountdown } from "../defend/defend-units.js?v=2";
+import { createWordwallCardIconCanvas, createWordwallController } from "./wordwall.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
-const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
+const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
 const SCIHUM_CATEGORIES = ["全部", "人文", "科學"];
 
 const PLUSHIE_IDS = new Set([
@@ -141,6 +142,7 @@ const WARDROBE_SUB_TABS = {
 };
 
 const TRACK_NEON_CLASSES = {
+  Dictation: "neon-dictation",
   Reading: "neon-vocab",
   "Exam Revision": "neon-exam",
   "Grammar & Tenses": "neon-grammar",
@@ -155,6 +157,25 @@ const SILLY_SOUND_ITEMS = new Set(["rubber_chicken", "whoopee_cushion", "mountai
 const bg = initNeonBackground("neonBgCanvas");
 const audio = createArcadeAudio();
 const midiSuite = getRuneScapeMidiPlayer();
+const wordwall = createWordwallController({
+  getUser: () => state.user,
+  playSound: (name) => audio.play(name),
+  onClaimSuccess: (game, data) => {
+    if (typeof data?.points === "number" && state.user) {
+      state.user.points = data.points;
+    }
+    const target = state.games.find((item) => item.folder === game.folder) || game;
+    target.wordwallClaimedToday = true;
+    if (!data?.alreadyClaimed) {
+      target.completed = true;
+      target.plays = Number.isFinite(Number(data?.plays)) ? Number(data.plays) : (target.plays || 0) + 1;
+      target.bestScore = Math.max(target.bestScore || 0, Number(data?.bestScore ?? data?.pointsAwarded ?? 0));
+    }
+    renderWelcomeHud();
+    renderSubjectChooser();
+    renderGames();
+  }
+});
 
 const state = {
   user: null,
@@ -385,8 +406,8 @@ function renderSubjectChooser() {
   btnSci.classList.toggle("active", state.activeSubject === "人文科學");
 
   document.getElementById("subEnglishDesc").textContent = is3A
-    ? "3A Grammar, Proofreading & Vocabulary Stages"
-    : "3A & 4A Grammar, Proofreading & Vocabulary Stages";
+    ? "3A Grammar, Proofreading, Vocabulary & Dictation Stages"
+    : "3A & 4A Grammar, Proofreading, Vocabulary & Dictation Stages";
   document.getElementById("subSciHumDesc").textContent = is3A
     ? "4A 人文及科學專題（只限 4A 班）"
     : "4A 人文及科學專題挑戰";
@@ -467,6 +488,10 @@ function renderSpotlights() {
     btn.addEventListener("pointerenter", () => audio.play("hover"));
     btn.addEventListener("click", () => {
       audio.play("portal");
+      if (firstPinned.isWordwall) {
+        wordwall.open(firstPinned);
+        return;
+      }
       window.location.assign(`/${firstPinned.folder}/`);
     });
     card.append(info, btn);
@@ -498,6 +523,10 @@ function renderSpotlights() {
     btn.addEventListener("pointerenter", () => audio.play("hover"));
     btn.addEventListener("click", () => {
       audio.play("portal");
+      if (dailyGame.isWordwall) {
+        wordwall.open(dailyGame);
+        return;
+      }
       window.location.assign(`/${dailyGame.folder}/`);
     });
     card.append(info, btn);
@@ -547,7 +576,7 @@ function renderHomeFilters() {
   });
 
   const trackTabs = isClass3Student()
-    ? ["All Tracks", "Exam Revision", "Grammar & Tenses", "Vocabulary"]
+    ? ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary"]
     : ENGLISH_TRACK_CATEGORIES;
   trackTabs.forEach((track) => {
     const btn = document.createElement("button");
@@ -630,18 +659,20 @@ function renderGames() {
     const restrictedForStudent = g.accessible === false && !isAdmin;
     const lockedForStudent = (g.locked || restrictedForStudent) && !isAdmin;
     const neonTrackClass = TRACK_NEON_CLASSES[g.track] || TRACK_NEON_CLASSES[g.tag] || "";
+    const isWordwall = Boolean(g.isWordwall && g.embedUrl);
 
     const card = document.createElement("a");
     card.className = [
       "card",
       neonTrackClass,
+      isWordwall ? "wordwall-card" : "",
       g.isDailyQuest ? "daily-card" : "",
       g.pinned ? "pinned-card" : "",
       lockedForStudent ? "locked" : ""
     ]
       .filter(Boolean)
       .join(" ");
-    card.href = lockedForStudent ? "#" : `/${g.folder}/`;
+    card.href = lockedForStudent || isWordwall ? "#" : `/${g.folder}/`;
 
     if (lockedForStudent) {
       card.addEventListener("click", (e) => {
@@ -649,9 +680,20 @@ function renderGames() {
         audio.play("error");
         showBanner(
           restrictedForStudent
-            ? `🔒 "${g.title}" is only available for Class 4A.`
-            : `🔒 "${g.title}" is currently locked by your teacher.`
+            ? isWordwall
+              ? `"${g.title}" is only available for Class 4A.`
+              : `🔒 "${g.title}" is only available for Class 4A.`
+            : isWordwall
+              ? `"${g.title}" is currently locked by your teacher.`
+              : `🔒 "${g.title}" is currently locked by your teacher.`
         );
+      });
+    } else if (isWordwall) {
+      card.addEventListener("pointerenter", () => audio.play("hover"));
+      card.addEventListener("click", (e) => {
+        e.preventDefault();
+        audio.play("portal");
+        wordwall.open(g);
       });
     } else {
       card.addEventListener("pointerenter", () => audio.play("hover"));
@@ -664,7 +706,24 @@ function renderGames() {
     const stageNum = document.createElement("span");
     stageNum.textContent = `STAGE ${String(idx + 1).padStart(2, "0")}`;
     const stageLed = document.createElement("span");
-    if (lockedForStudent) {
+    if (isWordwall) {
+      stageLed.className = "ww-stage-led";
+      const ledDot = document.createElement("span");
+      ledDot.className = "ww-led-dot";
+      if (lockedForStudent) {
+        stageLed.style.color = "var(--neon-red)";
+        stageLed.append(ledDot, document.createTextNode("LOCKED"));
+      } else if (g.wordwallClaimedToday) {
+        stageLed.style.color = "var(--neon-green)";
+        stageLed.append(ledDot, document.createTextNode("CLAIMED TODAY"));
+      } else if (g.completed) {
+        stageLed.style.color = "var(--neon-green)";
+        stageLed.append(ledDot, document.createTextNode("CLEARED"));
+      } else {
+        stageLed.style.color = "var(--neon-cyan)";
+        stageLed.append(ledDot, document.createTextNode("READY"));
+      }
+    } else if (lockedForStudent) {
       stageLed.style.color = "var(--neon-red)";
       stageLed.textContent = "● LOCKED";
     } else if (g.completed) {
@@ -688,27 +747,40 @@ function renderGames() {
     trackTag.textContent = g.track;
     badges.appendChild(trackTag);
 
+    if (isWordwall) {
+      const wwTag = document.createElement("span");
+      wwTag.className = "tag ww-card-chip";
+      wwTag.append(createWordwallCardIconCanvas(), document.createTextNode("WORDWALL"));
+      badges.appendChild(wwTag);
+    }
+
     if (g.pinned) {
       const pinTag = document.createElement("span");
       pinTag.className = "tag pinned";
-      pinTag.textContent = "📌 PINNED";
+      pinTag.textContent = isWordwall ? "PINNED" : "📌 PINNED";
       badges.appendChild(pinTag);
     }
     if (g.isDailyQuest) {
       const dqTag = document.createElement("span");
       dqTag.className = "tag daily";
-      dqTag.textContent = "⚡ 2× DAILY";
+      dqTag.textContent = isWordwall ? "2X DAILY" : "⚡ 2× DAILY";
       badges.appendChild(dqTag);
     }
     if (restrictedForStudent) {
       const restrictTag = document.createElement("span");
       restrictTag.className = "tag locked";
-      restrictTag.textContent = "🔒 4A ONLY";
+      restrictTag.textContent = isWordwall ? "4A ONLY" : "🔒 4A ONLY";
       badges.appendChild(restrictTag);
     } else if (g.locked) {
       const lockTag = document.createElement("span");
       lockTag.className = "tag locked";
-      lockTag.textContent = isAdmin ? "🔒 LOCKED (ADMIN)" : "🔒 LOCKED";
+      lockTag.textContent = isWordwall
+        ? isAdmin
+          ? "LOCKED (ADMIN)"
+          : "LOCKED"
+        : isAdmin
+          ? "🔒 LOCKED (ADMIN)"
+          : "🔒 LOCKED";
       badges.appendChild(lockTag);
     }
 
@@ -721,14 +793,29 @@ function renderGames() {
     const footer = document.createElement("div");
     footer.className = "card-footer";
     const status = document.createElement("span");
-    if (g.completed) {
+    if (isWordwall) {
+      if (g.wordwallClaimedToday) {
+        status.className = "cleared-badge";
+        status.textContent = "Claimed Today - Practice Open";
+      } else if (g.completed) {
+        status.className = "cleared-badge";
+        status.textContent = `Cleared (${g.plays}x)`;
+      } else {
+        status.textContent = "+10 to +25 Coins & Bonds";
+      }
+    } else if (g.completed) {
       status.className = "cleared-badge";
       status.textContent = `✓ Cleared (${g.plays}×)`;
     } else {
       status.textContent = g.plays > 0 ? `Played ${g.plays}×` : "Insert Coin";
     }
     const rightWrap = document.createElement("span");
-    if (g.bestScore > 0) {
+    if (isWordwall) {
+      if (!lockedForStudent) {
+        rightWrap.className = "play-prompt display-font";
+        rightWrap.textContent = "PLAY ARENA";
+      }
+    } else if (g.bestScore > 0) {
       rightWrap.className = "best-badge";
       rightWrap.textContent = `Best: ${g.bestScore.toLocaleString()}`;
     } else if (!lockedForStudent) {

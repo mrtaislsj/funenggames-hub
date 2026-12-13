@@ -792,12 +792,12 @@ button:disabled {
   min-height: 40px;
 }
 
-/* Hero Subject Portals (English & 人文科學) */
+/* Hero Subject Portals (English & 人文科學 — Tightened for 4:3 iPad Above-the-Fold) */
 .subject-chooser {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 14px;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .subject-btn {
@@ -806,18 +806,18 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 15px 18px;
-  min-height: 112px;
-  border-radius: 16px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 11px 15px;
+  min-height: 0;
+  border-radius: 14px;
   background: linear-gradient(145deg, rgba(16, 26, 58, 0.94), rgba(8, 13, 32, 0.96));
   color: var(--text-bright);
   border: 2px solid rgba(0, 240, 255, 0.42);
   box-shadow:
-    0 6px 0 #040611,
-    0 0 24px rgba(0, 240, 255, 0.14),
-    inset 0 0 30px rgba(0, 240, 255, 0.05);
+    0 5px 0 #040611,
+    0 0 20px rgba(0, 240, 255, 0.14),
+    inset 0 0 26px rgba(0, 240, 255, 0.05);
   text-align: left;
   transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
@@ -885,21 +885,21 @@ button:disabled {
   width: 100%;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
 }
 
 .portal-orb {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 27px;
+  font-size: 21px;
   background: rgba(0, 240, 255, 0.14);
   border: 1.5px solid rgba(0, 240, 255, 0.55);
-  box-shadow: 0 0 18px rgba(0, 240, 255, 0.3);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.28);
   animation: floatIcon 3.4s ease-in-out infinite;
 }
 
@@ -927,9 +927,10 @@ button:disabled {
 }
 
 .subject-btn-title {
-  font-size: 25px;
+  font-size: 21px;
   font-weight: 900;
   letter-spacing: 0.03em;
+  line-height: 1.18;
   color: #fff;
   text-shadow: 0 0 16px rgba(0, 240, 255, 0.55);
 }
@@ -939,10 +940,10 @@ button:disabled {
 }
 
 .subject-btn-sub {
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--text-soft);
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .portal-meter-wrap {
@@ -950,6 +951,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin-top: 2px;
 }
 
 .portal-meter {
@@ -984,20 +986,20 @@ button:disabled {
 .spotlights {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-  gap: 14px;
-  margin-bottom: 20px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .spotlight-card {
   background: linear-gradient(135deg, rgba(0, 240, 255, 0.14), rgba(168, 85, 247, 0.12));
   border: 1.5px solid rgba(0, 240, 255, 0.55);
-  box-shadow: 0 0 24px rgba(0, 240, 255, 0.16);
-  border-radius: 14px;
-  padding: 15px 18px;
+  box-shadow: 0 0 22px rgba(0, 240, 255, 0.16);
+  border-radius: 13px;
+  padding: 12px 15px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
@@ -1071,11 +1073,67 @@ button:disabled {
   flex: 0 1 300px;
 }
 
+/* Single-Line Compact Stage Filter Toolbar */
+.controls-stack.stage-filter-toolbar {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.stage-filter-toolbar .tabs {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.stage-filter-toolbar .tab {
+  padding: 5px 10px;
+  min-height: 31px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+
+.stage-toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: rgba(56, 189, 248, 0.28);
+  flex-shrink: 0;
+  margin: 0 2px;
+}
+
+.hide-cleared-pill.active {
+  background: linear-gradient(180deg, #34d399, #059669);
+  color: #022c22;
+  border-color: #d1fae5;
+  box-shadow: 0 2px 0 #064e3b, 0 0 12px rgba(52, 211, 153, 0.5);
+}
+
+.stage-search-input {
+  min-width: 165px;
+  flex: 1 1 190px;
+  max-width: 260px;
+  margin-left: auto;
+  min-height: 31px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+
 /* Illuminated Arcade Game Cartridges */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 16px;
+  gap: 18px 16px;
+  padding-top: 8px;
 }
 
 .card {
@@ -1141,8 +1199,42 @@ button:disabled {
 }
 
 .card.daily-card {
-  border-color: rgba(251, 191, 36, 0.72);
-  box-shadow: 0 6px 0 #03050e, 0 0 22px rgba(251, 191, 36, 0.22);
+  overflow: visible;
+  border-color: rgba(251, 191, 36, 0.88);
+  box-shadow:
+    0 6px 0 #03050e,
+    0 0 24px rgba(251, 191, 36, 0.3),
+    inset 0 0 18px rgba(251, 191, 36, 0.08);
+}
+
+.card.daily-card::before {
+  border-radius: 13px 13px 0 0;
+  background: var(--neon-gold);
+  box-shadow: 0 0 12px var(--neon-gold);
+}
+
+.card.daily-card::after {
+  display: none;
+}
+
+.card-daily-ribbon {
+  position: absolute;
+  top: -11px;
+  right: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  border: 1.5px solid #fffbeb;
+  color: #1c1002;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  line-height: 1.2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65), 0 0 14px rgba(251, 191, 36, 0.65);
+  pointer-events: none;
 }
 
 .card.pinned-card {
@@ -1150,39 +1242,59 @@ button:disabled {
 }
 
 .card.locked {
-  opacity: 0.56;
+  opacity: 0.72;
   cursor: not-allowed;
-  filter: saturate(0.65);
+  filter: saturate(0.75);
+}
+
+.card.admin-locked {
+  opacity: 0.72;
 }
 
 .card-stage-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 8px;
   font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.card-unit-code {
+  color: #cbd5e1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-status-slot {
+  flex-shrink: 0;
 }
 
 .card-badges {
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 5px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
   margin-bottom: 10px;
 }
 
 .tag {
   display: inline-flex;
   align-items: center;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
-  padding: 3px 8px;
+  padding: 3px 7px;
   border-radius: 6px;
   background: rgba(4, 6, 17, 0.85);
   border: 1px solid rgba(0, 240, 255, 0.4);
   color: var(--neon-cyan);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tag.track {
@@ -1229,11 +1341,22 @@ button:disabled {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   color: var(--text-muted);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding-top: 10px;
+  white-space: nowrap;
+}
+
+.card-footer-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.play-prompt {
+  flex-shrink: 0;
 }
 
 .cleared-badge {
@@ -1583,8 +1706,8 @@ tr:hover td {
     padding: 18px 14px 24px;
   }
   .subject-btn {
-    min-height: 126px;
-    padding: 18px;
+    min-height: 0;
+    padding: 12px 14px;
   }
 }
 

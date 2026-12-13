@@ -1,0 +1,60 @@
+/* Monster Museum: Fossil Restorers -- 16-Bit Motion & Reveal Choreography */
+/* Strictly printable ASCII. */
+
+@keyframes placardSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mountGlowPulse {
+  0%, 100% {
+    box-shadow: 0 4px 0 #160a06, 0 0 8px rgba(255, 227, 143, 0.35);
+  }
+  50% {
+    box-shadow: 0 4px 0 #160a06, 0 0 20px rgba(255, 227, 143, 0.85);
+  }
+}
+
+@keyframes slabPop {
+  0% {
+    transform: scale(0.96);
+  }
+  55% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.anim-placard {
+  animation: placardSlideIn 0.28s ease-out both;
+}
+
+.anim-mount-cta {
+  animation: mountGlowPulse 1.35s ease-in-out infinite;
+}
+
+.anim-slab-selected {
+  animation: slabPop 0.22s ease-out both;
+}
+
+html[data-motion="reduced"] .anim-placard,
+html[data-motion="reduced"] .anim-mount-cta,
+html[data-motion="reduced"] .anim-slab-selected {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-placard,
+  .anim-mount-cta,
+  .anim-slab-selected {
+    animation: none !important;
+  }
+}

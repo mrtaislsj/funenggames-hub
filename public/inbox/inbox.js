@@ -1045,21 +1045,19 @@ export function createInboxController({
       createInboxPixelCanvas(state.unreadCount > 0 ? "envelope_unread" : "telex", 2)
     );
 
-    const textBlock = document.createElement("div");
     const titleEl = document.createElement("h2");
     titleEl.className = "home-inbox-title display-font";
-    titleEl.textContent = isAdmin
-      ? "SCHOOL-WIDE TEACHER TELEX INBOX"
-      : "TEACHER TELEX INBOX";
-    const subEl = document.createElement("div");
+    titleEl.textContent = "Message Inbox";
+
+    const subEl = document.createElement("span");
     subEl.className = "home-inbox-sub";
+    const unreadWord = state.unreadCount === 1 ? "unread" : "unread";
     subEl.textContent = isAdmin
-      ? `Showing all messages across all teachers (${state.messages.length} recent / ${state.unreadCount} unread replies)`
+      ? `${state.messages.length} recent · ${state.unreadCount} ${unreadWord}`
       : state.unreadCount > 0
-        ? `You have ${state.unreadCount} unread message(s) or reply update(s) -- tap any row to open the 80s Telex Reader`
-        : "Tap any message below to print and read on the 80s Dot-Matrix Telex machine";
-    textBlock.append(titleEl, subEl);
-    titleWrap.appendChild(textBlock);
+        ? `${state.unreadCount} unread — tap to open Telex`
+        : "Tap any row to open Telex Reader";
+    titleWrap.append(titleEl, subEl);
 
     const actions = document.createElement("div");
     actions.className = "home-inbox-actions";
@@ -1160,7 +1158,7 @@ export function createInboxController({
       const left = document.createElement("div");
       left.className = "inbox-msg-left";
       left.appendChild(
-        createInboxPixelCanvas(msg.has_unread ? "envelope_unread" : "envelope_read", 2)
+        createInboxPixelCanvas(msg.has_unread ? "envelope_unread" : "envelope_read", 1)
       );
 
       const main = document.createElement("div");
@@ -1181,19 +1179,17 @@ export function createInboxController({
       subjEl.textContent = msg.subject;
       subjLine.appendChild(subjEl);
 
-      const meta = document.createElement("div");
-      meta.className = "inbox-msg-meta";
-
       const senderEl = document.createElement("span");
       senderEl.className = "inbox-msg-sender";
-      senderEl.textContent = `From: ${msg.sender_name}`;
+      senderEl.textContent = `· ${msg.sender_name}`;
+      subjLine.appendChild(senderEl);
 
       const dateEl = document.createElement("span");
       dateEl.className = "inbox-msg-date";
-      dateEl.textContent = `${formatHktDateTime(msg.created_ms)} HKT`;
+      dateEl.textContent = formatHktDateTime(msg.created_ms);
+      subjLine.appendChild(dateEl);
 
-      meta.append(senderEl, dateEl);
-      main.append(subjLine, meta);
+      main.appendChild(subjLine);
       left.appendChild(main);
 
       const badges = document.createElement("div");
@@ -1217,22 +1213,23 @@ export function createInboxController({
       replyPill.appendChild(replyText);
       badges.appendChild(replyPill);
 
+      const replyWord = Number(msg.reply_count) === 1 ? "reply" : "replies";
       if (isAdmin) {
         const statsPill = document.createElement("span");
         statsPill.className = `inbox-pill inbox-pill-admin-stats${
           msg.unread_reply_count > 0 ? " has-unread" : ""
         }`;
-        statsPill.textContent = `${msg.reply_count} replies / ${msg.unread_reply_count} unread`;
+        statsPill.textContent = `${msg.reply_count} ${replyWord} / ${msg.unread_reply_count} unread`;
         badges.appendChild(statsPill);
-      } else if (msg.reply_count > 0) {
+      } else if (msg.reply_count > 0 || repliesOpen) {
         const stuReplyPill = document.createElement("span");
         stuReplyPill.className = `inbox-pill inbox-pill-admin-stats${
           msg.unread_reply_count > 0 ? " has-unread" : ""
         }`;
         stuReplyPill.textContent =
           msg.unread_reply_count > 0
-            ? `${msg.unread_reply_count} new reply`
-            : `${msg.reply_count} in thread`;
+            ? `${msg.unread_reply_count} new ${Number(msg.unread_reply_count) === 1 ? "reply" : "replies"}`
+            : `${msg.reply_count} ${replyWord} / ${msg.unread_reply_count} unread`;
         badges.appendChild(stuReplyPill);
       }
 

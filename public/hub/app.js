@@ -40,10 +40,10 @@ import {
   clearTelexSessionSnapshot,
   createInboxController,
   persistTelexSessionSnapshot
-} from "../inbox/inbox.js?v=2";
+} from "../inbox/inbox.js?v=3";
 import { paintLivePixelIcon } from "../live/live-canvas.js?v=1";
 
-const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
+const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
 const SCIHUM_CATEGORIES = ["全部", "人文", "科學"];
 
@@ -225,6 +225,7 @@ const state = {
   activeClass: "All",
   activeTrack: "All Tracks",
   activeSciHumFilter: "全部",
+  hideCleared: false,
   activeView: "home",
   activeShopTier: "all",
   activeShopCategory: "all",
@@ -333,20 +334,100 @@ function isClass3Student() {
   return /^3/i.test((state.user?.class || "").trim());
 }
 
+function syncTopHubButtonVisibility() {
+  const topHomeBtn = document.getElementById("topHomeBtn");
+  if (!topHomeBtn) return;
+  const onMainHubRoot = state.activeView === "home" && !state.activeSubject;
+  topHomeBtn.classList.toggle("hidden", onMainHubRoot);
+  topHomeBtn.disabled = onMainHubRoot;
+}
+
+function getClientStageUnitKey(g) {
+  if (!g) return "";
+  const hay = `${g.title || ""} ${g.folder || ""}`;
+  const unitMatch =
+    hay.match(/\b(?:units?|u)\s*(\d+(?:\s*[-–]\s*\d+)?)\b/i) ||
+    String(g.folder || "").match(/(?:4a|3a)u(\d+(?:-\d+)?)/i);
+  const lvl = String(g.classLevel || g.tag || "").toUpperCase();
+  if (unitMatch) {
+    return `${lvl}:UNIT_${unitMatch[1].replace(/\s+/g, "").replace("–", "-")}`;
+  }
+  const examMatch = hay.match(/\bexam\s*(\d+)\b/i);
+  if (examMatch) return `${lvl}:EXAM_${examMatch[1]}`;
+  const dictMatch = hay.match(/\bdictation\s*(\d+)\b/i);
+  if (dictMatch) return `${lvl}:DICT_${dictMatch[1]}`;
+  return `${lvl}:FOLDER_${g.folder}`;
+}
+
+export function formatCardUnitHeader(g) {
+  if (!g) return "STAGE";
+  const title = String(g.title || "");
+  const folder = String(g.folder || "");
+  const hay = `${title} ${folder}`;
+  const lvl = String(g.classLevel || g.tag || "P.4").toUpperCase();
+
+  if (g.subject === "人文科學") {
+    const uMatch = hay.match(/u\s*(\d+)/i);
+    return uMatch ? `${lvl} · ${g.tag} U${uMatch[1]}` : `${lvl} · ${g.tag}`;
+  }
+
+  const multiUnit = title.match(/\bunits\s*(\d+\s*[-–]\s*\d+)/i) || folder.match(/(?:4a|3a)u(\d+-\d+)/i);
+  if (multiUnit) {
+    return `${lvl} · UNITS ${multiUnit[1].replace(/\s+/g, "").replace("-", "–")}`;
+  }
+
+  const singleUnit =
+    title.match(/\b(?:unit|u)\s*(\d+)\b/i) ||
+    folder.match(/(?:4a|3a)(?:spacetown)?u(\d+)/i);
+  if (singleUnit) {
+    return `${lvl} · UNIT ${singleUnit[1]}`;
+  }
+
+  if (g.track === "Dictation") {
+    return `${g.tag || lvl} · DICTATION`;
+  }
+
+  const examMatch = hay.match(/\bexam\s*(\d+)\b/i);
+  if (examMatch) {
+    return `${lvl} · EXAM ${examMatch[1]}`;
+  }
+
+  if (g.track === "Tools") {
+    return "ALL · TOOLS";
+  }
+
+  const trackLabel =
+    g.track === "Grammar & Tenses"
+      ? "GRAMMAR"
+      : g.track === "Exam Revision"
+        ? "EXAM REV"
+        : String(g.track || "STAGE").toUpperCase();
+  return `${g.tag || lvl} · ${trackLabel}`;
+}
+
 function renderWelcomeHud() {
   const u = state.user;
   if (!u) return;
+  const isAdmin = isAdminUser();
+  const rawClass = String(u.class || "").trim();
+  const rawNum = u.class_number != null ? String(u.class_number).trim() : "";
+  const isStaffMeta =
+    isAdmin ||
+    rawClass.toLowerCase() === "staff" ||
+    rawClass.toLowerCase() === "admin" ||
+    rawNum.toLowerCase() === "admin";
+
   document.getElementById("userName").textContent = u.display_name || u.login_id || "Player";
-  document.getElementById("userClass").textContent = u.class || "Staff";
+  document.getElementById("userClass").textContent = isStaffMeta ? "Staff" : rawClass || "Student";
   document.getElementById("userClassNum").textContent =
-    u.class_number != null && String(u.class_number).trim() !== "" ? ` #${u.class_number}` : "";
+    !isStaffMeta && rawNum ? ` No. ${rawNum}` : "";
   document.getElementById("userPoints").textContent = (u.points ?? 0).toLocaleString();
   document.getElementById("userStreak").textContent = u.streak_days ?? 0;
   persistTelexSessionSnapshot(u);
 
-  const isAdmin = isAdminUser();
   document.getElementById("adminBadge").classList.toggle("hidden", !isAdmin);
   document.getElementById("teacherNavBtn").classList.toggle("hidden", !isAdmin);
+  syncTopHubButtonVisibility();
 
   const avatarBox = document.getElementById("avatarBox");
   avatarBox.innerHTML = renderMiniAvatar(u.gender || "girl", Boolean(u.hasEmperorCrown), {
@@ -448,6 +529,7 @@ function renderSubjectChooser() {
     state.activeSubject === "人文科學" ? "● ACTIVE ZONE" : is3A ? "🔒 4A ZONE" : "ENTER ZONE ▸";
 
   document.getElementById("subjectGamesArea").classList.toggle("hidden", !state.activeSubject);
+  syncTopHubButtonVisibility();
 }
 
 function selectSubject(subject) {
@@ -470,9 +552,37 @@ function renderSpotlights() {
   const pinnedGames = state.games.filter(
     (g) => g.pinned && (g.accessible !== false || isAdmin) && (!g.locked || isAdmin)
   );
-  const dailyGame = state.games.find(
+  const pinnedFolders = new Set(pinnedGames.map((g) => g.folder));
+  const pinnedUnits = new Set(pinnedGames.map((g) => getClientStageUnitKey(g)));
+
+  let dailyGame = state.games.find(
     (g) => g.folder === state.dailyQuestFolder && (g.accessible !== false || isAdmin)
   );
+  if (
+    dailyGame &&
+    pinnedGames.length > 0 &&
+    (pinnedFolders.has(dailyGame.folder) || pinnedUnits.has(getClientStageUnitKey(dailyGame)))
+  ) {
+    const targetLvl = isClass3Student() ? "3A" : "4A";
+    const altPool = state.games.filter(
+      (g) =>
+        g.track !== "Tools" &&
+        !g.isWordwall &&
+        (g.accessible !== false || isAdmin) &&
+        (!g.locked || isAdmin) &&
+        (!g.classLevel || g.classLevel === targetLvl) &&
+        !pinnedFolders.has(g.folder) &&
+        !pinnedUnits.has(getClientStageUnitKey(g))
+    );
+    const unmasteredAlt = altPool.find((g) => !g.completed);
+    if (unmasteredAlt || altPool[0]) {
+      dailyGame = unmasteredAlt || altPool[0];
+      state.dailyQuestFolder = dailyGame.folder;
+      state.games.forEach((g) => {
+        g.isDailyQuest = g.folder === dailyGame.folder;
+      });
+    }
+  }
 
   if (pinnedGames.length > 0) {
     const firstPinned = pinnedGames[0];
@@ -551,12 +661,24 @@ function renderSpotlights() {
 function renderHomeFilters() {
   const classBar = document.getElementById("classTabBar");
   const trackBar = document.getElementById("trackTabBar");
+  const sepEl = document.getElementById("stageToolbarSep");
+  const hideClearedBtn = document.getElementById("hideClearedToggleBtn");
   classBar.innerHTML = "";
   trackBar.innerHTML = "";
+  if (hideClearedBtn) {
+    hideClearedBtn.classList.toggle("active", Boolean(state.hideCleared));
+    hideClearedBtn.setAttribute("aria-pressed", String(Boolean(state.hideCleared)));
+  }
   if (!state.activeSubject) return;
+
+  if (state.activeClass === "Tools") {
+    state.activeClass = "All";
+    state.activeTrack = "Tools";
+  }
 
   if (state.activeSubject === "人文科學") {
     trackBar.classList.add("hidden");
+    sepEl?.classList.add("hidden");
     SCIHUM_CATEGORIES.forEach((cat) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -574,12 +696,13 @@ function renderHomeFilters() {
   }
 
   trackBar.classList.remove("hidden");
+  sepEl?.classList.remove("hidden");
   const classTabs = isClass3Student() ? ["P.3"] : ENGLISH_CLASS_CATEGORIES;
   classTabs.forEach((cat) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `tab${cat === state.activeClass ? " active" : ""}`;
-    btn.textContent = cat === "All" ? "All (4A & 3A)" : cat;
+    btn.textContent = cat;
     btn.addEventListener("click", () => {
       audio.play("click");
       state.activeClass = cat;
@@ -631,9 +754,15 @@ function renderGames() {
 
   const filtered = state.games.filter((g) => {
     if (g.subject !== state.activeSubject) return false;
+    if (state.hideCleared && g.completed) return false;
     if (state.activeSubject === "English") {
       if (isClass3Student() && g.classLevel !== "3A") return false;
-      const matchClass = state.activeClass === "All" || g.tag === state.activeClass;
+      const matchClass =
+        state.activeClass === "All" ||
+        g.tag === state.activeClass ||
+        (g.track === "Tools" &&
+          ((state.activeClass === "P.4" && g.classLevel === "4A") ||
+            (state.activeClass === "P.3" && g.classLevel === "3A")));
       const matchTrack = state.activeTrack === "All Tracks" || g.track === state.activeTrack;
       if (!matchClass || !matchTrack) return false;
     } else {
@@ -669,25 +798,34 @@ function renderGames() {
     return;
   }
 
-  filtered.forEach((g, idx) => {
+  filtered.forEach((g) => {
     const restrictedForStudent = g.accessible === false && !isAdmin;
     const lockedByLive = isLockedByActiveLiveSession();
     const lockedForStudent = (g.locked || restrictedForStudent || lockedByLive) && !isAdmin;
+    const isVisuallyLocked = Boolean(g.locked || lockedForStudent);
     const neonTrackClass = TRACK_NEON_CLASSES[g.track] || TRACK_NEON_CLASSES[g.tag] || "";
     const isWordwall = Boolean(g.isWordwall && g.embedUrl);
+    const isDaily = Boolean(g.isDailyQuest || (state.dailyQuestFolder && g.folder === state.dailyQuestFolder));
 
     const card = document.createElement("a");
     card.className = [
       "card",
       neonTrackClass,
       isWordwall ? "wordwall-card" : "",
-      g.isDailyQuest ? "daily-card" : "",
+      isDaily ? "daily-card" : "",
       g.pinned ? "pinned-card" : "",
-      lockedForStudent ? "locked" : ""
+      lockedForStudent ? "locked" : g.locked && isAdmin ? "admin-locked" : ""
     ]
       .filter(Boolean)
       .join(" ");
     card.href = lockedForStudent || isWordwall ? "#" : `/${g.folder}/`;
+
+    if (isDaily) {
+      const dailyRibbon = document.createElement("span");
+      dailyRibbon.className = "card-daily-ribbon display-font";
+      dailyRibbon.textContent = "2x DAILY";
+      card.appendChild(dailyRibbon);
+    }
 
     if (lockedForStudent) {
       card.addEventListener("click", (e) => {
@@ -724,13 +862,15 @@ function renderGames() {
     const stageRow = document.createElement("div");
     stageRow.className = "card-stage-row display-font";
     const stageNum = document.createElement("span");
-    stageNum.textContent = `STAGE ${String(idx + 1).padStart(2, "0")}`;
+    stageNum.className = "card-unit-code";
+    stageNum.textContent = formatCardUnitHeader(g);
     const stageLed = document.createElement("span");
+    stageLed.className = "card-status-slot";
     if (isWordwall) {
-      stageLed.className = "ww-stage-led";
+      stageLed.classList.add("ww-stage-led");
       const ledDot = document.createElement("span");
       ledDot.className = "ww-led-dot";
-      if (lockedForStudent) {
+      if (isVisuallyLocked) {
         stageLed.style.color = "var(--neon-red)";
         stageLed.append(ledDot, document.createTextNode("LOCKED"));
       } else if (g.wordwallClaimedToday) {
@@ -743,9 +883,9 @@ function renderGames() {
         stageLed.style.color = "var(--neon-cyan)";
         stageLed.append(ledDot, document.createTextNode("READY"));
       }
-    } else if (lockedForStudent) {
+    } else if (isVisuallyLocked) {
       stageLed.style.color = "var(--neon-red)";
-      stageLed.textContent = "● LOCKED";
+      stageLed.textContent = "LOCKED";
     } else if (g.completed) {
       stageLed.style.color = "var(--neon-green)";
       stageLed.textContent = "● CLEARED";
@@ -780,28 +920,11 @@ function renderGames() {
       pinTag.textContent = isWordwall ? "PINNED" : "📌 PINNED";
       badges.appendChild(pinTag);
     }
-    if (g.isDailyQuest) {
-      const dqTag = document.createElement("span");
-      dqTag.className = "tag daily";
-      dqTag.textContent = isWordwall ? "2X DAILY" : "⚡ 2× DAILY";
-      badges.appendChild(dqTag);
-    }
     if (restrictedForStudent) {
       const restrictTag = document.createElement("span");
       restrictTag.className = "tag locked";
       restrictTag.textContent = isWordwall ? "4A ONLY" : "🔒 4A ONLY";
       badges.appendChild(restrictTag);
-    } else if (g.locked) {
-      const lockTag = document.createElement("span");
-      lockTag.className = "tag locked";
-      lockTag.textContent = isWordwall
-        ? isAdmin
-          ? "LOCKED (ADMIN)"
-          : "LOCKED"
-        : isAdmin
-          ? "🔒 LOCKED (ADMIN)"
-          : "🔒 LOCKED";
-      badges.appendChild(lockTag);
     }
 
     const title = document.createElement("h3");
@@ -813,32 +936,35 @@ function renderGames() {
     const footer = document.createElement("div");
     footer.className = "card-footer";
     const status = document.createElement("span");
-    if (isWordwall) {
-      if (g.wordwallClaimedToday) {
-        status.className = "cleared-badge";
-        status.textContent = "Claimed Today - Practice Open";
-      } else if (g.completed) {
-        status.className = "cleared-badge";
-        status.textContent = `Cleared (${g.plays}x)`;
-      } else {
-        status.textContent = "+10 to +25 Coins & Bonds";
-      }
-    } else if (g.completed) {
-      status.className = "cleared-badge";
-      status.textContent = `✓ Cleared (${g.plays}×)`;
-    } else {
-      status.textContent = g.plays > 0 ? `Played ${g.plays}×` : "Insert Coin";
-    }
-    const rightWrap = document.createElement("span");
-    if (isWordwall) {
-      if (!lockedForStudent) {
-        rightWrap.className = "play-prompt display-font";
-        rightWrap.textContent = "PLAY ARENA";
-      }
+    status.className = "card-footer-status";
+    const playsCount = Math.max(g.completed ? 1 : 0, Number(g.plays) || 0);
+    if (g.completed) {
+      status.classList.add("cleared-badge");
+      const clearedText =
+        g.bestScore > 0
+          ? `Cleared ${playsCount}x · Best ${g.bestScore.toLocaleString()}`
+          : `Cleared ${playsCount}x`;
+      status.textContent =
+        isWordwall && g.wordwallClaimedToday ? `Claimed · ${clearedText}` : clearedText;
+    } else if (isWordwall && g.wordwallClaimedToday) {
+      status.classList.add("cleared-badge");
+      status.textContent = "Claimed Today";
     } else if (g.bestScore > 0) {
-      rightWrap.className = "best-badge";
-      rightWrap.textContent = `Best: ${g.bestScore.toLocaleString()}`;
-    } else if (!lockedForStudent) {
+      status.classList.add("best-badge");
+      status.textContent =
+        playsCount > 0
+          ? `Played ${playsCount}x · Best ${g.bestScore.toLocaleString()}`
+          : `Best ${g.bestScore.toLocaleString()}`;
+    } else if (playsCount > 0) {
+      status.textContent = `Played ${playsCount}x`;
+    } else if (isWordwall) {
+      status.textContent = "+10 to +25 Coins";
+    } else {
+      status.textContent = "Insert Coin";
+    }
+
+    const rightWrap = document.createElement("span");
+    if (!lockedForStudent) {
       rightWrap.className = "play-prompt display-font";
       rightWrap.textContent = "LAUNCH ▸";
     }
@@ -4960,6 +5086,7 @@ function switchView(view, opts = {}) {
   if (view === "classmates") loadClassmates();
   if (view === "leaderboard") loadLeaderboard();
   if (view === "teacher") loadAdminOverview();
+  syncTopHubButtonVisibility();
 }
 
 let sessionHeartbeatTimer = null;
@@ -5105,7 +5232,19 @@ async function loadHubData() {
   const firstLoad = !state.user;
   state.user = data.user;
   window.__arcadeUser = data.user;
-  window.__triggerLiveWatchdogCheck?.();
+  if (isAdminUser()) {
+    fetch("/api/live/active", { credentials: "same-origin", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.ok !== false) {
+          state.liveSession = d;
+          syncLiveUiAndLockout();
+        }
+      })
+      .catch(() => {});
+  } else {
+    window.__triggerLiveWatchdogCheck?.();
+  }
   state.games = data.games || [];
   state.comingSoon = data.comingSoon || [];
   state.shopItems = data.shopItems || [];
@@ -5618,11 +5757,19 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
   }
 });
 
+document.getElementById("hideClearedToggleBtn")?.addEventListener("click", () => {
+  audio.play("click");
+  state.hideCleared = !state.hideCleared;
+  renderHomeFilters();
+  renderGames();
+});
+
 document.getElementById("topHomeBtn")?.addEventListener("click", () => {
   audio.play("click");
   state.activeSubject = null;
   renderSubjectChooser();
   switchView("home");
+  syncTopHubButtonVisibility();
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
@@ -5652,22 +5799,41 @@ function isLockedByActiveLiveSession() {
 
 function navigateToLiveStage() {
   const pin = state.liveSession?.active ? state.liveSession?.room?.pin : "";
-  window.location.href = pin ? `/live.html?pin=${encodeURIComponent(pin)}` : "/live.html";
+  if (pin) {
+    window.location.href = `/live.html?pin=${encodeURIComponent(pin)}`;
+    return;
+  }
+  const mp = state.liveSession?.mp_room;
+  if (mp?.room_code && mp?.game) {
+    window.location.href = `/${encodeURIComponent(mp.game)}/?room=${encodeURIComponent(mp.room_code)}`;
+    return;
+  }
+  window.location.href = "/live.html";
 }
 
 function syncLiveUiAndLockout() {
-  const isLive = Boolean(state.liveSession?.active && state.liveSession?.room?.pin);
+  const isModeALive = Boolean(state.liveSession?.active && state.liveSession?.room?.pin);
+  const mpRoom = state.liveSession?.mp_room || null;
+  const isModeBLive = Boolean(!isModeALive && mpRoom?.room_code && mpRoom?.game);
+  const isLive = isModeALive || isModeBLive;
   ["liveNavBtn", "liveNavLedDot", "liveLobbyEntryBar", "liveLobbyLedDot", "liveLobbyBtnLedDot"].forEach((id) => {
     document.getElementById(id)?.classList.toggle("is-live", isLive);
   });
 
+  // Collapse full-width LIVE CLASSROOM STAGE card into slim top-bar pill when on Standby
+  document.getElementById("liveLobbyEntryBar")?.classList.toggle("hidden", !isLive);
+  document.getElementById("liveStandbyPill")?.classList.toggle("hidden", isLive);
+
   const subText = document.getElementById("liveLobbySubText");
   const btnLabel = document.getElementById("liveLobbyBtnLabel");
   if (subText) {
-    if (isLive) {
+    if (isModeALive) {
       const r = state.liveSession.room;
       const clsTxt = r.class_filter || "All Classes";
       subText.textContent = `LIVE NOW: ${r.title || "Classroom Quiz"} (PIN ${r.pin} | ${clsTxt})`;
+    } else if (isModeBLive) {
+      const gameTitle = state.games.find((g) => g.folder === mpRoom.game)?.title || mpRoom.game;
+      subText.textContent = `MULTIPLAYER LIVE: ${gameTitle} (ROOM ${mpRoom.room_code})`;
     } else {
       subText.textContent = isAdminUser()
         ? "Host whole-class interactive quizzes, polls, word clouds, brainstorms & slides"
@@ -5676,7 +5842,9 @@ function syncLiveUiAndLockout() {
   }
   if (btnLabel) {
     btnLabel.textContent = isLive
-      ? "ENTER LIVE ROOM"
+      ? isAdminUser() && isModeALive
+        ? "ENTER LIVE ROOM"
+        : "JOIN LIVE"
       : isAdminUser()
         ? "HOST LIVE STUDIO"
         : "JOIN LIVE";
@@ -5702,7 +5870,7 @@ function syncLiveUiAndLockout() {
   const lockIcon = document.getElementById("liveHubLockCanvas");
   if (lockIcon) paintLivePixelIcon(lockIcon, "lock", 4);
 
-  ["liveNavBtn", "liveLobbyLaunchBtn", "liveHubReturnBtn"].forEach((id) => {
+  ["liveNavBtn", "liveLobbyLaunchBtn", "liveHubReturnBtn", "liveStandbyPill"].forEach((id) => {
     document.getElementById(id)?.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();

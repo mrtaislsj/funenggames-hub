@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" data-dyslexia="false" data-motion="normal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Monster Museum: Fossil Restorers | P.4 4A Unit 6</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./css/museum-theme.css" />
+  <link rel="stylesheet" href="./css/animations.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Top Museum Curator HUD -->
+    <header id="top-hud">
+      <div class="hud-brand">
+        <span id="icon-brand" class="hud-icon-slot"></span>
+        <div>
+          <div class="hud-title">MONSTER MUSEUM: FOSSIL RESTORERS</div>
+          <div class="hud-sub" id="hud-wing-sub">P.4 4A Unit 6 -- Could / Could Not &amp; Reflexive Pronouns</div>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <span class="hud-pill" id="hud-progress">EXHIBIT 1 / 25</span>
+        <span class="hud-pill streak" id="hud-streak">STREAK 0x</span>
+        <span class="hud-pill gold">
+          <span id="icon-score-coin" class="hud-icon-slot"></span>
+          <span id="hud-score">0 PTS</span>
+        </span>
+      </div>
+
+      <div class="hud-controls">
+        <button type="button" id="btn-gallery-map" class="hud-btn" title="View 4-Wing Museum Panorama [G]">
+          <span id="icon-map" class="hud-icon-slot"></span>
+          <span>MUSEUM MAP</span>
+        </button>
+        <button type="button" id="btn-bgm" class="hud-btn active" title="Toggle Museum Music [M]">
+          <span id="icon-bgm" class="hud-icon-slot"></span>
+          <span id="label-bgm">BGM ON</span>
+        </button>
+        <button type="button" id="btn-sfx" class="hud-btn active" title="Toggle Sound Effects">
+          <span id="icon-sfx" class="hud-icon-slot"></span>
+          <span id="label-sfx">SFX ON</span>
+        </button>
+        <button type="button" id="btn-dyslexia" class="hud-btn" title="Dyslexia-Friendly Spacing">FONT</button>
+        <button type="button" id="btn-motion" class="hud-btn" title="Reduced Motion">MOTION</button>
+      </div>
+    </header>
+
+    <!-- Main Museum Workspace -->
+    <main id="museum-workspace">
+      <!-- Upper 16-Bit Museum Gallery Diorama Stage -->
+      <section id="stage-frame" aria-label="16-Bit Museum Gallery Stage">
+        <canvas id="museum-canvas"></canvas>
+        <div id="stage-banner-strip">
+          <span class="wing-tag-pill" id="stage-wing-pill">WING 1: CLOCKWORK CRETACEOUS HALL</span>
+          <span class="turn-tag-pill hidden" id="stage-turn-pill">CURATOR TURN: PLAYER 1</span>
+        </div>
+      </section>
+
+      <!-- Lower Velvet Workbench & Study Scroll -->
+      <section id="workbench-deck" aria-label="Curator Excavation Workbench">
+        <div class="workbench-left">
+          <div id="study-scroll">
+            <div class="scroll-header">
+              <span id="scroll-fossil-label">SPECIMEN #1 -- BRASS HIND TALONS</span>
+              <span id="scroll-mode-label">X-RAY CURATOR'S LOUPE STANDBY</span>
+            </div>
+            <div id="sentence-tokens"></div>
+            <canvas id="loupe-canvas"></canvas>
+          </div>
+
+          <div id="slabs-grid" role="group" aria-label="Carved Stone Fossil Fragments"></div>
+        </div>
+
+        <div class="workbench-right">
+          <div id="workbench-socket-box">
+            <span class="socket-label">WORKBENCH CARVING RECESS</span>
+            <span class="socket-chip" id="workbench-socket-chip">EMPTY -- PICK SLAB [A-D]</span>
+          </div>
+
+          <div id="museum-placard" class="placard-idle"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Title / Mode Hub Overlay -->
+  <div id="title-overlay" class="screen-overlay"></div>
+
+  <!-- 4-Wing Museum Gallery Panorama Modal -->
+  <div id="panorama-overlay" class="screen-overlay hidden"></div>
+
+  <!-- Wing Celebration / Grand Finale / Multiplayer Gala Podium -->
+  <div id="finale-overlay" class="screen-overlay hidden" data-hub-explicit="1"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

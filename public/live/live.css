@@ -268,7 +268,34 @@
   animation: liveBtnBorderPulse 0.9s ease-in-out infinite;
 }
 
-/* Hub Lobby Prominent LIVE Banner / Entry Bar */
+/* Slim Standby LIVE Status Pill in Top Utility Bar */
+.live-standby-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  min-height: 30px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(100, 116, 139, 0.45);
+  color: #cbd5e1;
+  font-family: "Orbitron", sans-serif;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.live-standby-pill:hover {
+  border-color: #38bdf8;
+  color: #f8fafc;
+  background: rgba(22, 34, 64, 0.95);
+}
+
+/* Hub Lobby Prominent LIVE Banner / Entry Bar (Shown When Live Session Active) */
 .live-lobby-entry-bar {
   display: flex;
   align-items: center;

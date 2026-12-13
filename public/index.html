@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/defend/defend.css?v=3" />
   <link rel="stylesheet" href="/padlet/padlet.css?v=1" />
   <link rel="stylesheet" href="/inbox/inbox.css?v=1" />
-  <link rel="stylesheet" href="/live/live.css?v=1" />
+  <link rel="stylesheet" href="/live/live.css?v=2" />
   <script type="importmap">
     {
       "imports": {
@@ -277,6 +277,7 @@
                 <button type="button" class="tab" data-cm-class="4A">4A</button>
                 <button type="button" class="tab" data-cm-class="4B">4B</button>
                 <button type="button" class="tab" data-cm-class="4C">4C</button>
+                <button type="button" class="tab hidden" id="classmates4DBtn" data-cm-class="4D">4D [HIDDEN]</button>
               </div>
               <input type="search" id="classmatesSearchBox" class="search-input" placeholder="Search classmate name or number..." />
             </div>
@@ -362,6 +363,7 @@
                 <button type="button" class="tab" data-admin-class="4A">4A</button>
                 <button type="button" class="tab" data-admin-class="4B">4B</button>
                 <button type="button" class="tab" data-admin-class="4C">4C</button>
+                <button type="button" class="tab" data-admin-class="4D">4D [HIDDEN]</button>
               </div>
               <div class="admin-bulk-actions" id="adminBulkActionsBar">
                 <button type="button" id="adminBulkTimeoutBtn" class="btn-gold mini-btn" title="Immediately time out and sign out every student in the selected class">⏱️ Timeout All</button>
@@ -447,6 +449,7 @@
                 <button type="button" class="tab" data-lock-class="4A">4A</button>
                 <button type="button" class="tab" data-lock-class="4B">4B</button>
                 <button type="button" class="tab" data-lock-class="4C">4C</button>
+                <button type="button" class="tab" data-lock-class="4D">4D [HIDDEN]</button>
               </div>
             </div>
             <div id="adminFeatureLocksRow" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; padding:12px; border-radius:12px; background:rgba(8,15,36,0.72); border:1px solid rgba(56,189,248,0.28);"></div>
@@ -624,7 +627,7 @@
 
   <script src="/session-guard.js?v=1"></script>
   <script src="/live/live-watchdog.js?v=1" defer></script>
-  <script type="module" src="/hub/app.js?v=58"></script>
+  <script type="module" src="/hub/app.js?v=59"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

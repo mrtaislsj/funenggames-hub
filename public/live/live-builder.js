@@ -442,12 +442,11 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
   function renderItemEditor(item, hostEl) {
     hostEl.innerHTML = "";
 
-    // Type + Time + Points row
+    // Type + Time + Points row (compact Timer input, zero overlap)
+    const isScored = ["quiz", "true_false", "type_answer", "puzzle", "slider", "pin_answer"].includes(item.type);
+    const hasTimer = item.type !== "slide";
     const topGrid = document.createElement("div");
-    topGrid.style.display = "grid";
-    topGrid.style.gridTemplateColumns = "repeat(auto-fit, minmax(180px, 1fr))";
-    topGrid.style.gap = "10px";
-    topGrid.style.marginBottom = "12px";
+    topGrid.className = `live-item-settings-row${!hasTimer ? " no-timer" : !isScored ? " no-points" : ""}`;
 
     const typeWrap = document.createElement("div");
     typeWrap.innerHTML = `<label class="live-field-label">Item Format (13 Types)</label>`;
@@ -546,7 +545,8 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
     imgInp.type = "url";
     imgInp.placeholder = "https://... or click Kid-Safe Image Search";
     imgInp.className = "live-input";
-    imgInp.style.flex = "1";
+    imgInp.style.flex = "1 1 220px";
+    imgInp.style.width = "auto";
     imgInp.value = item.image_url || "";
     imgInp.addEventListener("change", () => {
       item.image_url = imgInp.value.trim();
@@ -1040,10 +1040,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
     wrap.appendChild(head);
 
     const metaRow = document.createElement("div");
-    metaRow.style.display = "grid";
-    metaRow.style.gridTemplateColumns = "1fr 160px";
-    metaRow.style.gap = "10px";
-    metaRow.style.marginBottom = "14px";
+    metaRow.className = "live-meta-row";
     metaRow.innerHTML = `
       <div>
         <label class="live-field-label">Deck Title</label>

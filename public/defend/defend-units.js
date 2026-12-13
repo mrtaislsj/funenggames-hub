@@ -3,7 +3,7 @@
 // All classes share one enlarged battlefield per week, rotating every Monday 00:00:00 HKT (UTC+8),
 // facing map-specific Enemy Factions across a 15-Wave Campaign.
 
-export const WARFARE_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "staff"];
+export const WARFARE_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D", "staff"];
 export const STUDENT_WARFARE_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
 
 export const STARTER_BONDS_BY_CLASS = {
@@ -14,6 +14,7 @@ export const STARTER_BONDS_BY_CLASS = {
   "4A": 150,
   "4B": 150,
   "4C": 150,
+  "4D": 150,
   staff: 9999
 };
 
@@ -25,6 +26,7 @@ export const CLASS_BANNER_COLORS = {
   "4A": "#facc15",
   "4B": "#a855f7",
   "4C": "#818cf8",
+  "4D": "#f472b6",
   staff: "#f43f5e"
 };
 

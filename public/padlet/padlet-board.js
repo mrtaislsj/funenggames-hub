@@ -22,6 +22,7 @@ import {
 } from "./padlet-profanity.js?v=1";
 
 const PADLET_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
+const PADLET_ADMIN_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const GUIDED_PRAISE_CHIPS = [
   "Good sentence!",
   "Nice picture!",
@@ -1190,10 +1191,10 @@ export function createPadletController({
     const classSel = document.createElement("select");
     classSel.className = "padlet-select";
     classSel.style.maxWidth = "100%";
-    for (const c of PADLET_CLASSES) {
+    for (const c of PADLET_ADMIN_CLASSES) {
       const opt = document.createElement("option");
       opt.value = c;
-      opt.textContent = `Class ${c}`;
+      opt.textContent = c === "4D" ? "Class 4D [HIDDEN]" : `Class ${c}`;
       if ((existingBoard?.class_name || ui.selectedClass) === c) opt.selected = true;
       classSel.appendChild(opt);
     }
@@ -1491,10 +1492,10 @@ export function createPadletController({
         launchRow.className = "padlet-row-inline";
         const clsSel = document.createElement("select");
         clsSel.className = "padlet-select";
-        for (const c of PADLET_CLASSES) {
+        for (const c of PADLET_ADMIN_CLASSES) {
           const opt = document.createElement("option");
           opt.value = c;
-          opt.textContent = `Launch in Class ${c}`;
+          opt.textContent = c === "4D" ? "Launch in Class 4D [HIDDEN]" : `Launch in Class ${c}`;
           if (c === ui.selectedClass) opt.selected = true;
           clsSel.appendChild(opt);
         }
@@ -2496,11 +2497,11 @@ export function createPadletController({
 
       const classTabs = document.createElement("div");
       classTabs.className = "padlet-class-tabs";
-      for (const cls of PADLET_CLASSES) {
+      for (const cls of PADLET_ADMIN_CLASSES) {
         const tab = document.createElement("button");
         tab.type = "button";
         tab.className = `padlet-class-tab${ui.viewMode === "board" && ui.selectedClass === cls ? " active" : ""}`;
-        tab.textContent = cls;
+        tab.textContent = cls === "4D" ? "4D [HIDDEN]" : cls;
         tab.addEventListener("click", () => {
           ui.viewMode = "board";
           ui.selectedClass = cls;
@@ -2801,9 +2802,9 @@ export function createPadletController({
   function mount(opts = {}) {
     mounted = true;
     const user = getUser();
-    if (opts.className && PADLET_CLASSES.includes(String(opts.className).toUpperCase())) {
+    if (opts.className && PADLET_ADMIN_CLASSES.includes(String(opts.className).toUpperCase())) {
       ui.selectedClass = String(opts.className).toUpperCase();
-    } else if (user?.class && PADLET_CLASSES.includes(String(user.class).toUpperCase())) {
+    } else if (user?.class && PADLET_ADMIN_CLASSES.includes(String(user.class).toUpperCase())) {
       ui.selectedClass = String(user.class).toUpperCase();
     }
     ui.viewMode = "board";

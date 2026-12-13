@@ -18,7 +18,7 @@ import {
 } from "./live-canvas.js";
 import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js";
 
-const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
+const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const BRAINSTORM_GROUPS = ["", "Group A", "Group B", "Group C", "Group D"];
 
 function parseYouTubeEmbedUrl(rawUrl) {
@@ -292,7 +292,7 @@ export function createLiveHostController({
       chip.type = "button";
       const picked = state.selectedClasses.includes(cls);
       chip.className = `live-chip ${picked ? "is-selected" : ""}`;
-      chip.textContent = cls;
+      chip.textContent = cls === "4D" ? "4D (Hidden)" : cls;
       chip.addEventListener("click", () => {
         if (picked) {
           state.selectedClasses = state.selectedClasses.filter((c) => c !== cls);

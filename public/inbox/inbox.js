@@ -2,7 +2,7 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
 
 const POLL_INTERVAL_MS = 25000;
-const CLASSES_LIST = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
+const CLASSES_LIST = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const SESSION_USER_CACHE_KEY = "funeng_telex_user";
 const TOAST_DISMISSED_KEY = "funeng_inbox_dismissed_v1";
 
@@ -537,7 +537,7 @@ export function createInboxController({
     const targetSelect = document.createElement("select");
     targetSelect.className = "inbox-select";
     [
-      { val: "class", label: "Specific Class(es) (3A - 4C)" },
+      { val: "class", label: "Specific Class(es) (3A - 4C, 4D Hidden)" },
       { val: "all", label: "All Students (School-Wide)" },
       { val: "student", label: "Individual Student(s) (Any Class)" }
     ].forEach((opt) => {
@@ -554,7 +554,7 @@ export function createInboxController({
     classGroup.className = "inbox-field-group";
     const classLabel = document.createElement("label");
     classLabel.className = "inbox-field-label";
-    classLabel.textContent = "Select Class(es) (3A - 4C)";
+    classLabel.textContent = "Select Class(es) (3A - 4C, 4D Hidden)";
 
     const classDd = document.createElement("div");
     classDd.className = "inbox-multi-dd";
@@ -613,7 +613,7 @@ export function createInboxController({
           renderClassChecklist();
         });
         const span = document.createElement("span");
-        span.textContent = `Class ${cls}`;
+        span.textContent = cls === "4D" ? "Class 4D [HIDDEN]" : `Class ${cls}`;
         row.append(cb, span);
         classListEl.appendChild(row);
       });

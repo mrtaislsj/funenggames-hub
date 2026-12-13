@@ -106,7 +106,7 @@ import {
   recordWarfareWaveResult,
   resolveWarfareClass
 } from "./lib/warfare.js";
-import { WARFARE_CLASSES } from "./public/defend/defend-units.js";
+import { STUDENT_WARFARE_CLASSES, WARFARE_CLASSES } from "./public/defend/defend-units.js";
 import {
   claimPadletMinigameReward,
   createPadletBoards,
@@ -136,6 +136,7 @@ import {
   updateMessageSettings
 } from "./lib/messages.js";
 import {
+  LIVE_ADMIN_CLASSES,
   LIVE_CLASSES,
   controlLiveRoom,
   createLiveRoom,
@@ -882,7 +883,11 @@ async function handleLeaderboard(request, env, url) {
   if (errorResponse) {
     return errorResponse;
   }
-  const data = await withSharedEdgeCache("/shared/leaderboard", 15, () => getLeaderboardData(env.DB, user));
+  const isStaff = isStaffRole(user.role);
+  const lbCacheKey = isStaff ? "/shared/leaderboard-admin" : "/shared/leaderboard";
+  const data = await withSharedEdgeCache(lbCacheKey, 15, () =>
+    getLeaderboardData(env.DB, user, { includeHidden: isStaff })
+  );
   const isClass3 = /^3/i.test(user.class || "");
   return jsonResponse(
     {
@@ -1452,7 +1457,9 @@ async function serveProtectedOrPublicAsset(request, env, url) {
   const isGameHtml =
     !isPublic &&
     url.pathname !== "/telex.html" &&
+    url.pathname !== "/telex" &&
     url.pathname !== "/live.html" &&
+    url.pathname !== "/live" &&
     assetResponse.status === 200 &&
     request.method === "GET" &&
     contentType.includes("text/html");
@@ -1691,6 +1698,11 @@ async function handleSafariDex(request, env, url) {
   }
 
   const isSelf = String(targetUser.login_id).toLowerCase() === String(user.login_id).toLowerCase();
+  const targetCls = String(targetUser.class || "").trim().toUpperCase();
+  const viewerCls = String(user.class || "").trim().toUpperCase();
+  if (!isSelf && targetCls === "4D" && !isStaffRole(user.role) && viewerCls !== "4D") {
+    return jsonResponse({ ok: false, error: "Student not found." }, 404);
+  }
   if (isSelf) {
     const [dexData, activeSession] = await Promise.all([
       getStudentSafariDex(env.DB, user.login_id),
@@ -1754,12 +1766,18 @@ async function handleWarfareGet(request, env, url) {
     ? await getUserWarfareContribution(env.DB, shared.warfare.campaignKey, classKey, user.login_id)
     : 0;
 
+  const viewerCls = String(user.class || "").trim().toUpperCase();
+  const availableClasses = isStaff
+    ? WARFARE_CLASSES
+    : viewerCls === "4D"
+      ? ["4D"]
+      : STUDENT_WARFARE_CLASSES;
   return jsonResponse(
     {
       ...shared,
       isAdmin: isStaff,
       canSwitchClass: isStaff,
-      availableClasses: WARFARE_CLASSES,
+      availableClasses,
       myBondsContributed
     },
     shared?.ok === false ? 404 : 200
@@ -2204,7 +2222,7 @@ async function refreshLiveStateEdgeCache(env, pin) {
 }
 
 async function purgeAllLiveActiveEdgeCaches() {
-  const keys = ["STAFF", "ALL", ...LIVE_CLASSES];
+  const keys = ["STAFF", "ALL", ...LIVE_ADMIN_CLASSES];
   await Promise.all(keys.map((k) => purgeSharedEdgeCache(liveActiveCachePath(k))));
 }
 
@@ -2242,7 +2260,7 @@ async function handleLiveActive(request, env, url) {
   const staff = isStaffUser(user);
   const reqClass = (url.searchParams.get("class") || "").trim().toUpperCase();
   const effectiveClass = staff
-    ? (LIVE_CLASSES.includes(reqClass) ? reqClass : "STAFF")
+    ? (LIVE_ADMIN_CLASSES.includes(reqClass) ? reqClass : "STAFF")
     : String(user.class || "").trim().toUpperCase() || "ALL";
 
   const snapshot = await withSharedEdgeCache(liveActiveCachePath(effectiveClass), 2, () =>

@@ -32,15 +32,15 @@ import { initChristmasSideHud } from "./xmas-hud.js?v=10";
 import { startHubNormalDayBgm, syncHubViewBgm } from "./hub-bgm.js?v=6";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=5";
 import { createDefendController, createDefendIconCanvas } from "../defend/defend-ui.js?v=4";
-import { formatCampaignCountdown } from "../defend/defend-units.js?v=2";
+import { formatCampaignCountdown } from "../defend/defend-units.js?v=3";
 import { createWordwallCardIconCanvas, createWordwallController } from "./wordwall.js?v=1";
-import { createPadletController } from "../padlet/padlet-board.js?v=1";
+import { createPadletController } from "../padlet/padlet-board.js?v=2";
 import { createPadletIconCanvas, renderNoteStylePreviewCanvas } from "../padlet/padlet-icons.js?v=1";
 import {
   clearTelexSessionSnapshot,
   createInboxController,
   persistTelexSessionSnapshot
-} from "../inbox/inbox.js?v=1";
+} from "../inbox/inbox.js?v=2";
 import { paintLivePixelIcon } from "../live/live-canvas.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
@@ -3229,6 +3229,12 @@ async function loadClassmates() {
 }
 
 function renderClassmates() {
+  const cm4DBtn = document.getElementById("classmates4DBtn");
+  if (cm4DBtn) {
+    const canSeeHidden =
+      state.user && (String(state.user.role || "").toLowerCase() === "admin" || String(state.user.role || "").toLowerCase() === "teacher");
+    cm4DBtn.classList.toggle("hidden", !canSeeHidden);
+  }
   const grid = document.getElementById("classmatesGrid");
   grid.innerHTML = "";
   const list = state.classmates || [];
@@ -4108,7 +4114,7 @@ function renderAdminFeatureLocks() {
   if (!row || !state.adminOverview) return;
   const cls = state.adminLockClass || "ALL";
   const allLocks = state.adminOverview.classLocks || {};
-  const ALL_CLS = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
+  const ALL_CLS = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
   const FEATURES = [
     { key: "feature:games", label: "All Games", icon: "🎮" },
     { key: "feature:safari", label: "Safari", icon: "SF" },
@@ -4129,8 +4135,10 @@ function renderAdminFeatureLocks() {
   labelSpan.style.cssText = "width:100%; font-size:12px; font-weight:800; color:var(--text-soft); margin-bottom:2px;";
   labelSpan.textContent =
     cls === "ALL"
-      ? "Toggle feature locks across ALL 7 classes (3A–4C):"
-      : `Toggle feature locks specifically for Class ${cls}:`;
+      ? "Toggle feature locks across ALL classes (3A-4D):"
+      : cls === "4D"
+        ? "Toggle feature locks specifically for Class 4D [HIDDEN]:"
+        : `Toggle feature locks specifically for Class ${cls}:`;
   row.appendChild(labelSpan);
 
   FEATURES.forEach((f) => {
@@ -4327,6 +4335,13 @@ function renderAdminFeatureLocks() {
     clsBadge.className = "admin-class-pill";
     clsBadge.textContent = `${s.class || "—"}${s.class_number != null ? ` #${s.class_number}` : ""}`;
     tdClassNum.appendChild(clsBadge);
+    if (String(s.class || "").trim().toUpperCase() === "4D") {
+      const hiddenTag = document.createElement("span");
+      hiddenTag.className = "admin-status-pill";
+      hiddenTag.style.marginLeft = "6px";
+      hiddenTag.textContent = "[HIDDEN]";
+      tdClassNum.appendChild(hiddenTag);
+    }
 
     const tdName = document.createElement("td");
     const nameMain = document.createElement("div");

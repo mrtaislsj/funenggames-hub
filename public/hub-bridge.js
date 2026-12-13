@@ -23,26 +23,39 @@
     <style>
       :host {
         position: fixed;
-        top: 10px;
-        right: 10px;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 42px;
         z-index: 2147483647;
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        pointer-events: none;
+        pointer-events: auto;
+      }
+      * {
+        box-sizing: border-box;
       }
       .wrap {
-        display: inline-flex;
+        width: 100%;
+        height: 42px;
+        display: flex;
         align-items: center;
-        gap: 8px;
-        background: rgba(8, 12, 28, 0.94);
+        justify-content: space-between;
+        gap: 10px;
+        background: rgba(8, 12, 28, 0.96);
         color: #f8fafc;
-        border: 1.5px solid #00f0ff;
-        border-radius: 11px;
-        padding: 5px 10px;
-        box-shadow: 0 4px 0 #020617, 0 0 18px rgba(0, 240, 255, 0.32), 0 10px 24px rgba(0, 0, 0, 0.55);
+        border-bottom: 2px solid #00f0ff;
+        padding: 0 12px;
+        box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
         backdrop-filter: blur(10px);
         font-size: 13px;
         line-height: 1;
-        pointer-events: auto;
+      }
+      .nav-left,
+      .nav-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
       }
       .hub-link {
         display: inline-flex;
@@ -52,16 +65,16 @@
         background: linear-gradient(180deg, #22d3ee 0%, #0284c7 100%);
         color: #020617;
         font-weight: 900;
-        padding: 6px 10px;
+        padding: 6px 12px;
         border-radius: 7px;
         border: 1px solid rgba(224, 242, 254, 0.7);
-        box-shadow: 0 2px 0 #075985, 0 0 12px rgba(0, 240, 255, 0.45);
+        box-shadow: 0 2px 0 #075985, 0 0 10px rgba(0, 240, 255, 0.4);
         transition: filter 0.15s ease, box-shadow 0.15s ease;
         white-space: nowrap;
       }
       .hub-link:hover {
         filter: brightness(1.1);
-        box-shadow: 0 2px 0 #075985, 0 0 18px rgba(0, 240, 255, 0.75);
+        box-shadow: 0 2px 0 #075985, 0 0 16px rgba(0, 240, 255, 0.7);
       }
       .meta {
         display: inline-flex;
@@ -82,7 +95,7 @@
         color: #cbd5e1;
         cursor: pointer;
         font-size: 12px;
-        padding: 4px 6px;
+        padding: 4px 7px;
         line-height: 1;
       }
       .toggle-btn:hover {
@@ -94,8 +107,8 @@
       }
       .toast {
         position: fixed;
-        top: 52px;
-        right: 10px;
+        top: 50px;
+        right: 12px;
         background: #0b1021;
         color: #4ade80;
         border: 2px solid #4ade80;
@@ -198,16 +211,25 @@
       </div>
     </div>
     <div class="wrap" id="bar">
-      <a class="hub-link" href="/" title="Return Home — Shek Lei St. John's Catholic Primary School English Arcade">🏠 Home</a>
-      <span class="meta">
-        <span id="avatarIcon">🕹️</span>
-        <span class="user-name" id="userLabel">Student</span>
-        <span class="pts" id="ptsLabel">🪙 --</span>
-      </span>
-      <button class="toggle-btn" id="midiSuiteBtn" type="button" title="Open RuneScape MIDI Player Suite">🎹 MIDI</button>
-      <button class="toggle-btn" id="toggleBtn" type="button" title="Collapse or expand">▴</button>
+      <div class="nav-left">
+        <a class="hub-link" href="/" title="Return Home — Shek Lei St. John's Catholic Primary School English Arcade">🏠 Home</a>
+      </div>
+      <div class="nav-right">
+        <span class="meta">
+          <span id="avatarIcon">🕹️</span>
+          <span class="user-name" id="userLabel">Student</span>
+          <span class="pts" id="ptsLabel">🪙 --</span>
+        </span>
+        <button class="toggle-btn" id="toggleBtn" type="button" title="Collapse or expand">▴</button>
+      </div>
     </div>
   `;
+
+  // Reserve 42px at the very top of the page so the nav bar never covers game buttons
+  if (document.documentElement) {
+    document.documentElement.style.paddingTop = "42px";
+    document.documentElement.style.boxSizing = "border-box";
+  }
 
   const barEl = shadow.getElementById("bar");
   const avatarEl = shadow.getElementById("avatarIcon");
@@ -215,7 +237,6 @@
   const ptsEl = shadow.getElementById("ptsLabel");
   const toastEl = shadow.getElementById("toast");
   const toggleBtn = shadow.getElementById("toggleBtn");
-  const midiSuiteBtn = shadow.getElementById("midiSuiteBtn");
   const guardModalEl = shadow.getElementById("guardModal");
   const guardCountdownEl = shadow.getElementById("guardCountdown");
   const guardBarFillEl = shadow.getElementById("guardBarFill");
@@ -547,10 +568,6 @@
     window.FunEngMidiPlayer = player;
     if (window.FunEngHub) window.FunEngHub.midi = player;
     player.bridgeMidiAudioElements(document);
-  });
-
-  midiSuiteBtn?.addEventListener("click", () => {
-    void midiSuitePromise.then((player) => player?.toggleSuiteModal());
   });
 
   window.FunEngHub = {

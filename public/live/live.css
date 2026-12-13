@@ -322,6 +322,13 @@
    STANDALONE /live.html FULL-VIEWPORT STAGE LAYOUT
    ========================================================================= */
 
+body.live-page-body,
+body.live-page-body *,
+body.live-page-body *::before,
+body.live-page-body *::after {
+  box-sizing: border-box;
+}
+
 body.live-page-body {
   margin: 0;
   padding: 0;
@@ -703,12 +710,53 @@ body.live-page-body {
 /* Deck Builder Layout */
 .live-builder-grid {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.live-builder-grid > * {
+  min-width: 0;
+}
+
+.live-meta-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.live-meta-row > * {
+  min-width: 0;
+}
+
+.live-item-settings-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.4fr) 115px minmax(170px, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+  align-items: end;
+}
+
+.live-item-settings-row.no-timer {
+  grid-template-columns: minmax(220px, 1fr);
+}
+
+.live-item-settings-row.no-points {
+  grid-template-columns: minmax(200px, 1.4fr) 115px;
+}
+
+.live-item-settings-row > * {
+  min-width: 0;
 }
 
 @media (max-width: 860px) {
   .live-builder-grid {
+    grid-template-columns: 1fr;
+  }
+  .live-meta-row,
+  .live-item-settings-row,
+  .live-item-settings-row.no-points {
     grid-template-columns: 1fr;
   }
 }
@@ -716,14 +764,18 @@ body.live-page-body {
 .live-input,
 .live-select,
 .live-textarea {
+  box-sizing: border-box;
+  display: block;
   width: 100%;
-  padding: 10px 12px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
   border-radius: 8px;
   border: 2px solid rgba(148, 163, 184, 0.42);
   background: rgba(8, 13, 28, 0.94);
   color: #f8fafc;
   font-family: inherit;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
 }
 

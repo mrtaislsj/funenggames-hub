@@ -100,6 +100,7 @@ describe("Mode B: Self-Paced Multiplayer Game Room", () => {
     for (const tbl of [
       "score_logs",
       "login_attempts",
+      "game_settings",
       "class_warfare",
       "class_warfare_logs",
       "class_warfare_contributors",
@@ -223,6 +224,14 @@ describe("Mode B: Self-Paced Multiplayer Game Room", () => {
       game_id: "mp_boss_raid"
     });
     expect(badCfg.status).toBe(400);
+
+    // Verify GET /api/mp/config always returns local hub_games & 5 arena_games (even if games are locked in solo)
+    await env.DB.prepare("INSERT OR REPLACE INTO game_settings (game, pinned, locked) VALUES ('4au5', 0, 1)").run();
+    const cfgListRes = await (await apiGet("/api/mp/config", teacher)).json();
+    expect(cfgListRes.ok).toBe(true);
+    expect(cfgListRes.arena_games.length).toBe(5);
+    expect(cfgListRes.hub_games.length).toBeGreaterThan(10);
+    expect(cfgListRes.hub_games.some((g) => g.id === "4au5" && g.locked === true)).toBe(true);
 
     // Teacher opens 4D-only config with allow_student_create = 0 and max_players = 50
     const cfg4dRes = await apiSend("POST", "/api/mp/config", teacher, {

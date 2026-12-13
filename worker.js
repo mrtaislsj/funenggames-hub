@@ -1521,6 +1521,22 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       } catch {
         locked = false;
       }
+      if (locked && url.searchParams.has("mp_pin")) {
+        try {
+          const mpPin = String(url.searchParams.get("mp_pin") || "").trim().toUpperCase();
+          if (mpPin) {
+            const mpRow = await env.DB
+              .prepare("SELECT game_id, status FROM mp_rooms WHERE pin = ? AND status IN ('lobby', 'playing')")
+              .bind(mpPin)
+              .first();
+            if (mpRow && mpRow.game_id === firstSegment) {
+              locked = false;
+            }
+          }
+        } catch {
+          // Keep locked=true on lookup error
+        }
+      }
       if (locked) {
         if (isPageNavigation(request, url.pathname)) {
           const lockedUrl = new URL("/", url.origin);

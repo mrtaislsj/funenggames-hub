@@ -42,8 +42,8 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
     render();
     try {
       const res = await fetch("/api/mp/config", { credentials: "same-origin", cache: "no-store" });
-      const data = await res.json();
-      if (data?.ok) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok) {
         state.configs = data.configs || [];
         state.sets = (data.sets || []).filter((s) => s.scoredCount > 0);
         state.arenaGames = data.arena_games || [];
@@ -53,9 +53,12 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
         } else if (!state.setId && state.sets.length > 0) {
           state.setId = state.sets[0].id;
         }
-        if (state.track === "arena" && state.arenaGames.length && !state.arenaGames.some((g) => g.id === state.gameId)) {
-          state.gameId = state.arenaGames[0].id;
+        const curList = state.track === "arena" ? state.arenaGames : state.hubGames;
+        if (curList.length > 0 && !curList.some((g) => g.id === state.gameId)) {
+          state.gameId = curList[0].id;
         }
+      } else {
+        notify(data?.error || `Could not load Multiplayer configs (HTTP ${res.status}).`);
       }
     } catch {
       notify("Failed to load Multiplayer Mode B configurations.");
@@ -244,13 +247,23 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
     gameSel.className = "mp-select";
     gameSel.style.width = "100%";
     const activeGames = state.track === "arena" ? state.arenaGames : state.hubGames;
-    activeGames.forEach((g) => {
-      const o = document.createElement("option");
-      o.value = g.id;
-      o.textContent = g.tag ? `[${g.tag}] ${g.title}` : g.title;
-      o.selected = state.gameId === g.id;
-      gameSel.appendChild(o);
-    });
+    if (activeGames.length === 0) {
+      const emptyOpt = document.createElement("option");
+      emptyOpt.value = "";
+      emptyOpt.textContent = "No games loaded — click Refresh";
+      emptyOpt.disabled = true;
+      emptyOpt.selected = true;
+      gameSel.appendChild(emptyOpt);
+    } else {
+      activeGames.forEach((g) => {
+        const o = document.createElement("option");
+        o.value = g.id;
+        const lockSuffix = g.locked ? " [Solo Locked]" : "";
+        o.textContent = (g.tag ? `[${g.tag}] ${g.title}` : g.title) + lockSuffix;
+        o.selected = state.gameId === g.id;
+        gameSel.appendChild(o);
+      });
+    }
     gameSel.addEventListener("change", () => {
       state.gameId = gameSel.value;
     });

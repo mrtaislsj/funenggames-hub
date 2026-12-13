@@ -43,7 +43,7 @@ import {
 } from "../inbox/inbox.js?v=3";
 import { paintLivePixelIcon } from "../live/live-canvas.js?v=1";
 import { paintMpPixelIcon } from "../mp/mp-pixel-art.js?v=1";
-import { mountMpPublisherPanel, mountMpReportsDashboard } from "../mp/mp-reports.js?v=1";
+import { mountMpPublisherPanel, mountMpReportsDashboard } from "../mp/mp-reports.js?v=2";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];

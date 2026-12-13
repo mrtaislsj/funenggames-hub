@@ -357,15 +357,16 @@ export function createInboxController({
       state.viewerRole = data.viewerRole || (isAdminRole(user) ? "admin" : "student");
       state.messages = Array.isArray(data.messages) ? data.messages : [];
       state.unreadCount = Number(data.unreadCount) || 0;
-      if (Array.isArray(data.students)) {
+      const studentsUpdated = Array.isArray(data.students);
+      if (studentsUpdated) {
         state.students = data.students;
       }
       state.loadedOnce = true;
 
       renderTopBadge();
-      renderHomepageInbox();
+      renderHomepageInbox({ isPoll, studentsUpdated });
       if (isAdminRole(user)) {
-        renderAdminMessagesPane();
+        renderAdminMessagesPane({ isPoll, studentsUpdated });
       }
       evaluateStudentToast();
     } catch {
@@ -536,9 +537,9 @@ export function createInboxController({
     const targetSelect = document.createElement("select");
     targetSelect.className = "inbox-select";
     [
-      { val: "class", label: "Specific Class (3A - 4C)" },
+      { val: "class", label: "Specific Class(es) (3A - 4C)" },
       { val: "all", label: "All Students (School-Wide)" },
-      { val: "student", label: "Individual Student (Personal)" }
+      { val: "student", label: "Individual Student(s) (Any Class)" }
     ].forEach((opt) => {
       const o = document.createElement("option");
       o.value = opt.val;
@@ -547,69 +548,305 @@ export function createInboxController({
     });
     targetGroup.append(targetLabel, targetSelect);
 
-    // Class Selector
+    // Multi-Select Class Checkbox Dropdown
+    const selectedClasses = new Set(["4A"]);
     const classGroup = document.createElement("div");
     classGroup.className = "inbox-field-group";
     const classLabel = document.createElement("label");
     classLabel.className = "inbox-field-label";
-    classLabel.textContent = "Class (3A - 4C)";
-    const classSelect = document.createElement("select");
-    classSelect.className = "inbox-select";
-    CLASSES_LIST.forEach((cls) => {
-      const o = document.createElement("option");
-      o.value = cls;
-      o.textContent = `Class ${cls}`;
-      if (cls === "4A") o.selected = true;
-      classSelect.appendChild(o);
-    });
-    classGroup.append(classLabel, classSelect);
+    classLabel.textContent = "Select Class(es) (3A - 4C)";
 
-    // Student Selector (shown when target_type === 'student')
+    const classDd = document.createElement("div");
+    classDd.className = "inbox-multi-dd";
+
+    const classTrigger = document.createElement("button");
+    classTrigger.type = "button";
+    classTrigger.className = "inbox-multi-trigger";
+    const classTriggerText = document.createElement("span");
+    classTriggerText.className = "inbox-multi-trigger-text";
+    const classCaret = document.createElement("span");
+    classCaret.className = "inbox-multi-caret";
+    classCaret.setAttribute("aria-hidden", "true");
+    classTrigger.append(classTriggerText, classCaret);
+
+    const classPanel = document.createElement("div");
+    classPanel.className = "inbox-multi-panel hidden";
+
+    const classToolbar = document.createElement("div");
+    classToolbar.className = "inbox-multi-toolbar";
+    const classAllBtn = document.createElement("button");
+    classAllBtn.type = "button";
+    classAllBtn.className = "inbox-multi-mini-btn";
+    classAllBtn.textContent = "Select All";
+    const classClearBtn = document.createElement("button");
+    classClearBtn.type = "button";
+    classClearBtn.className = "inbox-multi-mini-btn";
+    classClearBtn.textContent = "Clear";
+    classToolbar.append(classAllBtn, classClearBtn);
+
+    const classListEl = document.createElement("div");
+    classListEl.className = "inbox-multi-list";
+
+    function renderClassChecklist() {
+      const ordered = CLASSES_LIST.filter((c) => selectedClasses.has(c));
+      if (!ordered.length) {
+        classTriggerText.textContent = "Select one or more classes...";
+      } else if (ordered.length === CLASSES_LIST.length) {
+        classTriggerText.textContent = `All Classes (${ordered.length} selected)`;
+      } else if (ordered.length <= 3) {
+        classTriggerText.textContent = `Class ${ordered.join(", ")}`;
+      } else {
+        classTriggerText.textContent = `${ordered.slice(0, 3).join(", ")} +${ordered.length - 3} more (${ordered.length})`;
+      }
+
+      classListEl.innerHTML = "";
+      CLASSES_LIST.forEach((cls) => {
+        const checked = selectedClasses.has(cls);
+        const row = document.createElement("label");
+        row.className = `inbox-multi-option${checked ? " is-checked" : ""}`;
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = checked;
+        cb.addEventListener("change", () => {
+          if (cb.checked) selectedClasses.add(cls);
+          else selectedClasses.delete(cls);
+          renderClassChecklist();
+        });
+        const span = document.createElement("span");
+        span.textContent = `Class ${cls}`;
+        row.append(cb, span);
+        classListEl.appendChild(row);
+      });
+    }
+
+    classAllBtn.addEventListener("click", () => {
+      CLASSES_LIST.forEach((c) => selectedClasses.add(c));
+      renderClassChecklist();
+    });
+    classClearBtn.addEventListener("click", () => {
+      selectedClasses.clear();
+      renderClassChecklist();
+    });
+    classTrigger.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const willOpen = classPanel.classList.contains("hidden");
+      studentPanel.classList.add("hidden");
+      studentDd.classList.remove("open");
+      classPanel.classList.toggle("hidden", !willOpen);
+      classDd.classList.toggle("open", willOpen);
+    });
+
+    classPanel.append(classToolbar, classListEl);
+    classDd.append(classTrigger, classPanel);
+    classGroup.append(classLabel, classDd);
+    renderClassChecklist();
+
+    // Multi-Select Individual Student(s) Checkbox Dropdown (Supports Cross-Class Selection!)
+    const selectedStudents = new Set();
+    let studentClassTab = "ALL";
+    let studentSearchQuery = "";
+
     const studentGroup = document.createElement("div");
     studentGroup.className = "inbox-field-group hidden";
     const studentLabel = document.createElement("label");
     studentLabel.className = "inbox-field-label";
-    studentLabel.textContent = "Individual Student";
-    const studentSelect = document.createElement("select");
-    studentSelect.className = "inbox-select";
+    studentLabel.textContent = "Select Student(s) Across Any Class";
 
-    function populateStudentOptions(filterCls) {
-      studentSelect.innerHTML = "";
-      const filtered = state.students.filter(
-        (s) => !filterCls || s.class.toUpperCase() === filterCls.toUpperCase()
-      );
-      if (!filtered.length) {
-        const emptyOpt = document.createElement("option");
-        emptyOpt.value = "";
-        emptyOpt.textContent = state.students.length ? "No students in class" : "Loading students...";
-        studentSelect.appendChild(emptyOpt);
-        return;
-      }
-      filtered.forEach((s) => {
-        const o = document.createElement("option");
-        o.value = s.login_id;
-        o.textContent = `${s.label} (${s.login_id})`;
-        studentSelect.appendChild(o);
+    const studentDd = document.createElement("div");
+    studentDd.className = "inbox-multi-dd";
+
+    const studentTrigger = document.createElement("button");
+    studentTrigger.type = "button";
+    studentTrigger.className = "inbox-multi-trigger";
+    const studentTriggerText = document.createElement("span");
+    studentTriggerText.className = "inbox-multi-trigger-text";
+    const studentCaret = document.createElement("span");
+    studentCaret.className = "inbox-multi-caret";
+    studentCaret.setAttribute("aria-hidden", "true");
+    studentTrigger.append(studentTriggerText, studentCaret);
+
+    const studentPanel = document.createElement("div");
+    studentPanel.className = "inbox-multi-panel hidden";
+
+    // Cross-class filter tabs inside student dropdown (selections persist across tabs!)
+    const studentTabsEl = document.createElement("div");
+    studentTabsEl.className = "inbox-multi-class-tabs";
+
+    const studentSearchInput = document.createElement("input");
+    studentSearchInput.type = "search";
+    studentSearchInput.className = "inbox-input";
+    studentSearchInput.style.padding = "6px 9px";
+    studentSearchInput.style.fontSize = "12.5px";
+    studentSearchInput.placeholder = "Search student name, class, or ID...";
+    studentSearchInput.addEventListener("input", () => {
+      studentSearchQuery = studentSearchInput.value.trim().toLowerCase();
+      renderStudentChecklist();
+    });
+
+    const studentToolbar = document.createElement("div");
+    studentToolbar.className = "inbox-multi-toolbar";
+    const stuSelectVisibleBtn = document.createElement("button");
+    stuSelectVisibleBtn.type = "button";
+    stuSelectVisibleBtn.className = "inbox-multi-mini-btn";
+    stuSelectVisibleBtn.textContent = "Check Visible";
+    const stuClearAllBtn = document.createElement("button");
+    stuClearAllBtn.type = "button";
+    stuClearAllBtn.className = "inbox-multi-mini-btn";
+    stuClearAllBtn.textContent = "Clear All";
+    studentToolbar.append(stuSelectVisibleBtn, stuClearAllBtn);
+
+    const studentListEl = document.createElement("div");
+    studentListEl.className = "inbox-multi-list";
+
+    const selectedChipsEl = document.createElement("div");
+    selectedChipsEl.className = "inbox-selected-chips hidden";
+
+    function getFilteredStudents() {
+      return state.students.filter((s) => {
+        if (studentClassTab !== "ALL" && s.class.toUpperCase() !== studentClassTab) {
+          return false;
+        }
+        if (!studentSearchQuery) return true;
+        return (
+          s.label.toLowerCase().includes(studentSearchQuery) ||
+          s.login_id.toLowerCase().includes(studentSearchQuery) ||
+          s.class.toLowerCase().includes(studentSearchQuery)
+        );
       });
     }
-    populateStudentOptions(classSelect.value);
-    studentGroup.append(studentLabel, studentSelect);
+
+    function renderStudentTabs() {
+      studentTabsEl.innerHTML = "";
+      ["ALL", ...CLASSES_LIST].forEach((cls) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `inbox-multi-class-tab${studentClassTab === cls ? " active" : ""}`;
+        btn.textContent = cls === "ALL" ? "All" : cls;
+        btn.addEventListener("click", () => {
+          studentClassTab = cls;
+          renderStudentTabs();
+          renderStudentChecklist();
+        });
+        studentTabsEl.appendChild(btn);
+      });
+    }
+
+    function renderStudentChecklist() {
+      const selectedObjs = state.students.filter((s) => selectedStudents.has(s.login_id));
+      if (!selectedObjs.length) {
+        studentTriggerText.textContent = "Select students (can pick across classes)...";
+      } else if (selectedObjs.length === 1) {
+        studentTriggerText.textContent = `${selectedObjs[0].label} (${selectedObjs[0].login_id})`;
+      } else {
+        const clsSet = Array.from(new Set(selectedObjs.map((s) => s.class).filter(Boolean))).sort();
+        studentTriggerText.textContent = `${selectedObjs.length} students selected (${clsSet.join(", ")})`;
+      }
+
+      // Render removable selected chips below dropdown so cross-class picks are always visible
+      selectedChipsEl.innerHTML = "";
+      selectedChipsEl.classList.toggle("hidden", selectedObjs.length === 0);
+      selectedObjs.forEach((s) => {
+        const chip = document.createElement("span");
+        chip.className = "inbox-chip";
+        const lbl = document.createElement("span");
+        lbl.textContent = s.label;
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "inbox-chip-remove";
+        rm.title = `Remove ${s.label}`;
+        rm.textContent = "x";
+        rm.addEventListener("click", () => {
+          selectedStudents.delete(s.login_id);
+          renderStudentChecklist();
+        });
+        chip.append(lbl, rm);
+        selectedChipsEl.appendChild(chip);
+      });
+
+      const filtered = getFilteredStudents();
+      studentListEl.innerHTML = "";
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "home-inbox-empty";
+        empty.style.padding = "10px";
+        empty.textContent = state.students.length
+          ? "No students match this filter."
+          : "Loading student directory...";
+        studentListEl.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach((s) => {
+        const checked = selectedStudents.has(s.login_id);
+        const row = document.createElement("label");
+        row.className = `inbox-multi-option${checked ? " is-checked" : ""}`;
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = checked;
+        cb.addEventListener("change", () => {
+          if (cb.checked) selectedStudents.add(s.login_id);
+          else selectedStudents.delete(s.login_id);
+          renderStudentChecklist();
+        });
+        const span = document.createElement("span");
+        span.textContent = `${s.label} (${s.login_id})`;
+        row.append(cb, span);
+        studentListEl.appendChild(row);
+      });
+    }
+
+    stuSelectVisibleBtn.addEventListener("click", () => {
+      getFilteredStudents().forEach((s) => selectedStudents.add(s.login_id));
+      renderStudentChecklist();
+    });
+    stuClearAllBtn.addEventListener("click", () => {
+      selectedStudents.clear();
+      renderStudentChecklist();
+    });
+    studentTrigger.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const willOpen = studentPanel.classList.contains("hidden");
+      classPanel.classList.add("hidden");
+      classDd.classList.remove("open");
+      studentPanel.classList.toggle("hidden", !willOpen);
+      studentDd.classList.toggle("open", willOpen);
+      if (willOpen) {
+        renderStudentTabs();
+        renderStudentChecklist();
+      }
+    });
+
+    studentPanel.append(studentTabsEl, studentSearchInput, studentToolbar, studentListEl);
+    studentDd.append(studentTrigger, studentPanel);
+    studentGroup.append(studentLabel, studentDd, selectedChipsEl);
+    renderStudentTabs();
+    renderStudentChecklist();
+
+    // Close dropdown panels when clicking outside
+    wrap.addEventListener("click", (ev) => {
+      if (!classDd.contains(ev.target)) {
+        classPanel.classList.add("hidden");
+        classDd.classList.remove("open");
+      }
+      if (!studentDd.contains(ev.target)) {
+        studentPanel.classList.add("hidden");
+        studentDd.classList.remove("open");
+      }
+    });
 
     function syncTargetVisibility() {
       const t = targetSelect.value;
-      classGroup.classList.toggle("hidden", t === "all");
+      classGroup.classList.toggle("hidden", t !== "class");
       studentGroup.classList.toggle("hidden", t !== "student");
-      classLabel.textContent = t === "student" ? "Filter Student by Class" : "Class (3A - 4C)";
+      classPanel.classList.add("hidden");
+      classDd.classList.remove("open");
+      studentPanel.classList.add("hidden");
+      studentDd.classList.remove("open");
       if (t === "student") {
-        populateStudentOptions(classSelect.value);
+        renderStudentChecklist();
       }
     }
     targetSelect.addEventListener("change", syncTargetVisibility);
-    classSelect.addEventListener("change", () => {
-      if (targetSelect.value === "student") {
-        populateStudentOptions(classSelect.value);
-      }
-    });
 
     grid.append(targetGroup, classGroup, studentGroup);
     wrap.appendChild(grid);
@@ -702,11 +939,19 @@ export function createInboxController({
       e.preventDefault();
       if (submitBtn.disabled) return;
       const tType = targetSelect.value;
-      const tValue =
-        tType === "all" ? "" : tType === "class" ? classSelect.value : studentSelect.value;
-      if (tType === "student" && !tValue) {
-        notify("Please select an individual student.");
-        return;
+      let targetValues = [];
+      if (tType === "class") {
+        targetValues = CLASSES_LIST.filter((c) => selectedClasses.has(c));
+        if (!targetValues.length) {
+          notify("Please check at least one class (3A - 4C).");
+          return;
+        }
+      } else if (tType === "student") {
+        targetValues = Array.from(selectedStudents);
+        if (!targetValues.length) {
+          notify("Please check at least one student.");
+          return;
+        }
       }
       submitBtn.disabled = true;
       submitLabel.textContent = "Transmitting...";
@@ -717,7 +962,8 @@ export function createInboxController({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             target_type: tType,
-            target_value: tValue,
+            target_value: targetValues[0] || "",
+            target_values: targetValues,
             subject: subjInput.value.trim(),
             body_text: bodyArea.value.trim(),
             allow_replies: allowReplies ? 1 : 0
@@ -734,7 +980,14 @@ export function createInboxController({
         bodyArea.value = "";
         subjCounter.textContent = "0 / 120";
         bodyCounter.textContent = "0 / 1500";
-        notify("Telex message transmitted to student inbox.");
+        selectedStudents.clear();
+        renderStudentChecklist();
+        const sentCount = Number(data.count) || 1;
+        notify(
+          sentCount > 1
+            ? `Telex message transmitted to ${sentCount} targets.`
+            : "Telex message transmitted to student inbox."
+        );
         if (typeof onCreated === "function") onCreated();
         await fetchInbox({ isPoll: false });
       } catch {
@@ -746,10 +999,30 @@ export function createInboxController({
       }
     });
 
+    wrap._refreshStudents = () => {
+      renderStudentChecklist();
+    };
     return wrap;
   }
 
-  function renderHomepageInbox() {
+  function ensureHomeSlots() {
+    let headHost = els.homeSection.querySelector(":scope > .home-inbox-head-slot");
+    let composeHost = els.homeSection.querySelector(":scope > .home-inbox-compose-slot");
+    let listHost = els.homeSection.querySelector(":scope > .home-inbox-list-slot");
+    if (!headHost || !composeHost || !listHost) {
+      els.homeSection.innerHTML = "";
+      headHost = document.createElement("div");
+      headHost.className = "home-inbox-head-slot";
+      composeHost = document.createElement("div");
+      composeHost.className = "home-inbox-compose-slot";
+      listHost = document.createElement("div");
+      listHost.className = "home-inbox-list-slot";
+      els.homeSection.append(headHost, composeHost, listHost);
+    }
+    return { headHost, composeHost, listHost };
+  }
+
+  function renderHomepageInbox({ isPoll = false, studentsUpdated = false } = {}) {
     if (!els.homeSection) return;
     const user = typeof getUser === "function" ? getUser() : null;
     if (!user) {
@@ -760,7 +1033,8 @@ export function createInboxController({
     const isAdmin = isAdminRole(user);
     els.homeSection.classList.remove("hidden");
     els.homeSection.classList.toggle("has-unread", state.unreadCount > 0);
-    els.homeSection.innerHTML = "";
+    const { headHost, composeHost, listHost } = ensureHomeSlots();
+    headHost.innerHTML = "";
 
     const head = document.createElement("div");
     head.className = "home-inbox-head";
@@ -832,19 +1106,28 @@ export function createInboxController({
     actions.appendChild(refreshBtn);
 
     head.append(titleWrap, actions);
-    els.homeSection.appendChild(head);
+    headHost.appendChild(head);
 
+    // Mount homepage compose form persistently so 25s background polls NEVER reset user input
     if (isAdmin && state.homeComposeOpen) {
-      els.homeSection.appendChild(
-        buildComposeCard({
-          compact: true,
-          onCreated: () => {
-            state.homeComposeOpen = false;
-          }
-        })
-      );
+      if (!composeHost.firstElementChild) {
+        composeHost.appendChild(
+          buildComposeCard({
+            compact: true,
+            onCreated: () => {
+              state.homeComposeOpen = false;
+              composeHost.innerHTML = "";
+            }
+          })
+        );
+      } else if (studentsUpdated && typeof composeHost.firstElementChild._refreshStudents === "function") {
+        composeHost.firstElementChild._refreshStudents();
+      }
+    } else if (composeHost.firstElementChild) {
+      composeHost.innerHTML = "";
     }
 
+    listHost.innerHTML = "";
     const list = document.createElement("div");
     list.className = "home-inbox-list";
 
@@ -853,7 +1136,7 @@ export function createInboxController({
       loadingDiv.className = "home-inbox-empty";
       loadingDiv.textContent = "Checking school Telex relay...";
       list.appendChild(loadingDiv);
-      els.homeSection.appendChild(list);
+      listHost.appendChild(list);
       return;
     }
 
@@ -864,7 +1147,7 @@ export function createInboxController({
         ? "No teacher messages have been transmitted yet. Click Compose Message to send one."
         : "No messages in your Teacher Inbox yet.";
       list.appendChild(emptyDiv);
-      els.homeSection.appendChild(list);
+      listHost.appendChild(list);
       return;
     }
 
@@ -962,7 +1245,7 @@ export function createInboxController({
       list.appendChild(row);
     });
 
-    els.homeSection.appendChild(list);
+    listHost.appendChild(list);
   }
 
   async function toggleMessageAllowReplies(msg, btn) {
@@ -1093,17 +1376,50 @@ export function createInboxController({
     }
   }
 
-  function renderAdminMessagesPane() {
+  function ensureAdminSlots() {
+    let layout = els.adminPane.querySelector(":scope > .admin-messages-layout");
+    let composeSlot = layout?.querySelector(":scope > .admin-compose-slot");
+    let consoleSlot = layout?.querySelector(":scope > .admin-console-slot");
+    if (!layout || !composeSlot || !consoleSlot) {
+      els.adminPane.innerHTML = "";
+      layout = document.createElement("div");
+      layout.className = "admin-messages-layout";
+      composeSlot = document.createElement("div");
+      composeSlot.className = "admin-compose-slot";
+      consoleSlot = document.createElement("div");
+      consoleSlot.className = "admin-console-slot";
+      layout.append(composeSlot, consoleSlot);
+      els.adminPane.appendChild(layout);
+    }
+    return { composeSlot, consoleSlot };
+  }
+
+  function renderAdminMessagesPane({ isPoll = false, studentsUpdated = false } = {}) {
     if (!els.adminPane) return;
     const user = typeof getUser === "function" ? getUser() : null;
     if (!user || !isAdminRole(user)) return;
 
-    els.adminPane.innerHTML = "";
-    const layout = document.createElement("div");
-    layout.className = "admin-messages-layout";
+    const { composeSlot, consoleSlot } = ensureAdminSlots();
 
-    // 1. Compose New Message Card
-    layout.appendChild(buildComposeCard({ compact: false }));
+    // 1. Mount Compose New Message Card ONCE so 25s polls NEVER wipe user drafts or open dropdowns
+    if (!composeSlot.firstElementChild) {
+      composeSlot.appendChild(buildComposeCard({ compact: false }));
+    } else if (studentsUpdated && typeof composeSlot.firstElementChild._refreshStudents === "function") {
+      composeSlot.firstElementChild._refreshStudents();
+    }
+
+    // If a background poll fires while the teacher is typing in an inline reply or search box, don't interrupt focus
+    const activeEl = document.activeElement;
+    if (
+      isPoll &&
+      activeEl &&
+      consoleSlot.contains(activeEl) &&
+      (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA")
+    ) {
+      return;
+    }
+
+    consoleSlot.innerHTML = "";
 
     // 2. All Teachers & Students Messages Console
     const consoleBox = document.createElement("div");
@@ -1409,11 +1725,10 @@ export function createInboxController({
     }
 
     consoleBox.appendChild(listEl);
-    layout.appendChild(consoleBox);
-    els.adminPane.appendChild(layout);
+    consoleSlot.appendChild(consoleBox);
 
     if (q) {
-      const restored = els.adminPane.querySelector("input[type='search']");
+      const restored = consoleSlot.querySelector("input[type='search']");
       if (restored) {
         restored.focus();
         restored.setSelectionRange(q.length, q.length);

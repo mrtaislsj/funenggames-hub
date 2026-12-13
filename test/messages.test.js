@@ -405,4 +405,53 @@ describe("Teacher-Student Messaging & 80s Telex Reader", () => {
     expect(penaltyLogs.results.length).toBe(4);
     expect(penaltyLogs.results.every((r) => r.points_awarded === -50)).toBe(true);
   });
+
+  it("supports multi-class selection and cross-class multi-student selection in a single transmission", async () => {
+    const t1 = await loginAs("teacher1", "adminpass1");
+    const alice = await loginAs("slsj23002", "20160512"); // 4A
+    const chloe = await loginAs("slsj23004", "20160708"); // 4A
+    const bob = await loginAs("slsj23003", "20160601"); // 3A
+
+    // 1. Multi-class send to 3A + 4A
+    const multiCls = await (
+      await apiSend("POST", "/api/messages", t1, {
+        target_type: "class",
+        target_values: ["3A", "4A"],
+        subject: "P3 and P4 Library Notice",
+        body_text: "Return library books by Friday.",
+        allow_replies: 1
+      })
+    ).json();
+    expect(multiCls.ok).toBe(true);
+    expect(multiCls.count).toBe(2);
+
+    // 2. Cross-class multi-student send to Alice (4A) and Bob (3A) -- NOT Chloe (4A)
+    const crossStu = await (
+      await apiSend("POST", "/api/messages", t1, {
+        target_type: "student",
+        target_values: ["slsj23002", "slsj23003"],
+        subject: "Choir Rehearsal Team",
+        body_text: "Meet in the Music Room at 15:30 HKT.",
+        allow_replies: 1
+      })
+    ).json();
+    expect(crossStu.ok).toBe(true);
+    expect(crossStu.count).toBe(2);
+
+    const aliceInbox = await (await apiGet("/api/messages", alice)).json();
+    const bobInbox = await (await apiGet("/api/messages", bob)).json();
+    const chloeInbox = await (await apiGet("/api/messages", chloe)).json();
+
+    expect(aliceInbox.messages.map((m) => m.subject).sort()).toEqual([
+      "Choir Rehearsal Team",
+      "P3 and P4 Library Notice"
+    ]);
+    expect(bobInbox.messages.map((m) => m.subject).sort()).toEqual([
+      "Choir Rehearsal Team",
+      "P3 and P4 Library Notice"
+    ]);
+    expect(chloeInbox.messages.map((m) => m.subject)).toEqual([
+      "P3 and P4 Library Notice"
+    ]);
+  });
 });

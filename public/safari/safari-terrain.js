@@ -28,9 +28,9 @@ export const ACRO_RAILS = [
 ];
 
 export const MACH_SLOPES = [
-  { id: "slope_wetlands", biome: "wetlands", xMin: -37, xMax: -30, zMin: 9, zMax: 19.6, climbDirZ: 1, enclaveCenter: { x: -33.5, z: 23, r: 5.4 } },
-  { id: "slope_lagoon", biome: "lagoon", xMin: -36, xMax: -29, zMin: -29.8, zMax: -19, climbDirZ: -1, enclaveCenter: { x: -32.5, z: -33.5, r: 5.2 } },
-  { id: "slope_ruins_apex", biome: "ruins", xMin: 27, xMax: 34, zMin: -31.2, zMax: -21, climbDirZ: -1, enclaveCenter: { x: 30.5, z: -35, r: 5.5 } }
+  { id: "slope_wetlands", biome: "wetlands", xMin: -37, xMax: -30, zMin: 9, zMax: 18, climbDirZ: 1, enclaveCenter: { x: -33.5, z: 23, r: 5.4 } },
+  { id: "slope_lagoon", biome: "lagoon", xMin: -36, xMax: -29, zMin: -28, zMax: -19, climbDirZ: -1, enclaveCenter: { x: -32.5, z: -33.5, r: 5.2 } },
+  { id: "slope_ruins_apex", biome: "ruins", xMin: 27, xMax: 34, zMin: -30, zMax: -21, climbDirZ: -1, enclaveCenter: { x: 30.5, z: -35, r: 5.5 } }
 ];
 
 // Cliff-walled sanctuaries reachable ONLY by jumping (Foot/Bike hop or Acro Bike bunny-hop).
@@ -270,6 +270,14 @@ function inBox(x, z, b, pad = 0) {
   return x >= b.xMin - pad && x <= b.xMax + pad && z >= b.zMin - pad && z <= b.zMax + pad;
 }
 
+function onMachRampDeck(s, x, z, padX = 0.12) {
+  if (x < s.xMin - padX || x > s.xMax + padX) return false;
+  const zLo = Math.min(s.zMin, s.zMax, s.enclaveCenter.z) - 0.25;
+  const zHi = Math.max(s.zMin, s.zMax, s.enclaveCenter.z) + 0.25;
+  if (z < zLo || z > zHi) return false;
+  return s.climbDirZ > 0 ? z <= s.enclaveCenter.z + 0.4 : z >= s.enclaveCenter.z - 0.4;
+}
+
 export function isInsideAcroRail(x, z) {
   for (const r of ACRO_RAILS) if (inBox(x, z, r)) return r;
   return null;
@@ -352,7 +360,7 @@ function getBaseTerrainHeight(x, z) {
     if (d < p.r + 1.2) h -= (1 - smoothstep(p.r * 0.55, p.r + 1.2, d)) * 0.32;
   }
 
-  // Mach ramps rise continuously into steep cliff-walled enclave plateaus (+1.85m).
+  // Mach ramps rise continuously into steep cliff-walled enclave plateaus (+1.85m) with zero top seam.
   for (const s of MACH_SLOPES) {
     const dEnc = Math.hypot(x - s.enclaveCenter.x, z - s.enclaveCenter.z);
     let bump = 0;
@@ -360,9 +368,20 @@ function getBaseTerrainHeight(x, z) {
       bump = (1 - smoothstep(s.enclaveCenter.r - 0.2, s.enclaveCenter.r + 0.25, dEnc)) * 1.85;
     }
     let ramp = 0;
-    if (x >= s.xMin - 0.3 && x <= s.xMax + 0.3 && z >= s.zMin && z <= s.zMax) {
-      const t = s.climbDirZ > 0 ? (z - s.zMin) / (s.zMax - s.zMin) : (s.zMax - z) / (s.zMax - s.zMin);
-      const xFade = smoothstep(s.xMin - 0.28, s.xMin + 0.14, x) * (1 - smoothstep(s.xMax - 0.14, s.xMax + 0.28, x));
+    const zStart = s.climbDirZ > 0 ? s.zMin : s.zMax;
+    const zRim = s.climbDirZ > 0
+      ? s.enclaveCenter.z - s.enclaveCenter.r + 0.2
+      : s.enclaveCenter.z + s.enclaveCenter.r - 0.2;
+    const zLo = Math.min(s.zMin, s.zMax, s.enclaveCenter.z);
+    const zHi = Math.max(s.zMin, s.zMax, s.enclaveCenter.z);
+    if (x >= s.xMin - 0.48 && x <= s.xMax + 0.48 && z >= zLo && z <= zHi) {
+      const span = Math.max(1, Math.abs(zRim - zStart));
+      const t = s.climbDirZ > 0 ? (z - zStart) / span : (zStart - z) / span;
+      // Keep the entire mud deck between timber boards (-0.12..+0.12) flat side-to-side; drop steeply outside boards
+      const xFade =
+        x >= s.xMin - 0.12 && x <= s.xMax + 0.12
+          ? 1
+          : smoothstep(s.xMin - 0.46, s.xMin - 0.12, x) * (1 - smoothstep(s.xMax + 0.12, s.xMax + 0.46, x));
       ramp = Math.max(0, Math.min(1, t)) * 1.85 * xFade;
     }
     h += Math.max(bump, ramp);
@@ -1001,27 +1020,34 @@ export function evaluateMove(px, pz, nx, nz, bikeMode, colliderIndex = null, jum
     // Enclave cliff perimeter: cannot climb onto an Acro island except via its balance rail on Acro Bike
     const dp = Math.hypot(px - r.enclaveCenter.x, pz - r.enclaveCenter.z);
     const dn = Math.hypot(nx - r.enclaveCenter.x, nz - r.enclaveCenter.z);
-    if (dp > r.enclaveCenter.r - 0.15 && dn < dp && dn <= r.enclaveCenter.r + 0.25) {
+    if (dp > r.enclaveCenter.r + 0.02 && dn < dp && dn <= r.enclaveCenter.r + 0.25) {
       if (!inBox(px, pz, r) && !inBox(nx, nz, r)) {
         return { ok: false, reason: "rail" };
       }
       if (bikeMode !== "acro") return { ok: false, reason: "rail" };
     }
   }
+  let machRampSafe = false;
   for (const s of MACH_SLOPES) {
-    if (inBox(nx, nz, s, 0.35)) {
+    const pOnRamp = onMachRampDeck(s, px, pz, 0.14);
+    const nOnRamp = onMachRampDeck(s, nx, nz, 0.14);
+    const dp = Math.hypot(px - s.enclaveCenter.x, pz - s.enclaveCenter.z);
+    const dn = Math.hypot(nx - s.enclaveCenter.x, nz - s.enclaveCenter.z);
+    // Block climbing up the Mach ramp corridor (including its outer side shoulders) without Mach Bike
+    if (onMachRampDeck(s, nx, nz, 0.52) && dn > s.enclaveCenter.r - 0.35) {
       const climbingUp = s.climbDirZ > 0 ? nz > pz : nz < pz;
       if (climbingUp && bikeMode !== "mach") return { ok: false, reason: "slope" };
     }
-    // Enclave cliff perimeter: cannot climb onto a Mach plateau except via its mud slope on Mach Bike
-    const dp = Math.hypot(px - s.enclaveCenter.x, pz - s.enclaveCenter.z);
-    const dn = Math.hypot(nx - s.enclaveCenter.x, nz - s.enclaveCenter.z);
-    if (dp > s.enclaveCenter.r - 0.15 && dn < dp && dn <= s.enclaveCenter.r + 0.28) {
-      const inRampX = nx >= s.xMin && nx <= s.xMax && px >= s.xMin - 0.2 && px <= s.xMax + 0.2;
-      const onRampSide = s.climbDirZ > 0 ? nz <= s.enclaveCenter.z : nz >= s.enclaveCenter.z;
-      if (!inRampX || !onRampSide || bikeMode !== "mach") {
+    // Enclave cliff perimeter: cannot climb onto a Mach plateau from outside except up the Mach ramp on Mach Bike
+    if (dp > s.enclaveCenter.r + 0.02 && dn < dp && dn <= s.enclaveCenter.r + 0.28) {
+      if (!nOnRamp || bikeMode !== "mach") {
         return { ok: false, reason: "slope" };
       }
+    }
+    // Smooth corridor passage anywhere along the mud ramp deck (up on Mach Bike, or down on any mode)
+    if (pOnRamp && nOnRamp) {
+      const climbingUp = s.climbDirZ > 0 ? nz > pz : nz < pz;
+      if (!climbingUp || bikeMode === "mach") machRampSafe = true;
     }
   }
 
@@ -1031,7 +1057,7 @@ export function evaluateMove(px, pz, nx, nz, bikeMode, colliderIndex = null, jum
     const checkCircle = (cx, cz, cr, rise) => {
       const dp = Math.hypot(px - cx, pz - cz);
       const dn = Math.hypot(nx - cx, nz - cz);
-      if (dp > cr - 0.15 && dn < dp && dn <= cr + 0.24) {
+      if (dp > cr + 0.02 && dn < dp && dn <= cr + 0.24) {
         if (jumpState && jumpState.airborne) {
           if (ji.mode === "acro_jump" && bikeMode !== "acro") return { blocked: true, reason: "acro_jump" };
           const requiredY = getBaseTerrainHeight(nx, nz) + rise - 0.12;
@@ -1084,6 +1110,7 @@ export function evaluateMove(px, pz, nx, nz, bikeMode, colliderIndex = null, jum
       const dh = nextH - prevH;
       const grad = Math.abs(dh) / dist;
       if (grad > MAX_WALK_GRADIENT) {
+        if (machRampSafe) return { ok: true, ledgeHop };
         // 1. Carved stone staircases on Mesas
         let stairSafe = false;
         for (const sb of STAIR_BOXES) {

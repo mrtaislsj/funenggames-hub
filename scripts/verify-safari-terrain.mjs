@@ -163,6 +163,35 @@ for (const r of ACRO_RAILS) {
 for (const s of MACH_SLOPES) {
   if (!reachedNear(bikesNoJump, s.enclaveCenter.x, s.enclaveCenter.z, 1.4)) fail(`Mach enclave unreachable via Mach Bike: ${s.id}`);
   if (reachedNear(footWithJump, s.enclaveCenter.x, s.enclaveCenter.z, 1.4)) fail(`Mach enclave leaked without Mach Bike: ${s.id}`);
+  // Continuous 60fps micro-step (0.08m) climb & descent across left, center, and right lanes of the ramp
+  const zFoot = s.climbDirZ > 0 ? s.zMin - 0.6 : s.zMax + 0.6;
+  const zPlateau = s.enclaveCenter.z;
+  for (const laneX of [s.xMin + 0.1, (s.xMin + s.xMax) * 0.5, s.xMax - 0.1]) {
+    let z = zFoot;
+    const dz = s.climbDirZ * 0.08;
+    let steps = 0;
+    while ((s.climbDirZ > 0 ? z < zPlateau : z > zPlateau) && steps < 400) {
+      const nz = z + dz;
+      const mv = evaluateMove(laneX, z, laneX, nz, "mach", index);
+      if (!mv.ok) {
+        fail(`Mach ramp ${s.id} snagged climbing up at x=${laneX.toFixed(2)}, z=${z.toFixed(2)} (${mv.reason})`);
+        break;
+      }
+      z = nz;
+      steps += 1;
+    }
+    // Descent back down on foot must also never snag
+    while ((s.climbDirZ > 0 ? z > zFoot : z < zFoot) && steps < 800) {
+      const nz = z - dz;
+      const mv = evaluateMove(laneX, z, laneX, nz, "foot", index);
+      if (!mv.ok) {
+        fail(`Mach ramp ${s.id} snagged descending on foot at x=${laneX.toFixed(2)}, z=${z.toFixed(2)} (${mv.reason})`);
+        break;
+      }
+      z = nz;
+      steps += 1;
+    }
+  }
 }
 for (const ji of JUMP_ISLANDS) {
   if (reachedNear(bikesNoJump, ji.x, ji.z, 1.4)) fail(`Jump island leaked without jumping: ${ji.id}`);

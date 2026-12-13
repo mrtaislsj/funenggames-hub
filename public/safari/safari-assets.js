@@ -1049,9 +1049,10 @@ export function buildSafariWorldAssets({ scene, shared, layout, quality }) {
   /* ---- Mach ramp timber side boards ---- */
   const boards = [];
   for (const s of MACH_SLOPES) {
-    for (const bx of [s.xMin - 0.15, s.xMax + 0.15]) {
+    for (const bx of [s.xMin - 0.18, s.xMax + 0.18]) {
       for (let z = s.zMin + 0.5; z < s.zMax; z += 1.0) {
-        const inner = bx < s.xMin ? s.xMin + 0.3 : s.xMax - 0.3;
+        const inner = bx < s.xMin ? s.xMin + 0.2 : s.xMax - 0.2;
+        if (Math.hypot(inner - s.enclaveCenter.x, z - s.enclaveCenter.z) < s.enclaveCenter.r - 0.15) continue;
         boards.push({ x: bx, y: getTerrainHeight(inner, z) + 0.08, z, rot: 0 });
       }
     }
@@ -1095,37 +1096,13 @@ export function buildSafariWorldAssets({ scene, shared, layout, quality }) {
   }
   add(makeInstanced(scene, mergeParts([{ geo: new THREE.BoxGeometry(1, 1, 1, 1, 1, 1), colorFn: (v, n, out) => out.set(0x8f877a).lerp(hex(0x5f8a3a), n.y > 0.5 ? 0.45 : 0) }]), stepMat, lips, {}));
 
-  /* ---- Jump-only sanctuary stepping stones, cliff rim blocks & glowing hop rings ---- */
+  /* ---- Jump-only sanctuary stepping stones ---- */
   const jumpPlinths = [];
-  const jumpRimBlocks = [];
-  const hopRingsCyan = [];
-  const hopRingsAmber = [];
   for (const ji of JUMP_ISLANDS) {
-    const isAcroHop = ji.mode === "acro_jump";
-    const ringTarget = isAcroHop ? hopRingsAmber : hopRingsCyan;
-    const centerTop = getTerrainHeight(ji.x, ji.z);
-    ringTarget.push({ x: ji.x, y: centerTop + 0.03, z: ji.z, rot: 0, sx: ji.r - 0.32, sy: ji.r - 0.32, sz: 1 });
-    lightEmitters.push({
-      x: ji.x,
-      y: centerTop + 1.2,
-      z: ji.z,
-      color: isAcroHop ? 0xf97316 : 0x2dd4bf,
-      intensity: 3.0,
-      distance: 6.5
-    });
-    const rimCount = Math.max(14, Math.round(ji.r * 5));
-    for (let i = 0; i < rimCount; i += 1) {
-      const a = (i / rimCount) * Math.PI * 2;
-      const rx = ji.x + Math.cos(a) * (ji.r - 0.16);
-      const rz = ji.z + Math.sin(a) * (ji.r - 0.16);
-      const ry = getTerrainHeight(ji.x + Math.cos(a) * (ji.r - 0.45), ji.z + Math.sin(a) * (ji.r - 0.45));
-      jumpRimBlocks.push({ x: rx, y: ry - ji.h * 0.48, z: rz, rot: -a + Math.PI * 0.5, sx: 0.72, sy: ji.h * 0.98, sz: 0.42 });
-    }
     for (const st of ji.stones) {
       const stTop = getTerrainHeight(st.x, st.z);
       const hgt = st.h + 0.35;
       jumpPlinths.push({ x: st.x, y: stTop - hgt * 0.5 + 0.02, z: st.z, rot: 0, sx: st.r * 0.94, sy: hgt, sz: st.r * 0.94 });
-      ringTarget.push({ x: st.x, y: stTop + 0.035, z: st.z, rot: 0, sx: st.r * 0.76, sy: st.r * 0.76, sz: 1 });
     }
   }
   const plinthGeo = mergeParts([
@@ -1135,21 +1112,6 @@ export function buildSafariWorldAssets({ scene, shared, layout, quality }) {
     }
   ]);
   add(makeInstanced(scene, plinthGeo, stepMat, jumpPlinths, {}));
-  add(
-    makeInstanced(
-      scene,
-      mergeParts([{ geo: new THREE.BoxGeometry(1, 1, 1), colorFn: (v, n, out) => out.set(0x8a8275).lerp(hex(0x4d7c0f), n.y > 0.5 ? 0.35 : 0) }]),
-      stepMat,
-      jumpRimBlocks,
-      {}
-    )
-  );
-  const ringGeo = new THREE.TorusGeometry(1, 0.045, 6, 28);
-  ringGeo.rotateX(-Math.PI / 2);
-  const cyanHopMat = new THREE.MeshStandardMaterial({ color: 0x14b8a6, emissive: 0x2dd4bf, emissiveIntensity: 2.1, roughness: 0.3 });
-  const amberHopMat = new THREE.MeshStandardMaterial({ color: 0xea580c, emissive: 0xfb923c, emissiveIntensity: 2.4, roughness: 0.3 });
-  add(makeInstanced(scene, ringGeo, cyanHopMat, hopRingsCyan, { cast: false }));
-  add(makeInstanced(scene, ringGeo, amberHopMat, hopRingsAmber, { cast: false }));
 
   /* ---- Decor ---- */
   const decor = (kind) => layout.decor.filter((d) => d.kind === kind);

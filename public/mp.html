@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SLSJ MULTIPLAYER // Self-Paced Game Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/live/live.css?v=3" />
+  <link rel="stylesheet" href="/mp/mp.css?v=1" />
+</head>
+<body class="mp-page-body">
+  <!-- Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file -->
+  <div class="mp-app-shell">
+    <header class="mp-topbar" role="banner">
+      <div class="mp-brand-cluster">
+        <div class="mp-brand-pill">
+          <canvas id="mpTopBeaconIcon" width="24" height="24" class="mp-pixel-canvas" aria-hidden="true"></canvas>
+          <span>SLSJ MULTIPLAYER</span>
+        </div>
+        <span id="mpTopPin" class="mp-pin-badge hidden"></span>
+        <span id="mpUserTag" style="font-size:13px;font-weight:800;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32vw;"></span>
+      </div>
+      <div id="mpTopActions" class="mp-topbar-actions"></div>
+    </header>
+
+    <div id="mpToastBar" class="hidden" role="status" aria-live="polite"
+      style="position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:9500;padding:9px 18px;border-radius:10px;background:rgba(15,23,42,0.96);border:2px solid #22d3ee;box-shadow:0 8px 24px rgba(0,0,0,0.65);font-weight:900;font-size:13.5px;max-width:92vw;">
+    </div>
+
+    <main id="mpMainStage" class="mp-main">
+      <div class="mp-panel" style="text-align:center;padding:28px;font-family:Orbitron,sans-serif;">
+        CONNECTING TO MULTIPLAYER ROOM...
+      </div>
+    </main>
+  </div>
+
+  <script src="/session-guard.js?v=2"></script>
+  <script src="/live/live-watchdog.js?v=3" defer></script>
+  <script type="module">
+    import { createMpLobbyController } from "/mp/mp-lobby.js?v=1";
+    import { paintMpPixelIcon } from "/mp/mp-pixel-art.js?v=1";
+
+    // iPad Virtual Keyboard Safety: keep --safe-vh synchronized with visualViewport in real time
+    function syncSafeViewportHeight() {
+      const vv = window.visualViewport;
+      const safeH = vv ? Math.max(220, Math.round(vv.height)) : window.innerHeight;
+      document.documentElement.style.setProperty("--safe-vh", `${safeH}px`);
+    }
+    syncSafeViewportHeight();
+    window.addEventListener("resize", syncSafeViewportHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncSafeViewportHeight);
+      window.visualViewport.addEventListener("scroll", syncSafeViewportHeight);
+    }
+
+    paintMpPixelIcon(document.getElementById("mpTopBeaconIcon"), "beacon", 2);
+
+    const toastEl = document.getElementById("mpToastBar");
+    let toastTimer = null;
+    function showToast(msg) {
+      if (!toastEl || !msg) return;
+      toastEl.textContent = msg;
+      toastEl.classList.remove("hidden");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 4000);
+    }
+
+    async function bootMpApp() {
+      const stageEl = document.getElementById("mpMainStage");
+      try {
+        const res = await fetch("/api/me?full=1", { credentials: "same-origin", cache: "no-store" });
+        if (res.status === 401) {
+          const next = encodeURIComponent(window.location.pathname + window.location.search);
+          window.location.replace("/?next=" + next);
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok || !data?.ok || !data?.user) {
+          stageEl.innerHTML = "<div class='mp-panel' style='text-align:center;'>Please sign in from the Arcade Hub first. <a href='/' class='mp-btn mp-btn-primary'>Go to Login</a></div>";
+          return;
+        }
+
+        const user = data.user;
+        window.__arcadeUser = user;
+        const userTag = document.getElementById("mpUserTag");
+        const roleLower = String(user.role || "").toLowerCase();
+        const isStaff = roleLower === "admin" || roleLower === "teacher" || String(user.class || "").toLowerCase() === "staff";
+        if (userTag) {
+          userTag.textContent = isStaff
+            ? `TEACHER: ${user.display_name || user.login_id}`
+            : `${user.class || ""}${user.class_number ? " No. " + user.class_number : ""} - ${user.display_name || user.login_id}`;
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const urlPin = (params.get("pin") || "").trim().toUpperCase();
+
+        const ctrl = createMpLobbyController({
+          stageEl,
+          user,
+          headerActionsEl: document.getElementById("mpTopActions"),
+          headerPinEl: document.getElementById("mpTopPin"),
+          onNotify: showToast
+        });
+        ctrl.mount(urlPin);
+      } catch {
+        stageEl.innerHTML = "<div class='mp-panel' style='text-align:center;'>Unable to connect to Multiplayer server.</div>";
+      }
+    }
+
+    bootMpApp();
+  </script>
+</body>
+</html>

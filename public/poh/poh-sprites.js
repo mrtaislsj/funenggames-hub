@@ -4,6 +4,96 @@ import { RASTER_ITEMS } from "../hub/item-manifest.js";
 import { ShopSprites } from "../shop-sprites.js?v=1";
 import { parseEquippedPokemonId } from "../safari/safari-roster.js";
 import { POH_FLOORS, POH_WALLPAPERS } from "./poh-catalog.js";
+import { parseGreenhousePlantToken } from "../greenhouse/gh-species.js";
+
+// Skyline Greenhouse potted plant (procedural canvas, zero SVG): vessel + foliage + species bloom
+function _drawIsoGreenhousePlant(ctx, x, y, flip, sp, tick) {
+  const sway = Math.sin(tick * 0.08 + sp.id) * 2;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flip, 1);
+  // Vessel
+  if (sp.vessel === "wardian") {
+    ctx.fillStyle = "#7c5a2b";
+    ctx.fillRect(-18, -6, 36, 6);
+    ctx.fillStyle = "rgba(186, 230, 253, 0.28)";
+    ctx.strokeStyle = "#d4a940";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-16, -6);
+    ctx.lineTo(-16, -48);
+    ctx.lineTo(0, -60);
+    ctx.lineTo(16, -48);
+    ctx.lineTo(16, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (sp.vessel === "orb") {
+    ctx.strokeStyle = "#d4a940";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -64);
+    ctx.lineTo(0, -78);
+    ctx.stroke();
+    const glow = ctx.createRadialGradient(0, -34, 2, 0, -34, 26);
+    glow.addColorStop(0, sp.glowHex || sp.primaryHex);
+    glow.addColorStop(1, "rgba(30, 27, 75, 0)");
+    ctx.globalAlpha = 0.45 + Math.sin(tick * 0.1) * 0.15;
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -34, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(165, 243, 252, 0.22)";
+    ctx.strokeStyle = "rgba(224, 242, 254, 0.8)";
+    ctx.beginPath();
+    ctx.arc(0, -34, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = "#9a3412";
+    ctx.beginPath();
+    ctx.moveTo(-14, -20);
+    ctx.lineTo(14, -20);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(-10, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#c2410c";
+    ctx.fillRect(-16, -24, 32, 6);
+  }
+  // Stem + leaves
+  const baseY = sp.vessel === "orb" ? -24 : -20;
+  const topY = sp.vessel === "orb" ? -42 : -50;
+  ctx.strokeStyle = sp.leafHex;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, baseY);
+  ctx.quadraticCurveTo(sway, (baseY + topY) / 2, sway * 1.5, topY);
+  ctx.stroke();
+  ctx.fillStyle = sp.leafHex;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(side * 8 + sway * 0.5, (baseY + topY) / 2 + 4, 8, 3.5, side * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Bloom
+  const bx = sway * 1.5;
+  const by = topY;
+  const petals = Math.max(5, Math.min(12, sp.petalCount || 6));
+  ctx.fillStyle = sp.primaryHex;
+  for (let i = 0; i < petals; i += 1) {
+    const a = (i / petals) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.ellipse(bx + Math.cos(a) * 6, by + Math.sin(a) * 4, 5, 3, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = sp.secondaryHex;
+  ctx.beginPath();
+  ctx.arc(bx, by, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
 
 export const ISO_TILE_W = 92;
 export const ISO_TILE_H = 46;
@@ -530,6 +620,11 @@ export function drawPohItem(ctx, itemId, sx, sy, rot = 0, tick = 0, isInteractin
   }
   if (itemId === "furn_rug") {
     _drawIsoVelvetRug(ctx, x, y, flip);
+    return;
+  }
+  const ghSpecies = parseGreenhousePlantToken(itemId);
+  if (ghSpecies) {
+    _drawIsoGreenhousePlant(ctx, x, y, flip, ghSpecies, tick);
     return;
   }
 

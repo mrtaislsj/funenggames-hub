@@ -2,6 +2,7 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import { LIVE_THEME_LIST, LiveVisualTokens, mountInteractivePinCanvas } from "./live-canvas.js?v=5";
+import { mountMpPublisherPanel } from "../mp/mp-reports.js?v=1";
 
 export const ITEM_TYPE_CATALOG = Object.freeze([
   { id: "quiz", group: "Test Knowledge (Scored)", label: "1. Multiple-Choice Quiz (2-6)" },
@@ -1117,6 +1118,7 @@ export function createLiveBuilderController({
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <select class="live-select" data-builder-theme-preview="1" style="width:auto; padding:6px 10px; font-size:12.5px;" title="Preview Theme Choice Tokens & HUD"></select>
         <button type="button" class="live-btn live-btn-gold" data-pb-convert="1">Import Class Pinboard</button>
+        <button type="button" class="live-btn" data-mp-publish="1">Publish to Multiplayer (Mode B)</button>
         <button type="button" class="live-btn" data-load-showcase="1">Load 13-Format Sample</button>
         <button type="button" class="live-btn" data-cancel-builder="1">Back to Host Lobby</button>
         <button type="button" class="live-btn live-btn-success" data-save-deck="1">${
@@ -1142,6 +1144,30 @@ export function createLiveBuilderController({
       });
     }
     wrap.appendChild(head);
+
+    const mpPublishDrawer = document.createElement("div");
+    mpPublishDrawer.className = "hidden";
+    mpPublishDrawer.style.marginBottom = "12px";
+    mpPublishDrawer.style.padding = "12px";
+    mpPublishDrawer.style.borderRadius = "12px";
+    mpPublishDrawer.style.border = "2px solid rgba(34, 211, 238, 0.45)";
+    mpPublishDrawer.style.background = "rgba(8, 15, 36, 0.88)";
+    wrap.appendChild(mpPublishDrawer);
+
+    head.querySelector("[data-mp-publish]")?.addEventListener("click", () => {
+      if (!state.id) {
+        notify("Please click 'Save Deck' first before publishing this deck to Multiplayer (Mode B).");
+        return;
+      }
+      const isHidden = mpPublishDrawer.classList.contains("hidden");
+      mpPublishDrawer.classList.toggle("hidden", !isHidden);
+      if (isHidden) {
+        mountMpPublisherPanel(mpPublishDrawer, {
+          preselectedSetId: state.id,
+          onNotify: notify
+        });
+      }
+    });
 
     const metaRow = document.createElement("div");
     metaRow.className = "live-meta-row";

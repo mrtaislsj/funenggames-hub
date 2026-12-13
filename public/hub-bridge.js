@@ -327,7 +327,7 @@
 
   let lastExplicitAwardAt = 0;
 
-  async function awardPoints({ points = 15, score = 0, runId, reason, kind = "complete" } = {}) {
+  async function awardPoints({ points = 15, score = 0, runId, reason, kind = "complete", accuracy = null } = {}) {
     if (blindGuessTriggered || sessionRedirecting) return null;
     if (kind !== "practice") {
       lastExplicitAwardAt = Date.now();
@@ -346,7 +346,8 @@
           points: clampedPoints,
           score: normalizedScore,
           runId: finalRunId,
-          kind
+          kind,
+          ...(Number.isFinite(Number(accuracy)) && accuracy !== null ? { accuracy: Math.max(0, Math.min(100, Number(accuracy))) } : {})
         })
       });
       const data = await res.json().catch(() => null);
@@ -382,6 +383,9 @@
         const dqTag = data.dailyQuestBonus ? "2× DAILY QUEST! " : "";
         const bondTag = data.bondsAwarded > 0 ? ` · +${data.bondsAwarded} ${data.bondClass || "Class"} Bonds!` : "";
         showToast(`🪙 ${dqTag}+${data.pointsAwarded} pts!${reason ? ` (${reason})` : ""}${bondTag}`);
+      }
+      if (data.seed_drop && data.seed_drop.tier) {
+        showSeedPacketBadge(data.seed_drop);
       }
       return data;
     } catch {
@@ -425,7 +429,70 @@
     completionCount += 1;
     const runId = `${gameFolder}-done-${pageNonce}-${completionCount}`;
     const reward = computePerformanceCoins(score, points);
-    awardPoints({ points: reward, score, runId, reason: source || "Completed", kind: "complete" });
+    awardPoints({ points: reward, score, runId, reason: source || "Completed", kind: "complete", accuracy: pct });
+  }
+
+  // Skyline Greenhouse: crisp Canvas "Seed Packet Found" badge (zero SVG, zero emoji)
+  const SEED_BADGE_COLORS = {
+    meadow: ["#84cc16", "#d9f99d", "#365314"],
+    cloudforest: ["#14b8a6", "#99f6e4", "#134e4a"],
+    celestial: ["#8b5cf6", "#facc15", "#2e1065"]
+  };
+
+  function drawSeedPacketCanvas(tier) {
+    const [main, foil, dark] = SEED_BADGE_COLORS[tier] || SEED_BADGE_COLORS.meadow;
+    const c = document.createElement("canvas");
+    c.width = 44;
+    c.height = 52;
+    const g = c.getContext("2d");
+    g.fillStyle = dark;
+    g.fillRect(6, 6, 32, 42);
+    g.fillStyle = main;
+    g.fillRect(8, 10, 28, 36);
+    g.fillStyle = foil;
+    for (let x = 8; x < 36; x += 4) g.fillRect(x, 6, 2, 4);
+    g.fillStyle = "#fef3c7";
+    g.fillRect(11, 18, 22, 16);
+    g.fillStyle = main;
+    g.beginPath();
+    g.ellipse(22, 26, 3, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#4d7c0f";
+    g.fillRect(21, 30, 2, 4);
+    g.fillStyle = foil;
+    g.fillRect(11, 38, 22, 3);
+    return c;
+  }
+
+  function showSeedPacketBadge(drop) {
+    const old = shadow.getElementById("seedBadge");
+    if (old) old.remove();
+    if (!shadow.getElementById("seedBadgeStyle")) {
+      const st = document.createElement("style");
+      st.id = "seedBadgeStyle";
+      st.textContent = `
+        .seed-badge { position: fixed; top: 92px; right: 12px; display: flex; align-items: center; gap: 10px;
+          background: linear-gradient(135deg, #052e16 0%, #0b1021 100%); border: 2px solid #facc15; border-radius: 12px;
+          padding: 8px 14px 8px 8px; color: #fef9c3; font-weight: 900; font-size: 12px; letter-spacing: 0.04em;
+          box-shadow: 0 4px 0 #020617, 0 0 18px rgba(250, 204, 21, 0.45); pointer-events: none;
+          animation: seedIn 0.35s ease-out, seedOut 0.4s ease-in 6s forwards; }
+        .seed-badge small { display: block; color: #bbf7d0; font-weight: 800; font-size: 11px; letter-spacing: 0; margin-top: 2px; }
+        @keyframes seedIn { from { opacity: 0; transform: translateY(-8px) scale(0.95); } to { opacity: 1; transform: none; } }
+        @keyframes seedOut { to { opacity: 0; transform: translateY(-6px); } }`;
+      shadow.appendChild(st);
+    }
+    const badge = document.createElement("div");
+    badge.id = "seedBadge";
+    badge.className = "seed-badge";
+    badge.appendChild(drawSeedPacketCanvas(drop.tier));
+    const txt = document.createElement("div");
+    txt.textContent = "SEED PACKET FOUND";
+    const sub = document.createElement("small");
+    sub.textContent = `${drop.label || "Seed Packet"} - plant it in Skyline Greenhouse`;
+    txt.appendChild(sub);
+    badge.appendChild(txt);
+    shadow.appendChild(badge);
+    setTimeout(() => badge.remove(), 7000);
   }
 
   // =========================================================

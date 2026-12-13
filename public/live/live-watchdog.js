@@ -173,6 +173,7 @@
 
       window.__liveActiveState = data;
       window.dispatchEvent(new CustomEvent("live:status", { detail: data }));
+      window.dispatchEvent(new CustomEvent("mp:status", { detail: data.mp_open || { open: false, count: 0, titles: [] } }));
 
       if (!data.authenticated) return;
 

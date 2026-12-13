@@ -13,6 +13,35 @@ import {
   renderCountdownBarCanvas
 } from "./live-canvas.js?v=5";
 
+// Skyline Greenhouse "Seed Packet Found" canvas badge (zero SVG, zero emoji)
+const GH_SEED_COLORS = {
+  meadow: ["#84cc16", "#d9f99d", "#365314"],
+  cloudforest: ["#14b8a6", "#99f6e4", "#134e4a"],
+  celestial: ["#8b5cf6", "#facc15", "#2e1065"]
+};
+function paintGreenhouseSeedPacket(cvs, tier) {
+  const [main, foil, dark] = GH_SEED_COLORS[tier] || GH_SEED_COLORS.meadow;
+  const g = cvs.getContext("2d");
+  if (!g) return;
+  g.clearRect(0, 0, cvs.width, cvs.height);
+  g.fillStyle = dark;
+  g.fillRect(6, 6, 32, 42);
+  g.fillStyle = main;
+  g.fillRect(8, 10, 28, 36);
+  g.fillStyle = foil;
+  for (let x = 8; x < 36; x += 4) g.fillRect(x, 6, 2, 4);
+  g.fillStyle = "#fef3c7";
+  g.fillRect(11, 18, 22, 16);
+  g.fillStyle = main;
+  g.beginPath();
+  g.ellipse(22, 26, 3, 6, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#4d7c0f";
+  g.fillRect(21, 30, 2, 4);
+  g.fillStyle = foil;
+  g.fillRect(11, 38, 22, 3);
+}
+
 const SCORED_TYPES = new Set([
   "quiz",
   "true_false",
@@ -574,6 +603,17 @@ export function createLivePlayerController({
             </div>
           </div>
         `;
+        if (rw.seed_drop && rw.seed_drop.tier) {
+          summary.innerHTML += `
+            <div style="margin:8px 0 10px; padding:10px 12px; border-radius:12px; background:linear-gradient(135deg,#052e16,#0b1021); border:2px solid #facc15; display:flex; align-items:center; gap:12px; text-align:left;">
+              <canvas data-gh-seed-tier="${escapeHtml(rw.seed_drop.tier)}" width="44" height="52"></canvas>
+              <div>
+                <div style="font-family:var(--live-font-display); font-size:12px; color:#fde047;">SEED PACKET FOUND</div>
+                <div style="font-weight:800; color:#bbf7d0;">${escapeHtml(rw.seed_drop.label || "Seed Packet")} - plant it in Skyline Greenhouse</div>
+              </div>
+            </div>
+          `;
+        }
       }
 
       if (room.status === "ended") {
@@ -590,6 +630,7 @@ export function createLivePlayerController({
         `;
       }
       box.appendChild(summary);
+      summary.querySelectorAll("canvas[data-gh-seed-tier]").forEach((cvs) => paintGreenhouseSeedPacket(cvs, cvs.dataset.ghSeedTier));
       frame.appendChild(box);
       return;
     }

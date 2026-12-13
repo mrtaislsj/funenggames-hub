@@ -18,7 +18,7 @@ import {
   getPohRoomAnchors,
   renderHouseExteriorImg
 } from "./city-renderer.js";
-import { createFishingZoneController } from "./fishing-zone.js?v=4";
+import { createFishingZoneController } from "./fishing-zone.js?v=5";
 import { createClassPetController } from "./class-pet.js?v=7";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=4";
@@ -42,6 +42,8 @@ import {
   persistTelexSessionSnapshot
 } from "../inbox/inbox.js?v=3";
 import { paintLivePixelIcon } from "../live/live-canvas.js?v=1";
+import { paintMpPixelIcon } from "../mp/mp-pixel-art.js?v=1";
+import { mountMpPublisherPanel, mountMpReportsDashboard } from "../mp/mp-reports.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -4090,6 +4092,7 @@ function syncAdminSubTabs() {
   document.getElementById("adminPaneStages")?.classList.toggle("hidden", state.adminSubTab !== "stages");
   document.getElementById("adminPaneDefend")?.classList.toggle("hidden", state.adminSubTab !== "defend");
   document.getElementById("adminPaneMessages")?.classList.toggle("hidden", state.adminSubTab !== "messages");
+  document.getElementById("adminPaneMp")?.classList.toggle("hidden", state.adminSubTab !== "mp");
   document.querySelectorAll("#adminSubTabs .tab").forEach((el) => {
     el.classList.toggle("active", el.dataset.adminSubtab === state.adminSubTab);
   });
@@ -4098,6 +4101,12 @@ function syncAdminSubTabs() {
   }
   if (state.adminSubTab === "messages") {
     inboxCtrl.renderAdminPane();
+  }
+  if (state.adminSubTab === "mp") {
+    const pubSlot = document.getElementById("adminMpPublisherSlot");
+    const repSlot = document.getElementById("adminMpReportsSlot");
+    if (pubSlot) mountMpPublisherPanel(pubSlot, { onNotify: (msg) => showBanner(msg, true) });
+    if (repSlot) mountMpReportsDashboard(repSlot, { onNotify: (msg) => showBanner(msg, true) });
   }
 }
 
@@ -4258,7 +4267,8 @@ function renderAdminFeatureLocks() {
     { key: "feature:pet", label: "Class Pet", icon: "🐾" },
     { key: "feature:poh", label: "My House", icon: "🏡" },
     { key: "feature:city", label: "Arcade City", icon: "🏙️" },
-    { key: "feature:defend", label: "DEFEND!", icon: "DF" }
+    { key: "feature:defend", label: "DEFEND!", icon: "DF" },
+    { key: "feature:greenhouse", label: "Greenhouse", icon: "GH" }
   ];
 
   const colHead = document.getElementById("adminStageLockColHead");
@@ -4682,6 +4692,78 @@ async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
   ctx.drawImage(iconCvs, 0, 0);
 })();
 
+(function paintClassZoneNavCanvases() {
+  // Crisp pixel-grid icons for the Class dropdown (ZERO SVG, ZERO Emoji)
+  const ICONS = {
+    classZoneNavIcon: {
+      pal: { K: "#0b1021", S: "#fcd9b6", B: "#38bdf8", P: "#f472b6", G: "#4ade80", H: "#3f2a1d" },
+      grid: [
+        "....HHH.....",
+        "...HSSSH....",
+        "...SSSSS....",
+        ".HH.SSS.HH..",
+        "HSSHBBBHSSH.",
+        "SSSSBBBBSSS.",
+        ".SSBBBBBBS..",
+        "PPPPBBBBGGGG",
+        "PPPPBBBBGGGG",
+        "PPPP....GGGG"
+      ]
+    },
+    classPetNavIcon: {
+      pal: { K: "#1e1b4b", O: "#fb923c", L: "#fde68a" },
+      grid: [
+        "..OO....OO..",
+        ".OOOO..OOOO.",
+        ".OOOO..OOOO.",
+        "..OO....OO..",
+        "OO........OO",
+        "OOO..OO..OOO",
+        "OO..OOOO..OO",
+        "...OOLLOO...",
+        "..OOLLLLOO..",
+        "..OOOOOOOO..",
+        "...OOOOOO..."
+      ]
+    },
+    greenhouseNavIcon: {
+      pal: { I: "#475569", Y: "#facc15", C: "#a5f3fc", G: "#22c55e", D: "#15803d", T: "#c2410c", P: "#f472b6" },
+      grid: [
+        ".....YY.....",
+        "....ICCI....",
+        "...ICCCCI...",
+        "..ICCPCCCI..",
+        ".ICCPGPCCCI.",
+        ".ICCCGCCDCI.",
+        ".ICCDGDDCCI.",
+        ".ICCCGCCCCI.",
+        ".ICCTTTTCCI.",
+        ".ICCCTTCCCI.",
+        "IIIIIIIIIIII"
+      ]
+    }
+  };
+  for (const [id, def] of Object.entries(ICONS)) {
+    const cvs = document.getElementById(id);
+    if (!cvs) continue;
+    const scale = Math.max(1, Math.floor(cvs.width / 12));
+    const ctx = cvs.getContext("2d");
+    if (!ctx) continue;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    const offX = Math.floor((cvs.width - 12 * scale) / 2);
+    const offY = Math.floor((cvs.height - def.grid.length * scale) / 2);
+    def.grid.forEach((row, y) => {
+      for (let x = 0; x < row.length; x += 1) {
+        const hex = def.pal[row.charAt(x)];
+        if (!hex) continue;
+        ctx.fillStyle = hex;
+        ctx.fillRect(offX + x * scale, offY + y * scale, scale, scale);
+      }
+    });
+  }
+})();
+
 (function paintPadletNavCanvas() {
   const navCvs = document.getElementById("padletNavIcon");
   if (!navCvs) return;
@@ -4982,8 +5064,50 @@ function syncFeatureLockBadges() {
 const activityZoneDropdown = document.getElementById("activityZoneDropdown");
 const activityZoneBtn = document.getElementById("activityZoneBtn");
 const activityZoneMenu = document.getElementById("activityZoneMenu");
+const classZoneDropdown = document.getElementById("classZoneDropdown");
+const classZoneBtn = document.getElementById("classZoneBtn");
+const classZoneMenu = document.getElementById("classZoneMenu");
+
+function closeClassZoneMenu() {
+  if (!classZoneDropdown || !classZoneBtn || !classZoneMenu) return;
+  classZoneDropdown.classList.remove("open");
+  classZoneMenu.classList.add("hidden");
+  classZoneMenu.classList.remove("align-right");
+  classZoneBtn.setAttribute("aria-expanded", "false");
+}
+
+function openClassZoneMenu() {
+  if (!classZoneDropdown || !classZoneBtn || !classZoneMenu) return;
+  closeActivityZoneMenu();
+  classZoneDropdown.classList.add("open");
+  classZoneMenu.classList.remove("hidden", "align-right");
+  classZoneBtn.setAttribute("aria-expanded", "true");
+  const rect = classZoneMenu.getBoundingClientRect();
+  if (rect.right > window.innerWidth - 12) {
+    classZoneMenu.classList.add("align-right");
+  }
+}
+
+// Skyline Greenhouse lives on its own full-screen 3D page (Class dropdown only, not Activity Zone)
+function openSkylineGreenhouse() {
+  closeActivityZoneMenu();
+  if (isLockedByActiveLiveSession()) {
+    audio.play("error");
+    showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
+    navigateToLiveStage();
+    return;
+  }
+  if (!isAdminUser() && state.classLocks?.features?.greenhouse) {
+    audio.play("error");
+    showBanner("Skyline Greenhouse is currently locked for your class by your teacher.");
+    return;
+  }
+  audio.play("portal");
+  window.location.href = "/greenhouse.html";
+}
 
 function closeActivityZoneMenu() {
+  closeClassZoneMenu();
   if (!activityZoneDropdown || !activityZoneBtn || !activityZoneMenu) return;
   activityZoneDropdown.classList.remove("open");
   activityZoneMenu.classList.add("hidden");
@@ -4992,6 +5116,7 @@ function closeActivityZoneMenu() {
 }
 
 function openActivityZoneMenu() {
+  closeClassZoneMenu();
   if (!activityZoneDropdown || !activityZoneBtn || !activityZoneMenu) return;
   activityZoneDropdown.classList.add("open");
   activityZoneMenu.classList.remove("hidden", "align-right");
@@ -5062,6 +5187,7 @@ function switchView(view, opts = {}) {
     "active",
     ["safari", "defend", "fishing"].includes(view)
   );
+  classZoneBtn?.classList.toggle("active", view === "pet");
   ["home", "padlet", "shop", "city", "poh", "safari", "defend", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`)?.classList.toggle("hidden", v !== view);
   });
@@ -5381,6 +5507,22 @@ document.getElementById("hudIconNav")?.addEventListener("click", (e) => {
 });
 
 document.getElementById("mainNav").addEventListener("click", (e) => {
+  const classToggle = e.target.closest("#classZoneBtn");
+  if (classToggle) {
+    e.stopPropagation();
+    audio.play("click");
+    if (classZoneMenu?.classList.contains("hidden")) {
+      openClassZoneMenu();
+    } else {
+      closeClassZoneMenu();
+    }
+    return;
+  }
+  if (e.target.closest("#greenhouseNavBtn")) {
+    e.stopPropagation();
+    openSkylineGreenhouse();
+    return;
+  }
   const toggleBtn = e.target.closest("#activityZoneBtn");
   if (toggleBtn) {
     e.stopPropagation();
@@ -5400,12 +5542,19 @@ document.getElementById("mainNav").addEventListener("click", (e) => {
 });
 
 document.addEventListener("pointerdown", (e) => {
-  if (activityZoneDropdown && !activityZoneDropdown.contains(e.target)) {
+  const insideActivity = activityZoneDropdown && activityZoneDropdown.contains(e.target);
+  const insideClass = classZoneDropdown && classZoneDropdown.contains(e.target);
+  if (!insideActivity && !insideClass) {
     closeActivityZoneMenu();
   }
 });
 
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && classZoneDropdown?.classList.contains("open")) {
+    closeClassZoneMenu();
+    classZoneBtn?.focus();
+    return;
+  }
   if (e.key === "Escape" && activityZoneDropdown?.classList.contains("open")) {
     closeActivityZoneMenu();
     activityZoneBtn?.focus();
@@ -5862,6 +6011,27 @@ function syncLiveUiAndLockout() {
       switchView("home");
     }
   }
+  syncMpBeaconUi();
+}
+
+function syncMpBeaconUi() {
+  const mpOpen = state.liveSession?.mp_open || null;
+  const isOpen = Boolean(mpOpen?.open && !isLockedByActiveLiveSession());
+  const navBtn = document.getElementById("mpNavBtn");
+  const entryBar = document.getElementById("mpLobbyEntryBar");
+  const subTxt = document.getElementById("mpLobbySubText");
+
+  if (navBtn) {
+    navBtn.style.borderColor = isOpen ? "#22d3ee" : "";
+    navBtn.style.boxShadow = isOpen ? "0 0 14px rgba(34, 211, 238, 0.55)" : "";
+  }
+  if (entryBar) {
+    entryBar.classList.toggle("hidden", !isOpen);
+  }
+  if (subTxt && isOpen) {
+    const titles = Array.isArray(mpOpen.titles) && mpOpen.titles.length ? mpOpen.titles.join(" | ") : "Open Class Game";
+    subTxt.textContent = `OPEN NOW (${mpOpen.count || 1}): ${titles}`;
+  }
 }
 
 (function initLiveHubWidgets() {
@@ -5869,6 +6039,19 @@ function syncLiveUiAndLockout() {
   if (bIcon) paintLivePixelIcon(bIcon, "broadcast", 2);
   const lockIcon = document.getElementById("liveHubLockCanvas");
   if (lockIcon) paintLivePixelIcon(lockIcon, "lock", 4);
+  const mpNavCvs = document.getElementById("mpNavBeaconCanvas");
+  if (mpNavCvs) paintMpPixelIcon(mpNavCvs, "beacon", 1);
+  const mpLobbyCvs = document.getElementById("mpLobbyBeaconCanvas");
+  if (mpLobbyCvs) paintMpPixelIcon(mpLobbyCvs, "beacon", 2);
+
+  ["mpNavBtn", "mpLobbyLaunchBtn"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.play("portal");
+      window.location.href = "/mp.html";
+    });
+  });
 
   ["liveNavBtn", "liveLobbyLaunchBtn", "liveHubReturnBtn", "liveStandbyPill"].forEach((id) => {
     document.getElementById(id)?.addEventListener("click", (e) => {
@@ -5887,6 +6070,9 @@ function syncLiveUiAndLockout() {
   window.addEventListener("live:status", (e) => {
     state.liveSession = e.detail || null;
     syncLiveUiAndLockout();
+  });
+  window.addEventListener("mp:status", () => {
+    syncMpBeaconUi();
   });
 })();
 

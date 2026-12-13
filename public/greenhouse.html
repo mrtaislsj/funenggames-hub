@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0d1410" />
+    <title>Skyline Greenhouse</title>
+    <link rel="stylesheet" href="/greenhouse/greenhouse.css?v=1" />
+    <script src="/session-guard.js?v=2"></script>
+    <script src="/live/live-watchdog.js?v=2" defer></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="ghCanvas" aria-label="Skyline Greenhouse 3D view"></canvas>
+
+    <div id="ghHud">
+      <header class="gh-top">
+        <a class="gh-back" href="/"><span class="gh-chev" aria-hidden="true"></span>Back to Hub</a>
+        <div class="gh-title">Skyline Greenhouse <span id="ghClassName"></span></div>
+        <div class="gh-weather" id="ghWeather">
+          <canvas id="ghWeatherIcon" width="64" height="64"></canvas>
+          <span id="ghWeatherText">HK --</span>
+          <span id="ghWarning" class="gh-warning" hidden></span>
+        </div>
+        <div class="gh-counters">
+          <div class="gh-counter" title="Pollen Dust"><canvas id="ghPollenIcon" width="64" height="64"></canvas><span id="ghPollenVal">0</span></div>
+          <div class="gh-counter" title="Coins"><canvas id="ghCoinsIcon" width="64" height="64"></canvas><span id="ghCoinsVal">0</span></div>
+          <select id="ghClassSelect" class="gh-select" aria-label="Class" hidden></select>
+          <button id="ghMute" class="gh-icon-btn" aria-label="Toggle sound"><canvas id="ghMuteIcon" width="64" height="64"></canvas></button>
+        </div>
+      </header>
+
+      <nav class="gh-wings" id="ghWings" aria-label="Wing quick-jump"></nav>
+
+      <div id="ghEventBanner" class="gh-banner" hidden>
+        <div class="gh-banner-gem" aria-hidden="true"></div>
+        <div class="gh-banner-text">
+          <div id="ghBannerLabel" class="gh-banner-label"></div>
+          <div id="ghBannerSub" class="gh-banner-sub"></div>
+        </div>
+        <button id="ghEventGo" class="gh-btn gh-btn-small">Go</button>
+      </div>
+
+      <div id="ghSeedHint" class="gh-seed-hint" hidden>
+        <span id="ghSeedHintText"></span>
+        <button id="ghSeedHintCancel" class="gh-btn gh-btn-small">Cancel</button>
+      </div>
+
+      <div id="ghToasts" class="gh-toasts" aria-live="polite"></div>
+
+      <div id="ghJoystick" class="gh-joystick" aria-hidden="true"><div class="gh-knob"></div></div>
+
+      <footer class="gh-bottom">
+        <div class="gh-hotbar" id="ghHotbar" aria-label="Free Tool Rack"></div>
+        <div class="gh-menu">
+          <button id="ghSatchelBtn" class="gh-btn gh-btn-gold">Seed Satchel <b id="ghSeedCount" class="gh-count">0</b></button>
+          <button id="ghPollinateBtn" class="gh-btn">Cross-Pollinate</button>
+          <button id="ghHerbBtn" class="gh-btn">Herbarium</button>
+        </div>
+      </footer>
+
+      <aside id="ghInspector" class="gh-panel gh-inspector" hidden></aside>
+      <aside id="ghSatchel" class="gh-panel gh-drawer" hidden></aside>
+      <aside id="ghPollinate" class="gh-panel gh-drawer" hidden></aside>
+      <aside id="ghHerbarium" class="gh-panel gh-drawer gh-drawer-wide" hidden></aside>
+    </div>
+
+    <div id="ghFallback" class="gh-fallback" hidden></div>
+    <div id="ghLoading" class="gh-loading">
+      <div class="gh-loader" aria-hidden="true"></div>
+      <div>Opening the glasshouse doors...</div>
+    </div>
+
+    <script type="module" src="/greenhouse/gh-main.js?v=1"></script>
+  </body>
+</html>

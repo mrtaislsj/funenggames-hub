@@ -90,7 +90,25 @@ import {
   verifyPassword,
   verifySessionToken
 } from "./lib/session.js";
-import { mpAction, mpCreateRoom, mpGetState, mpJoinRoom, mpPing, mpStartRoom } from "./lib/mp.js";
+import {
+  createMpRoom,
+  getSharedMpStateSnapshot,
+  joinMpRoom,
+  listMpConfigs,
+  listMpLobby,
+  lockMpRoomsForLiveClasses,
+  mpAction,
+  mpCreateRoom,
+  mpGetState,
+  mpJoinRoom,
+  mpPing,
+  mpStartRoom,
+  personalizeMpState,
+  saveMpConfig,
+  startMpRoom,
+  submitMpProgress
+} from "./lib/mp.js";
+import { createReviewDeckFromMissed, getMpReports } from "./lib/mp-reports.js";
 import {
   addPokemonToPohMenagerie,
   getPohDirectory,
@@ -100,6 +118,19 @@ import {
   signPohGuestbook
 } from "./lib/poh.js";
 import { STAFF_CHANGELOG } from "./lib/changelog.js";
+import {
+  buildGreenhouseSharedSnapshot,
+  composeGreenhouseState,
+  crossPollinateGreenhouse,
+  fetchHkoWeather,
+  getGreenhousePrivateState,
+  interactGreenhouseEvent,
+  plantGreenhouseSeed,
+  resolveGreenhouseClass,
+  rollGreenhouseEvent,
+  tendGreenhousePlot,
+  withLiveTimeOfDay
+} from "./lib/greenhouse.js";
 import {
   adminManageWarfare,
   buildOrUpgradeWarfareItem,
@@ -172,9 +203,11 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/sprites/") && pathname.endsWith(".js")) return true;
   if (pathname.startsWith("/safari/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/defend/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/greenhouse/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/padlet/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/inbox/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/live/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/mp/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
 const USER_SELECT_SQL =
@@ -904,7 +937,9 @@ async function handlePoints(request, env, url) {
   }
 
   const kind = body.kind === "practice" ? "practice" : "complete";
-  const result = await awardGamePoints(env.DB, user, { game, points, score, runId, kind });
+  const rawAccuracy = body.accuracy === undefined || body.accuracy === null || body.accuracy === "" ? null : Number(body.accuracy);
+  const accuracy = Number.isFinite(rawAccuracy) ? Math.max(0, Math.min(100, rawAccuracy)) : null;
+  const result = await awardGamePoints(env.DB, user, { game, points, score, runId, kind, accuracy });
   if (result.body?.ok && result.body.pointsAwarded > 0) {
     if (result.body.bondClass) {
       void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(result.body.bondClass)}`);
@@ -1460,6 +1495,10 @@ async function serveProtectedOrPublicAsset(request, env, url) {
 
     const firstSegment = url.pathname.split("/").filter(Boolean)[0];
     const targetGame = firstSegment ? GAMES_BY_FOLDER[firstSegment] : null;
+    if (!targetGame && isGreenhousePagePath(url.pathname) && isPageNavigation(request, url.pathname)) {
+      const ghRedirect = await getGreenhousePageRedirect(env, url, session.sub);
+      if (ghRedirect) return ghRedirect;
+    }
     if (targetGame) {
       const userRow = await env.DB.prepare("SELECT role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
         .bind(session.sub)
@@ -1493,9 +1532,14 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         }
         return jsonResponse({ ok: false, error: "Game is locked for your class by teacher." }, 403);
       }
+    }
 
-      if (!isStaffRole(userRow?.role) && isPageNavigation(request, url.pathname)) {
-        try {
+    if ((targetGame || url.pathname === "/mp.html" || url.pathname === "/mp") && isPageNavigation(request, url.pathname)) {
+      try {
+        const userRow = await env.DB.prepare("SELECT role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
+          .bind(session.sub)
+          .first();
+        if (!isStaffRole(userRow?.role)) {
           const studentCls = String(userRow?.class || "").trim().toUpperCase();
           if (studentCls) {
             const liveSnap = await withSharedEdgeCache(
@@ -1512,9 +1556,9 @@ async function serveProtectedOrPublicAsset(request, env, url) {
               });
             }
           }
-        } catch {
-          // Ignore transient live lookup failure during asset navigation
         }
+      } catch {
+        // Ignore transient live lookup failure during asset navigation
       }
     }
   }
@@ -1529,6 +1573,9 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname !== "/telex" &&
     url.pathname !== "/live.html" &&
     url.pathname !== "/live" &&
+    url.pathname !== "/mp.html" &&
+    url.pathname !== "/mp" &&
+    !isGreenhousePagePath(url.pathname) &&
     assetResponse.status === 200 &&
     request.method === "GET" &&
     contentType.includes("text/html");
@@ -1542,9 +1589,11 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname.startsWith("/hub/") ||
     url.pathname.startsWith("/poh/") ||
     url.pathname.startsWith("/defend/") ||
+    url.pathname.startsWith("/greenhouse/") ||
     url.pathname.startsWith("/padlet/") ||
     url.pathname.startsWith("/inbox/") ||
     url.pathname.startsWith("/live/") ||
+    url.pathname.startsWith("/mp/") ||
     url.pathname.startsWith("/sprites/") ||
     url.pathname === "/session-guard.js" ||
     url.pathname === "/shop-sprites.js"
@@ -1558,6 +1607,15 @@ async function serveProtectedOrPublicAsset(request, env, url) {
   }
 
   if (isGameHtml) {
+    if (url.searchParams.has("mp_pin")) {
+      headers.set("X-Frame-Options", "SAMEORIGIN");
+      headers.delete("Content-Length");
+      return new Response(assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers
+      });
+    }
     headers.delete("Content-Length");
     const baseResponse = new Response(assetResponse.body, {
       status: assetResponse.status,
@@ -1599,8 +1657,93 @@ async function handleSaveWardrobeStyles(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+function mpStateCachePath(pin) {
+  return `/shared/mp/state?pin=${encodeURIComponent(String(pin || "").trim().toUpperCase())}`;
+}
+
+async function withMpStateEdgeCache(pin, producer, nowMs = Date.now()) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cachePath = mpStateCachePath(pin);
+  const cacheReq = cache ? new Request(`https://edge-cache.funenggames.uk${cachePath}`, { method: "GET" }) : null;
+  if (cache && cacheReq) {
+    try {
+      const hit = await cache.match(cacheReq);
+      if (hit) {
+        const wrapper = await hit.json();
+        if (wrapper && Number(wrapper.cached_at_ms) > 0 && nowMs - Number(wrapper.cached_at_ms) < 1500 && wrapper.payload) {
+          return wrapper.payload;
+        }
+      }
+    } catch {
+      // Cache miss/error: fall through to D1
+    }
+  }
+  const fresh = await producer();
+  if (cache && cacheReq && fresh && fresh.ok !== false) {
+    try {
+      await cache.put(
+        cacheReq,
+        new Response(JSON.stringify({ cached_at_ms: nowMs, payload: fresh }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=2"
+          }
+        })
+      );
+    } catch {
+      // Ignore cache put errors
+    }
+  }
+  return fresh;
+}
+
 async function handleMpPing() {
   const r = await mpPing();
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpConfig(request, env, url) {
+  if (request.method === "GET") {
+    const { user, errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const r = await listMpConfigs(env.DB, user);
+    return jsonResponse(r.body, r.status);
+  }
+  if (request.method === "POST") {
+    const { user, errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const body = (await parseJsonBody(request)) || {};
+    const r = await saveMpConfig(env.DB, user, body);
+    if (r.body?.ok) {
+      const tasks = [purgeAllLiveActiveEdgeCaches()];
+      for (const closedPin of r.body.closedPins || []) {
+        tasks.push(purgeSharedEdgeCache(mpStateCachePath(closedPin)));
+      }
+      await Promise.all(tasks);
+    }
+    return jsonResponse(r.body, r.status);
+  }
+  return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET, POST" });
+}
+
+async function handleMpRooms(request, env, url) {
+  if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await listMpLobby(env.DB, user, url.searchParams.get("class") || "");
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpRoomCreate(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const r = await createMpRoom(env.DB, user, body);
+  if (r.body?.ok && r.body.pin) {
+    await purgeSharedEdgeCache(mpStateCachePath(r.body.pin));
+  }
   return jsonResponse(r.body, r.status);
 }
 
@@ -1608,31 +1751,86 @@ async function handleMpCreate(request, env, url) {
   if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
-  const r = await mpCreateRoom(env.DB, user, (await parseJsonBody(request)) || {});
+  const body = (await parseJsonBody(request)) || {};
+  if (body.config_id !== undefined || body.configId !== undefined) {
+    const r = await createMpRoom(env.DB, user, body);
+    return jsonResponse(r.body, r.status);
+  }
+  const r = await mpCreateRoom(env.DB, user, body);
   return jsonResponse(r.body, r.status);
 }
 
 async function handleMpJoin(request, env, url) {
-  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
-  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
-  if (errorResponse) return errorResponse;
-  const r = await mpJoinRoom(env.DB, user, (await parseJsonBody(request)) || {});
-  return jsonResponse(r.body, r.status);
+  if (request.method === "GET") {
+    const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const pin = url.searchParams.get("pin") || "";
+    const r = await joinMpRoom(env.DB, user, { pin });
+    if (r.body?.ok && r.body.pin) {
+      await purgeSharedEdgeCache(mpStateCachePath(r.body.pin));
+    }
+    return jsonResponse(r.body, r.status);
+  }
+  if (request.method === "POST") {
+    const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const body = (await parseJsonBody(request)) || {};
+    if (body.roomCode && !body.pin) {
+      const r = await mpJoinRoom(env.DB, user, body);
+      return jsonResponse(r.body, r.status);
+    }
+    const r = await joinMpRoom(env.DB, user, body);
+    if (r.body?.ok && r.body.pin) {
+      await purgeSharedEdgeCache(mpStateCachePath(r.body.pin));
+    }
+    return jsonResponse(r.body, r.status);
+  }
+  return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET, POST" });
 }
 
 async function handleMpStart(request, env, url) {
   if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
-  const r = await mpStartRoom(env.DB, user, (await parseJsonBody(request)) || {});
+  const body = (await parseJsonBody(request)) || {};
+  if (body.roomCode && !body.pin) {
+    const r = await mpStartRoom(env.DB, user, body);
+    return jsonResponse(r.body, r.status);
+  }
+  const r = await startMpRoom(env.DB, user, body);
+  if (r.body?.ok && r.body.pin) {
+    await purgeSharedEdgeCache(mpStateCachePath(r.body.pin));
+  }
   return jsonResponse(r.body, r.status);
 }
 
 async function handleMpState(request, env, url) {
   if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
-  const { errorResponse } = await requireAuthenticatedUser(request, env, url);
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
+  const pin = (url.searchParams.get("pin") || "").trim().toUpperCase();
+  if (pin) {
+    const snapshot = await withMpStateEdgeCache(pin, () => getSharedMpStateSnapshot(env.DB, pin));
+    const personalized = personalizeMpState(snapshot, user);
+    return jsonResponse(personalized.body, personalized.status);
+  }
   const r = await mpGetState(env.DB, url.searchParams.get("roomCode") || "");
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpProgress(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const r = await submitMpProgress(env.DB, user, body);
+  if (r.body?.ok && body.pin) {
+    const tasks = [purgeSharedEdgeCache(mpStateCachePath(body.pin))];
+    for (const cls of r.body.bondClasses || []) {
+      if (cls) tasks.push(purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(cls)}`));
+    }
+    await Promise.all(tasks);
+  }
   return jsonResponse(r.body, r.status);
 }
 
@@ -1641,6 +1839,27 @@ async function handleMpAction(request, env, url) {
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
   const r = await mpAction(env.DB, user, (await parseJsonBody(request)) || {});
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpReports(request, env, url) {
+  if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await getMpReports(env.DB, user, {
+    classFilter: url.searchParams.get("class") || "",
+    configId: url.searchParams.get("configId") || url.searchParams.get("config_id") || "",
+    pin: url.searchParams.get("pin") || ""
+  });
+  return jsonResponse(r.body, r.status);
+}
+
+async function handleMpReviewDeck(request, env, url) {
+  if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const r = await createReviewDeckFromMissed(env.DB, user, body);
   return jsonResponse(r.body, r.status);
 }
 
@@ -2358,10 +2577,18 @@ async function handleLiveCreate(request, env, url) {
   const body = (await parseJsonBody(request)) || {};
   const result = await createLiveRoom(env.DB, user, body);
   if (result.body?.ok && result.body.pin) {
-    await Promise.all([
+    const locked = await lockMpRoomsForLiveClasses(env.DB, body.class_filter || "");
+    const tasks = [
       purgeAllLiveActiveEdgeCaches(),
       refreshLiveStateEdgeCache(env, result.body.pin)
-    ]);
+    ];
+    for (const mpPin of locked.closedPins || []) {
+      tasks.push(purgeSharedEdgeCache(mpStateCachePath(mpPin)));
+    }
+    for (const cls of locked.bondClasses || []) {
+      if (cls) tasks.push(purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(cls)}`));
+    }
+    await Promise.all(tasks);
   }
   return jsonResponse(result.body, result.status);
 }
@@ -2454,6 +2681,103 @@ async function handleLiveVote(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+/* =========================================================
+   SKYLINE GREENHOUSE (SHARED 3D CLASS CONSERVATORY) HANDLERS
+   ========================================================= */
+const GREENHOUSE_WEATHER_CACHE_PATH = "/shared/greenhouse/hko-weather";
+
+function greenhouseStateCachePath(classKey) {
+  return `/shared/greenhouse/state?class=${encodeURIComponent(String(classKey || ""))}`;
+}
+
+function isGreenhousePagePath(pathname) {
+  return pathname === "/greenhouse.html" || pathname === "/greenhouse";
+}
+
+async function getGreenhousePageRedirect(env, url, loginId) {
+  const userRow = await env.DB.prepare("SELECT login_id, role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
+    .bind(loginId)
+    .first();
+  if (!userRow || isStaffUser(userRow)) return null;
+  try {
+    if (await isFeatureLockedForUser(env.DB, userRow, "greenhouse")) {
+      const lockedUrl = new URL("/", url.origin);
+      lockedUrl.searchParams.set("locked", "greenhouse");
+      return new Response(null, { status: 302, headers: { Location: lockedUrl.toString(), "Cache-Control": "no-store" } });
+    }
+    const studentCls = String(userRow.class || "").trim().toUpperCase();
+    if (studentCls) {
+      const liveSnap = await withSharedEdgeCache(liveActiveCachePath(studentCls), 2, () =>
+        getActiveLiveRoomSnapshot(env.DB, studentCls)
+      );
+      if (liveSnap?.active && liveSnap?.room?.pin) {
+        const liveUrl = new URL("/live.html", url.origin);
+        liveUrl.searchParams.set("pin", liveSnap.room.pin);
+        return new Response(null, { status: 302, headers: { Location: liveUrl.toString(), "Cache-Control": "no-store" } });
+      }
+    }
+  } catch {
+    // Ignore transient lookups; the client-side live watchdog still guards the page
+  }
+  return null;
+}
+
+// 10-minute edge cache: every classroom iPad shares one HKO fetch and zero D1 reads.
+async function getGreenhouseWeather() {
+  const cached = await withSharedEdgeCache(GREENHOUSE_WEATHER_CACHE_PATH, 600, () => fetchHkoWeather(fetch, Date.now()));
+  return withLiveTimeOfDay(cached?.weather, Date.now());
+}
+
+async function handleGreenhouseWeather(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  return jsonResponse({ ok: true, weather: await getGreenhouseWeather() }, 200);
+}
+
+async function handleGreenhouseState(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "greenhouse", "Skyline Greenhouse");
+  if (lockedRes) return lockedRes;
+
+  const className = resolveGreenhouseClass(user, url.searchParams.get("class") || "");
+  const weather = await getGreenhouseWeather();
+  const shared = await withSharedEdgeCache(greenhouseStateCachePath(className), 6, () =>
+    buildGreenhouseSharedSnapshot(env.DB, className, weather)
+  );
+  const priv = await getGreenhousePrivateState(env.DB, user);
+  return jsonResponse(composeGreenhouseState({ ...shared, weather }, priv, user), 200);
+}
+
+function makeGreenhouseMutation(engineFn) {
+  return async function handleGreenhouseMutation(request, env, url) {
+    if (request.method !== "POST") {
+      return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+    }
+    const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const lockedRes = await checkFeatureLockResponse(env, user, "greenhouse", "Skyline Greenhouse");
+    if (lockedRes) return lockedRes;
+
+    const body = (await parseJsonBody(request)) || {};
+    const weather = await getGreenhouseWeather();
+    const result = await engineFn(env.DB, user, body, { weather });
+    if (result.shared?.className) {
+      await putSharedEdgeCache(greenhouseStateCachePath(result.shared.className), 6, result.shared);
+    }
+    if (result.body?.bondClass) {
+      void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(result.body.bondClass)}`);
+    }
+    return jsonResponse(result.body, result.status);
+  };
+}
+
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
@@ -2462,6 +2786,7 @@ const API_ROUTES = {
   "/api/hub": handleHub,
   "/api/points": handlePoints,
   "/api/score": handlePoints,
+  "/api/scores": handlePoints,
   "/api/wordwall/claim": handleWordwallClaim,
   "/api/leaderboard": handleLeaderboard,
   "/api/profiles": handleProfilesDirectory,
@@ -2500,11 +2825,18 @@ const API_ROUTES = {
   "/api/anti-spam/timeout": handleAntiSpamTimeout,
   "/api/profile/wardrobe-styles": handleSaveWardrobeStyles,
   "/api/mp/ping": handleMpPing,
+  "/api/mp/config": handleMpConfig,
+  "/api/mp/rooms": handleMpRooms,
+  "/api/mp/room/create": handleMpRoomCreate,
+  "/api/mp/room/start": handleMpStart,
   "/api/mp/create": handleMpCreate,
   "/api/mp/join": handleMpJoin,
   "/api/mp/start": handleMpStart,
   "/api/mp/state": handleMpState,
+  "/api/mp/progress": handleMpProgress,
   "/api/mp/action": handleMpAction,
+  "/api/mp/reports": handleMpReports,
+  "/api/mp/reports/review-deck": handleMpReviewDeck,
   "/api/poh": handlePohGet,
   "/api/poh/save": handlePohSave,
   "/api/poh/directory": handlePohDirectory,
@@ -2536,7 +2868,14 @@ const API_ROUTES = {
   "/api/live/control": handleLiveControl,
   "/api/live/state": handleLiveState,
   "/api/live/answer": handleLiveAnswer,
-  "/api/live/vote": handleLiveVote
+  "/api/live/vote": handleLiveVote,
+  "/api/greenhouse/weather": handleGreenhouseWeather,
+  "/api/greenhouse/state": handleGreenhouseState,
+  "/api/greenhouse/plant": makeGreenhouseMutation(plantGreenhouseSeed),
+  "/api/greenhouse/tend": makeGreenhouseMutation(tendGreenhousePlot),
+  "/api/greenhouse/pollinate": makeGreenhouseMutation(crossPollinateGreenhouse),
+  "/api/greenhouse/event/roll": makeGreenhouseMutation(rollGreenhouseEvent),
+  "/api/greenhouse/event/interact": makeGreenhouseMutation(interactGreenhouseEvent)
 };
 
 async function finalizeApiDedupeCache(request, response) {

@@ -17,6 +17,7 @@ import {
 } from "./poh-catalog.js";
 import { PohEngine } from "./poh-engine.js";
 import { createPixelIconEl, drawPohItem } from "./poh-sprites.js";
+import { getGreenhousePlantToken, parseGreenhousePlantToken, SPECIES_BY_ID as GH_SPECIES_BY_ID } from "../greenhouse/gh-species.js";
 
 const STARTER_FREE_IDS = ["furn_piano", "furn_rug", "furn_plant"];
 const PLACEABLE_CATEGORIES = new Set(["furniture", "pets", "plushies", "tech", "trophies", "vehicles"]);
@@ -79,6 +80,20 @@ function buildItemThumbEl(item) {
   const box = createEl("div", "poh-inv-thumb");
   const id = item?.id;
   if (!id) return box;
+
+  if (parseGreenhousePlantToken(id)) {
+    const c = document.createElement("canvas");
+    c.width = 48;
+    c.height = 48;
+    const ctx = c.getContext("2d");
+    ctx.save();
+    ctx.translate(24, 44);
+    ctx.scale(0.62, 0.62);
+    drawPohItem(ctx, id, 0, 0, 0, 0, false, item.name);
+    ctx.restore();
+    box.appendChild(c);
+    return box;
+  }
 
   if (HERO_PROCEDURAL_IDS.has(id)) {
     const c = document.createElement("canvas");
@@ -207,10 +222,29 @@ export function createPohController({
     return { map, tokens };
   }
 
+  // Skyline Greenhouse Herbarium discoveries -> placeable potted plants (owner) + any placed plants (visitors)
+  function getGreenhouseOwnedCatalog() {
+    const ownedIds = state.house?.hostGreenhouseSpecies || [];
+    const placedIds = state.house?.placedGreenhouseSpecies || [];
+    const map = {};
+    const tokens = [];
+    const add = (rawId, owned) => {
+      const sp = GH_SPECIES_BY_ID[Number(rawId)];
+      if (!sp) return;
+      const tok = getGreenhousePlantToken(sp.id);
+      map[tok] = { id: tok, name: `${sp.name} (Herbarium #${sp.num})`, slot: "furniture", category: "furniture", price: sp.pohLuxury * 4 };
+      if (owned) tokens.push(tok);
+    };
+    for (const id of placedIds) add(id, false);
+    for (const id of ownedIds) add(id, true);
+    return { map, tokens };
+  }
+
   function getCatalogMap() {
     const base = (typeof getItemCatalog === "function" ? getItemCatalog() : null) || {};
     const { map: safariMap } = getSafariOwnedCatalog();
-    return { ...base, ...safariMap };
+    const { map: ghMap } = getGreenhouseOwnedCatalog();
+    return { ...base, ...safariMap, ...ghMap };
   }
 
   function getActiveLayout() {
@@ -1003,7 +1037,8 @@ export function createPohController({
 
     // Owned Items Inventory Grid (includes caught Safari Zone Pokemon for Menagerie!)
     const { tokens: safariTokens } = getSafariOwnedCatalog();
-    const ownedSet = new Set([...STARTER_FREE_IDS, ...(getOwnedIds?.() || []), ...safariTokens]);
+    const { tokens: ghTokens } = getGreenhouseOwnedCatalog();
+    const ownedSet = new Set([...STARTER_FREE_IDS, ...(getOwnedIds?.() || []), ...safariTokens, ...ghTokens]);
     const invItems = [];
     for (const id of ownedSet) {
       const item = catalog[id];

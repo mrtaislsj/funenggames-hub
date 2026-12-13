@@ -2241,12 +2241,38 @@
 }
 
 .fishing-dex-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 5px 12px;
   border-radius: 999px;
   font-size: 12.5px;
   background: rgba(15, 23, 42, 0.8);
   border: 1px solid rgba(74, 222, 128, 0.45);
   color: #bbf7d0;
+}
+
+.fishing-inline-icon {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  flex-shrink: 0;
+  display: block;
+}
+
+.fishing-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fishing-pixel-icon-lg {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: inline-block;
 }
 
 .fishing-enter-btn {
@@ -2469,6 +2495,9 @@
 }
 
 .fishing-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   padding: 6px 14px;
   border-radius: 999px;
   background: linear-gradient(135deg, #065f46, #047857);

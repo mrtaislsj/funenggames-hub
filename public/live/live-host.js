@@ -15,8 +15,8 @@ import {
   renderCountdownBarCanvas,
   renderPodiumCanvas,
   renderWordCloudCanvas
-} from "./live-canvas.js";
-import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=2";
+} from "./live-canvas.js?v=5";
+import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=5";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const BRAINSTORM_GROUPS = ["", "Group A", "Group B", "Group C", "Group D"];
@@ -162,6 +162,7 @@ export function createLiveHostController({
 
   function setTheme(themeId) {
     state.themeId = themeId || "stadium";
+    LiveVisualTokens.applyThemeTokens(state.themeId);
     if (typeof onThemeChanged === "function") onThemeChanged(state.themeId);
   }
 
@@ -175,6 +176,8 @@ export function createLiveHostController({
 
   const builder = createLiveBuilderController({
     container,
+    getThemeId: () => state.themeId,
+    onThemePreview: (tid) => setTheme(tid),
     onNotify: notify,
     onCancel: () => {
       state.mode = "launcher";
@@ -236,6 +239,8 @@ export function createLiveHostController({
         room.theme_id = nextTheme;
         optimisticRoomPatch.theme_id = nextTheme;
         setTheme(nextTheme);
+        state.lastRenderKey = "";
+        renderRoomStage();
         scheduleDebouncedControl("theme", "set_theme", { theme_id: nextTheme });
       });
       headerActionsEl.appendChild(themeSel);
@@ -349,7 +354,7 @@ export function createLiveHostController({
       const clsTxt = state.activeRoomPreview.class_filter || "All Classes";
       resumeBar.innerHTML = `
         <div>
-          <div style="font-family:Orbitron,sans-serif; font-weight:900; color:#fca5a5;">
+          <div style="font-family:var(--live-font-display); font-weight:900; color:#fca5a5;">
             ACTIVE LIVE SESSION RUNNING — PIN ${escapeHtml(state.activeRoomPreview.pin)}
           </div>
           <div style="font-size:13px; color:var(--live-muted); margin-top:3px;">
@@ -384,7 +389,7 @@ export function createLiveHostController({
     setupCard.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
         <div>
-          <h1 style="margin:0; font-family:Orbitron,sans-serif; font-size:22px;">TEACHER LIVE HOST STUDIO</h1>
+          <h1 style="margin:0; font-family:var(--live-font-display); font-size:22px;">TEACHER LIVE HOST STUDIO</h1>
           <div style="font-size:13px; color:var(--live-muted); margin-top:3px;">
             Whole-Class Interactive Quiz, Polls, Word Cloud, Brainstorm &amp; Slides — Zero-Cost Edge Sync
           </div>
@@ -751,7 +756,7 @@ export function createLiveHostController({
     const elapsedSec = Math.max(0, (Date.now() - (Number(snap.room.phase_started_ms) || Date.now())) / 1000);
     const rem = Math.max(0, totalSec - elapsedSec);
     if (countdownCanvasEl) {
-      renderCountdownBarCanvas(countdownCanvasEl, rem, totalSec);
+      renderCountdownBarCanvas(countdownCanvasEl, rem, totalSec, snap.room.theme_id || state.themeId);
     }
     emitSceneState(rem > 0 && rem <= 5 ? "urgent" : "question");
 
@@ -829,7 +834,7 @@ export function createLiveHostController({
           <div class="live-chip-row" data-lobby-class-chips="1" style="margin-top:10px;"></div>
         </div>
         <div style="display:flex; flex-direction:column; gap:10px; align-items:flex-end;">
-          <div style="font-family:Orbitron,sans-serif; font-size:20px; font-weight:900; color:var(--live-accent-2);">
+          <div style="font-family:var(--live-font-num); font-variant-numeric:tabular-nums; font-size:20px; font-weight:900; color:var(--live-accent-2);">
             ${snap.player_count} Players Ready
           </div>
           <button type="button" class="live-btn live-btn-success" style="font-size:16px; padding:12px 24px;" data-start-btn="1">
@@ -893,7 +898,7 @@ export function createLiveHostController({
 
       const rosterPanel = document.createElement("div");
       rosterPanel.className = "live-panel";
-      rosterPanel.innerHTML = `<div style="font-family:Orbitron,sans-serif; font-weight:900; font-size:14px;">
+      rosterPanel.innerHTML = `<div style="font-family:var(--live-font-display); font-weight:900; font-size:14px;">
         CONNECTED CLASSROOM IPADS (CLICK X TO KICK)
       </div>`;
       const grid = document.createElement("div");
@@ -962,7 +967,7 @@ export function createLiveHostController({
     statusCluster.style.gap = "14px";
     statusCluster.style.flexWrap = "wrap";
     statusCluster.innerHTML = `
-      <span data-live-item-counter="1" style="font-family:Orbitron,sans-serif; font-weight:900; color:var(--live-accent);">
+      <span data-live-item-counter="1" style="font-family:var(--live-font-num); font-variant-numeric:tabular-nums; font-weight:900; color:var(--live-accent);">
         ITEM ${room.current_index + 1} / ${room.total_items}
       </span>
       <span style="font-weight:900; font-size:14px;">
@@ -1115,6 +1120,8 @@ export function createLiveHostController({
       return;
     }
 
+    const activeTheme = room.theme_id || state.themeId || "stadium";
+
     if (item.type === "quiz" || item.type === "true_false" || item.type === "poll") {
       const displayLabels = item.type === "true_false" ? ["TRUE", "FALSE"] : item.options;
       const counts = aggregates?.option_counts || new Array(displayLabels.length).fill(0);
@@ -1137,6 +1144,7 @@ export function createLiveHostController({
           correctIndices: room.phase === "reveal" ? correctList : null,
           colors: CHOICE_COLORS,
           itemType: item.type,
+          themeId: activeTheme,
           animate: room.phase === "reveal"
         });
         chartWrap.appendChild(chartCvs);
@@ -1146,7 +1154,7 @@ export function createLiveHostController({
       const grid = document.createElement("div");
       grid.className = "live-options-grid";
       displayLabels.forEach((opt, idx) => {
-        const tok = LiveVisualTokens.getChoiceStyle(item.type, idx);
+        const tok = LiveVisualTokens.getChoiceStyle(activeTheme, item.type, idx);
         const card = document.createElement("div");
         const isCorrect = Array.isArray(correctList) && correctList.includes(idx);
         card.className = `live-choice-btn ${
@@ -1157,10 +1165,10 @@ export function createLiveHostController({
         if (item.type === "true_false") {
           card.style.minHeight = "96px";
           card.style.fontSize = "clamp(20px, 2.6vw, 28px)";
-          card.style.fontFamily = "Orbitron, sans-serif";
-          card.style.letterSpacing = "0.05em";
+          card.style.fontFamily = "var(--live-font-display)";
+          card.style.letterSpacing = "var(--live-display-tracking, 0.05em)";
         }
-        card.appendChild(LiveVisualTokens.createChoiceEmblemCanvas(item.type, idx, 38));
+        card.appendChild(LiveVisualTokens.createChoiceEmblemCanvas(activeTheme, item.type, idx, 38));
         const lbl = document.createElement("span");
         lbl.style.flex = "1";
         lbl.textContent = opt;
@@ -1168,7 +1176,8 @@ export function createLiveHostController({
 
         if (room.phase === "reveal" || item.type === "poll") {
           const badge = document.createElement("strong");
-          badge.style.fontFamily = "Orbitron, sans-serif";
+          badge.style.fontFamily = "var(--live-font-num)";
+          badge.style.fontVariantNumeric = "tabular-nums";
           badge.style.padding = "3px 10px";
           badge.style.borderRadius = "999px";
           badge.style.background = "rgba(8, 13, 26, 0.55)";
@@ -1242,7 +1251,7 @@ export function createLiveHostController({
         left.style.display = "flex";
         left.style.alignItems = "center";
         left.style.gap = "10px";
-        left.append(LiveVisualTokens.createPuzzleBadgeElement(idx), document.createTextNode(t));
+        left.append(LiveVisualTokens.createPuzzleBadgeElement(idx, activeTheme), document.createTextNode(t));
         tile.appendChild(left);
         list.appendChild(tile);
       });
@@ -1270,7 +1279,8 @@ export function createLiveHostController({
         disabled: true,
         revealTarget: room.phase === "reveal" ? item.target_value : null,
         revealMargin: room.phase === "reveal" ? item.margin : 0,
-        submittedValues: room.phase === "reveal" ? aggregates?.slider_values || [] : []
+        submittedValues: room.phase === "reveal" ? aggregates?.slider_values || [] : [],
+        themeId: activeTheme
       });
       host.appendChild(sliderWrap);
       if (room.phase === "reveal") {
@@ -1296,6 +1306,7 @@ export function createLiveHostController({
         imageUrl: item.image_url,
         targetZone: item.type === "pin_answer" && room.phase === "reveal" ? item.target : null,
         pins: showPins ? aggregates?.pins || [] : [],
+        themeId: activeTheme,
         interactive: false
       });
       stageBox.appendChild(wrap);
@@ -1308,7 +1319,7 @@ export function createLiveHostController({
       wrap.style.display = "flex";
       wrap.style.justifyContent = "center";
       const wcCanvas = document.createElement("canvas");
-      renderWordCloudCanvas(wcCanvas, aggregates?.words || []);
+      renderWordCloudCanvas(wcCanvas, aggregates?.words || [], activeTheme);
       wrap.appendChild(wcCanvas);
       stageBox.appendChild(wrap);
       container.appendChild(stageBox);
@@ -1381,7 +1392,8 @@ export function createLiveHostController({
 
         const voteChip = document.createElement("strong");
         voteChip.style.color = "#fde047";
-        voteChip.style.fontFamily = "Orbitron, sans-serif";
+        voteChip.style.fontFamily = "var(--live-font-num)";
+        voteChip.style.fontVariantNumeric = "tabular-nums";
         voteChip.textContent = `Votes: ${idea.votes_count}`;
         topRow.append(grpSel, voteChip);
 
@@ -1417,7 +1429,7 @@ export function createLiveHostController({
         spot.style.border = "3px solid #fde047";
         spot.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <strong style="color:#fde047; font-family:Orbitron,sans-serif;">SPOTLIGHT RESPONSE — ${escapeHtml(
+            <strong style="color:var(--live-accent); font-family:var(--live-font-display);">SPOTLIGHT RESPONSE — ${escapeHtml(
               spotlightResp.author_label
             )}</strong>
             <button type="button" class="live-btn" data-clear-spot="1">Close Spotlight</button>
@@ -1486,7 +1498,8 @@ export function createLiveHostController({
       renderBarChartCanvas(chartCvs, {
         labels,
         counts,
-        summaryText: summary
+        summaryText: summary,
+        themeId: activeTheme
       });
       const ends = document.createElement("div");
       ends.style.display = "flex";
@@ -1509,7 +1522,7 @@ export function createLiveHostController({
     panel.className = "live-panel";
     panel.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-        <h2 style="margin:0; font-family:Orbitron,sans-serif;">LIVE STANDINGS</h2>
+        <h2 style="margin:0; font-family:var(--live-font-display);">LIVE STANDINGS</h2>
         <button type="button" class="live-btn live-btn-success" data-lb-next="1">Next Item &gt;&gt;</button>
       </div>
     `;
@@ -1528,7 +1541,8 @@ export function createLiveHostController({
       const left = document.createElement("div");
       left.className = "live-player-pill-left";
       const rk = document.createElement("strong");
-      rk.style.fontFamily = "Orbitron, sans-serif";
+      rk.style.fontFamily = "var(--live-font-num)";
+      rk.style.fontVariantNumeric = "tabular-nums";
       rk.style.width = "36px";
       rk.style.color = idx < 3 ? "#fde047" : "#94a3b8";
       rk.textContent = `#${idx + 1}`;
@@ -1538,7 +1552,8 @@ export function createLiveHostController({
       left.appendChild(nm);
 
       const right = document.createElement("div");
-      right.style.fontFamily = "Orbitron, sans-serif";
+      right.style.fontFamily = "var(--live-font-num)";
+      right.style.fontVariantNumeric = "tabular-nums";
       right.style.color = "#fde047";
       right.textContent = `${p.score} pts${p.streak >= 2 ? ` (${p.streak}x streak)` : ""}`;
       row.append(left, right);
@@ -1565,7 +1580,7 @@ export function createLiveHostController({
     topBar.style.gap = "10px";
     topBar.style.marginBottom = "12px";
     topBar.innerHTML = `
-      <h2 style="margin:0; font-family:Orbitron,sans-serif; color:#fde047;">
+      <h2 style="margin:0; font-family:var(--live-font-display); color:var(--live-accent);">
         CHAMPIONSHIP PODIUM — COINS &amp; DEFEND! BONDS CREDITED
       </h2>
     `;
@@ -1601,7 +1616,7 @@ export function createLiveHostController({
     podiumWrap.style.justifyContent = "center";
     podiumWrap.style.marginBottom = "16px";
     const podCvs = document.createElement("canvas");
-    renderPodiumCanvas(podCvs, topPlayers.slice(0, 3));
+    renderPodiumCanvas(podCvs, topPlayers.slice(0, 3), snap.room.theme_id || state.themeId);
     podiumWrap.appendChild(podCvs);
     hero.appendChild(podiumWrap);
     container.appendChild(hero);
@@ -1611,7 +1626,7 @@ export function createLiveHostController({
     if (missed.length > 0) {
       const missedBox = document.createElement("div");
       missedBox.className = "live-panel";
-      missedBox.innerHTML = `<h3 style="margin:0 0 10px; font-family:Orbitron,sans-serif; font-size:16px; color:#fca5a5;">
+      missedBox.innerHTML = `<h3 style="margin:0 0 10px; font-family:var(--live-font-display); font-size:16px; color:#fca5a5;">
         TOP ${missed.length} MOST-MISSED QUESTIONS REVIEW
       </h3>`;
       const mList = document.createElement("div");
@@ -1641,7 +1656,7 @@ export function createLiveHostController({
     if (rewards.length > 0) {
       const rwBox = document.createElement("div");
       rwBox.className = "live-panel";
-      rwBox.innerHTML = `<h3 style="margin:0 0 10px; font-family:Orbitron,sans-serif; font-size:16px;">
+      rwBox.innerHTML = `<h3 style="margin:0 0 10px; font-family:var(--live-font-display); font-size:16px;">
         CLASS REWARD BREAKDOWN (COINS &amp; DEFEND! BONDS)
       </h3>`;
       const grid = document.createElement("div");
@@ -1656,7 +1671,7 @@ export function createLiveHostController({
         card.innerHTML = `
           <div style="display:flex; justify-content:space-between; width:100%;">
             <strong>#${r.rank} ${escapeHtml(r.class_name)} ${escapeHtml(r.display_name)}</strong>
-            <span style="color:#fde047; font-family:Orbitron,sans-serif;">${r.score} pts</span>
+            <span style="color:var(--live-accent); font-family:var(--live-font-num); font-variant-numeric:tabular-nums;">${r.score} pts</span>
           </div>
           <div style="font-size:12px; color:#86efac;">
             +${r.total_coins} Coins &amp; +${r.total_bonds} Bonds (Perf ${r.perf_coins}${escapeHtml(bonusTxt)})

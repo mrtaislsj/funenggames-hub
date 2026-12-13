@@ -1,7 +1,7 @@
 // Teacher Live Deck Builder (All 13 Formats), Kid-Safe Image Search & 1-Click Pinboard Converter
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { LiveVisualTokens, mountInteractivePinCanvas } from "./live-canvas.js";
+import { LIVE_THEME_LIST, LiveVisualTokens, mountInteractivePinCanvas } from "./live-canvas.js?v=5";
 
 export const ITEM_TYPE_CATALOG = Object.freeze([
   { id: "quiz", group: "Test Knowledge (Scored)", label: "1. Multiple-Choice Quiz (2-6)" },
@@ -157,7 +157,14 @@ export function build13FormatShowcaseDeck() {
   };
 }
 
-export function createLiveBuilderController({ container, onSaved, onCancel, onNotify }) {
+export function createLiveBuilderController({
+  container,
+  getThemeId = null,
+  onThemePreview = null,
+  onSaved,
+  onCancel,
+  onNotify
+}) {
   let state = {
     id: null,
     title: "",
@@ -170,6 +177,13 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
   let pinboardPreviewAborter = null;
   let itemPreviewDebounceTimer = null;
   let editorPaneRef = null;
+
+  function activeThemeId() {
+    if (typeof getThemeId === "function") {
+      return getThemeId() || LiveVisualTokens.getActiveThemeId();
+    }
+    return LiveVisualTokens.getActiveThemeId();
+  }
 
   function notify(msg) {
     if (typeof onNotify === "function") onNotify(msg);
@@ -187,7 +201,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
 
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
-        <strong style="font-family:Orbitron,sans-serif; font-size:16px;">KID-SAFE CLASSROOM IMAGE SEARCH</strong>
+        <strong style="font-family:var(--live-font-display); font-size:16px;">KID-SAFE CLASSROOM IMAGE SEARCH</strong>
         <button type="button" class="live-btn" data-close-img="1">Close</button>
       </div>
       <form data-img-form="1" style="display:flex; gap:8px; margin-bottom:12px;">
@@ -288,7 +302,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
     card.style.overflowY = "auto";
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
-        <strong style="font-family:Orbitron,sans-serif; font-size:16px;">CONVERT CLASS PINBOARD TO LIVE DECK</strong>
+        <strong style="font-family:var(--live-font-display); font-size:16px;">CONVERT CLASS PINBOARD TO LIVE DECK</strong>
         <button type="button" class="live-btn" data-close-pb="1">Close</button>
       </div>
       <p style="font-size:13px; color:var(--live-muted); margin-top:0;">
@@ -627,7 +641,8 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
       specBox.appendChild(modeRow);
 
       item.options.forEach((optVal, optIdx) => {
-        const tok = LiveVisualTokens.getChoiceStyle("quiz", optIdx);
+        const curTheme = activeThemeId();
+        const tok = LiveVisualTokens.getChoiceStyle(curTheme, "quiz", optIdx);
         const row = document.createElement("div");
         row.style.display = "flex";
         row.style.alignItems = "center";
@@ -644,12 +659,13 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
         badge.style.background = `linear-gradient(180deg, ${tok.bgTop} 0%, ${tok.bgBottom} 100%)`;
         badge.style.border = `1.5px solid ${tok.border}`;
         badge.style.borderBottom = `3px solid ${tok.lip}`;
-        badge.style.fontFamily = "Orbitron, sans-serif";
+        badge.style.fontFamily = "var(--live-font-num)";
+        badge.style.fontVariantNumeric = "tabular-nums";
         badge.style.fontSize = "12px";
         badge.style.fontWeight = "900";
-        badge.style.color = "#ffffff";
+        badge.style.color = tok.text || "#ffffff";
         badge.style.flexShrink = "0";
-        badge.append(LiveVisualTokens.createChoiceEmblemCanvas("quiz", optIdx, 18), document.createTextNode(tok.letter));
+        badge.append(LiveVisualTokens.createChoiceEmblemCanvas(curTheme, "quiz", optIdx, 18), document.createTextNode(tok.letter));
 
         const cb = document.createElement("input");
         cb.type = "checkbox";
@@ -711,7 +727,8 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
       row.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
       row.style.gap = "10px";
       [0, 1].forEach((idx) => {
-        const tok = LiveVisualTokens.getChoiceStyle("true_false", idx);
+        const curTheme = activeThemeId();
+        const tok = LiveVisualTokens.getChoiceStyle(curTheme, "true_false", idx);
         const b = document.createElement("button");
         b.type = "button";
         const selected = Number(item.correct_index) === idx;
@@ -720,7 +737,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
         b.style.justifyContent = "center";
         LiveVisualTokens.applyChoiceButtonStyle(b, tok);
         b.append(
-          LiveVisualTokens.createChoiceEmblemCanvas("true_false", idx, 26),
+          LiveVisualTokens.createChoiceEmblemCanvas(curTheme, "true_false", idx, 26),
           document.createTextNode(tok.label)
         );
         b.addEventListener("click", () => {
@@ -780,7 +797,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
         row.style.alignItems = "center";
         row.style.gap = "8px";
         row.style.marginBottom = "8px";
-        const num = LiveVisualTokens.createPuzzleBadgeElement(idx);
+        const num = LiveVisualTokens.createPuzzleBadgeElement(idx, activeThemeId());
         const inp = document.createElement("input");
         inp.type = "text";
         inp.maxLength = 80;
@@ -872,6 +889,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
         mountInteractivePinCanvas(pinHost, {
           imageUrl: item.image_url,
           targetZone: item.target,
+          themeId: activeThemeId(),
           interactive: true,
           onSelect: (pt) => {
             item.target.x = pt.x;
@@ -889,7 +907,8 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
       if (!Array.isArray(item.options)) item.options = ["Choice 1", "Choice 2"];
       specBox.innerHTML = `<label class="live-field-label">Poll Choices (2 to 6, No Wrong Answer)</label>`;
       item.options.forEach((optVal, optIdx) => {
-        const tok = LiveVisualTokens.getChoiceStyle("poll", optIdx);
+        const curTheme = activeThemeId();
+        const tok = LiveVisualTokens.getChoiceStyle(curTheme, "poll", optIdx);
         const row = document.createElement("div");
         row.style.display = "flex";
         row.style.alignItems = "center";
@@ -905,12 +924,13 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
         badge.style.background = `linear-gradient(180deg, ${tok.bgTop} 0%, ${tok.bgBottom} 100%)`;
         badge.style.border = `1.5px solid ${tok.border}`;
         badge.style.borderBottom = `3px solid ${tok.lip}`;
-        badge.style.fontFamily = "Orbitron, sans-serif";
+        badge.style.fontFamily = "var(--live-font-num)";
+        badge.style.fontVariantNumeric = "tabular-nums";
         badge.style.fontSize = "12px";
         badge.style.fontWeight = "900";
-        badge.style.color = "#ffffff";
+        badge.style.color = tok.text || "#ffffff";
         badge.style.flexShrink = "0";
-        badge.append(LiveVisualTokens.createChoiceEmblemCanvas("poll", optIdx, 18), document.createTextNode(tok.letter));
+        badge.append(LiveVisualTokens.createChoiceEmblemCanvas(curTheme, "poll", optIdx, 18), document.createTextNode(tok.letter));
 
         const inp = document.createElement("input");
         inp.type = "text";
@@ -1091,10 +1111,11 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
     head.style.marginBottom = "14px";
 
     head.innerHTML = `
-      <div style="font-family:Orbitron,sans-serif; font-weight:900; font-size:18px;">
+      <div style="font-family:var(--live-font-display); font-weight:900; font-size:18px;">
         ${state.id ? "EDIT LIVE DECK" : "CREATE NEW LIVE DECK"}
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <select class="live-select" data-builder-theme-preview="1" style="width:auto; padding:6px 10px; font-size:12.5px;" title="Preview Theme Choice Tokens & HUD"></select>
         <button type="button" class="live-btn live-btn-gold" data-pb-convert="1">Import Class Pinboard</button>
         <button type="button" class="live-btn" data-load-showcase="1">Load 13-Format Sample</button>
         <button type="button" class="live-btn" data-cancel-builder="1">Back to Host Lobby</button>
@@ -1103,6 +1124,23 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
         }</button>
       </div>
     `;
+    const thmPreviewSel = head.querySelector("[data-builder-theme-preview]");
+    if (thmPreviewSel) {
+      const curTheme = activeThemeId();
+      LIVE_THEME_LIST.forEach((t) => {
+        const opt = document.createElement("option");
+        opt.value = t.id;
+        opt.textContent = `Preview: ${t.name}`;
+        if (t.id === curTheme) opt.selected = true;
+        thmPreviewSel.appendChild(opt);
+      });
+      thmPreviewSel.addEventListener("change", () => {
+        const nextTheme = thmPreviewSel.value || "stadium";
+        if (typeof onThemePreview === "function") onThemePreview(nextTheme);
+        else LiveVisualTokens.applyThemeTokens(nextTheme);
+        render();
+      });
+    }
     wrap.appendChild(head);
 
     const metaRow = document.createElement("div");

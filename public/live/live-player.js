@@ -11,7 +11,7 @@ import {
   mountInteractiveSliderCanvas,
   paintLivePixelIcon,
   renderCountdownBarCanvas
-} from "./live-canvas.js";
+} from "./live-canvas.js?v=5";
 
 const SCORED_TYPES = new Set([
   "quiz",
@@ -41,6 +41,8 @@ export function createLivePlayerController({
     joined: false,
     joining: false,
     submitting: false,
+    themeId: "stadium",
+    renderedThemeId: "stadium",
     snapshot: null,
     stageRenderKey: "",
     sceneState: "lobby",
@@ -90,7 +92,7 @@ export function createLivePlayerController({
 
     const warnIcon = createLivePixelIconCanvas("warning", 4);
     const title = document.createElement("div");
-    title.style.fontFamily = "Orbitron, sans-serif";
+    title.style.fontFamily = "var(--live-font-display)";
     title.style.fontSize = "13px";
     title.style.fontWeight = "900";
     title.style.letterSpacing = "0.09em";
@@ -128,9 +130,7 @@ export function createLivePlayerController({
 
     if (state.snapshot?.my_player) {
       const scoreChip = document.createElement("span");
-      scoreChip.className = "live-brand-pill";
-      scoreChip.style.borderColor = "#fde047";
-      scoreChip.style.color = "#fde047";
+      scoreChip.className = "live-score-pill";
       const mp = state.snapshot.my_player;
       scoreChip.textContent = `#${mp.rank || "-"} | ${mp.score} PTS${mp.streak >= 2 ? ` (${mp.streak}x)` : ""}`;
       headerActionsEl.appendChild(scoreChip);
@@ -168,13 +168,13 @@ export function createLivePlayerController({
     box.style.width = "min(420px, 100%)";
     box.style.textAlign = "center";
     box.innerHTML = `
-      <h1 style="margin:0 0 8px; font-family:Orbitron,sans-serif; font-size:clamp(18px, 2.8vh, 24px);">JOIN LIVE CLASSROOM</h1>
+      <h1 style="margin:0 0 8px; font-family:var(--live-font-display); font-size:clamp(18px, 2.8vh, 24px);">JOIN LIVE CLASSROOM</h1>
       <p style="margin:0 0 14px; font-size:clamp(12px, 1.7vh, 14px); color:var(--live-muted);">
         Enter the 6-digit Room PIN on your teacher's screen, or wait for automatic session start.
       </p>
       <form data-join-form="1" style="display:flex; flex-direction:column; gap:10px;">
         <input type="text" inputmode="numeric" pattern="\\d{6}" maxlength="6" class="live-input"
-          style="text-align:center; font-family:Orbitron,monospace; font-size:clamp(20px, 3.2vh, 28px); letter-spacing:0.18em;"
+          style="text-align:center; font-family:var(--live-font-num); font-variant-numeric:tabular-nums; font-size:clamp(20px, 3.2vh, 28px); letter-spacing:0.18em;"
           placeholder="000000" name="pin" required />
         <button type="submit" class="live-btn live-btn-success live-ipad-submit-bar">
           ENTER LIVE ROOM
@@ -219,8 +219,13 @@ export function createLivePlayerController({
       state.pin = cleanPin;
       state.joined = true;
       state.stageRenderKey = "";
-      if (data.theme_id && typeof onThemeChanged === "function") {
-        onThemeChanged(data.theme_id);
+      if (data.theme_id) {
+        state.themeId = data.theme_id;
+        state.renderedThemeId = data.theme_id;
+        LiveVisualTokens.applyThemeTokens(state.themeId);
+        if (typeof onThemeChanged === "function") {
+          onThemeChanged(state.themeId);
+        }
       }
       if (typeof onLiveActiveChanged === "function") onLiveActiveChanged(true);
       const nextUrl = new URL(window.location.href);
@@ -261,7 +266,7 @@ export function createLivePlayerController({
     const elapsedSec = Math.max(0, (nowServer - (Number(snap.room.phase_started_ms) || nowServer)) / 1000);
     const rem = Math.max(0, totalSec - elapsedSec);
     if (ipadCountdownCanvas) {
-      renderCountdownBarCanvas(ipadCountdownCanvas, rem, totalSec);
+      renderCountdownBarCanvas(ipadCountdownCanvas, rem, totalSec, snap.room.theme_id || state.themeId);
     }
     if (!snap.my_answer?.locked_in) {
       emitSceneState(rem > 0 && rem <= 5 ? "urgent" : "question");
@@ -303,8 +308,12 @@ export function createLivePlayerController({
         state.serverOffsetMs = Number(data.server_now_ms) - Date.now();
       }
 
-      if (data.room?.theme_id && typeof onThemeChanged === "function") {
-        onThemeChanged(data.room.theme_id);
+      if (data.room?.theme_id) {
+        state.themeId = data.room.theme_id;
+        LiveVisualTokens.applyThemeTokens(state.themeId);
+        if (typeof onThemeChanged === "function") {
+          onThemeChanged(state.themeId);
+        }
       }
       if (typeof onLiveActiveChanged === "function") {
         onLiveActiveChanged(data.room?.status !== "ended");
@@ -317,6 +326,12 @@ export function createLivePlayerController({
 
       renderHeader();
 
+      const activeTag = document.activeElement?.tagName;
+      const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA";
+      if (!isTyping) {
+        state.renderedThemeId = state.themeId;
+      }
+
       const voteKey =
         data.room.phase === "voting"
           ? (data.my_votes || []).join(",") + ":" + (data.aggregates?.ideas?.length || 0)
@@ -327,6 +342,7 @@ export function createLivePlayerController({
         data.room.phase,
         data.room.current_index,
         data.room.mirror_on_ipad,
+        state.renderedThemeId,
         data.my_answer?.locked_in ? "locked" : "open",
         voteKey,
         data.my_reward ? data.my_reward.total_coins : ""
@@ -466,7 +482,7 @@ export function createLivePlayerController({
       const box = document.createElement("div");
       box.style.textAlign = "center";
       box.innerHTML = `
-        <h2 style="font-family:Orbitron,sans-serif; color:#fca5a5; margin:0 0 8px;">REMOVED FROM LIVE ROOM</h2>
+        <h2 style="font-family:var(--live-font-display); color:#fca5a5; margin:0 0 8px;">REMOVED FROM LIVE ROOM</h2>
         <p style="color:var(--live-muted); margin:0 0 14px;">Your teacher removed you from this session.</p>
         <a href="/" class="live-btn live-btn-primary" style="text-decoration:none;">Return to Hub</a>
       `;
@@ -475,6 +491,7 @@ export function createLivePlayerController({
     }
 
     const { room, item, my_player: myPlayer, my_answer: myAnswer } = snap;
+    const activeTheme = room.theme_id || state.themeId || "stadium";
     const petId = myPlayer?.pet_id || user?.equipped_pet || "";
     const burstKey = `${room.pin}:${room.current_index}:${room.phase}`;
 
@@ -488,7 +505,7 @@ export function createLivePlayerController({
       box.appendChild(createCompanionElement(petId, 82));
       const info = document.createElement("div");
       info.innerHTML = `
-        <h2 style="margin:10px 0 4px; font-family:Orbitron,sans-serif; font-size:clamp(20px, 3vh, 28px); color:#86efac;">
+        <h2 style="margin:10px 0 4px; font-family:var(--live-font-display); font-size:clamp(20px, 3vh, 28px); color:#86efac;">
           YOU ARE IN!
         </h2>
         <div style="font-size:clamp(15px, 2.2vh, 20px); font-weight:900;">
@@ -532,7 +549,7 @@ export function createLivePlayerController({
 
       const summary = document.createElement("div");
       summary.innerHTML = `
-        <h2 style="margin:8px 0 4px; font-family:Orbitron,sans-serif; font-size:clamp(18px, 2.8vh, 25px); color:#fde047;">
+        <h2 style="margin:8px 0 4px; font-family:var(--live-font-num); font-variant-numeric:tabular-nums; font-size:clamp(18px, 2.8vh, 25px); color:var(--live-accent);">
           RANK #${escapeHtml(rankNum)} — ${escapeHtml(totalPts)} PTS
         </h2>
       `;
@@ -540,7 +557,7 @@ export function createLivePlayerController({
       if (rw) {
         summary.innerHTML += `
           <div style="margin:10px 0; padding:clamp(10px, 1.6vh, 14px); border-radius:12px; background:rgba(6,11,26,0.88); border:2px solid #4ade80; text-align:left; font-size:clamp(12px, 1.7vh, 14.5px);">
-            <div style="font-family:Orbitron,sans-serif; font-size:12px; color:#86efac; margin-bottom:6px;">
+            <div style="font-family:var(--live-font-display); font-size:12px; color:#86efac; margin-bottom:6px;">
               YOUR LIVE SESSION REWARDS CREDITED
             </div>
             <div style="display:flex; justify-content:space-between; font-weight:800; margin-bottom:4px;">
@@ -586,7 +603,7 @@ export function createLivePlayerController({
       box.appendChild(createCompanionElement(petId, 82));
       const d = document.createElement("div");
       d.innerHTML = `
-        <h2 style="margin:10px 0 4px; font-family:Orbitron,sans-serif; font-size:clamp(20px, 3vh, 28px); color:#fde047;">
+        <h2 style="margin:10px 0 4px; font-family:var(--live-font-num); font-variant-numeric:tabular-nums; font-size:clamp(20px, 3vh, 28px); color:var(--live-accent);">
           CURRENT RANK: #${escapeHtml(myPlayer?.rank || "-")}
         </h2>
         <div style="font-size:clamp(16px, 2.3vh, 21px); font-weight:900;">${escapeHtml(myPlayer?.score || 0)} Points</div>
@@ -609,7 +626,7 @@ export function createLivePlayerController({
       box.appendChild(createCompanionElement(petId, 96));
       const txt = document.createElement("div");
       txt.innerHTML = `
-        <h2 style="margin:12px 0 6px; font-family:Orbitron,sans-serif; font-size:clamp(19px, 3vh, 26px); color:var(--live-accent);">
+        <h2 style="margin:12px 0 6px; font-family:var(--live-font-display); font-size:clamp(19px, 3vh, 26px); color:var(--live-accent);">
           EYES ON THE BIG SCREEN!
         </h2>
         <div style="font-size:clamp(15px, 2.2vh, 19px); font-weight:900;">
@@ -639,7 +656,7 @@ export function createLivePlayerController({
       if (!myAnswer) {
         box.appendChild(createLivePixelIconCanvas("clock", 4));
         const d = document.createElement("div");
-        d.innerHTML = `<h2 style="font-family:Orbitron,sans-serif; color:#94a3b8; margin:10px 0 6px;">TIME UP</h2>
+        d.innerHTML = `<h2 style="font-family:var(--live-font-display); color:#94a3b8; margin:10px 0 6px;">TIME UP</h2>
           <p style="color:var(--live-muted); margin:0;">No response submitted. Stay ready for the next item!</p>`;
         box.appendChild(d);
       } else if (isScored) {
@@ -649,14 +666,14 @@ export function createLivePlayerController({
         iconWrap.style.alignItems = "center";
         iconWrap.style.gap = "12px";
         iconWrap.append(
-          LiveVisualTokens.createChoiceEmblemCanvas("true_false", ok ? 0 : 1, 52),
+          LiveVisualTokens.createChoiceEmblemCanvas(activeTheme, "true_false", ok ? 0 : 1, 52),
           createCompanionElement(petId, 64)
         );
         box.appendChild(iconWrap);
 
         const d = document.createElement("div");
         d.innerHTML = `
-          <h2 style="margin:10px 0 4px; font-family:Orbitron,sans-serif; font-size:clamp(20px, 3.2vh, 28px); color:${
+          <h2 style="margin:10px 0 4px; font-family:var(--live-font-display); font-size:clamp(20px, 3.2vh, 28px); color:${
             ok ? "#4ade80" : "#f87171"
           };">
             ${ok ? `CORRECT! +${myAnswer.points_awarded || 0} PTS` : "NOT QUITE!"}
@@ -669,9 +686,9 @@ export function createLivePlayerController({
         `;
         box.appendChild(d);
       } else {
-        box.appendChild(LiveVisualTokens.createChoiceEmblemCanvas("true_false", 0, 50));
+        box.appendChild(LiveVisualTokens.createChoiceEmblemCanvas(activeTheme, "true_false", 0, 50));
         const d = document.createElement("div");
-        d.innerHTML = `<h2 style="font-family:Orbitron,sans-serif; color:#38bdf8; margin:10px 0 6px;">RESPONSE SHARED!</h2>
+        d.innerHTML = `<h2 style="font-family:var(--live-font-display); color:var(--live-accent); margin:10px 0 6px;">RESPONSE SHARED!</h2>
           <p style="color:var(--live-muted); margin:0;">Check out the class results on the projector screen.</p>`;
         box.appendChild(d);
       }
@@ -728,7 +745,7 @@ export function createLivePlayerController({
       box.appendChild(createCompanionElement(petId, 82));
       const d = document.createElement("div");
       d.innerHTML = `
-        <h2 style="margin:12px 0 6px; font-family:Orbitron,sans-serif; font-size:clamp(19px, 3vh, 26px); color:#38bdf8;">
+        <h2 style="margin:12px 0 6px; font-family:var(--live-font-display); font-size:clamp(19px, 3vh, 26px); color:var(--live-accent);">
           ANSWER LOCKED IN!
         </h2>
         <p style="color:var(--live-muted); font-size:clamp(12.5px, 1.8vh, 15px); margin:0;">
@@ -763,12 +780,12 @@ export function createLivePlayerController({
       }, guardRemainingMs);
     }
 
-    renderInputControlForItem(item, zone);
+    renderInputControlForItem(item, zone, activeTheme);
     frame.appendChild(zone);
     tickIpadClock();
   }
 
-  function renderInputControlForItem(item, zoneEl) {
+  function renderInputControlForItem(item, zoneEl, activeTheme = "stadium") {
     // QUIZ & POLL (2 to 6 options sharing 4:3 zone equally)
     if (item.type === "quiz" || item.type === "poll") {
       const multi = item.type === "quiz" && Boolean(item.multi_select);
@@ -785,14 +802,14 @@ export function createLivePlayerController({
       grid.className = `live-ipad-pad-grid ${gridClass}`;
 
       opts.forEach((optText, idx) => {
-        const tok = LiveVisualTokens.getChoiceStyle(item.type, idx);
+        const tok = LiveVisualTokens.getChoiceStyle(activeTheme, item.type, idx);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "live-choice-btn";
         LiveVisualTokens.applyChoiceButtonStyle(btn, tok);
 
         const emblemSize = opts.length >= 5 ? 28 : 34;
-        btn.appendChild(LiveVisualTokens.createChoiceEmblemCanvas(item.type, idx, emblemSize));
+        btn.appendChild(LiveVisualTokens.createChoiceEmblemCanvas(activeTheme, item.type, idx, emblemSize));
 
         const span = document.createElement("span");
         span.className = "live-ipad-pad-label";
@@ -835,12 +852,12 @@ export function createLivePlayerController({
       const grid = document.createElement("div");
       grid.className = "live-ipad-pad-grid cols-2-rows-1 is-tf";
       [0, 1].forEach((idx) => {
-        const tok = LiveVisualTokens.getChoiceStyle("true_false", idx);
+        const tok = LiveVisualTokens.getChoiceStyle(activeTheme, "true_false", idx);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "live-choice-btn";
         LiveVisualTokens.applyChoiceButtonStyle(btn, tok);
-        btn.appendChild(LiveVisualTokens.createChoiceEmblemCanvas("true_false", idx, 48));
+        btn.appendChild(LiveVisualTokens.createChoiceEmblemCanvas(activeTheme, "true_false", idx, 48));
         const sp = document.createElement("span");
         sp.textContent = tok.label;
         btn.appendChild(sp);
@@ -950,7 +967,7 @@ export function createLivePlayerController({
           left.style.gap = "10px";
           left.style.flex = "1";
           left.style.minWidth = "0";
-          left.appendChild(LiveVisualTokens.createPuzzleBadgeElement(idx));
+          left.appendChild(LiveVisualTokens.createPuzzleBadgeElement(idx, activeTheme));
 
           const lbl = document.createElement("span");
           lbl.style.overflow = "hidden";
@@ -1044,6 +1061,7 @@ export function createLivePlayerController({
         max: item.max,
         step: item.step,
         unit: item.unit,
+        themeId: activeTheme,
         disabled: false
       });
       zoneEl.appendChild(centerWrap);
@@ -1071,6 +1089,7 @@ export function createLivePlayerController({
 
       mountInteractivePinCanvas(pinHost, {
         imageUrl: item.image_url,
+        themeId: activeTheme,
         interactive: true,
         onSelect: (pt) => {
           chosen = pt;
@@ -1102,10 +1121,11 @@ export function createLivePlayerController({
 
       const readout = document.createElement("div");
       readout.style.textAlign = "center";
-      readout.style.fontFamily = "Orbitron, sans-serif";
+      readout.style.fontFamily = "var(--live-font-num)";
+      readout.style.fontVariantNumeric = "tabular-nums";
       readout.style.fontSize = "clamp(16px, 2.5vh, 22px)";
       readout.style.fontWeight = "900";
-      readout.style.color = "#fde047";
+      readout.style.color = "var(--live-accent)";
       readout.textContent = "SELECT A RATING";
 
       const ends = document.createElement("div");

@@ -63,6 +63,7 @@ import {
   isGameLockedForUser,
   recordFailedLogin,
   recordSafariCatch,
+  recordStudentLoginEvent,
   renameClassPet,
   resolveSafariTargetUser,
   rollFishingBite,
@@ -610,7 +611,11 @@ async function handleLogin(request, env, url) {
     points: userRow.points
   };
   if (!isStaffRole(user.role)) {
-    await touchUserPresence(env.DB, user.login_id, Date.now(), { force: true });
+    const loginTs = Date.now();
+    await Promise.all([
+      touchUserPresence(env.DB, user.login_id, loginTs, { force: true }),
+      recordStudentLoginEvent(env.DB, user.login_id, loginTs)
+    ]);
   }
   console.log(JSON.stringify({ event: "login_success", loginId: user.login_id, role: user.role }));
 

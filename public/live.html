@@ -6,8 +6,8 @@
   <title>SLSJ LIVE // Whole-Class Interactive Stage</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/live/live.css?v=3" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Cinzel:wght@700;900&family=Exo+2:wght@600;700;800&family=Fredoka:wght@600;700&family=Merriweather:wght@700;900&family=Noto+Sans+TC:wght@700;900&family=Orbitron:wght@700;900&family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&family=Press+Start+2P&family=Rajdhani:wght@600;700&family=Rubik:wght@600;700;800&family=Share+Tech+Mono&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/live/live.css?v=5" />
 </head>
 <body class="live-page-body" data-live-theme="stadium" data-live-scene="lobby">
   <!-- Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file -->
@@ -32,7 +32,7 @@
     </div>
 
     <main id="liveMainStage" class="live-main">
-      <div class="live-panel" style="text-align:center; padding:32px; font-family:Orbitron,sans-serif;">
+      <div class="live-panel" style="text-align:center; padding:32px; font-family:var(--live-font-display);">
         CONNECTING TO LIVE STAGE...
       </div>
     </main>
@@ -41,9 +41,9 @@
   <script src="/session-guard.js?v=2"></script>
   <script src="/live/live-watchdog.js?v=2" defer></script>
   <script type="module">
-    import { mountLiveThemeBackdrop, paintLivePixelIcon } from "/live/live-canvas.js?v=4";
-    import { createLiveHostController } from "/live/live-host.js?v=4";
-    import { createLivePlayerController } from "/live/live-player.js?v=4";
+    import { LiveVisualTokens, mountLiveThemeBackdrop, paintLivePixelIcon } from "/live/live-canvas.js?v=5";
+    import { createLiveHostController } from "/live/live-host.js?v=5";
+    import { createLivePlayerController } from "/live/live-player.js?v=5";
 
     // iPad Virtual Keyboard Safety: keep --safe-vh synchronized with visualViewport in real time
     function syncSafeViewportHeight() {
@@ -65,6 +65,12 @@
       themeId: "stadium",
       sceneState: "lobby"
     };
+    function applyActiveTheme(nextThemeId) {
+      liveVisualState.themeId = nextThemeId || "stadium";
+      LiveVisualTokens.applyThemeTokens(liveVisualState.themeId);
+    }
+    applyActiveTheme("stadium");
+
     const backdropCtrl = mountLiveThemeBackdrop(
       document.getElementById("liveBgCanvas"),
       () => liveVisualState
@@ -136,7 +142,7 @@
             container: stageEl,
             headerActionsEl: document.getElementById("liveTopActions"),
             headerPinEl: document.getElementById("liveTopPin"),
-            onThemeChanged: (t) => { liveVisualState.themeId = t || "stadium"; },
+            onThemeChanged: applyActiveTheme,
             onVisualStateChanged: handleVisualStateChanged,
             onLiveActiveChanged: (isLive) => setLedLiveState(isLive),
             onNotify: showToast
@@ -150,7 +156,7 @@
             user,
             headerActionsEl: document.getElementById("liveTopActions"),
             headerPinEl: document.getElementById("liveTopPin"),
-            onThemeChanged: (t) => { liveVisualState.themeId = t || "stadium"; },
+            onThemeChanged: applyActiveTheme,
             onVisualStateChanged: handleVisualStateChanged,
             onLiveActiveChanged: (isLive) => setLedLiveState(isLive),
             onNotify: showToast

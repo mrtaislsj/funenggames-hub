@@ -3560,15 +3560,19 @@ async function loadAdminClassActivity(classFilter = "All") {
     }
     listEl.innerHTML = items
       .map((ev) => {
-        const icon = ev.kind === "shop" ? "🛍️" : "🎮";
         const clsTag = ev.student_class ? `${ev.student_class}${ev.class_number ? ` #${ev.class_number}` : ""}` : "";
         const who = `${clsTag ? `${clsTag} · ` : ""}${ev.student_name || ev.login_id}`;
         const timeStr = formatActivityDateTimeHkt(ev.timestamp);
+        const whatHtml =
+          ev.kind === "login"
+            ? `<strong style="color:#5eead4;">${escapeHtml(ev.title)}</strong>`
+            : `${ev.kind === "shop" ? "🛍️" : "🎮"} <strong>${escapeHtml(ev.title)}</strong> · ${escapeHtml(ev.detail)}`;
+        const whatTitle = ev.kind === "login" ? ev.title : `${ev.title} — ${ev.detail}`;
         return `
           <div class="admin-class-activity-row">
             <span class="admin-class-activity-time">${escapeHtml(timeStr)}</span>
             <span class="admin-class-activity-who" title="${escapeHtml(who)}">${escapeHtml(who)}</span>
-            <span class="admin-class-activity-what" title="${escapeHtml(`${ev.title} — ${ev.detail}`)}">${icon} <strong>${escapeHtml(ev.title)}</strong> · ${escapeHtml(ev.detail)}</span>
+            <span class="admin-class-activity-what" title="${escapeHtml(whatTitle)}">${whatHtml}</span>
           </div>
         `;
       })
@@ -3914,12 +3918,12 @@ async function runAdminForceLogout({ loginId, classPrefix, label }) {
 }
 
 async function runAdminAccountLock({ loginId, classPrefix, locked, label }) {
-  const verb = locked ? "LOCK" : "UNLOCK";
-  const targetDesc = loginId
-    ? `${label || loginId}`
-    : `ALL student accounts in ${getAdminClassDisplayLabel(classPrefix)}`;
-  const extra = locked ? " (Active sessions will be logged out immediately.)" : "";
-  if (!confirm(`${verb} ${targetDesc}?${extra}`)) return;
+  if (!loginId) {
+    const verb = locked ? "LOCK" : "UNLOCK";
+    const targetDesc = `ALL student accounts in ${getAdminClassDisplayLabel(classPrefix)}`;
+    const extra = locked ? " (Active sessions will be logged out immediately.)" : "";
+    if (!confirm(`${verb} ${targetDesc}?${extra}`)) return;
+  }
 
   audio.play("click");
   const res = await fetch("/api/admin/account-lock", {

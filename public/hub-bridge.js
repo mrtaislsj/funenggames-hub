@@ -249,6 +249,8 @@
   let practiceAwarded = false;
   let sessionRedirecting = false;
   let blindGuessTriggered = false;
+  let isUserAdmin = String(window.__arcadeUser?.role || "").trim().toLowerCase() === "admin";
+  let lastSlowdownToastAt = 0;
   const pageOpenedAt = Date.now();
   const pageNonce =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -269,36 +271,12 @@
   }
 
   function triggerBlindGuessWarning() {
-    if (blindGuessTriggered || sessionRedirecting) return;
-    blindGuessTriggered = true;
-    // Immediately revoke session & apply server-side anti-spam timeout so refresh cannot bypass it
-    fetch("/api/anti-spam/timeout", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ game: gameFolder, reason: "blind_guess_spam" })
-    }).catch(() => {});
-    guardModalEl.classList.add("show");
-    const totalMs = 5000;
-    const startedAt = Date.now();
-
-    const updateTimer = () => {
-      const elapsed = Date.now() - startedAt;
-      const remMs = Math.max(0, totalMs - elapsed);
-      const remSec = Math.ceil(remMs / 1000);
-      guardCountdownEl.textContent = `Returning to Home Page in ${remSec}s...`;
-      guardBarFillEl.style.width = `${Math.max(0, (remMs / totalMs) * 100)}%`;
-      if (remMs <= 0) {
-        clearInterval(intervalId);
-        window.location.replace("/?blind_guess=1");
-      }
-    };
-    updateTimer();
-    const intervalId = setInterval(updateTimer, 200);
-    setTimeout(() => {
-      clearInterval(intervalId);
-      window.location.replace("/?blind_guess=1");
-    }, totalMs + 150);
+    if (isUserAdmin || sessionRedirecting) return;
+    const now = Date.now();
+    if (now - lastSlowdownToastAt < 1800) return;
+    lastSlowdownToastAt = now;
+    // Graduated non-destructive feedback: never revokes session or logs the student out
+    showToast("Too fast—please wait a moment", true);
   }
 
   function showToast(text, isInfo = false) {
@@ -324,17 +302,20 @@
     if (sessionRedirecting) return;
     try {
       const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
+      const data = await res.json().catch(() => null);
       if (res.status === 401) {
-        redirectToLoginImmediately("timed_out");
+        if (data?.force_logout === true) {
+          redirectToLoginImmediately("timed_out");
+        }
         return;
       }
-      const data = await res.json().catch(() => null);
-      if (res.status === 403 && data?.accountLocked) {
+      if (res.status === 403 && data?.accountLocked && !isUserAdmin) {
         redirectToLoginImmediately("account_locked");
         return;
       }
       if (!res.ok) return;
       if (data?.ok && data.user) {
+        isUserAdmin = String(data.user.role || "").trim().toLowerCase() === "admin";
         avatarEl.textContent = AVATAR_ICONS[data.user.equipped_avatar] || "🕹️";
         userEl.textContent = data.user.display_name;
         updatePointsDisplay(data.user.points);
@@ -368,14 +349,20 @@
           kind
         })
       });
+      const data = await res.json().catch(() => null);
       if (res.status === 401) {
-        redirectToLoginImmediately("timed_out");
+        if (data?.force_logout === true) {
+          redirectToLoginImmediately("timed_out");
+        }
         return null;
       }
-      const data = await res.json().catch(() => null);
-      if (res.status === 403 && data?.accountLocked) {
+      if (res.status === 403 && data?.accountLocked && !isUserAdmin) {
         redirectToLoginImmediately("account_locked");
         return null;
+      }
+      if (res.status === 429 && data?.rate_limited) {
+        showToast("Too fast—please wait a moment", true);
+        return data;
       }
       if (!data) return null;
 
@@ -428,7 +415,7 @@
     const text = document.body ? document.body.innerText : "";
     const pctMatch = text.match(/(\d{1,3})\s*%/);
     const pct = pctMatch ? Number(pctMatch[1]) : null;
-    if (pct !== null && pct <= 25 && Date.now() - pageOpenedAt < 25000) {
+    if (!isUserAdmin && pct !== null && pct <= 25 && Date.now() - pageOpenedAt < 25000) {
       triggerBlindGuessWarning();
       return;
     }
@@ -459,7 +446,7 @@
   const CORRECT_TEXT_RE = /\b(correct|well done|great job|awesome|perfect)\b|✅|✔|答對/i;
 
   function reportAnswer(isCorrect) {
-    if (blindGuessTriggered || sessionRedirecting) return;
+    if (isUserAdmin || blindGuessTriggered || sessionRedirecting) return;
     const now = Date.now();
     if (isCorrect) {
       if (now - lastCorrectAt < 350) return;
@@ -483,7 +470,7 @@
   document.addEventListener(
     "click",
     (e) => {
-      if (blindGuessTriggered || sessionRedirecting) return;
+      if (isUserAdmin || blindGuessTriggered || sessionRedirecting) return;
       if (host.contains(e.target)) return;
       const btn = e.target?.closest?.(
         'button, [role="button"], .option, .choice, .opt-btn, .answer-btn, .ans-btn, .choice-btn, .word-btn, .quiz-opt, .tile, input[type="radio"]'

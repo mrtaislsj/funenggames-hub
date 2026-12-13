@@ -21,11 +21,76 @@
   let redirecting = false;
   let inFlightVerify = null;
   let consecutiveNetFails = 0;
+  let currentUserRole = "";
   let overlayHost = null;
   let overlayShadow = null;
   let overlayStatusEl = null;
+  let rateToastHost = null;
+  let rateToastTimer = null;
 
   const nativeFetch = typeof window.fetch === "function" ? window.fetch.bind(window) : null;
+
+  function syncKnownRole(userObj) {
+    const r = String(userObj?.role || "").trim().toLowerCase();
+    if (r) currentUserRole = r;
+  }
+
+  function isCurrentUserAdmin() {
+    const r = String(currentUserRole || window.__arcadeUser?.role || "").trim().toLowerCase();
+    return r === "admin";
+  }
+
+  function showRateLimitToast(message = "Too fast—please wait a moment") {
+    if (redirecting || isCurrentUserAdmin()) return;
+    if (!document.body && !document.documentElement) return;
+    if (!rateToastHost || !rateToastHost.isConnected) {
+      rateToastHost = document.createElement("div");
+      rateToastHost.id = "funeng-rate-toast-root";
+      const sh = rateToastHost.attachShadow({ mode: "open" });
+      sh.innerHTML = `
+        <style>
+          :host {
+            position: fixed;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2147483646;
+            pointer-events: none;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          }
+          .pill {
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.94);
+            border: 1.5px solid #fbbf24;
+            color: #fef3c7;
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 0.01em;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+            opacity: 0;
+            transform: translateY(-6px);
+            transition: opacity 0.16s ease, transform 0.16s ease;
+            white-space: nowrap;
+          }
+          .pill.show {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        </style>
+        <div class="pill" id="rtPill" role="status" aria-live="polite"></div>
+      `;
+      (document.body || document.documentElement).appendChild(rateToastHost);
+    }
+    const pill = rateToastHost.shadowRoot?.getElementById("rtPill");
+    if (!pill) return;
+    pill.textContent = message;
+    pill.classList.add("show");
+    if (rateToastTimer) clearTimeout(rateToastTimer);
+    rateToastTimer = setTimeout(() => {
+      pill.classList.remove("show");
+    }, 1800);
+  }
 
   function isHubVisible() {
     const hubEl = document.getElementById("hubView");
@@ -241,12 +306,19 @@
     window.fetch = async function wrappedSessionGuardFetch(input, init) {
       const urlObj = getRequestUrl(input);
       const isApi = isSameOriginApi(urlObj);
-      const res = await nativeFetch(input, init);
+      let res;
+      try {
+        res = await nativeFetch(input, init);
+      } catch (err) {
+        // Never treat aborted requests (rapid UI toggling / AbortController) as session errors
+        throw err;
+      }
       if (!isApi || redirecting) return res;
 
       const path = urlObj.pathname;
       if (path === "/api/logout" || path === "/api/logout-all") {
         sessionActive = false;
+        currentUserRole = "";
         hideOfflineLock();
         return res;
       }
@@ -255,13 +327,18 @@
         sessionActive = true;
         consecutiveNetFails = 0;
         hideOfflineLock();
+        res
+          .clone()
+          .json()
+          .then((d) => syncKnownRole(d?.user))
+          .catch(() => {});
         return res;
       }
 
       if (res.status === 401) {
         try {
           const data = await res.clone().json();
-          if (data?.force_logout === true || (data?.timedOut === true && hasActiveSession())) {
+          if (data?.force_logout === true) {
             forceRedirectToLogin("timeout");
           }
         } catch {
@@ -270,11 +347,20 @@
       } else if (res.status === 403) {
         try {
           const data = await res.clone().json();
-          if (data?.accountLocked === true && hasActiveSession()) {
+          if (data?.accountLocked === true && hasActiveSession() && !isCurrentUserAdmin()) {
             forceRedirectToLogin("account_locked");
           }
         } catch {
           // Ignore non-JSON 403 bodies
+        }
+      } else if (res.status === 429) {
+        try {
+          const data = await res.clone().json();
+          if (data?.rate_limited === true && !isCurrentUserAdmin()) {
+            showRateLimitToast("Too fast—please wait a moment");
+          }
+        } catch {
+          // Ignore non-JSON 429 bodies
         }
       }
       return res;
@@ -287,7 +373,7 @@
     if (!active && !force) return;
 
     if (navigator.onLine === false) {
-      if (active) showOfflineLock("WI-FI DISCONNECTED");
+      if (active && !isCurrentUserAdmin()) showOfflineLock("WI-FI DISCONNECTED");
       return;
     }
 
@@ -308,7 +394,7 @@
           } catch {
             data = null;
           }
-          if (data?.force_logout === true || data?.timedOut === true || active) {
+          if (data?.force_logout === true) {
             forceRedirectToLogin("timeout");
           }
           return;
@@ -320,7 +406,7 @@
           } catch {
             data = null;
           }
-          if (data?.accountLocked === true && active) {
+          if (data?.accountLocked === true && active && !isCurrentUserAdmin()) {
             forceRedirectToLogin("account_locked");
           }
           return;
@@ -328,10 +414,20 @@
         if (res.ok) {
           sessionActive = true;
           hideOfflineLock();
+          try {
+            const data = await res.json();
+            syncKnownRole(data?.user);
+          } catch {
+            // ignore
+          }
         }
       } catch {
         consecutiveNetFails += 1;
-        if (hasActiveSession() && (navigator.onLine === false || consecutiveNetFails >= 2)) {
+        if (
+          hasActiveSession() &&
+          !isCurrentUserAdmin() &&
+          (navigator.onLine === false || consecutiveNetFails >= 3)
+        ) {
           showOfflineLock("NETWORK UNREACHABLE — RECONNECT WI-FI");
         }
       } finally {

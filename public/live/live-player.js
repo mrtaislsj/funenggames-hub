@@ -34,6 +34,7 @@ export function createLivePlayerController({
   onNotify
 }) {
   const audio = createLiveAudioController();
+  const isAdminPlayer = String(user?.role || "").trim().toLowerCase() === "admin";
 
   const state = {
     pin: "",
@@ -749,7 +750,7 @@ export function createLivePlayerController({
     zone.className = "live-ipad-answer-zone";
 
     const elapsedMs = Date.now() + state.serverOffsetMs - (Number(room.phase_started_ms) || 0);
-    const guardRemainingMs = SCORED_TYPES.has(item.type) ? Math.max(0, 1250 - elapsedMs) : 0;
+    const guardRemainingMs = !isAdminPlayer && SCORED_TYPES.has(item.type) ? Math.max(0, 1250 - elapsedMs) : 0;
 
     if (guardRemainingMs > 40) {
       const guardOverlay = document.createElement("div");

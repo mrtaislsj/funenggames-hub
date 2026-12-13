@@ -11,6 +11,35 @@
   var redirecting = false;
   var inFlight = false;
 
+  function isAdminUser() {
+    var u = window.__arcadeUser;
+    if (u && String(u.role || "").trim().toLowerCase() === "admin") {
+      return true;
+    }
+    if (window.__liveActiveState && String(window.__liveActiveState.role || "").trim().toLowerCase() === "admin") {
+      return true;
+    }
+    try {
+      var cached = sessionStorage.getItem("funeng_telex_user");
+      if (cached) {
+        var parsed = JSON.parse(cached);
+        if (parsed && String(parsed.role || "").trim().toLowerCase() === "admin") {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function stopWatchdog() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    var oldBanner = document.getElementById("liveForceRedirectBanner");
+    if (oldBanner) oldBanner.remove();
+  }
+
   function draw32BitBroadcastCanvas() {
     var cvs = document.createElement("canvas");
     var scale = 5;
@@ -118,6 +147,10 @@
   }
 
   async function checkActiveLiveSession() {
+    if (isAdminUser()) {
+      stopWatchdog();
+      return;
+    }
     if (inFlight || redirecting) return;
     if (document.hidden) return;
     inFlight = true;
@@ -131,6 +164,12 @@
       if (!res.ok) return;
       var data = await res.json();
       if (!data || data.ok === false) return;
+
+      if (String(data.role || "").trim().toLowerCase() === "admin" || isAdminUser()) {
+        window.__liveActiveState = data;
+        stopWatchdog();
+        return;
+      }
 
       window.__liveActiveState = data;
       window.dispatchEvent(new CustomEvent("live:status", { detail: data }));
@@ -157,9 +196,17 @@
   }
 
   function startWatchdog() {
+    if (isAdminUser()) {
+      stopWatchdog();
+      return;
+    }
     checkActiveLiveSession();
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(function () {
+      if (isAdminUser()) {
+        stopWatchdog();
+        return;
+      }
       if (!document.hidden) {
         checkActiveLiveSession();
       }

@@ -3508,6 +3508,17 @@ async function loadAdminOverview() {
   }
 }
 
+setInterval(() => {
+  if (
+    state.activeView === "admin" &&
+    state.adminSubtab === "students" &&
+    document.visibilityState === "visible" &&
+    isAdminUser()
+  ) {
+    void loadAdminOverview();
+  }
+}, 12000);
+
 function formatActivityDateTimeHkt(rawTs) {
   if (!rawTs) return "—";
   const str = String(rawTs).trim();
@@ -3880,11 +3891,6 @@ async function openStudentActivityModal(loginId) {
 }
 
 async function runAdminForceLogout({ loginId, classPrefix, label }) {
-  const targetDesc = loginId
-    ? `${label || loginId}`
-    : `EVERY student in ${getAdminClassDisplayLabel(classPrefix)}`;
-  if (!confirm(`Force timeout and immediately log out ${targetDesc}?`)) return;
-
   audio.play("click");
   const res = await fetch("/api/admin/force-logout", {
     method: "POST",
@@ -4332,7 +4338,8 @@ function renderAdminFeatureLocks() {
 
     const tdClassNum = document.createElement("td");
     const clsBadge = document.createElement("span");
-    clsBadge.className = "admin-class-pill";
+    clsBadge.className = s.is_online ? "admin-class-pill is-online" : "admin-class-pill";
+    if (s.is_online) clsBadge.title = "Online now";
     clsBadge.textContent = `${s.class || "—"}${s.class_number != null ? ` #${s.class_number}` : ""}`;
     tdClassNum.appendChild(clsBadge);
     if (String(s.class || "").trim().toUpperCase() === "4D") {
@@ -5001,10 +5008,13 @@ async function checkActiveSessionHeartbeat() {
   try {
     const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
     if (res.status === 401) {
-      redirectToLoginNow("timed_out");
+      const data = await res.json().catch(() => null);
+      if (data?.force_logout === true) {
+        redirectToLoginNow("timed_out");
+      }
       return;
     }
-    if (res.status === 403) {
+    if (res.status === 403 && !isAdminUser()) {
       const data = await res.json().catch(() => null);
       if (data?.accountLocked) {
         redirectToLoginNow("account_locked");

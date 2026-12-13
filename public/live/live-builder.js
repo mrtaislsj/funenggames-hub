@@ -166,6 +166,10 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
     activeIndex: 0,
     saving: false
   };
+  let imageSearchAborter = null;
+  let pinboardPreviewAborter = null;
+  let itemPreviewDebounceTimer = null;
+  let editorPaneRef = null;
 
   function notify(msg) {
     if (typeof onNotify === "function") onNotify(msg);
@@ -197,7 +201,13 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
     backdrop.appendChild(card);
     document.body.appendChild(backdrop);
 
-    const close = () => backdrop.remove();
+    const close = () => {
+      if (imageSearchAborter) {
+        imageSearchAborter.abort();
+        imageSearchAborter = null;
+      }
+      backdrop.remove();
+    };
     card.querySelector("[data-close-img]")?.addEventListener("click", close);
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) close();
@@ -211,11 +221,15 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
       e.preventDefault();
       const q = form.elements.q.value.trim();
       if (!q) return;
+      if (imageSearchAborter) imageSearchAborter.abort();
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      imageSearchAborter = controller;
       statusEl.textContent = "Searching safe classroom images...";
       gridEl.innerHTML = "";
       try {
         const res = await fetch(`/api/padlet/image-search?q=${encodeURIComponent(q)}`, {
-          credentials: "same-origin"
+          credentials: "same-origin",
+          signal: controller ? controller.signal : undefined
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
@@ -256,7 +270,8 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
           });
           gridEl.appendChild(btn);
         });
-      } catch {
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
         statusEl.textContent = "Network error while searching images.";
       }
     });
@@ -322,11 +337,15 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
           convBtn.className = "live-btn live-btn-gold";
           convBtn.textContent = "Convert to Deck";
           convBtn.addEventListener("click", async () => {
+            if (pinboardPreviewAborter) pinboardPreviewAborter.abort();
+            const controller = typeof AbortController === "function" ? new AbortController() : null;
+            pinboardPreviewAborter = controller;
             convBtn.disabled = true;
             convBtn.textContent = "Converting...";
             try {
               const bRes = await fetch(`/api/padlet/board?boardId=${encodeURIComponent(b.id)}&sync=1`, {
-                credentials: "same-origin"
+                credentials: "same-origin",
+                signal: controller ? controller.signal : undefined
               });
               const bData = await bRes.json();
               const approved = (bData?.posts || []).filter((p) => p.status === "approved" && p.body_text);
@@ -338,7 +357,8 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
               render();
               notify(`Converted ${approved.length} approved Pinboard posts into ${generated.length} Live items!`);
               close();
-            } catch {
+            } catch (err) {
+              if (err && err.name === "AbortError") return;
               convBtn.disabled = false;
               convBtn.textContent = "Convert to Deck";
               notify("Could not load Pinboard posts.");
@@ -1136,8 +1156,27 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
       btn.style.whiteSpace = "nowrap";
       btn.textContent = `${idx + 1}. [${it.type}] ${(it.prompt || it.title || "").slice(0, 22)}`;
       btn.addEventListener("click", () => {
+        if (state.activeIndex === idx) return;
         state.activeIndex = idx;
-        render();
+        // Immediate visual highlight on sidebar buttons without rebuilding full builder shell
+        sidebar.querySelectorAll("[data-item-nav]").forEach((navBtn) => {
+          navBtn.classList.toggle("live-btn-primary", Number(navBtn.dataset.itemNav) === idx);
+        });
+        if (itemPreviewDebounceTimer) clearTimeout(itemPreviewDebounceTimer);
+        const nextItem = state.items[idx] || state.items[0];
+        if (editorPaneRef && (nextItem.image_url || nextItem.type === "pin_answer" || nextItem.type === "drop_pin")) {
+          // Debounce heavy canvas/image preview mounting by 250ms when flicking rapidly through deck items
+          itemPreviewDebounceTimer = setTimeout(() => {
+            itemPreviewDebounceTimer = null;
+            if (editorPaneRef && editorPaneRef.isConnected) {
+              renderItemEditor(state.items[state.activeIndex] || state.items[0], editorPaneRef);
+            }
+          }, 250);
+        } else if (editorPaneRef) {
+          renderItemEditor(nextItem, editorPaneRef);
+        } else {
+          render();
+        }
       });
       row.appendChild(btn);
 
@@ -1179,6 +1218,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
     sidebar.appendChild(addSelect);
 
     const editorPane = document.createElement("div");
+    editorPaneRef = editorPane;
     const activeItem = state.items[state.activeIndex] || state.items[0];
     renderItemEditor(activeItem, editorPane);
 

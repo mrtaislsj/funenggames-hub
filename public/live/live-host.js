@@ -16,10 +16,11 @@ import {
   renderPodiumCanvas,
   renderWordCloudCanvas
 } from "./live-canvas.js";
-import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js";
+import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=2";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const BRAINSTORM_GROUPS = ["", "Group A", "Group B", "Group C", "Group D"];
+const SETTING_DEBOUNCE_MS = 250;
 
 function parseYouTubeEmbedUrl(rawUrl) {
   if (!rawUrl) return "";
@@ -75,6 +76,85 @@ export function createLiveHostController({
   let pollTimer = null;
   let clockTimer = null;
   let countdownCanvasEl = null;
+  let pollAborter = null;
+  const pendingControlTimers = new Map();
+  const inFlightControlAborters = new Map();
+  const optimisticRoomPatch = {};
+
+  function cancelDebouncedSlot(slotKey) {
+    const timer = pendingControlTimers.get(slotKey);
+    if (timer) {
+      clearTimeout(timer);
+      pendingControlTimers.delete(slotKey);
+    }
+    const aborter = inFlightControlAborters.get(slotKey);
+    if (aborter) {
+      aborter.abort();
+      inFlightControlAborters.delete(slotKey);
+    }
+  }
+
+  function cancelAllDebouncedControls() {
+    for (const key of [...pendingControlTimers.keys(), ...inFlightControlAborters.keys()]) {
+      cancelDebouncedSlot(key);
+    }
+    for (const k of Object.keys(optimisticRoomPatch)) {
+      delete optimisticRoomPatch[k];
+    }
+  }
+
+  function clearOptimisticFieldForSlot(slotKey) {
+    if (slotKey === "theme") delete optimisticRoomPatch.theme_id;
+    else if (slotKey === "mirror") delete optimisticRoomPatch.mirror_on_ipad;
+    else if (slotKey === "classes") delete optimisticRoomPatch.class_filter;
+    else if (slotKey === "goto") delete optimisticRoomPatch.current_index;
+  }
+
+  function scheduleDebouncedControl(slotKey, action, extra = {}, explicitPin = "") {
+    const targetPin = String(explicitPin || state.pin || "").trim();
+    if (!targetPin) return;
+    cancelDebouncedSlot(slotKey);
+
+    const timerId = setTimeout(async () => {
+      pendingControlTimers.delete(slotKey);
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      if (controller) {
+        inFlightControlAborters.set(slotKey, controller);
+      }
+      try {
+        const res = await fetch("/api/live/control", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin: targetPin, action, ...extra }),
+          signal: controller ? controller.signal : undefined
+        });
+        const data = await res.json().catch(() => null);
+        if (controller && inFlightControlAborters.get(slotKey) === controller) {
+          inFlightControlAborters.delete(slotKey);
+        }
+        clearOptimisticFieldForSlot(slotKey);
+        if (res.ok && data?.ok) {
+          audio.play("lock");
+          if (state.mode === "room" && state.pin === targetPin) {
+            await pollRoomOnce(true);
+          }
+        } else if (data?.error) {
+          notify(data.error);
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          return;
+        }
+        if (controller && inFlightControlAborters.get(slotKey) === controller) {
+          inFlightControlAborters.delete(slotKey);
+        }
+        clearOptimisticFieldForSlot(slotKey);
+      }
+    }, SETTING_DEBOUNCE_MS);
+
+    pendingControlTimers.set(slotKey, timerId);
+  }
 
   function notify(msg) {
     if (typeof onNotify === "function") onNotify(msg);
@@ -139,7 +219,7 @@ export function createLiveHostController({
     if (state.mode === "room" && state.snapshot?.room) {
       const room = state.snapshot.room;
 
-      // Mid-session Theme Selector
+      // Mid-session Theme Selector (instant UI preview + 250ms debounced sync)
       const themeSel = document.createElement("select");
       themeSel.className = "live-select";
       themeSel.style.width = "auto";
@@ -152,19 +232,53 @@ export function createLiveHostController({
         themeSel.appendChild(o);
       });
       themeSel.addEventListener("change", () => {
-        sendControl("set_theme", { theme_id: themeSel.value });
+        const nextTheme = themeSel.value || "stadium";
+        room.theme_id = nextTheme;
+        optimisticRoomPatch.theme_id = nextTheme;
+        setTheme(nextTheme);
+        scheduleDebouncedControl("theme", "set_theme", { theme_id: nextTheme });
       });
       headerActionsEl.appendChild(themeSel);
 
-      // Mid-session Mirror Question Text on iPads toggle
+      // Mid-session Mirror Question Text on iPads toggle (instant UI preview + 250ms debounced sync)
       const mirBtn = document.createElement("button");
       mirBtn.type = "button";
       mirBtn.className = "live-btn";
       mirBtn.textContent = room.mirror_on_ipad ? "iPad Text: ON" : "iPad Text: OFF";
       mirBtn.addEventListener("click", () => {
-        sendControl("toggle_mirror", { mirror_on_ipad: room.mirror_on_ipad ? 0 : 1 });
+        const nextMirror = room.mirror_on_ipad ? 0 : 1;
+        room.mirror_on_ipad = nextMirror;
+        optimisticRoomPatch.mirror_on_ipad = nextMirror;
+        mirBtn.textContent = nextMirror ? "iPad Text: ON" : "iPad Text: OFF";
+        scheduleDebouncedControl("mirror", "set_mirror", { mirror_on_ipad: nextMirror });
       });
       headerActionsEl.appendChild(mirBtn);
+
+      // Mid-session Deck Item Quick-Jump Preview Selector (250ms debounced sync)
+      if (Number(room.total_items) > 1 && room.phase !== "lobby" && room.phase !== "podium" && room.phase !== "ended") {
+        const itemSel = document.createElement("select");
+        itemSel.className = "live-select";
+        itemSel.style.width = "auto";
+        itemSel.title = "Jump to Deck Item (Debounced 250ms)";
+        for (let idx = 0; idx < Number(room.total_items); idx += 1) {
+          const o = document.createElement("option");
+          o.value = String(idx);
+          o.textContent = `Item ${idx + 1} / ${room.total_items}`;
+          if (idx === Number(room.current_index)) o.selected = true;
+          itemSel.appendChild(o);
+        }
+        itemSel.addEventListener("change", () => {
+          const nextIdx = Number(itemSel.value) || 0;
+          room.current_index = nextIdx;
+          optimisticRoomPatch.current_index = nextIdx;
+          const itemCounterEl = container.querySelector("[data-live-item-counter]");
+          if (itemCounterEl) {
+            itemCounterEl.textContent = `ITEM ${nextIdx + 1} / ${room.total_items}`;
+          }
+          scheduleDebouncedControl("goto", "goto", { index: nextIdx });
+        });
+        headerActionsEl.appendChild(itemSel);
+      }
 
       if (room.status !== "ended") {
         const endBtn = document.createElement("button");
@@ -239,7 +353,7 @@ export function createLiveHostController({
             ACTIVE LIVE SESSION RUNNING — PIN ${escapeHtml(state.activeRoomPreview.pin)}
           </div>
           <div style="font-size:13px; color:var(--live-muted); margin-top:3px;">
-            Deck: ${escapeHtml(state.activeRoomPreview.title)} | Target: ${escapeHtml(clsTxt)} (Student Arcade Locked)
+            Deck: ${escapeHtml(state.activeRoomPreview.title)} | Target: <span data-active-room-target="1">${escapeHtml(clsTxt)}</span> (Student Arcade Locked)
           </div>
         </div>
         <div style="display:flex; gap:8px;">
@@ -293,9 +407,26 @@ export function createLiveHostController({
     allChip.type = "button";
     allChip.className = `live-chip ${state.selectedClasses.length === 0 ? "is-selected" : ""}`;
     allChip.textContent = "All Classes (3A-4C)";
+    const classChipMap = new Map();
+    function syncLauncherClassChipVisuals() {
+      allChip.classList.toggle("is-selected", state.selectedClasses.length === 0);
+      classChipMap.forEach((chipEl, clsKey) => {
+        chipEl.classList.toggle("is-selected", state.selectedClasses.includes(clsKey));
+      });
+      if (state.activeRoomPreview?.pin) {
+        const nextFilter = state.selectedClasses.join(",");
+        state.activeRoomPreview.class_filter = nextFilter;
+        const previewTargetEl = container.querySelector("[data-active-room-target]");
+        if (previewTargetEl) {
+          previewTargetEl.textContent = nextFilter || "All Classes";
+        }
+        scheduleDebouncedControl("classes", "set_classes", { class_filter: nextFilter }, state.activeRoomPreview.pin);
+      }
+    }
+
     allChip.addEventListener("click", () => {
       state.selectedClasses = [];
-      renderLauncher();
+      syncLauncherClassChipVisuals();
     });
     clsChips.appendChild(allChip);
 
@@ -306,24 +437,26 @@ export function createLiveHostController({
       chip.className = `live-chip ${picked ? "is-selected" : ""}`;
       chip.textContent = cls === "4D" ? "4D (Hidden)" : cls;
       chip.addEventListener("click", () => {
-        if (picked) {
+        if (state.selectedClasses.includes(cls)) {
           state.selectedClasses = state.selectedClasses.filter((c) => c !== cls);
         } else {
           state.selectedClasses = [...state.selectedClasses, cls];
         }
-        renderLauncher();
+        syncLauncherClassChipVisuals();
       });
+      classChipMap.set(cls, chip);
       clsChips.appendChild(chip);
     });
     clsSec.appendChild(clsChips);
     setupCard.appendChild(clsSec);
 
-    // 2. 8 Switchable 32-Bit Room Themes
+    // 2. 8 Switchable 32-Bit Room Themes (instant in-place preview + 250ms debounced sync if active room open)
     const thmSec = document.createElement("div");
     thmSec.style.marginBottom = "16px";
     thmSec.innerHTML = `<label class="live-field-label">2. 32-Bit Live Stage Theme (Switchable Mid-Session)</label>`;
     const thmGrid = document.createElement("div");
     thmGrid.className = "live-chip-row";
+    const themeChipMap = new Map();
     LIVE_THEME_LIST.forEach((t) => {
       const chip = document.createElement("button");
       chip.type = "button";
@@ -332,8 +465,14 @@ export function createLiveHostController({
       chip.title = t.sub;
       chip.addEventListener("click", () => {
         setTheme(t.id);
-        renderLauncher();
+        themeChipMap.forEach((el, tid) => {
+          el.classList.toggle("is-selected", tid === t.id);
+        });
+        if (state.activeRoomPreview?.pin) {
+          scheduleDebouncedControl("theme", "set_theme", { theme_id: t.id }, state.activeRoomPreview.pin);
+        }
       });
+      themeChipMap.set(t.id, chip);
       thmGrid.appendChild(chip);
     });
     thmSec.appendChild(thmGrid);
@@ -353,6 +492,14 @@ export function createLiveHostController({
     mirCb.checked = state.mirrorOnIpad;
     mirCb.addEventListener("change", () => {
       state.mirrorOnIpad = mirCb.checked;
+      if (state.activeRoomPreview?.pin) {
+        scheduleDebouncedControl(
+          "mirror",
+          "set_mirror",
+          { mirror_on_ipad: state.mirrorOnIpad ? 1 : 0 },
+          state.activeRoomPreview.pin
+        );
+      }
     });
     mirLabel.append(mirCb, document.createTextNode("Mirror Question & Prompt Text on Student iPads (ON recommended)"));
     optSec.appendChild(mirLabel);
@@ -507,6 +654,11 @@ export function createLiveHostController({
   }
 
   function stopRoomPolling() {
+    cancelAllDebouncedControls();
+    if (pollAborter) {
+      pollAborter.abort();
+      pollAborter = null;
+    }
     if (pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
@@ -528,14 +680,34 @@ export function createLiveHostController({
 
   async function pollRoomOnce(forceSync = false) {
     if (!state.pin) return;
+    if (pollAborter) {
+      if (!forceSync) return;
+      pollAborter.abort();
+    }
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    pollAborter = controller;
     try {
       const q = forceSync ? "&sync=1" : "";
       const res = await fetch(`/api/live/state?pin=${encodeURIComponent(state.pin)}${q}`, {
         credentials: "same-origin",
-        cache: "no-store"
+        cache: "no-store",
+        signal: controller ? controller.signal : undefined
       });
       const data = await res.json();
       if (!res.ok || !data.ok) return;
+
+      // Preserve optimistic in-flight debounced settings so polling never flickers backward
+      if (data.room) {
+        if (optimisticRoomPatch.theme_id !== undefined) {
+          data.room.theme_id = optimisticRoomPatch.theme_id;
+        }
+        if (optimisticRoomPatch.mirror_on_ipad !== undefined) {
+          data.room.mirror_on_ipad = optimisticRoomPatch.mirror_on_ipad;
+        }
+        if (optimisticRoomPatch.class_filter !== undefined) {
+          data.room.class_filter = optimisticRoomPatch.class_filter;
+        }
+      }
 
       if (data.player_count > state.lastPlayerCount && data.room.phase === "lobby") {
         audio.play("join");
@@ -550,6 +722,7 @@ export function createLiveHostController({
         data.room.current_index,
         data.room.theme_id,
         data.room.mirror_on_ipad,
+        data.room.class_filter || "",
         data.room.spotlight || "",
         data.answered_count,
         data.player_count
@@ -560,7 +733,11 @@ export function createLiveHostController({
         renderRoomStage();
       }
     } catch {
-      // Ignore transient network hiccup
+      // Ignore transient network hiccup or aborted poll
+    } finally {
+      if (pollAborter === controller) {
+        pollAborter = null;
+      }
     }
   }
 
@@ -636,16 +813,20 @@ export function createLiveHostController({
     if (room.phase === "lobby") {
       const hero = document.createElement("div");
       hero.className = "live-lobby-hero";
-      const targetTxt = room.class_filter ? `Classes: ${room.class_filter}` : "All Classes (3A-4C)";
+      let lobbyClasses = room.class_filter
+        ? room.class_filter.split(",").map((c) => c.trim().toUpperCase()).filter(Boolean)
+        : [];
+      const targetTxt = lobbyClasses.length ? `Classes: ${lobbyClasses.join(",")}` : "All Classes (3A-4C)";
       hero.innerHTML = `
-        <div>
+        <div style="flex:1; min-width:260px;">
           <div style="font-size:13px; font-weight:900; letter-spacing:0.08em; color:var(--live-muted);">
-            JOIN AUTOMATICALLY OR AT /live.html — ${escapeHtml(targetTxt)}
+            JOIN AUTOMATICALLY OR AT /live.html — <span data-lobby-target-label="1">${escapeHtml(targetTxt)}</span>
           </div>
           <div class="live-giant-pin">${escapeHtml(room.pin)}</div>
           <div style="font-size:15px; font-weight:800; margin-top:4px;">
             Deck: ${escapeHtml(room.set_title)} (${room.total_items} items)
           </div>
+          <div class="live-chip-row" data-lobby-class-chips="1" style="margin-top:10px;"></div>
         </div>
         <div style="display:flex; flex-direction:column; gap:10px; align-items:flex-end;">
           <div style="font-family:Orbitron,sans-serif; font-size:20px; font-weight:900; color:var(--live-accent-2);">
@@ -658,6 +839,57 @@ export function createLiveHostController({
       `;
       container.appendChild(hero);
       hero.querySelector("[data-start-btn]")?.addEventListener("click", () => sendControl("start"));
+
+      const lobbyChipHost = hero.querySelector("[data-lobby-class-chips]");
+      const lobbyTargetLabel = hero.querySelector("[data-lobby-target-label]");
+      if (lobbyChipHost) {
+        const lobbyChipMap = new Map();
+        const lobbyAllChip = document.createElement("button");
+        lobbyAllChip.type = "button";
+        lobbyAllChip.className = `live-chip ${lobbyClasses.length === 0 ? "is-selected" : ""}`;
+        lobbyAllChip.textContent = "All Classes (3A-4C)";
+
+        const applyLobbyClassesPreviewAndSync = () => {
+          const ordered = ALL_CLASSES.filter((c) => lobbyClasses.includes(c));
+          const all7PublicOnly =
+            !ordered.includes("4D") && ordered.length === ALL_CLASSES.length - 1;
+          const nextCsv = ordered.length === 0 || all7PublicOnly ? "" : ordered.join(",");
+          lobbyClasses = nextCsv ? nextCsv.split(",") : [];
+          room.class_filter = nextCsv;
+          optimisticRoomPatch.class_filter = nextCsv;
+          lobbyAllChip.classList.toggle("is-selected", lobbyClasses.length === 0);
+          lobbyChipMap.forEach((btnEl, clsKey) => {
+            btnEl.classList.toggle("is-selected", lobbyClasses.includes(clsKey));
+          });
+          if (lobbyTargetLabel) {
+            lobbyTargetLabel.textContent = nextCsv ? `Classes: ${nextCsv}` : "All Classes (3A-4C)";
+          }
+          scheduleDebouncedControl("classes", "set_classes", { class_filter: nextCsv });
+        };
+
+        lobbyAllChip.addEventListener("click", () => {
+          lobbyClasses = [];
+          applyLobbyClassesPreviewAndSync();
+        });
+        lobbyChipHost.appendChild(lobbyAllChip);
+
+        ALL_CLASSES.forEach((cls) => {
+          const cBtn = document.createElement("button");
+          cBtn.type = "button";
+          cBtn.className = `live-chip ${lobbyClasses.includes(cls) ? "is-selected" : ""}`;
+          cBtn.textContent = cls === "4D" ? "4D (Hidden)" : cls;
+          cBtn.addEventListener("click", () => {
+            if (lobbyClasses.includes(cls)) {
+              lobbyClasses = lobbyClasses.filter((x) => x !== cls);
+            } else {
+              lobbyClasses = [...lobbyClasses, cls];
+            }
+            applyLobbyClassesPreviewAndSync();
+          });
+          lobbyChipMap.set(cls, cBtn);
+          lobbyChipHost.appendChild(cBtn);
+        });
+      }
 
       const rosterPanel = document.createElement("div");
       rosterPanel.className = "live-panel";
@@ -730,7 +962,7 @@ export function createLiveHostController({
     statusCluster.style.gap = "14px";
     statusCluster.style.flexWrap = "wrap";
     statusCluster.innerHTML = `
-      <span style="font-family:Orbitron,sans-serif; font-weight:900; color:var(--live-accent);">
+      <span data-live-item-counter="1" style="font-family:Orbitron,sans-serif; font-weight:900; color:var(--live-accent);">
         ITEM ${room.current_index + 1} / ${room.total_items}
       </span>
       <span style="font-weight:900; font-size:14px;">
@@ -1144,7 +1376,7 @@ export function createLiveHostController({
         });
         grpSel.addEventListener("change", () => {
           currentGroups[idea.id] = grpSel.value;
-          sendControl("group_ideas", { groups: currentGroups });
+          scheduleDebouncedControl("group_ideas", "group_ideas", { groups: { ...currentGroups } });
         });
 
         const voteChip = document.createElement("strong");
@@ -1221,7 +1453,9 @@ export function createLiveHostController({
           </div>
         `;
         card.addEventListener("click", () => {
-          sendControl("spotlight", { login_id: r.id });
+          room.spotlight = r.id;
+          renderRoomStage();
+          scheduleDebouncedControl("spotlight", "spotlight", { login_id: r.id });
         });
         wall.appendChild(card);
       });

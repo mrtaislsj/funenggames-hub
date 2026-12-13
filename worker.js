@@ -38,6 +38,7 @@ import {
   checkLoginLockout,
   claimWordwallReward,
   clearAccountLoginFailures,
+  clearUserPresence,
   donateToClassPetPiggyBank,
   ensureHubTables,
   equipClassPetCosmetic,
@@ -72,6 +73,7 @@ import {
   solveXmasJumbleWord,
   startFishingAdmission,
   startSafariExpedition,
+  touchUserPresence,
   triggerAntiSpamTimeout,
   updateHouseInterior
 } from "./lib/db.js";
@@ -149,6 +151,13 @@ import {
   submitLiveAnswer,
   submitLiveVote
 } from "./lib/live.js";
+import {
+  cacheDedupeResponseBody,
+  evaluateMutationGuard,
+  getMutationBucketKey,
+  isKnownNonAdminLogin,
+  rememberVerifiedUserRole
+} from "./lib/rate-limit.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -266,13 +275,57 @@ async function purgeSharedEdgeCache(cacheKeyPath) {
   }
 }
 
-async function parseJsonBody(request) {
+const _rawBodyByRequest = new WeakMap();
+const _parsedBodyByRequest = new WeakMap();
+const _dedupeMetaByRequest = new WeakMap();
+const _guardEvaluatedRequests = new WeakSet();
+
+async function readRawBodyOnce(request) {
+  if (_rawBodyByRequest.has(request)) {
+    return _rawBodyByRequest.get(request);
+  }
   try {
-    const data = await request.json();
-    return data && typeof data === "object" ? data : null;
+    const text = await request.text();
+    _rawBodyByRequest.set(request, text);
+    return text;
   } catch {
+    _rawBodyByRequest.set(request, "");
+    return "";
+  }
+}
+
+async function parseJsonBody(request) {
+  if (_parsedBodyByRequest.has(request)) {
+    return _parsedBodyByRequest.get(request);
+  }
+  try {
+    const raw = await readRawBodyOnce(request);
+    if (!raw) {
+      _parsedBodyByRequest.set(request, null);
+      return null;
+    }
+    const data = JSON.parse(raw);
+    const obj = data && typeof data === "object" ? data : null;
+    _parsedBodyByRequest.set(request, obj);
+    return obj;
+  } catch {
+    _parsedBodyByRequest.set(request, null);
     return null;
   }
+}
+
+function buildRateLimitedResponse(retryAfterMs = 1500) {
+  const retrySec = Math.max(1, Math.ceil((Number(retryAfterMs) || 1500) / 1000));
+  return jsonResponse(
+    {
+      ok: false,
+      rate_limited: true,
+      retry_after_ms: Number(retryAfterMs) || 1500,
+      error: "Too fast—please wait a moment."
+    },
+    429,
+    { "Retry-After": String(retrySec) }
+  );
 }
 
 function isPageNavigation(request, pathname) {
@@ -334,6 +387,28 @@ async function requireAuthenticatedUser(request, env, url) {
     };
   }
 
+  // Fast in-memory token bucket + 1,000ms double-tap dedupe for known non-admin sessions (saves D1 reads on floods)
+  const mutationBucket = getMutationBucketKey(url.pathname, request.method);
+  if (mutationBucket && isKnownNonAdminLogin(session.sub)) {
+    _guardEvaluatedRequests.add(request);
+    const rawBody = await readRawBodyOnce(request);
+    const guard = evaluateMutationGuard({
+      loginId: session.sub,
+      pathname: url.pathname,
+      method: request.method,
+      rawBody
+    });
+    if (guard.deduplicated) {
+      return { errorResponse: jsonResponse(guard.body, 200) };
+    }
+    if (!guard.allowed) {
+      return { errorResponse: buildRateLimitedResponse(guard.retryAfterMs) };
+    }
+    if (guard.dedupeKey) {
+      _dedupeMetaByRequest.set(request, guard);
+    }
+  }
+
   const user = await env.DB.prepare(`${USER_SELECT_SQL} WHERE LOWER(login_id) = LOWER(?)`)
     .bind(session.sub)
     .first();
@@ -346,29 +421,14 @@ async function requireAuthenticatedUser(request, env, url) {
     };
   }
 
+  rememberVerifiedUserRole(user);
+
   const authState = await getUserAuthState(env.DB, user.login_id);
   if (authState.accountLocked && !isStaffRole(user.role)) {
     return {
       errorResponse: jsonResponse(
         { ok: false, accountLocked: true, error: "Your account has been locked by your teacher." },
         403,
-        { "Set-Cookie": clearCookie }
-      )
-    };
-  }
-  if (authState.isTimedOut && !isStaffRole(user.role)) {
-    return {
-      errorResponse: jsonResponse(
-        {
-          ok: false,
-          force_logout: true,
-          timedOut: true,
-          antiSpamTimeout: true,
-          reason: "Teacher forced a timeout.",
-          retryAfterSeconds: authState.timeoutRemainingSeconds,
-          error: `You are in a short anti-spam timeout (${authState.timeoutRemainingSeconds}s remaining). Please read questions carefully!`
-        },
-        401,
         { "Set-Cookie": clearCookie }
       )
     };
@@ -389,6 +449,31 @@ async function requireAuthenticatedUser(request, env, url) {
         { "Set-Cookie": clearCookie }
       )
     };
+  }
+
+  // First-seen non-admin mutating POST check (admins/staff are unconditionally exempt)
+  if (mutationBucket && !_guardEvaluatedRequests.has(request) && !isStaffUser(user)) {
+    _guardEvaluatedRequests.add(request);
+    const rawBody = await readRawBodyOnce(request);
+    const guard = evaluateMutationGuard({
+      user,
+      pathname: url.pathname,
+      method: request.method,
+      rawBody
+    });
+    if (guard.deduplicated) {
+      return { errorResponse: jsonResponse(guard.body, 200) };
+    }
+    if (!guard.allowed) {
+      return { errorResponse: buildRateLimitedResponse(guard.retryAfterMs) };
+    }
+    if (guard.dedupeKey) {
+      _dedupeMetaByRequest.set(request, guard);
+    }
+  }
+
+  if (!isStaffUser(user)) {
+    await touchUserPresence(env.DB, user.login_id);
   }
 
   return { user, loginIssuedMs: sessionIssuedMs };
@@ -506,19 +591,6 @@ async function handleLogin(request, env, url) {
       403
     );
   }
-  if (authState.isTimedOut && !isStaffRole(userRow.role)) {
-    return jsonResponse(
-      {
-        ok: false,
-        timedOut: true,
-        antiSpamTimeout: true,
-        retryAfterSeconds: authState.timeoutRemainingSeconds,
-        error: `⏱️ Anti-spam timeout active (${authState.timeoutRemainingSeconds}s left). Please wait and play carefully!`
-      },
-      429,
-      { "Retry-After": String(authState.timeoutRemainingSeconds) }
-    );
-  }
   const sessionVersion = authState.sessionVersion;
   const loginIssuedMs = Math.max(Date.now(), (authState.forceLogoutMs || 0) + 1);
   const token = await createSessionToken(
@@ -537,6 +609,9 @@ async function handleLogin(request, env, url) {
     role: userRow.role,
     points: userRow.points
   };
+  if (!isStaffRole(user.role)) {
+    await touchUserPresence(env.DB, user.login_id, Date.now(), { force: true });
+  }
   console.log(JSON.stringify({ event: "login_success", loginId: user.login_id, role: user.role }));
 
   return jsonResponse({ ok: true, user, login_issued_ms: loginIssuedMs }, 200, {
@@ -544,9 +619,20 @@ async function handleLogin(request, env, url) {
   });
 }
 
-function handleLogout(request, url) {
+async function handleLogout(request, env, url) {
   if (request.method !== "POST") {
     return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  try {
+    const token = getCookieValue(request, SESSION_COOKIE_NAME);
+    if (token && hasSessionSecret(env)) {
+      const session = await verifySessionToken(token, env.SESSION_SECRET);
+      if (session?.sub) {
+        await clearUserPresence(env.DB, session.sub);
+      }
+    }
+  } catch {
+    // Ignore presence clear failure on logout
   }
   return jsonResponse({ ok: true }, 200, {
     "Set-Cookie": buildSessionCookie("", 0, url.protocol === "https:")
@@ -1295,7 +1381,7 @@ class HubBarInjector {
   element(element) {
     const safeGame = escapeHtmlAttr(this.gameFolder);
     element.append(
-      `<div id="funeng-hub-bar" data-game="${safeGame}"></div><script src="/session-guard.js?v=1" defer></script><script src="/hub-bridge.js" defer></script><script src="/live/live-watchdog.js?v=1" defer></script>`,
+      `<div id="funeng-hub-bar" data-game="${safeGame}"></div><script src="/session-guard.js?v=2" defer></script><script src="/hub-bridge.js?v=2" defer></script><script src="/live/live-watchdog.js?v=2" defer></script>`,
       { html: true }
     );
   }
@@ -1341,28 +1427,6 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         return jsonResponse(
           { ok: false, accountLocked: true, error: "Your account has been locked by your teacher." },
           403,
-          { "Set-Cookie": clearCookie }
-        );
-      }
-    }
-    if (authState.isTimedOut) {
-      const roleRow = await env.DB.prepare("SELECT role FROM users WHERE LOWER(login_id) = LOWER(?)")
-        .bind(session.sub)
-        .first();
-      if (!isStaffRole(roleRow?.role)) {
-        const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
-        if (isPageNavigation(request, url.pathname)) {
-          return buildLoginRedirect(url, { "Set-Cookie": clearCookie });
-        }
-        return jsonResponse(
-          {
-            ok: false,
-            timedOut: true,
-            antiSpamTimeout: true,
-            retryAfterSeconds: authState.timeoutRemainingSeconds,
-            error: `You are in a short anti-spam timeout (${authState.timeoutRemainingSeconds}s remaining). Please read questions carefully!`
-          },
-          401,
           { "Set-Cookie": clearCookie }
         );
       }
@@ -1512,12 +1576,11 @@ async function handleAntiSpamTimeout(request, env, url) {
   }
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
-  if (isStaffRole(user.role)) {
+  if (isStaffUser(user)) {
     return jsonResponse({ ok: true, skippedAdmin: true }, 200);
   }
-  const result = await triggerAntiSpamTimeout(env.DB, user.login_id, 60000);
-  const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
-  return jsonResponse({ ok: true, timedOut: true, ...result }, 200, { "Set-Cookie": clearCookie });
+  // Non-destructive 429 cooldown response (never revokes session or touches force_logout_ms)
+  return buildRateLimitedResponse(1500);
 }
 
 async function handleSaveWardrobeStyles(request, env, url) {
@@ -2471,6 +2534,19 @@ const API_ROUTES = {
   "/api/live/vote": handleLiveVote
 };
 
+async function finalizeApiDedupeCache(request, response) {
+  const meta = _dedupeMetaByRequest.get(request);
+  if (meta && response && response.status >= 200 && response.status < 300) {
+    try {
+      const payload = await response.clone().json();
+      cacheDedupeResponseBody(meta.dedupeKey, meta.payloadSig, payload);
+    } catch {
+      // Ignore non-JSON bodies
+    }
+  }
+  return response;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2480,21 +2556,24 @@ export default {
         if (!isAllowedSameOriginPost(request, url)) {
           return jsonResponse({ ok: false, error: "Cross-site request blocked." }, 403);
         }
-        return await apiHandler(request, env, url);
+        const resp = await apiHandler(request, env, url);
+        return await finalizeApiDedupeCache(request, resp);
       }
       const padletPatchMatch = /^\/api\/padlet\/boards\/(\d+)$/.exec(url.pathname);
       if (padletPatchMatch) {
         if (!isAllowedSameOriginPost(request, url)) {
           return jsonResponse({ ok: false, error: "Cross-site request blocked." }, 403);
         }
-        return await handlePadletBoardPatch(request, env, url, Number(padletPatchMatch[1]));
+        const resp = await handlePadletBoardPatch(request, env, url, Number(padletPatchMatch[1]));
+        return await finalizeApiDedupeCache(request, resp);
       }
       const messageIdMatch = /^\/api\/messages\/(\d+)$/.exec(url.pathname);
       if (messageIdMatch) {
         if (!isAllowedSameOriginPost(request, url)) {
           return jsonResponse({ ok: false, error: "Cross-site request blocked." }, 403);
         }
-        return await handleMessageById(request, env, url, Number(messageIdMatch[1]));
+        const resp = await handleMessageById(request, env, url, Number(messageIdMatch[1]));
+        return await finalizeApiDedupeCache(request, resp);
       }
       if (url.pathname.startsWith("/api/")) {
         return jsonResponse({ ok: false, error: "Not found." }, 404);

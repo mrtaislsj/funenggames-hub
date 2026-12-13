@@ -1330,7 +1330,7 @@ export function createSafariZoneController({
     const desc = el(
       "p",
       "",
-      `This week the whole reserve is the ${weeklyMeta.name}. Only its ${weeklyCount} species can be caught until the biome rotates (every Monday 00:00 SGT). Ride the Mach Bike up mud slopes or bunny-hop the Acro Bike across white rails to reach rare enclaves!`
+      `This week the whole reserve is the ${weeklyMeta.name}. Only its ${weeklyCount} species can be caught until the biome rotates (every Monday 00:00 SGT). Leap up stepping-stone Hop Crags, ride the Mach Bike up steep mud slopes, or bunny-hop the Acro Bike across white rails and high vault spires to reach rare enclaves!`
     );
     desc.style.fontSize = "13px";
     desc.style.color = "#cbd5e1";

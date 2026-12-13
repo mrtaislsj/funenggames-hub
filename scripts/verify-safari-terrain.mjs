@@ -7,6 +7,7 @@ import {
   ACRO_RAILS,
   ENCOUNTER_PATCHES,
   FEEDER_SPOTS,
+  JUMP_ISLANDS,
   LEDGES,
   MACH_SLOPES,
   MESAS,
@@ -68,16 +69,31 @@ const toX = (i) => -WORLD_HALF + i * STEP;
 const cellOf = (x, z) => [Math.round((x + WORLD_HALF) / STEP), Math.round((z + WORLD_HALF) / STEP)];
 const NEIGH = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-function canStep(px, pz, nx, nz, footOnly) {
+const FOOT_JUMP_APEX = (6.3 * 6.3) / (2 * 18.5); // ~1.073m
+const ACRO_JUMP_APEX = (8.4 * 8.4) / (2 * 18.5); // ~1.907m
+
+function canStep(px, pz, nx, nz, { allowBikes = true, allowFootJump = false, allowAcroJump = false } = {}) {
   const r = evaluateMove(px, pz, nx, nz, "foot", index);
   if (r.ok) return true;
-  if (footOnly) return false;
-  if (r.reason === "rail") return evaluateMove(px, pz, nx, nz, "acro", index).ok;
-  if (r.reason === "slope") return evaluateMove(px, pz, nx, nz, "mach", index).ok;
+  if (allowBikes) {
+    if (r.reason === "rail" && evaluateMove(px, pz, nx, nz, "acro", index).ok) return true;
+    if (r.reason === "slope" && evaluateMove(px, pz, nx, nz, "mach", index).ok) return true;
+  }
+  const baseY = getWalkHeight(px, pz);
+  if (allowFootJump && (r.reason === "jump" || r.reason === "acro_jump")) {
+    if (evaluateMove(px, pz, nx, nz, "foot", index, { airborne: true, playerY: baseY + FOOT_JUMP_APEX }).ok) {
+      return true;
+    }
+  }
+  if (allowAcroJump && allowBikes && (r.reason === "jump" || r.reason === "acro_jump")) {
+    if (evaluateMove(px, pz, nx, nz, "acro", index, { airborne: true, playerY: baseY + ACRO_JUMP_APEX }).ok) {
+      return true;
+    }
+  }
   return false;
 }
 
-function flood(startX, startZ, { footOnly = false, stopAt = null } = {}) {
+function flood(startX, startZ, { allowBikes = true, allowFootJump = true, allowAcroJump = true, stopAt = null } = {}) {
   const seen = new Uint8Array(N * N);
   const [si, sj] = cellOf(startX, startZ);
   const queue = new Int32Array(N * N);
@@ -98,7 +114,7 @@ function flood(startX, startZ, { footOnly = false, stopAt = null } = {}) {
       if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
       const nid = ni + nj * N;
       if (seen[nid]) continue;
-      if (!canStep(px, pz, toX(ni), toX(nj), footOnly)) continue;
+      if (!canStep(px, pz, toX(ni), toX(nj), { allowBikes, allowFootJump, allowAcroJump })) continue;
       seen[nid] = 1;
       queue[tail++] = nid;
     }
@@ -122,26 +138,45 @@ function reachedNear(seen, x, z, radius) {
 if (index.hits(SPAWN.x, SPAWN.z)) fail("Spawn point is inside a collider");
 
 const t0 = Date.now();
-const all = flood(SPAWN.x, SPAWN.z).seen;
-const foot = flood(SPAWN.x, SPAWN.z, { footOnly: true }).seen;
+const all = flood(SPAWN.x, SPAWN.z, { allowBikes: true, allowFootJump: true, allowAcroJump: true }).seen;
+const footWalkOnly = flood(SPAWN.x, SPAWN.z, { allowBikes: false, allowFootJump: false, allowAcroJump: false }).seen;
+const bikesNoJump = flood(SPAWN.x, SPAWN.z, { allowBikes: true, allowFootJump: false, allowAcroJump: false }).seen;
+const footWithJump = flood(SPAWN.x, SPAWN.z, { allowBikes: false, allowFootJump: true, allowAcroJump: false }).seen;
 let reachableCells = 0;
 for (let k = 0; k < all.length; k += 1) reachableCells += all[k];
 
 for (const f of FEEDER_SPOTS) {
-  if (!reachedNear(foot, f.x, f.z, 2.4)) fail(`Feeder unreachable on foot: ${f.id}`);
+  if (!reachedNear(footWalkOnly, f.x, f.z, 2.4)) fail(`Feeder unreachable on foot: ${f.id}`);
 }
 for (const p of ENCOUNTER_PATCHES) {
-  const set = p.enclave ? all : foot;
-  if (!reachedNear(set, p.x, p.z, 1.4)) fail(`Encounter patch unreachable (${p.enclave ? "bikes" : "foot"}): ${p.biome} @ ${p.x},${p.z}`);
+  if (p.enclave) {
+    if (!reachedNear(all, p.x, p.z, 1.4)) fail(`Enclave encounter patch unreachable with bikes/jump: ${p.biome} @ ${p.x},${p.z}`);
+    if (reachedNear(footWalkOnly, p.x, p.z, 1.2)) fail(`Enclave encounter patch leaked to plain walking: ${p.biome} @ ${p.x},${p.z}`);
+  } else if (!reachedNear(footWalkOnly, p.x, p.z, 1.4)) {
+    fail(`Encounter patch unreachable on foot: ${p.biome} @ ${p.x},${p.z}`);
+  }
 }
 for (const r of ACRO_RAILS) {
-  if (!reachedNear(all, r.enclaveCenter.x, r.enclaveCenter.z, 1.4)) fail(`Acro enclave unreachable: ${r.id}`);
+  if (!reachedNear(bikesNoJump, r.enclaveCenter.x, r.enclaveCenter.z, 1.4)) fail(`Acro enclave unreachable via Acro Bike: ${r.id}`);
+  if (reachedNear(footWithJump, r.enclaveCenter.x, r.enclaveCenter.z, 1.4)) fail(`Acro enclave leaked without Acro Bike: ${r.id}`);
 }
 for (const s of MACH_SLOPES) {
-  if (!reachedNear(all, s.enclaveCenter.x, s.enclaveCenter.z, 1.4)) fail(`Mach enclave unreachable: ${s.id}`);
+  if (!reachedNear(bikesNoJump, s.enclaveCenter.x, s.enclaveCenter.z, 1.4)) fail(`Mach enclave unreachable via Mach Bike: ${s.id}`);
+  if (reachedNear(footWithJump, s.enclaveCenter.x, s.enclaveCenter.z, 1.4)) fail(`Mach enclave leaked without Mach Bike: ${s.id}`);
+}
+for (const ji of JUMP_ISLANDS) {
+  if (reachedNear(bikesNoJump, ji.x, ji.z, 1.4)) fail(`Jump island leaked without jumping: ${ji.id}`);
+  if (ji.mode === "jump") {
+    if (!reachedNear(footWithJump, ji.x, ji.z, 1.4)) fail(`Jump island unreachable via foot jump: ${ji.id}`);
+  } else if (ji.mode === "acro_jump") {
+    if (reachedNear(footWithJump, ji.x, ji.z, 1.4)) fail(`Acro jump spire leaked to foot jump: ${ji.id}`);
+    if (!reachedNear(all, ji.x, ji.z, 1.4)) fail(`Acro jump spire unreachable via Acro bunny-hop: ${ji.id}`);
+  }
+  const back = flood(ji.x, ji.z, { allowBikes: false, allowFootJump: false, allowAcroJump: false, stopAt: { x: SPAWN.x, z: SPAWN.z, r: 0.8 } });
+  if (!back.found) fail(`Jump island ${ji.id} traps the player (cannot hop down to spawn)`);
 }
 for (const m of MESAS) {
-  if (!reachedNear(foot, m.x, m.z, 1.6)) fail(`Mesa top unreachable on foot: ${m.id}`);
+  if (!reachedNear(footWalkOnly, m.x, m.z, 1.6)) fail(`Mesa top unreachable on foot: ${m.id}`);
   const topH = getTerrainHeight(m.x + 0.9, m.z + 0.9);
   if (topH < m.h * 0.6) fail(`Mesa ${m.id} top is not elevated (${topH.toFixed(2)})`);
   // Negative check: walking straight up a cliff face (away from any stairs) must be blocked.

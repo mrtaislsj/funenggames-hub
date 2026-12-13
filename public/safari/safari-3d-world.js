@@ -202,7 +202,7 @@ export class Safari3DWorld {
   /* ----------------------------------------------------------------------- */
 
   _buildTerrainMesh() {
-    const segs = this.initialTierId === "high" ? 200 : this.initialTierId === "medium" ? 160 : 128;
+    const segs = this.initialTierId === "high" ? 224 : this.initialTierId === "medium" ? 176 : 140;
     const size = WORLD_HALF * 2 + 16;
     const geo = new THREE.PlaneGeometry(size, size, segs, segs);
     geo.rotateX(-Math.PI / 2);
@@ -436,7 +436,7 @@ export class Safari3DWorld {
     }
     if (this.player.onGround) {
       const isAcro = this.player.bikeMode === "acro";
-      this.player.vy = isAcro ? 7.6 : 5.4;
+      this.player.vy = isAcro ? 8.4 : 6.3;
       this.player.onGround = false;
       if (isAcro) {
         this.player.wheelieAmount = 1.0;
@@ -508,15 +508,20 @@ export class Safari3DWorld {
   }
 
   _canMoveTo(nx, nz) {
-    const r = evaluateMove(this.player.x, this.player.z, nx, nz, this.player.bikeMode, this.colliders);
+    const r = evaluateMove(this.player.x, this.player.z, nx, nz, this.player.bikeMode, this.colliders, {
+      airborne: !this.player.onGround,
+      playerY: this.player.y
+    });
     if (r.ok) {
       if (r.ledgeHop) this._pendingLedgeHop = true;
       return true;
     }
     if (r.reason === "rail") this._emitHint("White Stepping-Stone Rail! Press [B] or Bike button for ACRO BIKE to cross!");
     else if (r.reason === "slope") this._emitHint("Steep Mud Slope! Switch to MACH BIKE [B] for turbo speed to climb!");
+    else if (r.reason === "jump") this._emitHint("Elevated Hop Terrace! Press [SPACE] or HOP while moving to jump up!");
+    else if (r.reason === "acro_jump") this._emitHint("High Vault Crag! Switch to ACRO BIKE [B] and press [SPACE] / HOP to bunny-hop up!");
     else if (r.reason === "ledge") this._emitHint("One-way ledge! Hop down from above, or walk around the end to climb back up.");
-    else if (r.reason === "cliff") this._emitHint("Too steep to climb! Look for the carved stone steps.");
+    else if (r.reason === "cliff") this._emitHint("Too steep to climb! Look for carved steps, a bike ramp/rail, or a hop crag.");
     return false;
   }
 
@@ -721,9 +726,12 @@ export class Safari3DWorld {
       this.player.vy -= 18.5 * dt;
       this.player.y += this.player.vy * dt;
       if (this.player.y <= groundY) {
+        const stepUp = groundY - this.player.y;
         this.player.y = groundY;
-        this.player.vy = 0;
-        this.player.onGround = true;
+        if (this.player.vy <= 0 || stepUp > 0.16) {
+          this.player.vy = 0;
+          this.player.onGround = true;
+        }
       }
     } else {
       this.player.y = groundY;

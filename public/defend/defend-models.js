@@ -1302,16 +1302,31 @@ export function buildDestructibleCitadel(className, bannerColor, shared, bank) {
     };
   })();
 
+  // Rescale LatheGeometry UVs to world-space height and integer circumferential repeat (fixes vertical stretch & seams).
+  const scaleLatheUVs = (geo, uRepeat, vPerUnit = 1) => {
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i += 1) {
+      uv.setXY(i, uv.getX(i) * uRepeat, pos.getY(i) * vPerUnit);
+    }
+    uv.needsUpdate = true;
+    return geo;
+  };
+
   // Flared LatheGeometry watchtowers + beveled ExtrudeGeometry Gothic gatehouse arch + Keep citadel
-  const towerDrum = latheProfile(
-    [
-      [1.02, 0],
-      [0.9, 0.45],
-      [0.82, 3.65],
-      [0.94, 3.92],
-      [0.94, 4.15]
-    ],
-    14
+  const towerDrum = scaleLatheUVs(
+    latheProfile(
+      [
+        [1.02, 0],
+        [0.9, 0.45],
+        [0.82, 3.65],
+        [0.94, 3.92],
+        [0.94, 4.15]
+      ],
+      20
+    ),
+    6,
+    1.0
   );
   const gateArch = extrudeProfile(
     [
@@ -1466,29 +1481,34 @@ export function buildDestructibleCitadel(className, bannerColor, shared, bank) {
   beams.visible = false;
   g.add(beams);
 
-  // Sculpted LatheGeometry pagoda-flared roofs + golden rings
+  // Sculpted LatheGeometry pagoda-flared roofs + golden rings (seated cleanly above tower merlons at y=4.58)
   const roofHex = new THREE.Color(bannerColor).lerp(new THREE.Color(0x1e293b), 0.3).getHex();
-  const towerSpire = latheProfile(
-    [
-      [1.12, 0],
-      [0.84, 0.38],
-      [0.48, 0.88],
-      [0.04, 1.38]
-    ],
-    14
+  const towerSpire = scaleLatheUVs(
+    latheProfile(
+      [
+        [1.12, 0],
+        [0.84, 0.38],
+        [0.48, 0.88],
+        [0.04, 1.38]
+      ],
+      20
+    ),
+    4,
+    1.2
   );
+  const keepRoof = scaleLatheUVs(latheProfile([[2.15, 0], [1.45, 0.65], [0.1, 1.65]], 4), 4, 1.0);
   const roofs = mesh(
     mergeParts([
-      { geo: towerSpire, matrix: M(-2.7, 4.3, 2.9), color: roofHex },
-      { geo: towerSpire, matrix: M(2.8, 4.3, -2.9), color: roofHex },
-      { geo: towerSpire, matrix: M(2.8, 4.3, 2.9), color: roofHex },
-      { geo: latheProfile([[2.15, 0], [1.45, 0.65], [0.1, 1.65]], 4), matrix: M(0.6, 4.2, 0, 0, Math.PI / 4, 0), color: roofHex }
+      { geo: towerSpire, matrix: M(-2.7, 4.58, 2.9), color: roofHex },
+      { geo: towerSpire, matrix: M(2.8, 4.58, -2.9), color: roofHex },
+      { geo: towerSpire, matrix: M(2.8, 4.58, 2.9), color: roofHex },
+      { geo: keepRoof, matrix: M(0.6, 4.46, 0, 0, Math.PI / 4, 0), color: roofHex }
     ]),
     bank.timber
   );
   g.add(roofs);
   const nwRoof = mesh(mergeParts([{ geo: towerSpire, matrix: M(0, 0, 0), color: roofHex }]), bank.timber);
-  nwRoof.position.set(-2.7, 4.3, -2.9);
+  nwRoof.position.set(-2.7, 4.58, -2.9);
   g.add(nwRoof);
 
   const goldTrim = new THREE.Group();
@@ -1498,9 +1518,9 @@ export function buildDestructibleCitadel(className, bannerColor, shared, bank) {
     [2.8, -2.9],
     [2.8, 2.9]
   ]) {
-    const ring = mesh(new THREE.TorusGeometry(1.0, 0.05, 6, 24), getOsrsGoldTrimMaterial(), false);
+    const ring = mesh(new THREE.TorusGeometry(1.06, 0.05, 6, 24), getOsrsGoldTrimMaterial(), false);
     ring.rotation.x = Math.PI / 2;
-    ring.position.set(tx, 4.28, tz);
+    ring.position.set(tx, 4.56, tz);
     ring.userData.noOutline = true;
     goldTrim.add(ring);
   }

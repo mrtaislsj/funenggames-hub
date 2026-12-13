@@ -21,15 +21,56 @@ export const BIOME_CENTERS = [
 export const BIOME_INDEX = { savanna: 0, wetlands: 1, crater: 2, lagoon: 3, ruins: 4 };
 
 export const ACRO_RAILS = [
-  { id: "rail_savanna", biome: "savanna", xMin: 9.5, xMax: 15.5, zMin: 18, zMax: 29, enclaveCenter: { x: 12.5, z: 33, r: 5.2 } },
-  { id: "rail_crater", biome: "crater", xMin: 30, xMax: 35, zMin: -2, zMax: 8, enclaveCenter: { x: 35, z: -6.5, r: 5.0 } },
-  { id: "rail_ruins", biome: "ruins", xMin: 12, xMax: 18, zMin: -31, zMax: -23, enclaveCenter: { x: 15, z: -35.5, r: 5.2 } }
+  { id: "rail_savanna", biome: "savanna", xMin: 9.5, xMax: 15.5, zMin: 18, zMax: 29.1, enclaveCenter: { x: 12.5, z: 33, r: 5.2 } },
+  { id: "rail_southwest", biome: "savanna", xMin: -28, xMax: -22, zMin: 25, zMax: 34.8, enclaveCenter: { x: -25, z: 38.2, r: 4.8 } },
+  { id: "rail_crater", biome: "crater", xMin: 30, xMax: 36, zMin: -2.8, zMax: 8, enclaveCenter: { x: 33, z: -6.5, r: 5.0 } },
+  { id: "rail_ruins", biome: "ruins", xMin: 12, xMax: 18, zMin: -31.6, zMax: -23, enclaveCenter: { x: 15, z: -35.5, r: 5.2 } }
 ];
 
 export const MACH_SLOPES = [
-  { id: "slope_wetlands", biome: "wetlands", xMin: -37, xMax: -30, zMin: 9, zMax: 18, climbDirZ: 1, enclaveCenter: { x: -34, z: 23, r: 5.4 } },
-  { id: "slope_lagoon", biome: "lagoon", xMin: -36, xMax: -29, zMin: -28, zMax: -19, climbDirZ: -1, enclaveCenter: { x: -33.5, z: -33.5, r: 5.2 } },
-  { id: "slope_ruins_apex", biome: "ruins", xMin: 27, xMax: 34, zMin: -30, zMax: -21, climbDirZ: -1, enclaveCenter: { x: 31, z: -35, r: 5.5 } }
+  { id: "slope_wetlands", biome: "wetlands", xMin: -37, xMax: -30, zMin: 9, zMax: 19.6, climbDirZ: 1, enclaveCenter: { x: -33.5, z: 23, r: 5.4 } },
+  { id: "slope_lagoon", biome: "lagoon", xMin: -36, xMax: -29, zMin: -29.8, zMax: -19, climbDirZ: -1, enclaveCenter: { x: -32.5, z: -33.5, r: 5.2 } },
+  { id: "slope_ruins_apex", biome: "ruins", xMin: 27, xMax: 34, zMin: -31.2, zMax: -21, climbDirZ: -1, enclaveCenter: { x: 30.5, z: -35, r: 5.5 } }
+];
+
+// Cliff-walled sanctuaries reachable ONLY by jumping (Foot/Bike hop or Acro Bike bunny-hop).
+export const JUMP_ISLANDS = [
+  {
+    id: "jump_west_knoll",
+    biome: "savanna",
+    mode: "jump",
+    x: -15,
+    z: 19.5,
+    r: 3.8,
+    h: 0.88,
+    label: "HOP CRAG",
+    sign: { x: -9.8, z: 17.6, rot: 1.25 },
+    stones: [{ x: -10.1, z: 19.5, r: 1.08, h: 0.46 }]
+  },
+  {
+    id: "jump_central_sanctuary",
+    biome: "ruins",
+    mode: "jump",
+    x: 0,
+    z: -14.5,
+    r: 4.3,
+    h: 0.88,
+    label: "HOP ISLE",
+    sign: { x: 2.0, z: -7.8, rot: 0 },
+    stones: [{ x: 0, z: -8.9, r: 1.12, h: 0.46 }]
+  },
+  {
+    id: "jump_acro_spire",
+    biome: "crater",
+    mode: "acro_jump",
+    x: 21.5,
+    z: 27.5,
+    r: 4.0,
+    h: 1.45,
+    label: "ACRO HOP",
+    sign: { x: 16.6, z: 25.8, rot: -1.35 },
+    stones: []
+  }
 ];
 
 export const FEEDER_SPOTS = [
@@ -45,23 +86,27 @@ export const ENCOUNTER_PATCHES = [
   { biome: "savanna", x: 6.5, z: 16, r: 4.4, enclave: false, color: 0x16a34a },
   { biome: "savanna", x: -1.5, z: 30, r: 4.8, enclave: false, color: 0x22c55e },
   { biome: "savanna", x: 12.5, z: 33, r: 4.4, enclave: true, color: 0x4ade80 },
+  { biome: "savanna", x: -25, z: 38.2, r: 4.0, enclave: true, color: 0x4ade80 },
+  { biome: "savanna", x: -15, z: 19.5, r: 3.1, enclave: true, color: 0x34d399 },
   { biome: "wetlands", x: -21, z: 12, r: 4.3, enclave: false, color: 0x14b8a6 },
   { biome: "wetlands", x: -30, z: 3, r: 4.5, enclave: false, color: 0x0d9488 },
   { biome: "wetlands", x: -24, z: 16, r: 3.9, enclave: false, color: 0x2dd4bf },
-  { biome: "wetlands", x: -34, z: 23, r: 4.5, enclave: true, color: 0x5eead4 },
+  { biome: "wetlands", x: -33.5, z: 23, r: 4.5, enclave: true, color: 0x5eead4 },
   { biome: "crater", x: 20, z: 12, r: 4.2, enclave: false, color: 0xd97706 },
   { biome: "crater", x: 29, z: 6, r: 4.4, enclave: false, color: 0xea580c },
   { biome: "crater", x: 25, z: 17, r: 4.0, enclave: false, color: 0xf59e0b },
-  { biome: "crater", x: 35, z: -6.5, r: 4.3, enclave: true, color: 0xfb923c },
+  { biome: "crater", x: 33, z: -6.5, r: 4.2, enclave: true, color: 0xfb923c },
+  { biome: "crater", x: 21.5, z: 27.5, r: 3.2, enclave: true, color: 0xfb923c },
   { biome: "lagoon", x: -18, z: -24, r: 4.4, enclave: false, color: 0x06b6d4 },
   { biome: "lagoon", x: -28, z: -16, r: 4.3, enclave: false, color: 0x22d3ee },
   { biome: "lagoon", x: -23, z: -28, r: 4.3, enclave: false, color: 0x38bdf8 },
-  { biome: "lagoon", x: -33.5, z: -33.5, r: 4.4, enclave: true, color: 0x67e8f9 },
+  { biome: "lagoon", x: -32.5, z: -33.5, r: 4.4, enclave: true, color: 0x67e8f9 },
   { biome: "ruins", x: 16, z: -20, r: 4.2, enclave: false, color: 0x818cf8 },
   { biome: "ruins", x: 25, z: -18, r: 4.3, enclave: false, color: 0xa78bfa },
   { biome: "ruins", x: 22, z: -28, r: 4.2, enclave: false, color: 0x60a5fa },
   { biome: "ruins", x: 15, z: -35.5, r: 4.3, enclave: true, color: 0xc084fc },
-  { biome: "ruins", x: 31, z: -35, r: 4.5, enclave: true, color: 0xe879f9 }
+  { biome: "ruins", x: 30.5, z: -35, r: 4.5, enclave: true, color: 0xe879f9 },
+  { biome: "ruins", x: 0, z: -14.5, r: 3.5, enclave: true, color: 0xa78bfa }
 ];
 
 /* ------------------------------------------------------------------------- */
@@ -255,7 +300,26 @@ export function isInsideBikeEnclave(x, z) {
       return { enclave: true, kind: "mach", biome: s.biome };
     }
   }
+  for (const ji of JUMP_ISLANDS) {
+    if (Math.hypot(x - ji.x, z - ji.z) <= ji.r) {
+      return { enclave: true, kind: ji.mode, biome: ji.biome };
+    }
+  }
   return { enclave: false, kind: null, biome: null };
+}
+
+export function findJumpZoneAt(x, z, pad = 0.35) {
+  for (const ji of JUMP_ISLANDS) {
+    if (Math.hypot(x - ji.x, z - ji.z) <= ji.r + pad) {
+      return { island: ji, requiredRise: ji.h, isStone: false };
+    }
+    for (const st of ji.stones) {
+      if (Math.hypot(x - st.x, z - st.z) <= st.r + pad) {
+        return { island: ji, requiredRise: st.h, isStone: true, stone: st };
+      }
+    }
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -288,27 +352,27 @@ function getBaseTerrainHeight(x, z) {
     if (d < p.r + 1.2) h -= (1 - smoothstep(p.r * 0.55, p.r + 1.2, d)) * 0.32;
   }
 
-  // Mach ramps rise continuously into their elevated enclave plateaus (+1.85m).
+  // Mach ramps rise continuously into steep cliff-walled enclave plateaus (+1.85m).
   for (const s of MACH_SLOPES) {
     const dEnc = Math.hypot(x - s.enclaveCenter.x, z - s.enclaveCenter.z);
     let bump = 0;
-    if (dEnc < s.enclaveCenter.r + 3.2) {
-      bump = (1 - smoothstep(s.enclaveCenter.r - 0.6, s.enclaveCenter.r + 3.2, dEnc)) * 1.85;
+    if (dEnc < s.enclaveCenter.r + 0.3) {
+      bump = (1 - smoothstep(s.enclaveCenter.r - 0.2, s.enclaveCenter.r + 0.25, dEnc)) * 1.85;
     }
     let ramp = 0;
-    if (x >= s.xMin - 1.2 && x <= s.xMax + 1.2 && z >= s.zMin && z <= s.zMax) {
+    if (x >= s.xMin - 0.3 && x <= s.xMax + 0.3 && z >= s.zMin && z <= s.zMax) {
       const t = s.climbDirZ > 0 ? (z - s.zMin) / (s.zMax - s.zMin) : (s.zMax - z) / (s.zMax - s.zMin);
-      const xFade = smoothstep(s.xMin - 1.2, s.xMin + 0.4, x) * (1 - smoothstep(s.xMax - 0.4, s.xMax + 1.2, x));
+      const xFade = smoothstep(s.xMin - 0.28, s.xMin + 0.14, x) * (1 - smoothstep(s.xMax - 0.14, s.xMax + 0.28, x));
       ramp = Math.max(0, Math.min(1, t)) * 1.85 * xFade;
     }
     h += Math.max(bump, ramp);
   }
 
-  // Acro islands (+1.1m) separated by a shallow trench under the white rails.
+  // Acro cliff-walled islands (+1.15m) reachable ONLY via elevated white balance rails.
   for (const r of ACRO_RAILS) {
     const dEnc = Math.hypot(x - r.enclaveCenter.x, z - r.enclaveCenter.z);
-    if (dEnc < r.enclaveCenter.r + 2.0) {
-      h += (1 - smoothstep(r.enclaveCenter.r - 0.5, r.enclaveCenter.r + 2.0, dEnc)) * 1.1;
+    if (dEnc < r.enclaveCenter.r + 0.26) {
+      h += (1 - smoothstep(r.enclaveCenter.r - 0.18, r.enclaveCenter.r + 0.22, dEnc)) * 1.15;
     } else if (inBox(x, z, r)) {
       h -= 0.55;
     }
@@ -395,8 +459,25 @@ function ledgeHeight(x, z) {
   return add;
 }
 
+function jumpIslandHeight(x, z) {
+  let add = 0;
+  for (const ji of JUMP_ISLANDS) {
+    const d = Math.hypot(x - ji.x, z - ji.z);
+    if (d < ji.r + 0.3) {
+      add = Math.max(add, ji.h * (1 - smoothstep(ji.r - 0.18, ji.r + 0.2, d)));
+    }
+    for (const st of ji.stones) {
+      const ds = Math.hypot(x - st.x, z - st.z);
+      if (ds < st.r + 0.24) {
+        add = Math.max(add, st.h * (1 - smoothstep(st.r - 0.12, st.r + 0.15, ds)));
+      }
+    }
+  }
+  return add;
+}
+
 export function getTerrainHeight(x, z) {
-  return getBaseTerrainHeight(x, z) + mesaHeight(x, z) + ledgeHeight(x, z);
+  return getBaseTerrainHeight(x, z) + mesaHeight(x, z) + ledgeHeight(x, z) + jumpIslandHeight(x, z);
 }
 
 export function getWalkHeight(x, z) {
@@ -570,7 +651,14 @@ export function isReserved(x, z, extra = 0) {
   }
   for (const s of MACH_SLOPES) {
     if (inBox(x, z, s, 2.4 + extra)) return true;
-    if (Math.hypot(x - s.enclaveCenter.x, z - s.enclaveCenter.z) < s.enclaveCenter.r + 1.2 + extra) return true;
+    if (Math.hypot(x - s.enclaveCenter.x, z - s.enclaveCenter.z) < s.enclaveCenter.r + 1.4 + extra) return true;
+  }
+  for (const ji of JUMP_ISLANDS) {
+    if (Math.hypot(x - ji.x, z - ji.z) < ji.r + 1.8 + extra) return true;
+    for (const st of ji.stones) {
+      if (Math.hypot(x - st.x, z - st.z) < st.r + 2.2 + extra) return true;
+    }
+    if (ji.sign && Math.hypot(x - ji.sign.x, z - ji.sign.z) < 2.0 + extra) return true;
   }
   for (const l of LEDGES) {
     const ext = 3.2;
@@ -725,10 +813,16 @@ export function generateWorldLayout(seed = 20261212) {
     signposts.push({ kind: "signpost", biome: a.biome, x: a.x + lx * 3.2 + tx * 1.4, z: a.z + lz * 3.2 + tz * 1.4, rot, scale: 1, r: 0.18, label: a.label });
   }
 
-  // Junction signposts near spawn & crossroads
-  signposts.push({ kind: "signpost", biome: "savanna", x: 2.6, z: 19.2, rot: 0, scale: 1, r: 0.18, label: "SAFARI" });
-  signposts.push({ kind: "signpost", biome: "savanna", x: 2.4, z: 9.8, rot: 0.4, scale: 1, r: 0.18, label: "JUNCTION" });
-  signposts.push({ kind: "signpost", biome: "savanna", x: 2.2, z: -0.4, rot: -0.3, scale: 1, r: 0.18, label: "NORTH" });
+  // Junction signposts near spawn, crossroads, and bike/jump sanctuaries
+  signposts.push({ kind: "signpost", biome: B, x: 2.6, z: 19.2, rot: 0, scale: 1, r: 0.18, label: "SAFARI" });
+  signposts.push({ kind: "signpost", biome: B, x: 2.4, z: 9.8, rot: 0.4, scale: 1, r: 0.18, label: "JUNCTION" });
+  signposts.push({ kind: "signpost", biome: B, x: 2.2, z: -0.4, rot: -0.3, scale: 1, r: 0.18, label: "NORTH" });
+  signposts.push({ kind: "signpost", biome: B, x: -20.8, z: 24.4, rot: -0.5, scale: 1, r: 0.18, label: "ACRO RAIL" });
+  for (const ji of JUMP_ISLANDS) {
+    if (ji.sign) {
+      signposts.push({ kind: "signpost", biome: B, x: ji.sign.x, z: ji.sign.z, rot: ji.sign.rot || 0, scale: 1, r: 0.18, label: ji.label });
+    }
+  }
   for (const s of signposts) if (!props.includes(s)) props.push(s);
 
   // Decor (no colliders): kerbs, pebbles, wildflowers, lotus, reeds, starfish, rubble, ferns
@@ -898,17 +992,70 @@ export function buildColliderIndex(colliders, cell = 4) {
 /* Movement rule evaluator (shared by the game and the Node reachability test) */
 /* ------------------------------------------------------------------------- */
 
-export function evaluateMove(px, pz, nx, nz, bikeMode, colliderIndex = null) {
+export function evaluateMove(px, pz, nx, nz, bikeMode, colliderIndex = null, jumpState = null) {
   if (nx < -WORLD_HALF || nx > WORLD_HALF || nz < -WORLD_HALF || nz > WORLD_HALF) {
     return { ok: false, reason: "bounds" };
   }
   for (const r of ACRO_RAILS) {
     if (inBox(nx, nz, r) && bikeMode !== "acro") return { ok: false, reason: "rail" };
+    // Enclave cliff perimeter: cannot climb onto an Acro island except via its balance rail on Acro Bike
+    const dp = Math.hypot(px - r.enclaveCenter.x, pz - r.enclaveCenter.z);
+    const dn = Math.hypot(nx - r.enclaveCenter.x, nz - r.enclaveCenter.z);
+    if (dp > r.enclaveCenter.r - 0.15 && dn < dp && dn <= r.enclaveCenter.r + 0.25) {
+      if (!inBox(px, pz, r) && !inBox(nx, nz, r)) {
+        return { ok: false, reason: "rail" };
+      }
+      if (bikeMode !== "acro") return { ok: false, reason: "rail" };
+    }
   }
   for (const s of MACH_SLOPES) {
-    if (inBox(nx, nz, s)) {
+    if (inBox(nx, nz, s, 0.35)) {
       const climbingUp = s.climbDirZ > 0 ? nz > pz : nz < pz;
       if (climbingUp && bikeMode !== "mach") return { ok: false, reason: "slope" };
+    }
+    // Enclave cliff perimeter: cannot climb onto a Mach plateau except via its mud slope on Mach Bike
+    const dp = Math.hypot(px - s.enclaveCenter.x, pz - s.enclaveCenter.z);
+    const dn = Math.hypot(nx - s.enclaveCenter.x, nz - s.enclaveCenter.z);
+    if (dp > s.enclaveCenter.r - 0.15 && dn < dp && dn <= s.enclaveCenter.r + 0.28) {
+      const inRampX = nx >= s.xMin && nx <= s.xMax && px >= s.xMin - 0.2 && px <= s.xMax + 0.2;
+      const onRampSide = s.climbDirZ > 0 ? nz <= s.enclaveCenter.z : nz >= s.enclaveCenter.z;
+      if (!inRampX || !onRampSide || bikeMode !== "mach") {
+        return { ok: false, reason: "slope" };
+      }
+    }
+  }
+
+  // Jump-only sanctuaries & stepping stones: strict perimeter cliff check (prevents diagonal switchbacking)
+  let jumpCliffHopDown = false;
+  for (const ji of JUMP_ISLANDS) {
+    const checkCircle = (cx, cz, cr, rise) => {
+      const dp = Math.hypot(px - cx, pz - cz);
+      const dn = Math.hypot(nx - cx, nz - cz);
+      if (dp > cr - 0.15 && dn < dp && dn <= cr + 0.24) {
+        if (jumpState && jumpState.airborne) {
+          if (ji.mode === "acro_jump" && bikeMode !== "acro") return { blocked: true, reason: "acro_jump" };
+          const requiredY = getBaseTerrainHeight(nx, nz) + rise - 0.12;
+          if (jumpState.playerY >= requiredY) return { vaulted: true };
+        }
+        return { blocked: true, reason: ji.mode === "acro_jump" ? "acro_jump" : "jump" };
+      }
+      if (dn > dp && dp <= cr + 0.2 && dn > cr - 0.15) {
+        return { hopDown: true };
+      }
+      return null;
+    };
+    let res = checkCircle(ji.x, ji.z, ji.r, ji.h);
+    if (!res) {
+      for (const st of ji.stones) {
+        res = checkCircle(st.x, st.z, st.r, st.h);
+        if (res) break;
+      }
+    }
+    if (res?.blocked) return { ok: false, reason: res.reason };
+    if (res?.hopDown) jumpCliffHopDown = true;
+    if (res?.vaulted) {
+      if (colliderIndex && colliderIndex.hits(nx, nz, PLAYER_RADIUS)) return { ok: false, reason: "collide" };
+      return { ok: true, ledgeHop: false };
     }
   }
 
@@ -932,11 +1079,12 @@ export function evaluateMove(px, pz, nx, nz, bikeMode, colliderIndex = null) {
   if (!ledgeZone && !isInsideAcroRail(px, pz) && !isInsideAcroRail(nx, nz)) {
     const dist = Math.hypot(nx - px, nz - pz);
     if (dist > 1e-5) {
-      const dh = getWalkHeight(nx, nz) - getWalkHeight(px, pz);
+      const prevH = getWalkHeight(px, pz);
+      const nextH = getWalkHeight(nx, nz);
+      const dh = nextH - prevH;
       const grad = Math.abs(dh) / dist;
       if (grad > MAX_WALK_GRADIENT) {
-        // Allow smooth movement anywhere along a staircase corridor (and stepping down off its edge)
-        // so the trainer can never snag on stair cheeks or top/bottom step thresholds.
+        // 1. Carved stone staircases on Mesas
         let stairSafe = false;
         for (const sb of STAIR_BOXES) {
           const ap = (px - sb.topX) * sb.dirX + (pz - sb.topZ) * sb.dirZ;
@@ -950,7 +1098,21 @@ export function evaluateMove(px, pz, nx, nz, bikeMode, colliderIndex = null) {
             break;
           }
         }
-        if (!stairSafe) return { ok: false, reason: "cliff" };
+        if (stairSafe) return { ok: true, ledgeHop };
+
+        // 2. Hopping down off a Jump Island or Acro Enclave cliff
+        if (jumpCliffHopDown && dh < 0) {
+          return { ok: true, ledgeHop: !jumpState?.airborne };
+        }
+        for (const r of ACRO_RAILS) {
+          const dp = Math.hypot(px - r.enclaveCenter.x, pz - r.enclaveCenter.z);
+          const dn = Math.hypot(nx - r.enclaveCenter.x, nz - r.enclaveCenter.z);
+          if (dn > dp && dp <= r.enclaveCenter.r + 0.25 && dh < 0) {
+            return { ok: true, ledgeHop: !jumpState?.airborne };
+          }
+        }
+
+        return { ok: false, reason: "cliff" };
       }
     }
   }

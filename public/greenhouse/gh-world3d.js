@@ -1389,6 +1389,81 @@ export class GreenhouseWorld {
 
   /* ---------------- Rotunda ---------------- */
 
+  _buildCurvedWallArcGeo(rInner, rOuter, y0, y1, segs, thetaStart, thetaLength, uvScale = 0.45) {
+    const n = Math.max(2, segs | 0);
+    const pos = [];
+    const uv = [];
+    const idx = [];
+    const pushQuad = (ax, ay, az, au, av, bx, by, bz, bu, bv, cx, cy, cz, cu, cv, dx, dy, dz, du, dv) => {
+      const base = pos.length / 3;
+      pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
+      uv.push(au, av, bu, bv, cu, cv, du, dv);
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+
+    const h = y1 - y0;
+    const w = rOuter - rInner;
+    const rMid = (rInner + rOuter) * 0.5;
+    for (let i = 0; i < n; i += 1) {
+      const a0 = thetaStart + (i / n) * thetaLength;
+      const a1 = thetaStart + ((i + 1) / n) * thetaLength;
+      const s0 = Math.sin(a0), c0 = Math.cos(a0);
+      const s1 = Math.sin(a1), c1 = Math.cos(a1);
+      const uOut0 = a0 * rOuter * uvScale, uOut1 = a1 * rOuter * uvScale;
+      const uIn0 = a0 * rInner * uvScale, uIn1 = a1 * rInner * uvScale;
+      const uMid0 = a0 * rMid * uvScale, uMid1 = a1 * rMid * uvScale;
+
+      // Outer face (+R), inner face (-R), top sill (+Y), bottom (-Y) — hollow ring sector, zero center fan vertices
+      pushQuad(
+        s0 * rOuter, y0, c0 * rOuter, uOut0, y0 * uvScale,
+        s1 * rOuter, y0, c1 * rOuter, uOut1, y0 * uvScale,
+        s1 * rOuter, y1, c1 * rOuter, uOut1, y1 * uvScale,
+        s0 * rOuter, y1, c0 * rOuter, uOut0, y1 * uvScale
+      );
+      pushQuad(
+        s1 * rInner, y0, c1 * rInner, uIn1, y0 * uvScale,
+        s0 * rInner, y0, c0 * rInner, uIn0, y0 * uvScale,
+        s0 * rInner, y1, c0 * rInner, uIn0, y1 * uvScale,
+        s1 * rInner, y1, c1 * rInner, uIn1, y1 * uvScale
+      );
+      pushQuad(
+        s0 * rInner, y1, c0 * rInner, 0, uMid0,
+        s0 * rOuter, y1, c0 * rOuter, w * uvScale, uMid0,
+        s1 * rOuter, y1, c1 * rOuter, w * uvScale, uMid1,
+        s1 * rInner, y1, c1 * rInner, 0, uMid1
+      );
+      pushQuad(
+        s0 * rInner, y0, c0 * rInner, 0, uMid0,
+        s1 * rInner, y0, c1 * rInner, 0, uMid1,
+        s1 * rOuter, y0, c1 * rOuter, w * uvScale, uMid1,
+        s0 * rOuter, y0, c0 * rOuter, w * uvScale, uMid0
+      );
+    }
+
+    const sStart = Math.sin(thetaStart), cStart = Math.cos(thetaStart);
+    pushQuad(
+      sStart * rInner, y0, cStart * rInner, 0, 0,
+      sStart * rOuter, y0, cStart * rOuter, w * uvScale, 0,
+      sStart * rOuter, y1, cStart * rOuter, w * uvScale, h * uvScale,
+      sStart * rInner, y1, cStart * rInner, 0, h * uvScale
+    );
+    const aEnd = thetaStart + thetaLength;
+    const sEnd = Math.sin(aEnd), cEnd = Math.cos(aEnd);
+    pushQuad(
+      sEnd * rOuter, y0, cEnd * rOuter, 0, 0,
+      sEnd * rInner, y0, cEnd * rInner, w * uvScale, 0,
+      sEnd * rInner, y1, cEnd * rInner, w * uvScale, h * uvScale,
+      sEnd * rOuter, y1, cEnd * rOuter, 0, h * uvScale
+    );
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
   _buildRotunda() {
     const g = new THREE.Group();
     this.rotunda = g;
@@ -1425,18 +1500,25 @@ export class GreenhouseWorld {
       seg.renderOrder = 3;
       g.add(seg);
 
-      // 0.85m mossy limestone dwarf wall + chamfered stone coping cap
+      // 0.85m mossy limestone dwarf wall + chamfered stone coping cap (hollow ring-sector arc, no center pie-fan caps)
       const dwarf = new THREE.Mesh(
-        new THREE.CylinderGeometry(ROTUNDA_R + 0.12, ROTUNDA_R + 0.16, DWARF_H, 14, 2, false, th + OPEN_HALF, spanTheta),
+        this._buildCurvedWallArcGeo(ROTUNDA_R - 0.16, ROTUNDA_R + 0.16, 0, DWARF_H, 14, th + OPEN_HALF, spanTheta, 0.45),
         dwarfMat
       );
-      dwarf.position.y = DWARF_H / 2;
       dwarf.castShadow = dwarf.receiveShadow = true;
       const coping = new THREE.Mesh(
-        new THREE.CylinderGeometry(ROTUNDA_R + 0.2, ROTUNDA_R + 0.2, 0.08, 14, 1, false, th + OPEN_HALF - 0.01, spanTheta + 0.02),
+        this._buildCurvedWallArcGeo(
+          ROTUNDA_R - 0.21,
+          ROTUNDA_R + 0.21,
+          DWARF_H - 0.01,
+          DWARF_H + 0.07,
+          14,
+          th + OPEN_HALF - 0.01,
+          spanTheta + 0.02,
+          0.38
+        ),
         limestone
       );
-      coping.position.y = DWARF_H + 0.03;
       coping.castShadow = coping.receiveShadow = true;
       g.add(dwarf, coping);
 
@@ -2242,13 +2324,14 @@ export class GreenhouseWorld {
     const back = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.55, 0.36), slate);
     back.position.set(0, 1.78, WING_Z1 - 0.34);
     back.castShadow = true;
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.55, 0.46, 18, 1, false, Math.PI, Math.PI), stone);
-    basin.position.set(0, 0.23, WING_Z1 - 0.45);
+    const basin = new THREE.Mesh(this._buildCurvedWallArcGeo(2.15, 2.52, 0, 0.48, 18, Math.PI / 2, Math.PI, 0.5), stone);
+    basin.position.set(0, 0, WING_Z1 - 0.45);
+    basin.castShadow = basin.receiveShadow = true;
     const pool = new THREE.Mesh(
-      new THREE.CircleGeometry(2.25, 18, Math.PI, Math.PI).rotateX(-Math.PI / 2),
+      new THREE.CircleGeometry(2.22, 18, 0, Math.PI).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ color: 0x2c8394, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5 })
     );
-    pool.position.set(0, 0.47, WING_Z1 - 0.45);
+    pool.position.set(0, 0.42, WING_Z1 - 0.45);
     g.add(back, wall, basin, pool);
     this.addUpdater((dt) => {
       this.waterTex.offset.y += dt * 0.65;

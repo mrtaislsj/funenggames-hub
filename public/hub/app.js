@@ -6040,7 +6040,7 @@ function syncMpBeaconUi() {
   const lockIcon = document.getElementById("liveHubLockCanvas");
   if (lockIcon) paintLivePixelIcon(lockIcon, "lock", 4);
   const mpNavCvs = document.getElementById("mpNavBeaconCanvas");
-  if (mpNavCvs) paintMpPixelIcon(mpNavCvs, "beacon", 1);
+  if (mpNavCvs) paintMpPixelIcon(mpNavCvs, "beacon", 2);
   const mpLobbyCvs = document.getElementById("mpLobbyBeaconCanvas");
   if (mpLobbyCvs) paintMpPixelIcon(mpLobbyCvs, "beacon", 2);
 
@@ -6048,6 +6048,7 @@ function syncMpBeaconUi() {
     document.getElementById(id)?.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
+      closeClassZoneMenu();
       audio.play("portal");
       window.location.href = "/mp.html";
     });

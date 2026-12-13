@@ -1317,8 +1317,8 @@ async function boot() {
 
   // 2. 3D world (friendly fallback if WebGL is unavailable)
   try {
-    const { GreenhouseWorld } = await import("./gh-world3d.js");
-    const { GreenhouseEvents } = await import("./gh-events3d.js");
+    const { GreenhouseWorld } = await import("./gh-world3d.js?v=3");
+    const { GreenhouseEvents } = await import("./gh-events3d.js?v=3");
     app.world = new GreenhouseWorld({
       canvas: $("ghCanvas"),
       audio: app.audio,

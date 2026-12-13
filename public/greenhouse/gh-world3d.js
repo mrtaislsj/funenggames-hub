@@ -4,7 +4,18 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { GREENHOUSE_RARITIES, GREENHOUSE_WINGS, SEED_PACKETS, SPECIES_BY_ID, WING_BY_ID } from "./gh-species.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import {
+  GREENHOUSE_RARITIES,
+  GREENHOUSE_WINGS,
+  SEED_PACKETS,
+  SPECIES_BY_ID,
+  WING_BY_ID,
+  formatOwnerLabel
+} from "./gh-species.js";
 import {
   applyWorldBoxUVs,
   buildCrystalClusterGeo,
@@ -16,9 +27,12 @@ import {
   getCrystalMaterial,
   getGlassMaterial,
   getSurfaceMaterial,
+  getWaterCausticTexture,
+  getWaterRippleBumpTexture,
   pokePlant,
+  pulseGlowMaterials,
   updatePlant
-} from "./gh-flora3d.js?v=4";
+} from "./gh-flora3d.js?v=5";
 
 /* ------------------------------------------------------------------------- */
 /* Layout constants                                                          */
@@ -178,25 +192,52 @@ function drawNameplate(canvas, info) {
   }
 }
 
-function makeLabelSprite(text, { bg = "rgba(10,16,30,0.78)", fg = "#e2f3ff", border = "#c9a24a", scale = 1 } = {}) {
-  const c = makeCanvas(256, 56);
-  const x = c.getContext("2d");
-  rr(x, 3, 3, 250, 50, 22);
-  x.fillStyle = bg;
+function drawCharacterPill(canvas, text, { bg = "rgba(11,20,18,0.86)", fg = "#f8fafc", border = "#d4a94c" } = {}) {
+  const W = canvas.width;
+  const H = canvas.height;
+  const x = canvas.getContext("2d");
+  x.clearRect(0, 0, W, H);
+  const pad = 8;
+  rr(x, pad, pad, W - pad * 2, H - pad * 2, (H - pad * 2) * 0.5);
+  const grad = x.createLinearGradient(0, pad, 0, H - pad);
+  grad.addColorStop(0, "rgba(20,35,30,0.92)");
+  grad.addColorStop(1, bg);
+  x.fillStyle = grad;
   x.fill();
-  x.lineWidth = 3;
+  x.lineWidth = 4.5;
   x.strokeStyle = border;
   x.stroke();
-  fitFont(x, text, 220, 24);
-  x.fillStyle = fg;
+  rr(x, pad + 5, pad + 5, W - (pad + 5) * 2, H - (pad + 5) * 2, (H - (pad + 5) * 2) * 0.5);
+  x.lineWidth = 1.5;
+  x.strokeStyle = "rgba(255,244,214,0.22)";
+  x.stroke();
+  fitFont(x, text, W - 64, 40, 800);
+  x.fillStyle = "rgba(0,0,0,0.55)";
   x.textAlign = "center";
   x.textBaseline = "middle";
-  x.fillText(text, 128, 29);
+  x.fillText(text, W / 2, H / 2 + 3);
+  x.fillStyle = fg;
+  x.fillText(text, W / 2, H / 2 + 1);
+}
+
+function makeLabelSprite(text, { bg = "rgba(11,20,18,0.86)", fg = "#f8fafc", border = "#d4a94c", scale = 1, alwaysOnTop = false } = {}) {
+  const c = makeCanvas(512, 112);
+  drawCharacterPill(c, text, { bg, fg, border });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+  tex.anisotropy = 4;
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    depthTest: !alwaysOnTop,
+    fog: !alwaysOnTop
+  });
   const s = new THREE.Sprite(mat);
-  s.scale.set(1.25 * scale, 0.27 * scale, 1);
+  s.scale.set(1.42 * scale, 0.31 * scale, 1);
+  if (alwaysOnTop) s.renderOrder = 12;
+  s.userData.canvas = c;
+  s.userData.text = text;
   return s;
 }
 
@@ -219,12 +260,66 @@ function disposeObject(obj, keepShared = true) {
 /* Articulated explorer figure                                               */
 /* ------------------------------------------------------------------------- */
 
+let fabricBumpTex = null;
+let strawBumpTex = null;
+let leatherBumpTex = null;
+function getExplorerMicroBump(kind = "fabric") {
+  if (kind === "fabric" && fabricBumpTex) return fabricBumpTex;
+  if (kind === "straw" && strawBumpTex) return strawBumpTex;
+  if (kind === "leather" && leatherBumpTex) return leatherBumpTex;
+  const c = makeCanvas(128, 128);
+  const x = c.getContext("2d");
+  x.fillStyle = "#808080";
+  x.fillRect(0, 0, 128, 128);
+  if (kind === "fabric") {
+    for (let y = 0; y < 128; y += 4) {
+      x.fillStyle = y % 8 === 0 ? "#9c9c9c" : "#686868";
+      x.fillRect(0, y, 128, 2);
+    }
+    for (let px = 0; px < 128; px += 4) {
+      x.fillStyle = px % 8 === 0 ? "rgba(210,210,210,0.35)" : "rgba(50,50,50,0.35)";
+      x.fillRect(px, 0, 2, 128);
+    }
+    fabricBumpTex = new THREE.CanvasTexture(c);
+    fabricBumpTex.wrapS = fabricBumpTex.wrapT = THREE.RepeatWrapping;
+    fabricBumpTex.repeat.set(4, 4);
+    return fabricBumpTex;
+  }
+  if (kind === "straw") {
+    for (let y = 0; y < 128; y += 6) {
+      for (let px = 0; px < 128; px += 12) {
+        x.fillStyle = ((px + y) / 6) % 2 === 0 ? "#b8b8b8" : "#565656";
+        x.fillRect(px, y, 10, 4);
+      }
+    }
+    strawBumpTex = new THREE.CanvasTexture(c);
+    strawBumpTex.wrapS = strawBumpTex.wrapT = THREE.RepeatWrapping;
+    strawBumpTex.repeat.set(6, 3);
+    return strawBumpTex;
+  }
+  let s = 517;
+  const rng = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < 420; i += 1) {
+    const shade = Math.round(92 + rng() * 72);
+    x.fillStyle = `rgb(${shade},${shade},${shade})`;
+    x.beginPath();
+    x.arc(rng() * 128, rng() * 128, 1.2 + rng() * 2.4, 0, Math.PI * 2);
+    x.fill();
+  }
+  leatherBumpTex = new THREE.CanvasTexture(c);
+  leatherBumpTex.wrapS = leatherBumpTex.wrapT = THREE.RepeatWrapping;
+  leatherBumpTex.repeat.set(3, 3);
+  return leatherBumpTex;
+}
+
 const FIG = {};
 const figMats = new Map();
 function figMat(hex, opts = {}) {
-  const key = `${hex}|${JSON.stringify(opts)}`;
+  const { grain = null, ...rest } = opts;
+  const key = `${hex}|${grain || ""}|${JSON.stringify(rest)}`;
   if (!figMats.has(key)) {
-    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.6, metalness: 0.05, ...opts });
+    const extra = grain ? { bumpMap: getExplorerMicroBump(grain), bumpScale: grain === "straw" ? 0.14 : 0.08 } : {};
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.6, metalness: 0.05, ...extra, ...rest });
     m.userData.shared = true;
     figMats.set(key, m);
   }
@@ -266,85 +361,63 @@ function getContactShadowTexture() {
 let explorerFaceTex = null;
 function getExplorerFaceTexture() {
   if (explorerFaceTex) return explorerFaceTex;
-  const c = makeCanvas(128, 128);
+  const c = makeCanvas(256, 256);
   const x = c.getContext("2d");
-  x.clearRect(0, 0, 128, 128);
-  // Warm arched eyebrows
-  x.strokeStyle = "#3b2314";
-  x.lineWidth = 4;
+  x.clearRect(0, 0, 256, 256);
   x.lineCap = "round";
   for (const sx of [-1, 1]) {
-    const cx = 64 + sx * 24;
+    const cx = 128 + sx * 48;
+    // Expressive warm arched eyebrows
+    x.strokeStyle = "#362012";
+    x.lineWidth = 7.5;
     x.beginPath();
-    x.moveTo(cx - 10, 42);
-    x.quadraticCurveTo(cx, 37, cx + 10, 41);
+    x.moveTo(cx - 21, 83);
+    x.quadraticCurveTo(cx, 72, cx + 21, 81);
     x.stroke();
-    // Expressive eyes + iris + catchlights
-    x.fillStyle = "#1d1814";
+    // Upper lash & sclera depth
+    x.fillStyle = "#181310";
     x.beginPath();
-    x.ellipse(cx, 57, 8.5, 11, 0, 0, Math.PI * 2);
+    x.ellipse(cx, 114, 17.5, 22.5, 0, 0, Math.PI * 2);
     x.fill();
-    x.fillStyle = "#4b3621";
+    // Rich hazel-amber layered iris
+    const ig = x.createRadialGradient(cx, 121, 2, cx, 116, 15);
+    ig.addColorStop(0, "#7c5832");
+    ig.addColorStop(0.65, "#462f1a");
+    ig.addColorStop(1, "#1c130c");
+    x.fillStyle = ig;
     x.beginPath();
-    x.ellipse(cx, 60, 6, 6.5, 0, 0, Math.PI * 2);
+    x.ellipse(cx, 118, 13, 15, 0, 0, Math.PI * 2);
     x.fill();
+    // Pupil
+    x.fillStyle = "#100c09";
+    x.beginPath();
+    x.arc(cx, 116, 6.8, 0, Math.PI * 2);
+    x.fill();
+    // Dual crisp specular catchlights
     x.fillStyle = "#ffffff";
     x.beginPath();
-    x.arc(cx - 2.6, 52.5, 3.3, 0, Math.PI * 2);
-    x.arc(cx + 3.2, 61.5, 1.5, 0, Math.PI * 2);
+    x.arc(cx - 5.5, 105, 6.2, 0, Math.PI * 2);
+    x.arc(cx + 6.2, 124, 2.8, 0, Math.PI * 2);
     x.fill();
-    // Soft rosy cheeks
-    x.fillStyle = "rgba(235,120,115,0.42)";
+    // Soft warm cheek blush
+    const bg = x.createRadialGradient(128 + sx * 66, 148, 2, 128 + sx * 66, 148, 20);
+    bg.addColorStop(0, "rgba(236,118,112,0.46)");
+    bg.addColorStop(1, "rgba(236,118,112,0)");
+    x.fillStyle = bg;
     x.beginPath();
-    x.ellipse(64 + sx * 33, 74, 9, 5.5, 0, 0, Math.PI * 2);
+    x.ellipse(128 + sx * 66, 148, 20, 12, 0, 0, Math.PI * 2);
     x.fill();
   }
-  // Friendly smile
-  x.strokeStyle = "#6e3826";
-  x.lineWidth = 3.5;
+  // Friendly explorer smile
+  x.strokeStyle = "#6b3523";
+  x.lineWidth = 6.5;
   x.beginPath();
-  x.arc(64, 75, 10, 0.2 * Math.PI, 0.8 * Math.PI);
+  x.arc(128, 150, 20, 0.2 * Math.PI, 0.8 * Math.PI);
   x.stroke();
   explorerFaceTex = new THREE.CanvasTexture(c);
   explorerFaceTex.colorSpace = THREE.SRGBColorSpace;
+  explorerFaceTex.anisotropy = 4;
   return explorerFaceTex;
-}
-
-let petFaceTex = null;
-function getPetFaceTexture() {
-  if (petFaceTex) return petFaceTex;
-  const c = makeCanvas(64, 64);
-  const x = c.getContext("2d");
-  for (const sx of [-1, 1]) {
-    const cx = 32 + sx * 13;
-    x.fillStyle = "#141418";
-    x.beginPath();
-    x.ellipse(cx, 28, 5.5, 6.5, 0, 0, Math.PI * 2);
-    x.fill();
-    x.fillStyle = "#ffffff";
-    x.beginPath();
-    x.arc(cx - 1.6, 25.5, 2.1, 0, Math.PI * 2);
-    x.fill();
-    x.fillStyle = "rgba(244,130,140,0.45)";
-    x.beginPath();
-    x.ellipse(32 + sx * 19, 36, 4.5, 2.8, 0, 0, Math.PI * 2);
-    x.fill();
-  }
-  x.fillStyle = "#2b1d19";
-  x.beginPath();
-  x.ellipse(32, 34, 2.8, 2, 0, 0, Math.PI * 2);
-  x.fill();
-  x.strokeStyle = "#2b1d19";
-  x.lineWidth = 2;
-  x.beginPath();
-  x.arc(29.5, 36, 3, 0.1 * Math.PI, 0.9 * Math.PI);
-  x.stroke();
-  x.beginPath();
-  x.arc(34.5, 36, 3, 0.1 * Math.PI, 0.9 * Math.PI);
-  x.stroke();
-  petFaceTex = new THREE.CanvasTexture(c);
-  petFaceTex.colorSpace = THREE.SRGBColorSpace;
-  return petFaceTex;
 }
 
 let figShadowMat = null;
@@ -381,22 +454,33 @@ function figGeos() {
   FIG.shorts = new THREE.CylinderGeometry(0.17, 0.19, 0.15, 14);
   FIG.shorts.scale(1, 1, 0.82);
 
-  // Head + face patch + hair + contoured sun-hat (LatheGeometry)
-  FIG.head = new THREE.SphereGeometry(0.245, 22, 16);
-  // Front (+Z) face patch: in Three.js SphereGeometry, +Z is at phi = Math.PI * 0.5 (Wait: x = -r cos(phi) sin(theta), z = r sin(phi) sin(theta) -> phi = Math.PI/2 => sin(phi)=1 => +Z!)
-  FIG.face = new THREE.SphereGeometry(0.249, 16, 10, Math.PI * 0.5 - 0.58, 1.16, Math.PI * 0.5 - 0.36, 0.72);
-  FIG.hairCap = new THREE.SphereGeometry(0.258, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56);
-  FIG.hairBack = new THREE.SphereGeometry(0.23, 14, 10);
-  FIG.hairBack.scale(1.04, 0.95, 0.72);
-  FIG.hairTuft = new THREE.ConeGeometry(0.055, 0.16, 6);
+  // Head + face patch + sculpted nose bridge & ears + layered hair fringe + woven sun-hat
+  FIG.head = new THREE.SphereGeometry(0.245, 24, 18);
+  FIG.face = new THREE.SphereGeometry(0.249, 18, 12, Math.PI * 0.5 - 0.58, 1.16, Math.PI * 0.5 - 0.36, 0.72);
+  FIG.nose = new THREE.CapsuleGeometry(0.021, 0.028, 4, 8);
+  FIG.ear = new THREE.SphereGeometry(0.042, 10, 8);
+  FIG.ear.scale(0.55, 1.1, 0.85);
+  FIG.neck = new THREE.CylinderGeometry(0.072, 0.084, 0.11, 12);
+  FIG.hairCap = new THREE.SphereGeometry(0.258, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  FIG.hairBack = new THREE.SphereGeometry(0.232, 16, 12);
+  FIG.hairBack.scale(1.05, 0.96, 0.76);
+  FIG.hairFringe = new THREE.CapsuleGeometry(0.036, 0.085, 4, 8);
+  FIG.hairTuft = new THREE.ConeGeometry(0.055, 0.16, 7);
   FIG.ponytail = new THREE.CapsuleGeometry(0.055, 0.2, 4, 8);
   const hatPts = [
     [0.42, 0.0], [0.435, 0.012], [0.428, 0.026], [0.355, 0.044], [0.275, 0.05], [0.246, 0.064],
     [0.236, 0.145], [0.215, 0.195], [0.165, 0.224], [0.085, 0.236], [0.0, 0.235]
   ].map(([x, y]) => new THREE.Vector2(x, y));
   FIG.hat = new THREE.LatheGeometry(hatPts, 32);
-  FIG.hatBand = new THREE.CylinderGeometry(0.239, 0.248, 0.045, 24, 1, true).translate(0, 0.072, 0);
+  FIG.hatStitch = new THREE.TorusGeometry(0.392, 0.006, 5, 32).rotateX(Math.PI / 2).translate(0, 0.029, 0);
+  FIG.hatBand = new THREE.CylinderGeometry(0.239, 0.248, 0.046, 26, 1, true).translate(0, 0.072, 0);
+  FIG.hatBow = new THREE.BoxGeometry(0.028, 0.095, 0.012);
   FIG.hatPin = new THREE.SphereGeometry(0.025, 8, 6);
+
+  // Vest pockets, buttons & brass botanical badge
+  FIG.vestPocket = new THREE.BoxGeometry(0.078, 0.082, 0.024);
+  FIG.vestButton = new THREE.CylinderGeometry(0.012, 0.012, 0.012, 10).rotateX(Math.PI / 2);
+  FIG.vestBadge = new THREE.CylinderGeometry(0.024, 0.024, 0.012, 12).rotateX(Math.PI / 2);
 
   // Backpack + rolled botanical scroll + brass canteen
   FIG.pack = new THREE.BoxGeometry(0.26, 0.3, 0.14);
@@ -407,7 +491,7 @@ function figGeos() {
   FIG.canteen = new THREE.CylinderGeometry(0.058, 0.058, 0.042, 14).rotateZ(Math.PI / 2);
   FIG.canteenCap = new THREE.CylinderGeometry(0.016, 0.018, 0.035, 8);
 
-  // Articulated limbs + smooth rounded joint caps
+  // Articulated limbs + smooth rounded joint caps + laced boots
   FIG.jointShoulder = new THREE.SphereGeometry(0.056, 10, 8);
   FIG.jointElbow = new THREE.SphereGeometry(0.046, 10, 8);
   FIG.jointKnee = new THREE.SphereGeometry(0.056, 10, 8);
@@ -417,11 +501,14 @@ function figGeos() {
   FIG.hand = new THREE.SphereGeometry(0.052, 10, 8);
   FIG.thigh = new THREE.CapsuleGeometry(0.064, 0.12, 5, 10).translate(0, -0.09, 0);
   FIG.shin = new THREE.CapsuleGeometry(0.05, 0.11, 5, 10).translate(0, -0.08, 0);
-  FIG.sock = new THREE.CylinderGeometry(0.055, 0.055, 0.055, 10);
-  FIG.boot = new THREE.BoxGeometry(0.115, 0.088, 0.2);
-  FIG.bootToe = new THREE.SphereGeometry(0.058, 10, 8);
+  FIG.sock = new THREE.CylinderGeometry(0.056, 0.056, 0.058, 12);
+  FIG.sockCuff = new THREE.TorusGeometry(0.056, 0.011, 5, 14).rotateX(Math.PI / 2);
+  FIG.boot = new THREE.BoxGeometry(0.116, 0.092, 0.2);
+  FIG.bootCollar = new THREE.CylinderGeometry(0.062, 0.062, 0.036, 12);
+  FIG.bootToe = new THREE.SphereGeometry(0.059, 12, 9);
   FIG.bootToe.scale(0.98, 0.76, 1.15);
-  FIG.sole = new THREE.BoxGeometry(0.125, 0.026, 0.215);
+  FIG.bootLace = new THREE.BoxGeometry(0.072, 0.011, 0.014);
+  FIG.sole = new THREE.BoxGeometry(0.126, 0.028, 0.216);
 
   // Handheld miniature tools
   FIG.canBody = new THREE.CylinderGeometry(0.065, 0.078, 0.15, 14);
@@ -435,17 +522,6 @@ function figGeos() {
   FIG.shearLoop = new THREE.TorusGeometry(0.024, 0.007, 5, 12);
   FIG.lampOrb = new THREE.SphereGeometry(0.052, 12, 10);
   FIG.lampRing = new THREE.TorusGeometry(0.068, 0.009, 6, 18);
-
-  // Companion pet parts
-  FIG.petBody = new THREE.SphereGeometry(0.16, 16, 12);
-  FIG.petBody.scale(0.92, 0.85, 1.22);
-  FIG.petHead = new THREE.SphereGeometry(0.135, 16, 12);
-  FIG.petFace = new THREE.SphereGeometry(0.138, 12, 8, Math.PI * 0.5 - 0.55, 1.1, Math.PI * 0.5 - 0.35, 0.7);
-  FIG.petEar = new THREE.ConeGeometry(0.048, 0.14, 7).translate(0, 0.06, 0);
-  FIG.petPaw = new THREE.CapsuleGeometry(0.032, 0.055, 3, 6).translate(0, -0.04, 0);
-  FIG.petTail = new THREE.CapsuleGeometry(0.042, 0.14, 4, 8).translate(0, 0.08, 0);
-  FIG.petBulb = new THREE.SphereGeometry(0.115, 12, 10);
-  FIG.petWing = new THREE.PlaneGeometry(0.18, 0.12).translate(0.09, 0, 0);
 
   for (const g of Object.values(FIG)) g.userData.shared = true;
   return FIG;
@@ -529,18 +605,20 @@ function buildFigure({
   const group = new THREE.Group();
   group.add(makeContactShadow(1.02));
 
-  const vestMat = figMat(bodyHex, { roughness: 0.68 });
-  const shirtMat = figMat("#f3ead8", { roughness: 0.74 });
-  const accentMat = figMat(accentHex, { metalness: 0.72, roughness: 0.34 });
-  const skinMat = figMat(skinHex, { roughness: 0.58 });
-  const pantsMat = figMat("#3d463d", { roughness: 0.76 });
-  const leatherMat = figMat("#784722", { roughness: 0.66 });
-  const darkLeather = figMat("#4a2b13", { roughness: 0.7 });
-  const bootMat = figMat("#5c361b", { roughness: 0.58 });
-  const soleMat = figMat("#1d140e", { roughness: 0.85 });
-  const hatMat = figMat("#DFC99B", { roughness: 0.72 });
-  const bandMat = figMat("#28543c", { roughness: 0.62 });
-  const hairMat = figMat(hairHex || HAIR_PALETTE[hSeed % HAIR_PALETTE.length], { roughness: 0.48 });
+  const vestMat = figMat(bodyHex, { roughness: 0.72, grain: "fabric" });
+  const shirtMat = figMat("#f4ecdc", { roughness: 0.76, grain: "fabric" });
+  const accentMat = figMat(accentHex, { metalness: 0.78, roughness: 0.3 });
+  const skinMat = figMat(skinHex, { roughness: 0.56 });
+  const noseMat = figMat("#eab790", { roughness: 0.54 });
+  const pantsMat = figMat("#3d463d", { roughness: 0.78, grain: "fabric" });
+  const leatherMat = figMat("#784722", { roughness: 0.62, grain: "leather" });
+  const darkLeather = figMat("#4a2b13", { roughness: 0.66, grain: "leather" });
+  const bootMat = figMat("#5c361b", { roughness: 0.54, grain: "leather" });
+  const laceMat = figMat("#d9c5a0", { roughness: 0.75 });
+  const soleMat = figMat("#1d140e", { roughness: 0.86 });
+  const hatMat = figMat("#dfc99b", { roughness: 0.74, grain: "straw" });
+  const bandMat = figMat("#26523a", { roughness: 0.64, grain: "fabric" });
+  const hairMat = figMat(hairHex || HAIR_PALETTE[hSeed % HAIR_PALETTE.length], { roughness: 0.46 });
 
   const pelvis = new THREE.Group();
   pelvis.position.y = 0.56;
@@ -557,8 +635,21 @@ function buildFigure({
     const panel = new THREE.Mesh(G.vestSide, vestMat);
     panel.position.set(sx * 0.1, 0.21, -0.01);
     panel.rotation.y = sx * -0.08;
-    torsoGrp.add(panel);
+    const pocket = new THREE.Mesh(G.vestPocket, vestMat);
+    pocket.position.set(sx * 0.105, 0.135, 0.118);
+    pocket.rotation.y = sx * -0.08;
+    const pktBtn = new THREE.Mesh(G.vestButton, accentMat);
+    pktBtn.position.set(sx * 0.105, 0.16, 0.132);
+    torsoGrp.add(panel, pocket, pktBtn);
   }
+  for (let bIdx = 0; bIdx < 3; bIdx += 1) {
+    const btn = new THREE.Mesh(G.vestButton, accentMat);
+    btn.position.set(0.036, 0.13 + bIdx * 0.08, 0.132);
+    torsoGrp.add(btn);
+  }
+  const badge = new THREE.Mesh(G.vestBadge, accentMat);
+  badge.position.set(-0.105, 0.285, 0.126);
+  torsoGrp.add(badge);
   const backVest = new THREE.Mesh(G.vestSide, vestMat);
   backVest.scale.set(1.9, 1, 0.55);
   backVest.position.set(0, 0.21, -0.08);
@@ -602,7 +693,10 @@ function buildFigure({
   cCap.position.set(-0.155, 0.21, -0.18);
   torsoGrp.add(canteen, cCap);
 
-  // Sculpted head (+Z forward) + canvas face + hair + wide-brimmed explorer sun-hat
+  // Neck + sculpted head (+Z forward) + 3D nose bridge + ears + layered hair fringe + woven sun-hat
+  const neck = new THREE.Mesh(G.neck, skinMat);
+  neck.position.y = 0.42;
+  torsoGrp.add(neck);
   const headGrp = new THREE.Group();
   headGrp.position.y = 0.57;
   torsoGrp.add(headGrp);
@@ -612,23 +706,35 @@ function buildFigure({
       map: getExplorerFaceTexture(),
       transparent: true,
       alphaTest: 0.25,
-      roughness: 0.58,
+      roughness: 0.56,
       polygonOffset: true,
       polygonOffsetFactor: -1
     });
     FIG.faceMat.userData.shared = true;
   }
   const face = new THREE.Mesh(G.face, FIG.faceMat);
+  const nose = new THREE.Mesh(G.nose, noseMat);
+  nose.position.set(0, -0.018, 0.244);
+  nose.rotation.x = 0.18;
   const hairCap = new THREE.Mesh(G.hairCap, hairMat);
   hairCap.position.set(0, 0.02, -0.02);
   const hairBack = new THREE.Mesh(G.hairBack, hairMat);
   hairBack.position.set(0, -0.04, -0.11);
-  headGrp.add(head, face, hairCap, hairBack);
+  headGrp.add(head, face, nose, hairCap, hairBack);
+  // Stylized layered hair fringe across forehead
+  for (let fIdx = -1; fIdx <= 1; fIdx += 1) {
+    const fr = new THREE.Mesh(G.hairFringe, hairMat);
+    fr.position.set(fIdx * 0.072, 0.085, 0.218 - Math.abs(fIdx) * 0.018);
+    fr.rotation.set(0.32, fIdx * 0.2, 0.35 + fIdx * 0.28);
+    headGrp.add(fr);
+  }
   for (const sx of [-1, 1]) {
+    const ear = new THREE.Mesh(G.ear, skinMat);
+    ear.position.set(sx * 0.238, -0.015, 0.01);
     const tuft = new THREE.Mesh(G.hairTuft, hairMat);
     tuft.position.set(sx * 0.2, -0.05, 0.11);
     tuft.rotation.set(-0.28, 0, sx * -0.22 + Math.PI);
-    headGrp.add(tuft);
+    headGrp.add(ear, tuft);
   }
   if (hSeed % 2 === 1) {
     const tail = new THREE.Mesh(G.ponytail, hairMat);
@@ -639,12 +745,21 @@ function buildFigure({
   const hat = new THREE.Mesh(G.hat, hatMat);
   hat.position.set(0, 0.11, -0.01);
   hat.rotation.x = -0.08;
+  const stitch = new THREE.Mesh(G.hatStitch, darkLeather);
+  stitch.position.copy(hat.position);
+  stitch.rotation.copy(hat.rotation);
   const band = new THREE.Mesh(G.hatBand, bandMat);
   band.position.copy(hat.position);
   band.rotation.copy(hat.rotation);
+  for (const bs of [-1, 1]) {
+    const bow = new THREE.Mesh(G.hatBow, bandMat);
+    bow.position.set(bs * 0.025, 0.095, -0.26);
+    bow.rotation.set(-0.25, 0, bs * 0.28);
+    headGrp.add(bow);
+  }
   const pin = new THREE.Mesh(G.hatPin, accentMat);
   pin.position.set(0.22, 0.18, 0.08);
-  headGrp.add(hat, band, pin);
+  headGrp.add(hat, stitch, band, pin);
 
   // Articulated arms (smooth shoulder/elbow joints, rolled sleeves & right-hand tool mount)
   const mkArm = (side) => {
@@ -689,13 +804,23 @@ function buildFigure({
     const shin = new THREE.Mesh(G.shin, skinMat);
     const sock = new THREE.Mesh(G.sock, shirtMat);
     sock.position.y = -0.16;
+    const sockCuff = new THREE.Mesh(G.sockCuff, shirtMat);
+    sockCuff.position.y = -0.132;
+    const bootCollar = new THREE.Mesh(G.bootCollar, darkLeather);
+    bootCollar.position.set(0, -0.175, 0.01);
     const boot = new THREE.Mesh(G.boot, bootMat);
     boot.position.set(0, -0.225, 0.03);
     const toe = new THREE.Mesh(G.bootToe, darkLeather);
     toe.position.set(0, -0.232, 0.095);
     const sole = new THREE.Mesh(G.sole, soleMat);
     sole.position.set(0, -0.272, 0.03);
-    knee.add(knJoint, shin, sock, boot, toe, sole);
+    knee.add(knJoint, shin, sock, sockCuff, bootCollar, boot, toe, sole);
+    for (let lIdx = 0; lIdx < 3; lIdx += 1) {
+      const lace = new THREE.Mesh(G.bootLace, laceMat);
+      lace.position.set(0, -0.194 - lIdx * 0.015, 0.078 + lIdx * 0.018);
+      lace.rotation.x = -0.5;
+      knee.add(lace);
+    }
     const bootShadow = makeContactShadow(0.32, 0.85);
     bootShadow.position.set(side * 0.095, 0.016, 0.03);
     group.add(bootShadow);
@@ -719,42 +844,71 @@ function buildFigure({
     armR,
     toolMount: armR.toolMount,
     heldToolId: null,
+    lean: 0,
+    idlePhase: (hSeed % 628) * 0.01,
     walk: (hSeed % 100) * 0.06
   };
   if (heldTool) setFigureTool(fig, heldTool);
   return fig;
 }
 
-function animateFigure(fig, speed01, dt, t = 0) {
+function animateFigure(fig, speed01, dt, t = 0, turnRate = 0) {
   const moving = speed01 > 0.04;
-  fig.walk += dt * (moving ? 5.2 + speed01 * 5.6 : 1.6);
+  fig.walk += dt * (moving ? 5.2 + speed01 * 5.6 : 1.5);
   const w = fig.walk;
+  const ph = fig.idlePhase || 0;
   const amp = moving ? Math.min(1, speed01 * 1.25) : 0;
   const stride = Math.sin(w) * 0.68 * amp;
   const lerp = Math.min(1, dt * 13);
 
+  // Smooth bank/lean into turns when walking + subtle hip weight-shift when idle
+  const breath = Math.sin(t * 2.1 + ph);
+  const hipShift = moving ? 0 : Math.sin(t * 0.72 + ph) * 0.016;
+  const hipTilt = moving ? 0 : Math.sin(t * 0.72 + ph) * 0.032;
+  const targetLean = moving ? clamp(turnRate * 0.14, -0.18, 0.18) : 0;
+  fig.lean = (fig.lean || 0) + (targetLean - (fig.lean || 0)) * Math.min(1, dt * 7);
+
   // +X rotation swings a downward (-Y) limb toward -Z; -X swings it forward toward +Z
   fig.legL.hip.rotation.x += (stride - fig.legL.hip.rotation.x) * lerp;
   fig.legR.hip.rotation.x += (-stride - fig.legR.hip.rotation.x) * lerp;
+  fig.legL.hip.rotation.z = -hipTilt * 0.7;
+  fig.legR.hip.rotation.z = -hipTilt * 0.7;
   const kneeL = Math.max(0, Math.sin(w + 0.7)) * 0.65 * amp;
   const kneeR = Math.max(0, Math.sin(w + Math.PI + 0.7)) * 0.65 * amp;
   fig.legL.knee.rotation.x += (kneeL - fig.legL.knee.rotation.x) * lerp;
   fig.legR.knee.rotation.x += (kneeR - fig.legR.knee.rotation.x) * lerp;
 
-  fig.armL.shoulder.rotation.x += (-stride * 0.75 - fig.armL.shoulder.rotation.x) * lerp;
+  const idleArmSway = moving ? 0 : Math.sin(t * 1.35 + ph) * 0.045;
+  fig.armL.shoulder.rotation.x += ((-stride * 0.75 + idleArmSway) - fig.armL.shoulder.rotation.x) * lerp;
+  fig.armL.shoulder.rotation.z = -0.05 - Math.max(0, breath) * 0.025;
   fig.armL.elbow.rotation.x += (-0.22 - Math.max(0, -stride) * 0.35 - fig.armL.elbow.rotation.x) * lerp;
 
   const holding = Boolean(fig.heldToolId);
-  const targetRShoulder = holding ? -0.34 + stride * 0.28 : stride * 0.75;
-  const targetRElbow = holding ? -0.58 : -0.22 - Math.max(0, stride) * 0.35;
+  const targetRShoulder = holding ? -0.34 + stride * 0.28 - idleArmSway * 0.6 : stride * 0.75 - idleArmSway;
+  const targetRElbow = holding ? -0.58 + (moving ? 0 : breath * 0.025) : -0.22 - Math.max(0, stride) * 0.35;
   fig.armR.shoulder.rotation.x += (targetRShoulder - fig.armR.shoulder.rotation.x) * lerp;
+  fig.armR.shoulder.rotation.z = 0.05 + Math.max(0, breath) * 0.025;
   fig.armR.elbow.rotation.x += (targetRElbow - fig.armR.elbow.rotation.x) * lerp;
 
-  const bob = moving ? Math.abs(Math.sin(w)) * 0.048 * amp : Math.sin(w) * 0.008;
+  const bob = moving ? Math.abs(Math.sin(w)) * 0.05 * amp : breath * 0.008;
   fig.pelvis.position.y = 0.56 + bob;
-  fig.torsoGrp.rotation.y = Math.sin(w) * 0.08 * amp;
-  fig.torsoGrp.rotation.x = moving ? 0.05 * amp : 0;
-  fig.headGrp.rotation.y = moving ? -Math.sin(w) * 0.05 * amp : Math.sin(t * 0.9 + fig.walk * 0.2) * 0.08;
+  fig.pelvis.position.x += (hipShift - fig.pelvis.position.x) * Math.min(1, dt * 5);
+  fig.pelvis.rotation.z = hipTilt + fig.lean * 0.35;
+
+  // Chest breathing expansion + walk counter-twist & turn lean
+  const breathScale = moving ? 1 : 1 + breath * 0.016;
+  fig.torsoGrp.scale.set(breathScale, 1 + (moving ? 0 : breath * 0.012), breathScale);
+  fig.torsoGrp.rotation.y = moving ? Math.sin(w) * 0.085 * amp : Math.sin(t * 0.55 + ph) * 0.03;
+  fig.torsoGrp.rotation.x = moving ? 0.055 * amp : breath * 0.012;
+  fig.torsoGrp.rotation.z = -hipTilt * 0.6 + fig.lean;
+
+  // Periodic natural head look-around when standing still
+  const lookWave = Math.sin(t * 0.48 + ph * 1.7) + 0.35 * Math.sin(t * 1.15 + ph);
+  const idleLookYaw = Math.abs(lookWave) > 0.55 ? Math.sign(lookWave) * (Math.abs(lookWave) - 0.55) * 0.42 : 0;
+  const targetHeadY = moving ? -Math.sin(w) * 0.05 * amp - fig.lean * 0.4 : idleLookYaw;
+  const targetHeadX = moving ? -0.02 : Math.sin(t * 0.68 + ph) * 0.045;
+  fig.headGrp.rotation.y += (targetHeadY - fig.headGrp.rotation.y) * Math.min(1, dt * 4.5);
+  fig.headGrp.rotation.x += (targetHeadX - fig.headGrp.rotation.x) * Math.min(1, dt * 4.5);
 
   // Ground individual boot contact shadows directly under each foot during stride
   if (fig.legL.bootShadow && fig.legR.bootShadow) {
@@ -766,153 +920,6 @@ function animateFigure(fig, speed01, dt, t = 0) {
     fig.legR.bootShadow.position.z = zR;
     fig.legL.bootShadow.scale.setScalar(sL);
     fig.legR.bootShadow.scale.setScalar(sR);
-  }
-}
-
-function buildCompanionPet(seedStr = "pet") {
-  const G = figGeos();
-  const h = hashString(seedStr);
-  const kind = h % 3; // 0: fox/eevee kit, 1: sprout-bulb dino, 2: winged sprite dragon
-  const priCol = colorFromString(seedStr, 0.72, 0.56);
-  const secCol = priCol.clone().lerp(WHITE, 0.55);
-  const earTipCol = priCol.clone().offsetHSL(0.08, 0.1, -0.16);
-
-  const priMat = new THREE.MeshStandardMaterial({ color: priCol, roughness: 0.52, metalness: 0.04 });
-  const secMat = new THREE.MeshStandardMaterial({ color: secCol, roughness: 0.6, metalness: 0.02 });
-  const tipMat = new THREE.MeshStandardMaterial({ color: earTipCol, roughness: 0.5 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3da34d, roughness: 0.48 });
-
-  const group = new THREE.Group();
-  group.add(makeContactShadow(0.62, 0.72));
-
-  const rig = new THREE.Group();
-  rig.position.y = 0.2;
-  group.add(rig);
-
-  const body = new THREE.Mesh(G.petBody, priMat);
-  const belly = new THREE.Mesh(G.petBody, secMat);
-  belly.scale.set(0.76, 0.68, 0.85);
-  belly.position.set(0, -0.03, 0.02);
-  rig.add(body, belly);
-
-  const headGrp = new THREE.Group();
-  headGrp.position.set(0, 0.13, 0.16);
-  rig.add(headGrp);
-  const head = new THREE.Mesh(G.petHead, priMat);
-  if (!FIG.petFaceMat) {
-    FIG.petFaceMat = new THREE.MeshStandardMaterial({
-      map: getPetFaceTexture(),
-      transparent: true,
-      alphaTest: 0.2,
-      roughness: 0.55,
-      polygonOffset: true,
-      polygonOffsetFactor: -1
-    });
-    FIG.petFaceMat.userData.shared = true;
-  }
-  const face = new THREE.Mesh(G.petFace, FIG.petFaceMat);
-  headGrp.add(head, face);
-
-  for (const sx of [-1, 1]) {
-    const ear = new THREE.Mesh(G.petEar, kind === 1 ? leafMat : priMat);
-    ear.position.set(sx * 0.085, 0.09, -0.01);
-    ear.rotation.z = sx * (kind === 0 ? -0.35 : -0.55);
-    ear.rotation.x = -0.15;
-    if (kind === 1) ear.scale.set(0.85, 0.65, 0.85);
-    headGrp.add(ear);
-  }
-
-  let wings = null;
-  if (kind === 1) {
-    // Botanical sprout bulb on the back
-    const bulb = new THREE.Mesh(G.petBulb, leafMat);
-    bulb.scale.set(1, 1.15, 1);
-    bulb.position.set(0, 0.14, -0.03);
-    const tip = new THREE.Mesh(G.petEar, tipMat);
-    tip.position.set(0, 0.22, -0.03);
-    rig.add(bulb, tip);
-  } else if (kind === 2) {
-    const wingMat = new THREE.MeshStandardMaterial({
-      color: secCol,
-      emissive: priCol,
-      emissiveIntensity: 0.35,
-      transparent: true,
-      opacity: 0.78,
-      roughness: 0.25,
-      side: THREE.DoubleSide
-    });
-    const wL = new THREE.Mesh(G.petWing, wingMat);
-    const wR = new THREE.Mesh(G.petWing, wingMat);
-    wL.position.set(0.06, 0.11, -0.02);
-    wR.position.set(-0.06, 0.11, -0.02);
-    wR.rotation.y = Math.PI;
-    rig.add(wL, wR);
-    wings = [wL, wR];
-  }
-
-  const tail = new THREE.Mesh(G.petTail, kind === 0 ? secMat : tipMat);
-  tail.position.set(0, 0.04, -0.18);
-  tail.rotation.x = -0.85;
-  rig.add(tail);
-
-  const paws = [];
-  for (const [px, pz] of [[-0.085, 0.11], [0.085, 0.11], [-0.09, -0.11], [0.09, -0.11]]) {
-    const paw = new THREE.Mesh(G.petPaw, tipMat);
-    paw.position.set(px, -0.08, pz);
-    rig.add(paw);
-    paws.push(paw);
-  }
-
-  group.traverse((o) => {
-    if (o.isMesh && o.geometry !== FIG.shadowPlane) o.castShadow = true;
-  });
-
-  group.userData.pet = { rig, headGrp, tail, paws, wings, priMat, secMat, tipMat, phase: (h % 628) * 0.01, hop: 0 };
-  return group;
-}
-
-function updateCompanionPetColor(petGroup, seedStr) {
-  const ud = petGroup && petGroup.userData && petGroup.userData.pet;
-  if (!ud) return;
-  const pri = colorFromString(seedStr || "pet", 0.72, 0.56);
-  ud.priMat.color.copy(pri);
-  ud.secMat.color.copy(pri).lerp(WHITE, 0.55);
-  ud.tipMat.color.copy(pri).offsetHSL(0.08, 0.1, -0.16);
-}
-
-function animateCompanionPet(petGroup, targetX, targetZ, ownerYaw, dt, t) {
-  const ud = petGroup && petGroup.userData && petGroup.userData.pet;
-  if (!ud) return;
-  const pos = petGroup.position;
-  const dx = targetX - pos.x;
-  const dz = targetZ - pos.z;
-  const dist = Math.hypot(dx, dz);
-  const moving = dist > 0.06;
-  const follow = Math.min(1, dt * 5.2);
-  pos.x += dx * follow;
-  pos.z += dz * follow;
-  pos.y = 0;
-
-  const desiredYaw = dist > 0.12 ? Math.atan2(dx, dz) : ownerYaw;
-  petGroup.rotation.y += Math.atan2(Math.sin(desiredYaw - petGroup.rotation.y), Math.cos(desiredYaw - petGroup.rotation.y)) * Math.min(1, dt * 8);
-
-  const speed = clamp(dist * 2.2, 0, 1);
-  ud.hop += dt * (moving ? 8 + speed * 7 : 2.4);
-  const h = ud.hop + ud.phase;
-  const bounce = moving ? Math.abs(Math.sin(h)) * 0.085 * speed : Math.sin(h) * 0.012;
-  ud.rig.position.y = 0.2 + bounce;
-  ud.rig.rotation.x = moving ? Math.sin(h * 2) * 0.08 * speed : 0;
-  ud.tail.rotation.z = Math.sin(t * 5 + ud.phase) * (0.28 + speed * 0.25);
-  ud.headGrp.rotation.z = Math.sin(t * 2.1 + ud.phase) * 0.06;
-  const s = moving ? Math.sin(h) * 0.55 * speed : 0;
-  ud.paws[0].rotation.x = s;
-  ud.paws[3].rotation.x = s;
-  ud.paws[1].rotation.x = -s;
-  ud.paws[2].rotation.x = -s;
-  if (ud.wings) {
-    const flap = Math.sin(t * 14 + ud.phase) * 0.48;
-    ud.wings[0].rotation.z = 0.25 + flap;
-    ud.wings[1].rotation.z = -0.25 - flap;
   }
 }
 
@@ -975,6 +982,15 @@ const COND_MOD = {
   windy_dry: { dim: 0.95, gray: 0.1, cloud: 0.35, shafts: 0.8, rain: 0, wind: 2.2 }
 };
 
+// Dynamic per-wing atmospheric modifiers layered smoothly (~1.2s lerp) with live HKO weather
+const WING_ATMOSPHERE = {
+  0: { lightTint: "#fff4e0", fogTint: "#e7f1df", fogMix: 0.32, fogDensity: 0.012, sunMult: 1.0, hemiMult: 1.0, skyDim: 0.0, bloom: 0.55 },
+  1: { lightTint: "#ffe6a8", fogTint: "#fff0c4", fogMix: 0.38, fogDensity: 0.0095, sunMult: 1.22, hemiMult: 1.06, skyDim: 0.0, bloom: 0.52 },
+  2: { lightTint: "#9adbc8", fogTint: "#96d6c6", fogMix: 0.56, fogDensity: 0.024, sunMult: 0.76, hemiMult: 0.95, skyDim: 0.14, bloom: 0.48 },
+  3: { lightTint: "#e8dcff", fogTint: "#dfd4f8", fogMix: 0.42, fogDensity: 0.011, sunMult: 1.06, hemiMult: 1.08, skyDim: 0.05, bloom: 0.6 },
+  4: { lightTint: "#7fa0ff", fogTint: "#131b3a", fogMix: 0.88, fogDensity: 0.02, sunMult: 0.24, hemiMult: 0.48, skyDim: 0.84, bloom: 0.82 }
+};
+
 /* ------------------------------------------------------------------------- */
 /* World                                                                     */
 /* ------------------------------------------------------------------------- */
@@ -999,8 +1015,46 @@ export class GreenhouseWorld {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0xc4e2f5, 0.0056);
+    this.scene.fog = new THREE.FogExp2(0xe7f1df, 0.012);
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 420);
+
+    // 60 FPS selective post-processing bloom (half-resolution UnrealBloomPass + automatic fallback)
+    this.composer = null;
+    this.bloomPass = null;
+    try {
+      const initW = Math.max(2, canvas.clientWidth || window.innerWidth || 800);
+      const initH = Math.max(2, canvas.clientHeight || window.innerHeight || 600);
+      const composer = new EffectComposer(this.renderer);
+      composer.addPass(new RenderPass(this.scene, this.camera));
+      const bloom = new UnrealBloomPass(
+        new THREE.Vector2(Math.max(1, Math.floor(initW / 2)), Math.max(1, Math.floor(initH / 2))),
+        0.55,
+        0.65,
+        0.84
+      );
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+      this.composer = composer;
+      this.bloomPass = bloom;
+    } catch (_) {
+      this.composer = null;
+      this.bloomPass = null;
+    }
+
+    const z0 = WING_ATMOSPHERE[0];
+    this.zoneAtmo = {
+      lightTint: new THREE.Color(z0.lightTint),
+      fogTint: new THREE.Color(z0.fogTint),
+      fogMix: z0.fogMix,
+      fogDensity: z0.fogDensity,
+      sunMult: z0.sunMult,
+      hemiMult: z0.hemiMult,
+      skyDim: z0.skyDim,
+      bloom: z0.bloom
+    };
+    this._tmpColA = new THREE.Color();
+    this._tmpColB = new THREE.Color();
+    this._nightDomeCol = new THREE.Color("#131b3a");
 
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -1935,35 +1989,48 @@ export class GreenhouseWorld {
     const basinFloor = new THREE.Mesh(new THREE.CircleGeometry(1.82, 32).rotateX(-Math.PI / 2), getSurfaceMaterial("slate"));
     basinFloor.position.y = 0.06;
 
-    // Animated shimmering fountain water surface
-    const wc = makeCanvas(128, 128);
-    const wx = wc.getContext("2d");
-    wx.fillStyle = "#1f6e78";
-    wx.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 42; i += 1) {
-      wx.strokeStyle = `rgba(190,245,255,${0.12 + (i % 4) * 0.05})`;
-      wx.lineWidth = 1.6;
-      wx.beginPath();
-      wx.arc(16 + ((i * 37) % 96), 16 + ((i * 61) % 96), 6 + (i % 5) * 4, 0, Math.PI * 2);
-      wx.stroke();
-    }
-    this.fountainWaterTex = new THREE.CanvasTexture(wc);
-    this.fountainWaterTex.wrapS = this.fountainWaterTex.wrapT = THREE.RepeatWrapping;
-    this.fountainWaterTex.repeat.set(2, 2);
-    this.fountainWaterTex.colorSpace = THREE.SRGBColorSpace;
+    // Animated fountain water caustics + normal/bump ripples + expanding concentric ripple rings
+    this.fountainWaterTex = getWaterCausticTexture().clone();
+    this.fountainWaterTex.needsUpdate = true;
+    this.fountainWaterBump = getWaterRippleBumpTexture().clone();
+    this.fountainWaterBump.needsUpdate = true;
     const waterMesh = new THREE.Mesh(
       new THREE.CircleGeometry(1.82, 36).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         map: this.fountainWaterTex,
+        bumpMap: this.fountainWaterBump,
+        bumpScale: 0.14,
         color: 0x62d2dc,
-        roughness: 0.08,
-        metalness: 0.28,
+        emissive: 0x1e7888,
+        emissiveMap: this.fountainWaterTex,
+        emissiveIntensity: 0.42,
+        roughness: 0.07,
+        metalness: 0.18,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.06,
         transparent: true,
-        opacity: 0.84,
-        envMapIntensity: 1.7
+        opacity: 0.86,
+        envMapIntensity: 1.85
       })
     );
     waterMesh.position.y = 0.33;
+
+    // 3 Expanding concentric surface ripple rings on the fountain basin
+    const rippleGeo = new THREE.RingGeometry(0.96, 1.0, 36).rotateX(-Math.PI / 2);
+    const rippleRings = [];
+    for (let rIdx = 0; rIdx < 3; rIdx += 1) {
+      const rMat = new THREE.MeshBasicMaterial({
+        color: 0xd6fbff,
+        transparent: true,
+        opacity: 0.35,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const rMesh = new THREE.Mesh(rippleGeo, rMat);
+      rMesh.position.y = 0.336;
+      t.add(rMesh);
+      rippleRings.push(rMesh);
+    }
 
     // Inner carved stone island pedestal + 8 brass water-jet nozzles
     const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.02, 0.56, 24), limestone);
@@ -1988,29 +2055,91 @@ export class GreenhouseWorld {
       t.add(spout);
       jetPositions.push({ x: jx, z: jz, ax: -Math.cos(a), az: -Math.sin(a) });
     }
-    // Fountain arcing water-spray droplets
+    // Fountain arcing water-spray droplets + rising cool fountain mist + rotating Brass Armillary Sphere / Anemometer
     const jCount = 64;
     const jArr = new Float32Array(jCount * 3);
     const jGeo = new THREE.BufferGeometry();
     jGeo.setAttribute("position", new THREE.BufferAttribute(jArr, 3));
     const jPts = new THREE.Points(
       jGeo,
-      new THREE.PointsMaterial({ map: getDotTexture(), color: 0xdff8ff, size: 0.11, transparent: true, opacity: 0.72, depthWrite: false })
+      new THREE.PointsMaterial({ map: getDotTexture(), color: 0xe6fbff, size: 0.11, transparent: true, opacity: 0.78, depthWrite: false })
     );
-    t.add(jPts);
+    const fmCount = 36;
+    const fmArr = new Float32Array(fmCount * 3);
+    const fmGeo = new THREE.BufferGeometry();
+    fmGeo.setAttribute("position", new THREE.BufferAttribute(fmArr, 3));
+    const fmPts = new THREE.Points(
+      fmGeo,
+      new THREE.PointsMaterial({ map: getDotTexture(), color: 0xdcf7ff, size: 0.36, transparent: true, opacity: 0.22, depthWrite: false })
+    );
+    t.add(jPts, fmPts);
+
+    // Ornate Brass Armillary Sphere & 4-Cup Anemometer atop the Central Rotunda Fountain
+    const armSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.036, 2.75, 8), brass);
+    armSpire.position.y = 1.95;
+    const armRoot = new THREE.Group();
+    armRoot.position.y = 3.38;
+    const armOuter = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.018, 8, 36), brass);
+    const armEcliptic = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.015, 8, 36).rotateX(Math.PI / 2 + 0.41), brass);
+    const armInner = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.014, 8, 32).rotateY(Math.PI / 2), brass);
+    const armCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xffe8a3, emissive: 0xffbf47, emissiveIntensity: 1.55, roughness: 0.2 })
+    );
+    const anemometer = new THREE.Group();
+    anemometer.position.y = 0.56;
+    const aneHub = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), brass);
+    anemometer.add(aneHub);
+    for (let cIdx = 0; cIdx < 4; cIdx += 1) {
+      const ca = (cIdx / 4) * Math.PI * 2;
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.28, 5).rotateZ(Math.PI / 2), brass);
+      arm.position.set(Math.cos(ca) * 0.14, 0, Math.sin(ca) * 0.14);
+      arm.rotation.y = -ca;
+      const cup = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), brass);
+      cup.position.set(Math.cos(ca) * 0.28, 0, Math.sin(ca) * 0.28);
+      cup.rotation.z = Math.PI / 2;
+      cup.rotation.y = -ca + Math.PI / 2;
+      anemometer.add(arm, cup);
+    }
+    armRoot.add(armOuter, armEcliptic, armInner, armCore, anemometer);
+    t.add(armSpire, armRoot);
+
     this.addUpdater((dt, time) => {
-      this.fountainWaterTex.offset.x = Math.sin(time * 0.25) * 0.08;
-      this.fountainWaterTex.offset.y += dt * 0.12;
+      this.fountainWaterTex.offset.x = Math.sin(time * 0.28) * 0.12 + time * 0.035;
+      this.fountainWaterTex.offset.y += dt * 0.11;
+      this.fountainWaterBump.offset.x -= dt * 0.09;
+      this.fountainWaterBump.offset.y += dt * 0.13;
+      armOuter.rotation.y = time * 0.32;
+      armEcliptic.rotation.z = time * 0.24;
+      armInner.rotation.x = time * 0.52;
+      armInner.rotation.y = -time * 0.38;
+      anemometer.rotation.y += dt * (1.8 + this.wind * 1.6);
+      for (let rIdx = 0; rIdx < rippleRings.length; rIdx += 1) {
+        const u = (time * 0.42 + rIdx / rippleRings.length) % 1;
+        const rad = 0.92 + u * 0.84;
+        rippleRings[rIdx].scale.set(rad, 1, rad);
+        rippleRings[rIdx].material.opacity = Math.sin(u * Math.PI) * 0.36;
+      }
       if (this.currentWing !== 0 && this.frame % 3 !== 0) return;
       const arr = jGeo.attributes.position.array;
       for (let i = 0; i < jCount; i += 1) {
         const jp = jetPositions[i % 8];
-        const u = ((time * 1.15 + i * 0.13) % 1);
+        const u = (time * 1.15 + i * 0.13) % 1;
         arr[i * 3] = jp.x + jp.ax * u * 0.62;
         arr[i * 3 + 1] = 0.48 + Math.sin(u * Math.PI) * 0.48 - u * 0.14;
         arr[i * 3 + 2] = jp.z + jp.az * u * 0.62;
       }
       jGeo.attributes.position.needsUpdate = true;
+      const mArr = fmGeo.attributes.position.array;
+      for (let i = 0; i < fmCount; i += 1) {
+        const u = (time * 0.32 + i * 0.19) % 1;
+        const ang = i * 1.7 + time * 0.25;
+        const rad = 0.75 + (i % 5) * 0.18;
+        mArr[i * 3] = Math.cos(ang) * rad;
+        mArr[i * 3 + 1] = 0.38 + u * 0.85;
+        mArr[i * 3 + 2] = Math.sin(ang) * rad;
+      }
+      fmGeo.attributes.position.needsUpdate = true;
     });
 
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x7ef7d4, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -2018,14 +2147,14 @@ export class GreenhouseWorld {
     ring.position.y = 0.6;
     t.add(ring);
 
-    // Sculpted Holographic Heritage Wing Progress Tree
+    // Sculpted Holographic Heritage Wing Progress Tree (selective bloom glow)
     const holo = new THREE.Group();
     holo.position.y = 0.62;
     t.add(holo);
     const mat = new THREE.MeshStandardMaterial({
       color: 0x5eead4,
       emissive: 0x2dd4bf,
-      emissiveIntensity: 0.9,
+      emissiveIntensity: 1.38,
       roughness: 0.25,
       transparent: true,
       opacity: 0.68,
@@ -2330,6 +2459,58 @@ export class GreenhouseWorld {
       }
     }
     this._mistEmitter(g, nozzles);
+
+    // Warm meadow breeze particles: drifting white dandelion fluff & golden sunlit pollen
+    const fluffN = 108;
+    const fPos = new Float32Array(fluffN * 3);
+    const fCol = new Float32Array(fluffN * 3);
+    const fSeeds = [];
+    let mSeed = 114;
+    const mrng = () => ((mSeed = (Math.imul(mSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < fluffN; i += 1) {
+      fSeeds.push({
+        x: (mrng() - 0.5) * 8.6,
+        y: 0.45 + mrng() * 3.4,
+        z: 9.2 + mrng() * 23.5,
+        p: mrng() * 6.28,
+        spd: 0.35 + mrng() * 0.45
+      });
+      const isFluff = i % 3 === 0;
+      const c = new THREE.Color(isFluff ? "#fffdf5" : "#ffe074");
+      fCol[i * 3] = c.r;
+      fCol[i * 3 + 1] = c.g;
+      fCol[i * 3 + 2] = c.b;
+    }
+    const fGeo = new THREE.BufferGeometry();
+    fGeo.setAttribute("position", new THREE.BufferAttribute(fPos, 3));
+    fGeo.setAttribute("color", new THREE.BufferAttribute(fCol, 3));
+    const fluff = new THREE.Points(
+      fGeo,
+      new THREE.PointsMaterial({
+        map: getDotTexture(),
+        size: 0.13,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    fluff.frustumCulled = false;
+    g.add(fluff);
+    this.addUpdater((dt, t) => {
+      if (this.frame % 2 && this._wingDistance(1) > 20) return;
+      const a = fGeo.attributes.position.array;
+      for (let i = 0; i < fluffN; i += 1) {
+        const s = fSeeds[i];
+        s.z += dt * s.spd * (0.6 + this.wind * 0.4);
+        if (s.z > 32.8) s.z = 9.2;
+        a[i * 3] = s.x + Math.sin(t * 0.75 + s.p) * 0.55;
+        a[i * 3 + 1] = s.y + Math.sin(t * 1.15 + s.p * 1.3) * 0.22;
+        a[i * 3 + 2] = s.z;
+      }
+      fGeo.attributes.position.needsUpdate = true;
+    });
   }
 
   _decorCloudforest(g) {
@@ -2392,19 +2573,129 @@ export class GreenhouseWorld {
     const wfWorld = this.wingPoint(2, 0, WING_Z1 - 0.45);
     if (!this.obstacles) this.obstacles = [];
     this.obstacles.push({ x: wfWorld.x, z: wfWorld.z, r: 2.56 + PLAYER_R });
+    const wfPoolTex = getWaterCausticTexture().clone();
+    wfPoolTex.needsUpdate = true;
+    const wfPoolBump = getWaterRippleBumpTexture().clone();
+    wfPoolBump.needsUpdate = true;
     const pool = new THREE.Mesh(
       new THREE.CircleGeometry(2.22, 18, 0, Math.PI).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0x2c8394, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5 })
+      new THREE.MeshPhysicalMaterial({
+        map: wfPoolTex,
+        bumpMap: wfPoolBump,
+        bumpScale: 0.16,
+        color: 0x3596a8,
+        emissive: 0x185e6e,
+        emissiveMap: wfPoolTex,
+        emissiveIntensity: 0.38,
+        roughness: 0.06,
+        metalness: 0.2,
+        clearcoat: 0.85,
+        envMapIntensity: 1.7
+      })
     );
     pool.position.set(0, 0.42, WING_Z1 - 0.45);
     g.add(back, wall, basin, pool);
-    this.addUpdater((dt) => {
+
+    // Drifting low-lying floor-level Cloudforest condensation wisps
+    const wispN = 72;
+    const wPos = new Float32Array(wispN * 3);
+    const wSeeds = [];
+    for (let i = 0; i < wispN; i += 1) {
+      wSeeds.push({
+        x: (rrng() - 0.5) * 8.2,
+        y: 0.1 + rrng() * 0.42,
+        z: 9.5 + rrng() * 23,
+        p: rrng() * 6.28,
+        spd: 0.22 + rrng() * 0.25
+      });
+    }
+    const wGeo = new THREE.BufferGeometry();
+    wGeo.setAttribute("position", new THREE.BufferAttribute(wPos, 3));
+    const wisps = new THREE.Points(
+      wGeo,
+      new THREE.PointsMaterial({
+        map: getDotTexture(),
+        color: 0xd0f5ec,
+        size: 0.92,
+        transparent: true,
+        opacity: 0.17,
+        depthWrite: false
+      })
+    );
+    wisps.frustumCulled = false;
+    g.add(wisps);
+
+    this.addUpdater((dt, t) => {
       this.waterTex.offset.y += dt * 0.65;
+      wfPoolTex.offset.y -= dt * 0.16;
+      wfPoolTex.offset.x = Math.sin(t * 0.4) * 0.1;
+      wfPoolBump.offset.y -= dt * 0.22;
+      if (this.frame % 2 && this._wingDistance(2) > 20) return;
+      const a = wGeo.attributes.position.array;
+      for (let i = 0; i < wispN; i += 1) {
+        const s = wSeeds[i];
+        a[i * 3] = s.x + Math.sin(t * s.spd + s.p) * 0.75;
+        a[i * 3 + 1] = s.y + Math.sin(t * 0.6 + s.p) * 0.06;
+        a[i * 3 + 2] = s.z + Math.cos(t * s.spd * 0.8 + s.p) * 0.65;
+      }
+      wGeo.attributes.position.needsUpdate = true;
     });
 
     const nozzles = [];
     for (let i = 0; i < 5; i += 1) nozzles.push(new THREE.Vector3((i % 2 ? 1 : -1) * 3.2, 3.35, 12 + i * 4.5));
     this._mistEmitter(g, nozzles);
+
+    // Warm meadow breeze particles: drifting white dandelion fluff & golden sunlit pollen
+    const fluffN = 108;
+    const fPos = new Float32Array(fluffN * 3);
+    const fCol = new Float32Array(fluffN * 3);
+    const fSeeds = [];
+    let mSeed = 114;
+    const mrng = () => ((mSeed = (Math.imul(mSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < fluffN; i += 1) {
+      fSeeds.push({
+        x: (mrng() - 0.5) * 8.6,
+        y: 0.45 + mrng() * 3.4,
+        z: 9.2 + mrng() * 23.5,
+        p: mrng() * 6.28,
+        spd: 0.35 + mrng() * 0.45
+      });
+      const isFluff = i % 3 === 0;
+      const c = new THREE.Color(isFluff ? "#fffdf5" : "#ffe074");
+      fCol[i * 3] = c.r;
+      fCol[i * 3 + 1] = c.g;
+      fCol[i * 3 + 2] = c.b;
+    }
+    const fGeo = new THREE.BufferGeometry();
+    fGeo.setAttribute("position", new THREE.BufferAttribute(fPos, 3));
+    fGeo.setAttribute("color", new THREE.BufferAttribute(fCol, 3));
+    const fluff = new THREE.Points(
+      fGeo,
+      new THREE.PointsMaterial({
+        map: getDotTexture(),
+        size: 0.13,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    fluff.frustumCulled = false;
+    g.add(fluff);
+    this.addUpdater((dt, t) => {
+      if (this.frame % 2 && this._wingDistance(1) > 20) return;
+      const a = fGeo.attributes.position.array;
+      for (let i = 0; i < fluffN; i += 1) {
+        const s = fSeeds[i];
+        s.z += dt * s.spd * (0.6 + this.wind * 0.4);
+        if (s.z > 32.8) s.z = 9.2;
+        a[i * 3] = s.x + Math.sin(t * 0.75 + s.p) * 0.55;
+        a[i * 3 + 1] = s.y + Math.sin(t * 1.15 + s.p * 1.3) * 0.22;
+        a[i * 3 + 2] = s.z;
+      }
+      fGeo.attributes.position.needsUpdate = true;
+    });
   }
 
   _decorLab(g) {
@@ -2443,9 +2734,34 @@ export class GreenhouseWorld {
     brassInst.castShadow = topInst.castShadow = topInst.receiveShadow = true;
     g.add(brassInst, topInst);
 
-    // Faceted hexagonal quartz prisms mounted inside brass gimbal rings with physical brass collets
+    // Faceted hexagonal quartz prisms mounted inside brass gimbal rings + dancing rainbow caustic light patches + sparkle motes
     const prismGeo = buildCrystalClusterGeo(19, 1, 1.35);
     const prismMat = getCrystalMaterial("quartz");
+    const rc = makeCanvas(128, 128);
+    const rx = rc.getContext("2d");
+    const rg = rx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    rg.addColorStop(0, "rgba(255,255,255,0.35)");
+    rg.addColorStop(0.24, "rgba(120,210,255,0.42)");
+    rg.addColorStop(0.46, "rgba(130,255,190,0.34)");
+    rg.addColorStop(0.68, "rgba(255,220,120,0.36)");
+    rg.addColorStop(0.86, "rgba(245,140,225,0.3)");
+    rg.addColorStop(1, "rgba(180,120,255,0)");
+    rx.fillStyle = rg;
+    rx.fillRect(0, 0, 128, 128);
+    const rainbowTex = new THREE.CanvasTexture(rc);
+    rainbowTex.colorSpace = THREE.SRGBColorSpace;
+    const causticMat = new THREE.MeshBasicMaterial({
+      map: rainbowTex,
+      transparent: true,
+      opacity: 0.32,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2
+    });
+    const causticPlaneGeo = new THREE.PlaneGeometry(1.75, 0.95).rotateX(-Math.PI / 2);
+    const causticPatches = [];
+
     this.prisms = [];
     for (let i = 0; i < 4; i += 1) {
       const z = 13.5 + i * 5.2;
@@ -2454,21 +2770,76 @@ export class GreenhouseWorld {
       const prism = new THREE.Mesh(prismGeo, prismMat);
       prism.position.y = -0.26;
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.016, 6, 24), brass);
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.012, 6, 22).rotateY(Math.PI / 2), brass);
       const topPin = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.18, 6), brass);
       topPin.position.y = 0.28;
       const botPin = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.014, 0.18, 6), brass);
       botPin.position.y = -0.28;
-      mount.add(prism, ring, topPin, botPin);
+      mount.add(prism, ring, innerRing, topPin, botPin);
       const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 2.32, 5), brass);
       chain.position.set(0, 7.26, z);
       g.add(mount, chain);
-      this.prisms.push({ prism: mount, ring });
-    }
-    this.addUpdater((dt) => {
-      for (const p of this.prisms) {
-        p.prism.rotation.y += dt * 0.45;
-        p.ring.rotation.y -= dt * 0.25;
+      this.prisms.push({ prism: mount, ring, innerRing, baseY: 5.75, phase: i * 1.4 });
+
+      // Refracted rainbow caustic patches cast onto the brass/marble tables and floor
+      for (const s of [-1, 0, 1]) {
+        const patch = new THREE.Mesh(causticPlaneGeo, causticMat);
+        const py = s === 0 ? 0.014 : H + 0.008;
+        const px = s === 0 ? 0 : s * PLOT_LAT;
+        patch.position.set(px, py, z);
+        if (s !== 0) patch.scale.setScalar(0.54);
+        g.add(patch);
+        causticPatches.push({ mesh: patch, ox: px, oz: z, s, phase: i * 1.7 + s });
       }
+    }
+
+    // Floating iridescent sparkle motes in Exotic Hybrid Lab
+    const spN = 96;
+    const spPos = new Float32Array(spN * 3);
+    const spCol = new Float32Array(spN * 3);
+    const spSeeds = [];
+    let lSeed = 505;
+    const lrng = () => ((lSeed = (Math.imul(lSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < spN; i += 1) {
+      spSeeds.push({ x: (lrng() - 0.5) * 8.4, y: 0.6 + lrng() * 4.4, z: 9.5 + lrng() * 23, p: lrng() * 6.28 });
+      const c = new THREE.Color().setHSL(0.72 + (i % 5) * 0.08, 0.85, 0.76);
+      spCol[i * 3] = c.r;
+      spCol[i * 3 + 1] = c.g;
+      spCol[i * 3 + 2] = c.b;
+    }
+    const spGeo = new THREE.BufferGeometry();
+    spGeo.setAttribute("position", new THREE.BufferAttribute(spPos, 3));
+    spGeo.setAttribute("color", new THREE.BufferAttribute(spCol, 3));
+    const sparkles = new THREE.Points(
+      spGeo,
+      new THREE.PointsMaterial({ map: getDotTexture(), size: 0.12, vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    sparkles.frustumCulled = false;
+    g.add(sparkles);
+
+    this.addUpdater((dt, t) => {
+      for (const p of this.prisms) {
+        p.prism.rotation.y += dt * 0.48;
+        p.prism.position.y = p.baseY + Math.sin(t * 1.45 + p.phase) * 0.085;
+        p.ring.rotation.y -= dt * 0.32;
+        p.innerRing.rotation.x += dt * 0.4;
+      }
+      if (this.frame % 2 && this._wingDistance(3) > 20) return;
+      causticMat.opacity = 0.24 + Math.sin(t * 1.8) * 0.08;
+      for (const cp of causticPatches) {
+        const rad = cp.s === 0 ? 0.55 : 0.14;
+        cp.mesh.position.x = cp.ox + Math.cos(t * 0.65 + cp.phase) * rad;
+        cp.mesh.position.z = cp.oz + Math.sin(t * 0.52 + cp.phase) * rad;
+        cp.mesh.rotation.y = t * 0.28 + cp.phase;
+      }
+      const a = spGeo.attributes.position.array;
+      for (let i = 0; i < spN; i += 1) {
+        const s = spSeeds[i];
+        a[i * 3] = s.x + Math.sin(t * 0.6 + s.p) * 0.32;
+        a[i * 3 + 1] = s.y + Math.sin(t * 1.1 + s.p) * 0.26;
+        a[i * 3 + 2] = s.z + Math.cos(t * 0.55 + s.p) * 0.32;
+      }
+      spGeo.attributes.position.needsUpdate = true;
     });
   }
 
@@ -2555,6 +2926,37 @@ export class GreenhouseWorld {
     const spores = new THREE.Points(geo, new THREE.PointsMaterial({ map: getDotTexture(), size: 0.14, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     spores.frustumCulled = false;
     g.add(spores);
+
+    // 44 Glowing cyan & violet bioluminescent fireflies orbiting Night Dome planters
+    const ffN = 44;
+    const ffPos = new Float32Array(ffN * 3);
+    const ffCol = new Float32Array(ffN * 3);
+    const ffSeeds = [];
+    for (let i = 0; i < ffN; i += 1) {
+      const s = i % 2 ? 1 : -1;
+      ffSeeds.push({
+        cx: s * (PLOT_LAT + (crng() - 0.5) * 1.2),
+        cy: 0.75 + crng() * 1.4,
+        cz: 10.5 + crng() * 21.5,
+        r: 0.45 + crng() * 0.85,
+        spd: 0.7 + crng() * 0.8,
+        p: crng() * 6.28
+      });
+      const c = new THREE.Color(i % 3 === 0 ? "#c084fc" : "#5ef2ff");
+      ffCol[i * 3] = c.r;
+      ffCol[i * 3 + 1] = c.g;
+      ffCol[i * 3 + 2] = c.b;
+    }
+    const ffGeo = new THREE.BufferGeometry();
+    ffGeo.setAttribute("position", new THREE.BufferAttribute(ffPos, 3));
+    ffGeo.setAttribute("color", new THREE.BufferAttribute(ffCol, 3));
+    const fireflies = new THREE.Points(
+      ffGeo,
+      new THREE.PointsMaterial({ map: getDotTexture(), size: 0.22, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    fireflies.frustumCulled = false;
+    g.add(fireflies);
+
     this.addUpdater((dt, t) => {
       if (this.frame % 2 && this._wingDistance(4) > 20) return;
       const a = geo.attributes.position.array;
@@ -2567,6 +2969,16 @@ export class GreenhouseWorld {
         a[i * 3 + 2] = s.z + Math.cos(t * 0.4 + s.p) * 0.3;
       }
       geo.attributes.position.needsUpdate = true;
+      const fa = ffGeo.attributes.position.array;
+      for (let i = 0; i < ffN; i += 1) {
+        const f = ffSeeds[i];
+        const ang = t * f.spd + f.p;
+        fa[i * 3] = f.cx + Math.cos(ang) * f.r;
+        fa[i * 3 + 1] = f.cy + Math.sin(ang * 2.1) * 0.24;
+        fa[i * 3 + 2] = f.cz + Math.sin(ang) * Math.cos(ang * 0.5) * f.r;
+      }
+      ffGeo.attributes.position.needsUpdate = true;
+      fireflies.material.opacity = 0.72 + Math.sin(t * 3.1) * 0.24;
     });
   }
 
@@ -2835,7 +3247,30 @@ export class GreenhouseWorld {
     mosses.receiveShadow = pebbles.receiveShadow = true;
     this.scene.add(ferns, hostas, mosses, pebbles, inPalmTrunks, palms);
 
-    // 4. Stacked Spare Terracotta Pots under Wing 1 benches & Mossy Garden Stones in sunken beds
+    // Gentle multi-frequency wind-wave sway across ambient conservatory ferns & palm crowns
+    this.addUpdater((_dt, t) => {
+      if (this.frame % 3 !== 0) return;
+      const wAmp = 0.03 * this.wind;
+      for (let i = 0; i < fernSpots.length; i += 1) {
+        const f = fernSpots[i];
+        const sw = Math.sin(t * 1.45 + i * 0.55) * wAmp;
+        q.setFromEuler(new THREE.Euler(sw * 0.7, f.yaw, sw));
+        m.compose(f.pos, q, sV.set(f.sc, f.sc, f.sc));
+        ferns.setMatrixAt(i, m);
+      }
+      for (let i = 0; i < palmSpots.length; i += 1) {
+        const p = palmSpots[i];
+        const sw = Math.sin(t * 1.1 + i * 0.8) * wAmp * 0.9;
+        q.setFromEuler(new THREE.Euler(sw * 0.6, p.yaw, sw));
+        const topOff = new THREE.Vector3(0.04, p.h - 0.08, 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw);
+        m.compose(new THREE.Vector3(p.pos.x + topOff.x, p.pos.y + topOff.y, p.pos.z + topOff.z), q, sV.set(p.sc, p.sc, p.sc));
+        palms.setMatrixAt(i, m);
+      }
+      ferns.instanceMatrix.needsUpdate = true;
+      palms.instanceMatrix.needsUpdate = true;
+    });
+
+    // 4. Stacked Spare Terracotta Pots under Wing 1 benches, Mossy Garden Stones & Flickering Wrought-Iron Walkway Lanterns
     const sparePots = new THREE.InstancedMesh(amb.potGeo, terracotta, 24);
     for (let i = 0; i < 24; i += 1) {
       const s = i % 2 ? 1 : -1;
@@ -2858,6 +3293,53 @@ export class GreenhouseWorld {
     }
     sparePots.castShadow = stones.castShadow = stones.receiveShadow = true;
     this.scene.add(sparePots, stones);
+
+    // 5. 20 Wrought-Iron Glasshouse Walkway Lanterns with Subtle Warm Candle/Filament Flicker
+    const iron = getSurfaceMaterial("iron");
+    const lanternFrameParts = [
+      new THREE.CylinderGeometry(0.036, 0.068, 1.55, 8).translate(0, 0.775, 0),
+      new THREE.CylinderGeometry(0.11, 0.085, 0.06, 8).translate(0, 1.56, 0),
+      new THREE.ConeGeometry(0.16, 0.14, 6).translate(0, 1.9, 0),
+      new THREE.SphereGeometry(0.028, 8, 6).translate(0, 1.99, 0)
+    ];
+    for (let b = 0; b < 4; b += 1) {
+      const ba = (b / 4) * Math.PI * 2;
+      lanternFrameParts.push(new THREE.CylinderGeometry(0.008, 0.008, 0.27, 5).translate(Math.cos(ba) * 0.1, 1.71, Math.sin(ba) * 0.1));
+    }
+    const lanternFrameGeo = mergeGeometries(lanternFrameParts.map((p) => (p.index ? p.toNonIndexed() : p)), false);
+    lanternFrameParts.forEach((p) => p.dispose());
+    const lanternGlobeGeo = new THREE.CylinderGeometry(0.085, 0.072, 0.23, 8).translate(0, 1.71, 0);
+
+    const lanternSpots = [];
+    for (let k = 0; k < 4; k += 1) {
+      const a = (k + 0.5) * (Math.PI / 2) - 0.34;
+      lanternSpots.push(new THREE.Vector3(Math.sin(a) * 4.9, 0, Math.cos(a) * 4.9));
+    }
+    for (const id of [1, 2, 3, 4]) {
+      for (const [lat, along] of [[-2.42, 11.2], [2.42, 18.8], [-2.42, 26.2], [2.42, 31.6]]) {
+        lanternSpots.push(this.wingPoint(id, lat, along, 0.12));
+      }
+    }
+    const lanternFrames = new THREE.InstancedMesh(lanternFrameGeo, iron, lanternSpots.length);
+    const lanternMatA = new THREE.MeshStandardMaterial({ color: 0xffe7b3, emissive: 0xffb347, emissiveIntensity: 1.65, roughness: 0.22 });
+    const lanternMatB = new THREE.MeshStandardMaterial({ color: 0xffe7b3, emissive: 0xffa938, emissiveIntensity: 1.65, roughness: 0.22 });
+    const halfL = Math.ceil(lanternSpots.length / 2);
+    const lanternGlobesA = new THREE.InstancedMesh(lanternGlobeGeo, lanternMatA, halfL);
+    const lanternGlobesB = new THREE.InstancedMesh(lanternGlobeGeo, lanternMatB, lanternSpots.length - halfL);
+    lanternSpots.forEach((lp, i) => {
+      q.set(0, 0, 0, 1);
+      m.compose(lp, q, sV.set(1, 1, 1));
+      lanternFrames.setMatrixAt(i, m);
+      if (i % 2 === 0) lanternGlobesA.setMatrixAt(Math.floor(i / 2), m);
+      else lanternGlobesB.setMatrixAt(Math.floor(i / 2), m);
+    });
+    lanternFrames.castShadow = true;
+    this.scene.add(lanternFrames, lanternGlobesA, lanternGlobesB);
+    this.addUpdater((_dt, t) => {
+      // Organic warm candle/filament flicker across alternating lantern banks (catches soft selective bloom)
+      lanternMatA.emissiveIntensity = 1.56 + Math.sin(t * 7.3) * 0.12 + Math.sin(t * 17.1) * 0.06;
+      lanternMatB.emissiveIntensity = 1.56 + Math.cos(t * 6.4 + 1.2) * 0.13 + Math.sin(t * 14.7 + 0.6) * 0.06;
+    });
   }
 
   /* ---------------- Soft Fresnel light shafts + sunlit dust motes + rain ---------------- */
@@ -3273,14 +3755,23 @@ export class GreenhouseWorld {
     for (const [id, v] of this.visitors) {
       if (!wanted.has(id)) {
         this.scene.remove(v.fig.group);
-        this.scene.remove(v.pet);
         disposeObject(v.label);
-        disposeObject(v.pet);
         this.visitors.delete(id);
       }
     }
     for (const [id, info] of wanted) {
-      if (this.visitors.has(id)) continue;
+      const formatted = info.display_name
+        ? formatOwnerLabel(info.display_name, info.class_number)
+        : String(info.label || formatOwnerLabel(id, null));
+      if (this.visitors.has(id)) {
+        const cur = this.visitors.get(id);
+        if (cur.label && cur.label.userData.text !== formatted) {
+          drawCharacterPill(cur.label.userData.canvas, formatted);
+          cur.label.material.map.needsUpdate = true;
+          cur.label.userData.text = formatted;
+        }
+        continue;
+      }
       const body = colorFromString(id, 0.42, 0.38);
       const fig = buildFigure({
         bodyHex: `#${body.getHexString()}`,
@@ -3290,16 +3781,13 @@ export class GreenhouseWorld {
       });
       const start = this._randomWalkPoint();
       fig.group.position.set(start.x, 0, start.z);
-      fig.group.scale.setScalar(0.94);
-      const label = makeLabelSprite(String(info.label || "Classmate"), { scale: 1 });
+      fig.group.scale.setScalar(0.96);
+      const label = makeLabelSprite(formatted, { scale: 1, alwaysOnTop: true });
       label.material.map.userData.owned = true;
-      label.position.y = 1.92;
+      label.position.y = 2.02;
       fig.group.add(label);
-      const pet = buildCompanionPet(info.equippedPet || id);
-      pet.position.set(start.x - 0.55, 0, start.z - 0.55);
-      pet.scale.setScalar(0.88);
-      this.scene.add(fig.group, pet);
-      this.visitors.set(id, { fig, label, pet, target: this._randomWalkPoint(), wait: Math.random() * 3, speed: 0.9 + Math.random() * 0.4 });
+      this.scene.add(fig.group);
+      this.visitors.set(id, { fig, label, target: this._randomWalkPoint(), wait: Math.random() * 3, speed: 0.9 + Math.random() * 0.4 });
     }
   }
 
@@ -3321,6 +3809,7 @@ export class GreenhouseWorld {
       const dz = v.target.z - g.position.z;
       const d = Math.hypot(dx, dz);
       let spd = 0;
+      let turnRate = 0;
       if (v.wait > 0) v.wait -= dt;
       else if (d < 0.3) {
         v.wait = 2 + Math.random() * 5;
@@ -3333,16 +3822,15 @@ export class GreenhouseWorld {
         if (Math.hypot(r.x - nx, r.z - nz) > 0.01 && Math.random() < 0.02) v.target = this._randomWalkPoint();
         g.position.set(r.x, 0, r.z);
         const yaw = Math.atan2(dx, dz);
-        g.rotation.y += Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y)) * Math.min(1, dt * 6);
+        const dYaw = Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y));
+        g.rotation.y += dYaw * Math.min(1, dt * 6);
+        turnRate = dYaw * 3;
         spd = 0.75;
       }
       const near = g.position.distanceToSquared(this.camera.position) < 400;
       if (near || this.frame % 4 === 0) {
         const stepDt = near ? dt : dt * 4;
-        animateFigure(v.fig, spd, stepDt, t);
-        const ptx = g.position.x - Math.sin(g.rotation.y) * 0.68 + Math.cos(g.rotation.y) * 0.42;
-        const ptz = g.position.z - Math.cos(g.rotation.y) * 0.68 - Math.sin(g.rotation.y) * 0.42;
-        animateCompanionPet(v.pet, ptx, ptz, g.rotation.y, stepDt, t);
+        animateFigure(v.fig, spd, stepDt, t, turnRate);
       }
     }
   }
@@ -3351,9 +3839,12 @@ export class GreenhouseWorld {
 
   _buildAvatar() {
     this.player = buildFigure({ bodyHex: "#2a6354", accentHex: "#d4a94c", seed: "player", heldTool: this.selectedTool });
+    this.playerLabel = makeLabelSprite("", { scale: 1.04, alwaysOnTop: true });
+    this.playerLabel.material.map.userData.owned = true;
+    this.playerLabel.position.y = 2.04;
+    this.playerLabel.visible = false;
+    this.player.group.add(this.playerLabel);
     this.scene.add(this.player.group);
-    this.playerPet = buildCompanionPet("companion_default");
-    this.scene.add(this.playerPet);
     this.camYaw = SPAWN_ANGLE;
     this.camPitch = 0.42;
     this.camDist = 7.2;
@@ -3362,20 +3853,19 @@ export class GreenhouseWorld {
     this.warpToWing(0, true);
   }
 
-  setPlayerAppearance({ loginId = "", equippedPet = null } = {}) {
-    const seed = equippedPet || loginId || "pet";
-    if (this._petSeed !== seed) {
-      this._petSeed = seed;
-      const pos = this.playerPet.position.clone();
-      const rot = this.playerPet.rotation.y;
-      this.scene.remove(this.playerPet);
-      disposeObject(this.playerPet);
-      this.playerPet = buildCompanionPet(seed);
-      this.playerPet.position.copy(pos);
-      this.playerPet.rotation.y = rot;
-      this.scene.add(this.playerPet);
-    } else {
-      updateCompanionPetColor(this.playerPet, seed);
+  setPlayerAppearance({ loginId = "", displayName = "", classNumber = null, label = "" } = {}) {
+    const formatted =
+      String(label || "").trim() ||
+      (displayName || loginId ? formatOwnerLabel(displayName || loginId, classNumber) : "");
+    if (this.playerLabel && formatted && this.playerLabel.userData.text !== formatted) {
+      drawCharacterPill(this.playerLabel.userData.canvas, formatted, {
+        bg: "rgba(11,22,19,0.88)",
+        fg: "#fffbeb",
+        border: "#e2b857"
+      });
+      this.playerLabel.material.map.needsUpdate = true;
+      this.playerLabel.userData.text = formatted;
+      this.playerLabel.visible = true;
     }
   }
 
@@ -3394,7 +3884,6 @@ export class GreenhouseWorld {
     }
     this.camTarget.set(g.position.x, 1.2, g.position.z);
     if (!instant) this.burst(new THREE.Vector3(g.position.x, 0.8, g.position.z), { count: 40, color: 0x7cf7ff, speed: 2.2, life: 0.9, size: 0.14 });
-    else if (this.playerPet) this.playerPet.position.set(g.position.x - 0.6, 0, g.position.z - 0.6);
     this.lastMoveMs = Date.now();
     this._checkWing(true);
   }
@@ -3624,6 +4113,7 @@ export class GreenhouseWorld {
     if (this.keys.has("a") || this.keys.has("arrowleft")) ix -= 1;
     const mag = Math.min(1, Math.hypot(ix, iy));
     const g = this.player.group;
+    let turnRate = 0;
     if (mag > 0.05) {
       const fx = -Math.sin(this.camYaw);
       const fz = -Math.cos(this.camYaw);
@@ -3639,15 +4129,13 @@ export class GreenhouseWorld {
       g.position.x = r.x;
       g.position.z = r.z;
       const yaw = Math.atan2(mx, mz);
-      g.rotation.y += Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y)) * Math.min(1, dt * 10);
+      const dYaw = Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y));
+      g.rotation.y += dYaw * Math.min(1, dt * 10);
+      turnRate = dYaw * 4.5;
       this.lastMoveMs = Date.now();
-      if (this.frame % 15 === 0) this._checkWing();
+      if (this.frame % 10 === 0) this._checkWing();
     }
-    animateFigure(this.player, mag, dt, t);
-    // Companion pet trots smoothly behind/beside the explorer
-    const tx = g.position.x - Math.sin(g.rotation.y) * 0.78 + Math.cos(g.rotation.y) * 0.48;
-    const tz = g.position.z - Math.cos(g.rotation.y) * 0.78 - Math.sin(g.rotation.y) * 0.48;
-    animateCompanionPet(this.playerPet, tx, tz, g.rotation.y, dt, t);
+    animateFigure(this.player, mag, dt, t, turnRate);
     // Orbit camera
     this.camDist += (this.camDistTarget - this.camDist) * Math.min(1, dt * 6);
     const tgt = this._tmpV.set(g.position.x, 1.25, g.position.z);
@@ -3703,44 +4191,58 @@ export class GreenhouseWorld {
     target.sunDir = new THREE.Vector3(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev) * 0.6 + 0.3).normalize();
     this.weatherTarget = target;
     this.currentCondition = cond;
-    if (instant) this._blendWeather(1);
+    if (instant) this._blendWeather(1, 1);
   }
 
-  _blendWeather(k) {
+  _blendWeather(k, zk = k) {
     const T = this.weatherTarget;
     if (!T) return;
     const S = this.skyState;
     for (const key of ["top", "horizon", "bottom", "sunCol", "cloudCol"]) S[key].lerp(T[key], k);
     for (const key of ["sunI", "hemiI", "stars", "cloud", "shafts", "rain", "cond", "env", "wind", "night"]) S[key] += (T[key] - S[key]) * k;
     this.sunDir.lerp(T.sunDir, k).normalize();
+
+    // Smooth ~1.2s per-wing atmospheric interpolation layered harmoniously with live HKO weather
+    const ZT = WING_ATMOSPHERE[this.currentWing] || WING_ATMOSPHERE[0];
+    const Z = this.zoneAtmo;
+    Z.lightTint.lerp(this._tmpColA.set(ZT.lightTint), zk);
+    Z.fogTint.lerp(this._tmpColB.set(ZT.fogTint), zk);
+    for (const key of ["fogMix", "fogDensity", "sunMult", "hemiMult", "skyDim", "bloom"]) {
+      Z[key] += (ZT[key] - Z[key]) * zk;
+    }
+
     const U = this.skyUniforms;
-    U.uTop.value.copy(S.top);
-    U.uHorizon.value.copy(S.horizon);
-    U.uBottom.value.copy(S.bottom);
-    U.uSunCol.value.copy(S.sunCol).multiplyScalar(1 - S.cloud * 0.7);
-    U.uCloudCol.value.copy(S.cloudCol);
+    U.uTop.value.copy(S.top).lerp(this._nightDomeCol, Z.skyDim * 0.88);
+    U.uHorizon.value.copy(S.horizon).lerp(Z.fogTint, Z.skyDim * 0.72 + Z.fogMix * 0.25);
+    U.uBottom.value.copy(S.bottom).lerp(this._nightDomeCol, Z.skyDim * 0.7);
+    U.uSunCol.value.copy(S.sunCol).lerp(Z.lightTint, 0.35).multiplyScalar((1 - S.cloud * 0.7) * (1 - Z.skyDim * 0.65));
+    U.uCloudCol.value.copy(S.cloudCol).lerp(this._nightDomeCol, Z.skyDim * 0.75);
     U.uSunDir.value.copy(this.sunDir);
-    U.uStars.value = S.stars;
+    U.uStars.value = Math.max(S.stars, Z.skyDim * 0.92);
     U.uCloud.value = S.cloud;
-    U.uSunSize.value = S.night > 0.8 ? 0.5 : 1;
-    this.scene.fog.color.copy(S.horizon);
-    this.sun.color.copy(S.sunCol);
-    this.sun.intensity = S.sunI;
-    this.hemi.color.copy(S.horizon).lerp(WHITE, 0.3);
-    this.hemi.intensity = S.hemiI + this.flash * 3;
-    this.scene.environmentIntensity = S.env * 1.15;
+    U.uSunSize.value = S.night > 0.8 || Z.skyDim > 0.6 ? 0.5 : 1;
+
+    this.scene.fog.color.copy(S.horizon).lerp(Z.fogTint, Z.fogMix);
+    this.scene.fog.density = Z.fogDensity * (1 + S.rain * 0.22);
+    this.sun.color.copy(S.sunCol).lerp(Z.lightTint, 0.45);
+    this.sun.intensity = S.sunI * Z.sunMult;
+    this.hemi.color.copy(S.horizon).lerp(Z.lightTint, 0.45).lerp(WHITE, 0.2);
+    this.hemi.intensity = S.hemiI * Z.hemiMult + this.flash * 3;
+    this.scene.environmentIntensity = S.env * 1.15 * (1 - Z.skyDim * 0.42);
+    if (this.bloomPass) this.bloomPass.strength = Z.bloom;
     if (this.shaftUniforms) {
-      this.shaftUniforms.uOpacity.value = 0.12 * S.shafts;
-      this.shaftUniforms.uColor.value.copy(S.sunCol);
+      this.shaftUniforms.uOpacity.value = 0.12 * S.shafts * (1 - Z.skyDim * 0.55);
+      this.shaftUniforms.uColor.value.copy(S.sunCol).lerp(Z.lightTint, 0.55);
     }
     if (this.moteMat) {
-      this.moteMat.opacity = 0.12 + 0.34 * S.shafts;
-      this.moteMat.color.copy(S.sunCol);
+      this.moteMat.opacity = 0.14 + 0.32 * S.shafts;
+      this.moteMat.color.copy(S.sunCol).lerp(Z.lightTint, 0.6);
     }
-    this.condMat.opacity = 0.85 * S.cond;
-    this.skylineMat.emissiveIntensity = 0.1 + S.night * 1.2;
-    this.chandelier.intensity = 3 + S.night * 6;
-    this.globeMat.emissiveIntensity = 0.8 + S.night * 1.4;
+    this.condMat.opacity = Math.min(0.92, 0.85 * S.cond + (this.currentWing === 2 ? 0.18 : 0));
+    const nightGlow = Math.max(S.night, Z.skyDim * 0.85);
+    this.skylineMat.emissiveIntensity = 0.1 + nightGlow * 1.15;
+    this.chandelier.intensity = 3.2 + nightGlow * 5.8;
+    this.globeMat.emissiveIntensity = 1.25 + nightGlow * 0.85;
     this.wind = S.wind;
     // Shafts lean toward the sun (clamped so they stay inside the glasshouse)
     const sd = this._tmpV.copy(this.sunDir);
@@ -3922,6 +4424,12 @@ export class GreenhouseWorld {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
+    if (this.composer) {
+      this.composer.setSize(w, h);
+      if (this.bloomPass) {
+        this.bloomPass.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
+      }
+    }
     this.camera.aspect = w / Math.max(1, h);
     this.camera.fov = w < h ? 68 : 55;
     this.camera.updateProjectionMatrix();
@@ -3938,11 +4446,18 @@ export class GreenhouseWorld {
       this.lastT = now;
       try {
         this._update(dt);
-        this.renderer.render(this.scene, this.camera);
+        if (this.composer) this.composer.render(dt);
+        else this.renderer.render(this.scene, this.camera);
       } catch (err) {
         if (!this._loggedErr) {
           this._loggedErr = true;
           console.error("[greenhouse] frame error", err);
+        }
+        // Automatic fallback to standard WebGLRenderer if post-processing fails
+        if (this.composer) {
+          try { this.composer.dispose(); } catch (_) {}
+          this.composer = null;
+          this.bloomPass = null;
         }
       }
     };
@@ -3970,7 +4485,9 @@ export class GreenhouseWorld {
     this.clock += dt;
     const t = this.clock;
     this.skyUniforms.uTime.value = t;
-    this._blendWeather(Math.min(1, dt * 0.8));
+    if (this.shaftUniforms) this.shaftUniforms.uTime.value = t;
+    this._blendWeather(Math.min(1, dt * 0.8), 1 - Math.exp(-dt * 2.5));
+    pulseGlowMaterials(t);
     this._updateLightning(dt);
     this._updatePlayer(dt, t);
     this.sky.position.copy(this.camera.position);
@@ -4059,6 +4576,10 @@ export class GreenhouseWorld {
     window.removeEventListener("keydown", this._onKeyDown);
     window.removeEventListener("keyup", this._onKeyUp);
     window.removeEventListener("blur", this._onBlur);
+    if (this.composer) {
+      try { this.composer.dispose(); } catch (_) {}
+      this.composer = null;
+    }
     this.renderer.dispose();
   }
 }

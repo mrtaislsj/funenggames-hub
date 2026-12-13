@@ -25,7 +25,10 @@ export function createGreenhouseAudio() {
   let paused = false;
   let noiseBuf = null;
   let weather = "sunny";
+  let zone = 0;
   let ambNodes = null;
+  let zoneState = null;
+  let zoneTimer = null;
   let rainTimer = null;
   let thunderTimer = null;
   let unlocked = false;
@@ -106,7 +109,157 @@ export function createGreenhouseAudio() {
 
   /* ---------------- Ambience bus ---------------- */
 
+  function stopZoneAmbience(immediate = false) {
+    if (zoneTimer) {
+      clearInterval(zoneTimer);
+      zoneTimer = null;
+    }
+    if (!zoneState) return;
+    const prev = zoneState;
+    zoneState = null;
+    if (!ctx || immediate) {
+      try { prev.src && prev.src.stop(); } catch (_) {}
+      try { prev.lfo && prev.lfo.stop(); } catch (_) {}
+      try { prev.bus && prev.bus.disconnect(); } catch (_) {}
+      return;
+    }
+    try {
+      const t0 = ctx.currentTime;
+      prev.bus.gain.cancelScheduledValues(t0);
+      prev.bus.gain.setValueAtTime(Math.max(0.0001, prev.bus.gain.value || 0.0001), t0);
+      prev.bus.gain.linearRampToValueAtTime(0.0001, t0 + 1.15);
+      setTimeout(() => {
+        try { prev.src && prev.src.stop(); } catch (_) {}
+        try { prev.lfo && prev.lfo.stop(); } catch (_) {}
+        try { prev.bus && prev.bus.disconnect(); } catch (_) {}
+      }, 1250);
+    } catch (_) {}
+  }
+
+  function startZoneAmbience() {
+    const c = ensureCtx();
+    if (!c || !noiseBuf) return;
+    stopZoneAmbience(false);
+    try {
+      const bus = c.createGain();
+      bus.gain.setValueAtTime(0.0001, c.currentTime);
+      bus.gain.linearRampToValueAtTime(0.95, c.currentTime + 1.2);
+      bus.connect(master);
+
+      const src = c.createBufferSource();
+      src.buffer = noiseBuf;
+      src.loop = true;
+      const filt = c.createBiquadFilter();
+      const gain = c.createGain();
+      const lfo = c.createOscillator();
+      const lfoGain = c.createGain();
+
+      if (zone === 1) {
+        // Wing 1: Sunlit Meadow - crisp warm garden leaf rustle
+        filt.type = "bandpass";
+        filt.frequency.value = 1850;
+        filt.Q.value = 0.75;
+        gain.gain.value = 0.024;
+        lfo.frequency.value = 0.14;
+        lfoGain.gain.value = 0.011;
+      } else if (zone === 2) {
+        // Wing 2: HK & Cloudforest - soothing cascading waterfall rush
+        filt.type = "bandpass";
+        filt.frequency.value = 920;
+        filt.Q.value = 0.55;
+        gain.gain.value = 0.036;
+        lfo.frequency.value = 0.19;
+        lfoGain.gain.value = 0.009;
+      } else if (zone === 3) {
+        // Wing 3: Exotic Hybrid Lab - calm airy glass prism resonance
+        filt.type = "bandpass";
+        filt.frequency.value = 1420;
+        filt.Q.value = 1.8;
+        gain.gain.value = 0.011;
+        lfo.frequency.value = 0.09;
+        lfoGain.gain.value = 0.004;
+      } else if (zone === 4) {
+        // Wing 4: Bioluminescent Night Dome - tranquil deep nocturnal hush
+        filt.type = "lowpass";
+        filt.frequency.value = 340;
+        filt.Q.value = 0.6;
+        gain.gain.value = 0.018;
+        lfo.frequency.value = 0.06;
+        lfoGain.gain.value = 0.006;
+      } else {
+        // 0: Central Rotunda - gentle fountain water cascade & atrium air
+        filt.type = "bandpass";
+        filt.frequency.value = 1280;
+        filt.Q.value = 1.35;
+        gain.gain.value = 0.022;
+        lfo.frequency.value = 0.22;
+        lfoGain.gain.value = 0.007;
+      }
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(gain.gain);
+      src.connect(filt);
+      filt.connect(gain);
+      gain.connect(bus);
+      src.start();
+      lfo.start();
+      zoneState = { bus, src, lfo };
+
+      // Periodic subtle zone micro-details (water droplets, mist hiss, crystal chimes, nocturnal crickets)
+      zoneTimer = setInterval(() => {
+        if (muted || paused || !ctx || !zoneState) return;
+        const dst = zoneState.bus;
+        if (zone === 0) {
+          // Gentle fountain water droplet plinks
+          if (Math.random() < 0.65) {
+            const f = 920 + Math.random() * 680;
+            tone(f, 0.09, "sine", 0.01, Math.random() * 0.4, f * 1.35, dst);
+          }
+        } else if (zone === 1) {
+          // Soft sunlit breeze rustle & distant meadow harmonic
+          if (Math.random() < 0.45) {
+            noise(0.55, 0.014, "bandpass", 2400 + Math.random() * 900, 1.4, 0, { attack: 0.16, dest: dst });
+          }
+        } else if (zone === 2) {
+          // Periodic fine mist-nozzle hiss + water trickle
+          if (Math.random() < 0.55) {
+            noise(0.65, 0.018, "highpass", 4100, 0.6, 0, { attack: 0.12, dest: dst });
+          }
+          tone(680 + Math.random() * 520, 0.08, "sine", 0.008, 0.25, 1180, dst);
+        } else if (zone === 3) {
+          // Delicate crystalline prism chime undertones
+          if (Math.random() < 0.6) {
+            const notes = [1318.5, 1567.98, 1760, 1975.53, 2349.32, 2637.02];
+            const n = notes[Math.floor(Math.random() * notes.length)];
+            tone(n, 0.85, "sine", 0.011, 0, null, dst);
+            tone(n * 1.5, 0.55, "sine", 0.005, 0.08, null, dst);
+          }
+        } else if (zone === 4) {
+          // Tranquil nocturnal cricket trills & soft starlight chime
+          if (Math.random() < 0.65) {
+            for (let k = 0; k < 3; k += 1) {
+              tone(4180 + (k % 2) * 90, 0.038, "sine", 0.008, k * 0.055, 4320, dst);
+            }
+          }
+          if (Math.random() < 0.45) {
+            const nightNotes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+            const n = nightNotes[Math.floor(Math.random() * nightNotes.length)];
+            tone(n, 1.25, "sine", 0.012, 0.15, null, dst);
+          }
+        }
+      }, 2400);
+    } catch (_) {}
+  }
+
+  function setZone(wingId = 0) {
+    const next = Math.max(0, Math.min(4, Number(wingId) || 0));
+    if (next === zone && zoneState) return;
+    zone = next;
+    if (ctx && unlocked && !muted && !paused) startZoneAmbience();
+  }
+
   function stopAmbience() {
+    stopZoneAmbience(true);
     if (rainTimer) clearInterval(rainTimer);
     if (thunderTimer) clearTimeout(thunderTimer);
     rainTimer = null;
@@ -173,6 +326,7 @@ export function createGreenhouseAudio() {
       }, 250);
     }
     if (weather === "thunderstorm") scheduleThunder();
+    startZoneAmbience();
   }
 
   function scheduleThunder() {
@@ -362,6 +516,7 @@ export function createGreenhouseAudio() {
     thunder,
     unlock,
     setWeather,
+    setZone,
     setMuted,
     isMuted: () => muted,
     toggleMuted() {

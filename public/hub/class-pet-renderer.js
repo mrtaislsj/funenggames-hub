@@ -1022,10 +1022,12 @@ export function createClassPetStageRenderer({ onFireworkBurst } = {}) {
   function renderFrame(cvs, state, tSec, dt) {
     if (!cvs || !state?.petData?.pet) return;
 
-    // 1. Cap DPR strictly at 2 for locked 60 FPS iPad Retina discipline
+    // 1. Cap DPR at 2 and scale cleanly up to 1280x720 HD on the expanded stage (locked 60 FPS iPad discipline)
     const dpr = Math.min(2, (typeof window !== "undefined" ? window.devicePixelRatio : 1) || 1);
-    const targetW = Math.round(STAGE_W * dpr);
-    const targetH = Math.round(STAGE_H * dpr);
+    const cssW = Math.max(STAGE_W, Math.min(960, cvs.clientWidth || 720));
+    const renderScale = Math.min(8 / 3, Math.max(dpr, (cssW * dpr) / STAGE_W));
+    const targetW = Math.round(STAGE_W * renderScale);
+    const targetH = Math.round(STAGE_H * renderScale);
     if (cvs.width !== targetW || cvs.height !== targetH) {
       cvs.width = targetW;
       cvs.height = targetH;
@@ -1041,7 +1043,7 @@ export function createClassPetStageRenderer({ onFireworkBurst } = {}) {
     const stageNum = pet.stage?.stage || 1;
     const sockets = STAGE_SOCKETS[stageNum] || STAGE_SOCKETS[2];
 
-    // 2. Blit cached 960x540 32-bit Retina Habitat Backdrop in 1 single drawImage call!
+    // 2. Blit cached 32-bit Retina Habitat Backdrop in 1 single drawImage call!
     const habSpec = (petData.habitats || []).find((h) => h.id === pet.equippedHabitat) || petData.habitats?.[0];
     const backdrop = getStaticBackdrop(habSpec, pet.isSoggy, targetW, targetH);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1050,9 +1052,9 @@ export function createClassPetStageRenderer({ onFireworkBurst } = {}) {
       ctx.drawImage(backdrop, 0, 0);
     }
 
-    // Scale coordinate space to logical 480x270 while drawing at crisp 2x Retina sub-pixel fidelity
+    // Scale coordinate space to logical 480x270 while drawing at crisp Retina sub-pixel fidelity
     ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.scale(renderScale, renderScale);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
 

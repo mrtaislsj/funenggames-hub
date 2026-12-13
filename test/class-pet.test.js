@@ -5,7 +5,8 @@ import {
   CLASS_PET_COSTUMES,
   CLASS_PET_HABITATS,
   CLASS_PET_ITEMS,
-  CLASS_PET_STAGES
+  CLASS_PET_STAGES,
+  SECRET_PET_STAGE_SPRITE
 } from "../lib/pet-catalog.js";
 import { resetRateLimitStateForTests } from "../lib/rate-limit.js";
 
@@ -136,6 +137,15 @@ describe("Class Pet 32-Bit Graphics, Zero-Emoji Discipline & Sanctuary API", () 
       expect(hdr.colorType).toBe(6);
       expect(hdr.byteLength).toBeGreaterThan(3_500);
     }
+
+    // 4. Secret higher-level evolution badge PNG
+    const secretRes = await exports.default.fetch(new Request(`${ORIGIN}${SECRET_PET_STAGE_SPRITE}`));
+    expect(secretRes.status).toBe(200);
+    const secretHdr = readPngHeader(new Uint8Array(await secretRes.arrayBuffer()));
+    expect(secretHdr.width).toBe(160);
+    expect(secretHdr.height).toBe(160);
+    expect(secretHdr.colorType).toBe(6);
+    expect(secretHdr.byteLength).toBeGreaterThan(10_000);
   });
 
   it("emits zero Unicode emojis and zero SVG markup across /api/pet state, care, piggy bank unlocks, and teacher actions", async () => {
@@ -147,6 +157,16 @@ describe("Class Pet 32-Bit Graphics, Zero-Emoji Discipline & Sanctuary API", () 
     expect(initBody.pet.stage.id).toBe("egg");
     expect(initBody.pet.mood.icon).toBeTruthy();
     expect(initBody.pet.mood.emoji).toBe("");
+
+    // Higher-level evolutions (Lv.2 - Lv.5) must be kept completely secret when at Lv.1
+    expect(initBody.pet.stage.nextStage.title).toBe("???");
+    expect(initBody.stages[0].title).toBe("Mystery Egg");
+    for (let s = 1; s < initBody.stages.length; s += 1) {
+      expect(initBody.stages[s].isSecret).toBe(true);
+      expect(initBody.stages[s].title).toBe("???");
+      expect(initBody.stages[s].idleSprite).toBe(SECRET_PET_STAGE_SPRITE);
+      expect(initBody.stages[s].spriteSheet).toBe("");
+    }
 
     // Free spring water
     const waterRes = await post("/api/pet/care", aliceCookie, { itemId: "pet_water" });
@@ -191,6 +211,11 @@ describe("Class Pet 32-Bit Graphics, Zero-Emoji Discipline & Sanctuary API", () 
     expect(boostRes.status).toBe(200);
     const boostBody = await boostRes.json();
     expect(boostBody.pet.stage.id).toBe("blob");
+    // Once evolved to Lv.2, Lv.2 is revealed while Lv.3-Lv.5 remain secret!
+    expect(boostBody.stages[1].isSecret).toBeUndefined();
+    expect(boostBody.stages[1].title).toBe("Baby Blob");
+    expect(boostBody.stages[2].isSecret).toBe(true);
+    expect(boostBody.stages[2].title).toBe("???");
 
     const crownRes = await post("/api/pet/admin", adminCookie, {
       action: "crown_now",

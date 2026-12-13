@@ -2142,6 +2142,78 @@ function renderCostumeRayquazaWings() {
 }
 
 // ---------------------------------------------------------------------------
+function renderStageSecretBadge() {
+  // 160x160 32-bit Sealed Astral Mystery Orb & Golden '?' Rune Pedestal (zero spoiler silhouette!)
+  const vc = new VolumetricCanvas(160, 160);
+  vc.addGlow(80, 78, 58, "#6366f1", 0.36);
+  vc.addGlow(80, 72, 34, "#fde047", 0.24);
+
+  // Ornate Obsidian & Brushed-Gold Sanctuary Seal Pedestal
+  vc.ellipsoid(80, 128, 8, 38, 11, 14, {
+    color: "#1e1b4b",
+    spec: 0.78,
+    shininess: 48,
+    shader(u, v) {
+      if (Math.abs(v) < 0.26) return { color: "#fbbf24", spec: 0.95 };
+      return {};
+    }
+  });
+  vc.ellipsoid(80, 118, 12, 31, 8.5, 11, {
+    color: "#fbbf24",
+    spec: 0.92,
+    shininess: 56
+  });
+
+  // Deep Cosmic Nebula Mystery Crystal Sphere
+  vc.ellipsoid(80, 76, 16, 42, 42, 38, {
+    color: "#1e1b4b",
+    spec: 0.92,
+    shininess: 60,
+    subsurface: 0.42,
+    rim: 0.72,
+    shader(u, v) {
+      const r = Math.hypot(u, v);
+      const swirl = Math.sin(u * 5 - v * 4) * 0.5 + 0.5;
+      const t = clamp(r * 0.85 + swirl * 0.22, 0, 1);
+      return {
+        color: [lerp(49, 15, t), lerp(46, 23, t), lerp(129, 42, t)]
+      };
+    }
+  });
+
+  // Sculpted 3D 24-Karat Gold '?' Question-Mark Rune suspended inside the orb!
+  const qPart = vc.newPart();
+  const qMat = {
+    partId: qPart,
+    color: "#fde047",
+    emit: 0.55,
+    spec: 0.96,
+    shininess: 62
+  };
+  vc.capsule(66, 61, 48, 5.4, 73, 50, 50, 5.6, qMat);
+  vc.capsule(73, 50, 50, 5.6, 87, 50, 50, 5.6, qMat);
+  vc.capsule(87, 50, 50, 5.6, 94, 60, 50, 5.6, qMat);
+  vc.capsule(94, 60, 50, 5.6, 86, 71, 50, 5.4, qMat);
+  vc.capsule(86, 71, 50, 5.4, 80, 78, 50, 5.2, qMat);
+  vc.capsule(80, 78, 50, 5.2, 80, 86, 50, 5.0, qMat);
+  // Question mark gem dot
+  vc.ellipsoid(80, 99, 50, 5.8, 5.8, 5.5, {
+    color: "#38bdf8",
+    emit: 0.85,
+    spec: 0.98
+  });
+
+  // Specular crystal glass catchlight crescent on upper-left of orb
+  vc.ellipsoid(61, 53, 52, 9.5, 5.0, 3, {
+    color: "#e0f2fe",
+    alpha: 0.72,
+    emit: 0.85,
+    noOutline: true
+  }, -0.52);
+
+  return vc.renderToRgba();
+}
+
 // Sheet Assembler & Asset Build Runner
 // ---------------------------------------------------------------------------
 function buildHorizontalSheet(frameFn, frameW = 160, frameH = 160, frameCount = 6) {
@@ -2207,6 +2279,7 @@ function main() {
   results.push(writePng("costume_minibus_sign.png", 160, 160, renderCostumeMinibusSign()));
   results.push(writePng("costume_rocket_jetpack.png", 160, 160, renderCostumeRocketJetpack()));
   results.push(writePng("costume_rayquaza_wings.png", 160, 160, renderCostumeRayquazaWings()));
+  results.push(writePng("stage_secret.png", 160, 160, renderStageSecretBadge()));
 
   const totalKb = Math.round(results.reduce((s, r) => s + r.bytes, 0) / 1024);
   console.log(`Built ${results.length} 32-bit RGBA PNG assets (${totalKb} KB total).`);

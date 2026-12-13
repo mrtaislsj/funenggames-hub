@@ -9,10 +9,11 @@ import {
   GROWTH_STAGES,
   SEED_PACKETS,
   SPECIES_BY_ID,
-  WING_BY_ID
+  WING_BY_ID,
+  formatOwnerLabel
 } from "./gh-species.js";
-import { createGreenhouseAudio } from "./gh-audio.js";
-import { drawSeedPacketIcon, drawSpeciesThumbnail } from "./gh-flora3d.js?v=4";
+import { createGreenhouseAudio } from "./gh-audio.js?v=5";
+import { drawSeedPacketIcon, drawSpeciesThumbnail } from "./gh-flora3d.js?v=5";
 
 const MID = "\u00b7";
 const DEG = "\u00b0";
@@ -597,7 +598,14 @@ function renderState(s) {
     w.setLeaderboard(s.leaderboard || []);
     w.setVisitors(s.visitors || [], s.me && s.me.login_id);
     if (s.weather) w.applyWeather(s.weather);
-    if (s.me) w.setPlayerAppearance({ loginId: s.me.login_id, equippedPet: s.me.equipped_pet });
+    if (s.me) {
+      w.setPlayerAppearance({
+        loginId: s.me.login_id,
+        displayName: s.me.display_name || s.me.name || s.me.login_id,
+        classNumber: s.me.class_number,
+        label: s.me.ownerLabel || formatOwnerLabel(s.me.display_name || s.me.name || s.me.login_id, s.me.class_number)
+      });
+    }
   }
   if (app.audio && s.weather) app.audio.setWeather(s.weather.condition);
   const ev = s.event && Number(s.event.expiresMs) > nowMs() ? s.event : null;
@@ -1282,6 +1290,7 @@ function buildJoystick() {
 
 function onWingChanged(id) {
   document.querySelectorAll(".gh-pill").forEach((b) => b.classList.toggle("active", Number(b.dataset.wing) === id));
+  if (app.audio && typeof app.audio.setZone === "function") app.audio.setZone(id);
 }
 
 /* ========================================================================= */
@@ -1317,8 +1326,8 @@ async function boot() {
 
   // 2. 3D world (friendly fallback if WebGL is unavailable)
   try {
-    const { GreenhouseWorld } = await import("./gh-world3d.js?v=4");
-    const { GreenhouseEvents } = await import("./gh-events3d.js?v=4");
+    const { GreenhouseWorld } = await import("./gh-world3d.js?v=5");
+    const { GreenhouseEvents } = await import("./gh-events3d.js?v=5");
     app.world = new GreenhouseWorld({
       canvas: $("ghCanvas"),
       audio: app.audio,
@@ -1335,6 +1344,14 @@ async function boot() {
     });
     app.events = new GreenhouseEvents({ world: app.world, audio: app.audio, nowMs });
     app.world.setSelectedTool(app.selectedTool);
+    if (app.me) {
+      app.world.setPlayerAppearance({
+        loginId: app.me.login_id,
+        displayName: app.me.display_name || app.me.name || app.me.login_id,
+        classNumber: app.me.class_number,
+        label: formatOwnerLabel(app.me.display_name || app.me.name || app.me.login_id, app.me.class_number)
+      });
+    }
   } catch (err) {
     console.error("[greenhouse] 3D init failed", err);
     const ov = $("ghFallback");

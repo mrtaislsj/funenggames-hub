@@ -115,41 +115,47 @@ function bakeSet(key, painter, decorate = null, size = TEX_SIZE) {
 
 const PAINTERS = {
   brass: () =>
-    bakeSet("brass", (u, v, n1, n2) => {
-      const streak = n1(u * 0.4, v * 9) * 0.6 + n2(u * 2, v * 22) * 0.4;
-      const patina = fbm(n2, u * 0.5, v * 0.5, 3);
-      const k = 0.78 + streak * 0.3;
-      const p = Math.max(0, patina - 0.68) * 2.2;
-      return [
-        (196 * k) * (1 - p) + 92 * p,
-        (152 * k) * (1 - p) + 140 * p,
-        (72 * k) * (1 - p) + 110 * p,
-        0.5 + streak * 0.12,
-        0.28 + streak * 0.18 + p * 0.3
-      ];
-    }),
+    bakeSet(
+      "brass",
+      (u, v, n1, n2) => {
+        // Brushed metallic grain + warm verdigris/dark bronze patina in crevices (512x512, roughness 0.22-0.55)
+        const brush = n1(u * 0.35, v * 14) * 0.55 + n2(u * 1.8, v * 28) * 0.45;
+        const patinaField = fbm(n2, u * 0.65, v * 0.65, 4);
+        const darkCrevice = Math.max(0, patinaField - 0.58) * 1.9;
+        const verdigris = Math.max(0, patinaField - 0.72) * 2.6;
+        const k = 0.8 + brush * 0.26;
+        const r = (206 * k) * (1 - darkCrevice * 0.48) * (1 - verdigris * 0.55) + 78 * verdigris;
+        const g = (162 * k) * (1 - darkCrevice * 0.42) * (1 - verdigris * 0.25) + 146 * verdigris;
+        const b = (78 * k) * (1 - darkCrevice * 0.4) * (1 - verdigris * 0.2) + 118 * verdigris;
+        const rough = Math.min(0.55, Math.max(0.22, 0.23 + brush * 0.14 + darkCrevice * 0.16 + verdigris * 0.14));
+        return [r, g, b, 0.52 + brush * 0.14 - darkCrevice * 0.1, rough];
+      },
+      null,
+      512
+    ),
   iron: () =>
     bakeSet(
       "iron",
       (u, v, n1, n2) => {
-        const f = fbm(n1, u * 0.9, v * 0.9, 4);
-        const patina = Math.max(0, fbm(n2, u * 0.45, v * 0.45, 3) - 0.58) * 2.1;
-        // Authentic Victorian conservatory heritage Brunswick green-iron with subtle bronze patina
+        // Hammered Victorian Brunswick green-black wrought iron with aged bronze patina (512x512)
+        const f = fbm(n1, u * 1.1, v * 1.1, 5);
+        const micro = n2(u * 6.5, v * 6.5);
+        const patina = Math.max(0, fbm(n2, u * 0.5, v * 0.5, 4) - 0.56) * 2.1;
         return [
-          24 + f * 16 + patina * 34,
-          38 + f * 20 + patina * 28,
-          33 + f * 16 + patina * 14,
-          0.48 + f * 0.16,
-          0.44 + f * 0.2 + patina * 0.16
+          22 + f * 16 + micro * 5 + patina * 36,
+          36 + f * 20 + micro * 5 + patina * 30,
+          31 + f * 16 + micro * 4 + patina * 15,
+          0.46 + f * 0.18 + micro * 0.08,
+          0.38 + f * 0.2 + patina * 0.16
         ];
       },
       (d, b, r, s) => {
-        // Subtle recessed panel moulding lines & delicate small rivets
         const step = s / 8;
-        d.strokeStyle = "rgba(10,16,13,0.45)";
-        b.strokeStyle = "#3a3a3a";
-        for (const ctx of [d, b]) {
-          ctx.lineWidth = 1.5;
+        d.strokeStyle = "rgba(8,14,11,0.52)";
+        b.strokeStyle = "#2e2e2e";
+        r.strokeStyle = "#b8b8b8";
+        for (const ctx of [d, b, r]) {
+          ctx.lineWidth = ctx === b ? 3.2 : 2.2;
           ctx.beginPath();
           ctx.moveTo(0, s * 0.16);
           ctx.lineTo(s, s * 0.16);
@@ -160,31 +166,58 @@ const PAINTERS = {
         for (let i = 0; i < 8; i += 1) {
           for (const yy of [s * 0.09, s * 0.91]) {
             const xx = i * step + step / 2;
-            d.fillStyle = "rgba(58,76,66,0.7)";
+            d.fillStyle = "rgba(64,84,72,0.78)";
             d.beginPath();
-            d.arc(xx, yy, 2.6, 0, Math.PI * 2);
+            d.arc(xx, yy, 5.2, 0, Math.PI * 2);
             d.fill();
-            b.fillStyle = "#b8b8b8";
+            b.fillStyle = "#c8c8c8";
             b.beginPath();
-            b.arc(xx, yy, 2.8, 0, Math.PI * 2);
+            b.arc(xx, yy, 5.6, 0, Math.PI * 2);
             b.fill();
           }
         }
-      }
+      },
+      512
     ),
   terracotta: () =>
-    bakeSet("terracotta", (u, v, n1, n2) => {
-      const f = fbm(n1, u * 0.8, v * 0.8, 4);
-      const bloom = Math.max(0, fbm(n2, u * 0.4, v * 0.6, 3) - 0.6) * 2;
-      const ring = Math.sin(v * 9 + f * 2) * 0.04;
-      return [
-        172 + f * 34 + bloom * 60 + ring * 200,
-        86 + f * 22 + bloom * 80,
-        54 + f * 14 + bloom * 80,
-        0.5 + f * 0.25 + ring,
-        0.82 + f * 0.12
-      ];
-    }),
+    bakeSet(
+      "terracotta",
+      (u, v, n1, n2, _x, y) => {
+        // Porous kiln-fired terracotta clay with subtle white mineral water-ring efflorescence near pot rims (512x512)
+        const f = fbm(n1, u * 0.95, v * 0.95, 5);
+        const pore = n2(u * 8.5, v * 8.5);
+        const ny = y / 512;
+        const rimRing = Math.exp(-Math.pow((ny - 0.22) / 0.075, 2)) * (0.45 + fbm(n2, u * 1.4, v * 1.8, 3) * 0.75);
+        const bodyBloom = Math.max(0, fbm(n2, u * 0.45, v * 0.65, 4) - 0.62) * 1.7;
+        const eff = Math.min(0.72, rimRing * 0.42 + bodyBloom * 0.38);
+        const throwRing = Math.sin(v * 9 + f * 1.8) * 0.035;
+        return [
+          (174 + f * 32 + throwRing * 170 - (1 - pore) * 8) * (1 - eff) + 232 * eff,
+          (88 + f * 22 - (1 - pore) * 6) * (1 - eff) + 224 * eff,
+          (55 + f * 15 - (1 - pore) * 4) * (1 - eff) + 210 * eff,
+          0.5 + f * 0.22 + throwRing + pore * 0.1,
+          0.78 + f * 0.12 + eff * 0.08
+        ];
+      },
+      (d, b, _r, s) => {
+        // Fine porous clay micro-pits
+        const rng = makeRng(412);
+        for (let i = 0; i < 280; i += 1) {
+          const px = rng() * s;
+          const py = rng() * s;
+          const rad = 0.7 + rng() * 1.3;
+          d.fillStyle = "rgba(92,40,22,0.28)";
+          d.beginPath();
+          d.arc(px, py, rad, 0, Math.PI * 2);
+          d.fill();
+          b.fillStyle = "rgba(55,55,55,0.45)";
+          b.beginPath();
+          b.arc(px, py, rad, 0, Math.PI * 2);
+          b.fill();
+        }
+      },
+      512
+    ),
   teak: () =>
     bakeSet("teak", (u, v, n1, n2) => {
       const warp = fbm(n1, u * 0.3, v * 0.08, 4) * 6;
@@ -368,6 +401,20 @@ const PAINTERS = {
             d.lineTo(x + s / 2 - 3, y + 2);
             d.stroke();
           }
+        }
+        // Natural limestone micro-pitting
+        for (let p = 0; p < 220; p += 1) {
+          const px = rng() * s;
+          const py = rng() * s;
+          const rad = 0.8 + rng() * 1.5;
+          d.fillStyle = "rgba(110,102,88,0.26)";
+          d.beginPath();
+          d.arc(px, py, rad, 0, Math.PI * 2);
+          d.fill();
+          b.fillStyle = "rgba(70,70,70,0.45)";
+          b.beginPath();
+          b.arc(px, py, rad, 0, Math.PI * 2);
+          b.fill();
         }
         d.strokeStyle = "rgba(116,108,96,0.48)";
         b.strokeStyle = "#3a3a3a";
@@ -593,8 +640,8 @@ export function getTextureSet(name) {
 }
 
 const SURFACE_PROPS = {
-  brass: { metalness: 0.88, roughness: 0.34, bumpScale: 0.45 },
-  iron: { metalness: 0.58, roughness: 0.46, bumpScale: 0.65 },
+  brass: { metalness: 0.85, roughness: 0.36, bumpScale: 0.48 },
+  iron: { metalness: 0.62, roughness: 0.44, bumpScale: 0.68 },
   terracotta: { metalness: 0.02, roughness: 0.78, bumpScale: 0.9 },
   teak: { metalness: 0.03, roughness: 0.62, bumpScale: 0.65 },
   soil: { metalness: 0, roughness: 0.92, bumpScale: 1.45 },
@@ -699,6 +746,51 @@ export function getCondensationTexture() {
   return condensationTex;
 }
 
+let waterCausticTex = null;
+let waterRippleBumpTex = null;
+/** Seamless tileable 256x256 animated water caustic light network + ripple bump map. */
+export function getWaterCausticTexture() {
+  if (waterCausticTex) return waterCausticTex;
+  const s = 256;
+  const c = createCanvas(s, s);
+  const bc = createCanvas(s, s);
+  const x = c.getContext("2d");
+  const bx = bc.getContext("2d");
+  const img = x.createImageData(s, s);
+  const bImg = bx.createImageData(s, s);
+  const n1 = makeValueNoise(9101, 8);
+  const n2 = makeValueNoise(9209, 8);
+  for (let py = 0; py < s; py += 1) {
+    for (let px = 0; px < s; px += 1) {
+      const u = (px / s) * 8;
+      const v = (py / s) * 8;
+      const w1 = n1(u, v);
+      const w2 = n2(u * 2 + 1.3, v * 2 + 0.7);
+      const ridgeA = Math.pow(1 - Math.min(1, Math.abs(w1 - 0.5) * 3.4), 2.4);
+      const ridgeB = Math.pow(1 - Math.min(1, Math.abs(w2 - 0.5) * 3.2), 2.2);
+      const caustic = Math.min(1, ridgeA * 0.68 + ridgeB * 0.52);
+      const o = (py * s + px) * 4;
+      img.data[o] = Math.round(28 + caustic * 185);
+      img.data[o + 1] = Math.round(118 + caustic * 130);
+      img.data[o + 2] = Math.round(138 + caustic * 115);
+      img.data[o + 3] = Math.round(185 + caustic * 68);
+      const bh = Math.round((0.5 + (w1 - 0.5) * 0.6 + (w2 - 0.5) * 0.4) * 255);
+      bImg.data[o] = bImg.data[o + 1] = bImg.data[o + 2] = bh;
+      bImg.data[o + 3] = 255;
+    }
+  }
+  x.putImageData(img, 0, 0);
+  bx.putImageData(bImg, 0, 0);
+  waterCausticTex = canvasTexture(c, { srgb: true, repeat: 2 });
+  waterRippleBumpTex = canvasTexture(bc, { srgb: false, repeat: 3 });
+  return waterCausticTex;
+}
+
+export function getWaterRippleBumpTexture() {
+  if (!waterRippleBumpTex) getWaterCausticTexture();
+  return waterRippleBumpTex;
+}
+
 /**
  * World/mesh-scale box (triplanar) UV projection so rectangular beds, curbs, dwarf walls,
  * benches, and pedestals never stretch textures along long faces.
@@ -793,7 +885,7 @@ export function getCrystalMaterial(kind = "aqua") {
   const mat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(spec.color),
     emissive: new THREE.Color(spec.emissive),
-    emissiveIntensity: 0.24,
+    emissiveIntensity: 0.92,
     roughness: 0.15,
     metalness: 0.05,
     transmission: 0.55,
@@ -805,84 +897,153 @@ export function getCrystalMaterial(kind = "aqua") {
     envMapIntensity: 1.8
   });
   mat.userData.shared = true;
+  mat.userData.baseEmissive = 0.92;
   crystalMats.set(kind, mat);
   return mat;
 }
 
-/* Vein + petal detail & bump maps (multiplied by vertex colors) */
+/* 512x512 Botanical leaf & petal venation + cellular mottling maps (multiplied by vertex colors) */
 let veinTex = null;
 let veinBumpTex = null;
 let petalTex = null;
 let petalBumpTex = null;
 function getVeinTexture() {
   if (veinTex) return veinTex;
-  const c = createCanvas(128, 256);
+  const W = 256;
+  const H = 512;
+  const c = createCanvas(W, H);
+  const bc = createCanvas(W, H);
   const x = c.getContext("2d");
-  // Base-to-tip botanical tonal gradient + subtle margin darkening
-  const vg = x.createLinearGradient(0, 256, 0, 0);
-  vg.addColorStop(0, "#aebfa7");
-  vg.addColorStop(0.35, "#e6f0df");
-  vg.addColorStop(0.85, "#ffffff");
-  vg.addColorStop(1, "#f4fbe8");
+  const bx = bc.getContext("2d");
+
+  // Base-to-tip chlorophyll tonal gradient + subtle cellular mottling
+  const vg = x.createLinearGradient(0, H, 0, 0);
+  vg.addColorStop(0, "#a7ba9f");
+  vg.addColorStop(0.32, "#dfecd7");
+  vg.addColorStop(0.82, "#fbfef6");
+  vg.addColorStop(1, "#eef8df");
   x.fillStyle = vg;
-  x.fillRect(0, 0, 128, 256);
-  const hg = x.createLinearGradient(0, 0, 128, 0);
-  hg.addColorStop(0, "rgba(55,80,48,0.22)");
+  x.fillRect(0, 0, W, H);
+  bx.fillStyle = "#7a7a7a";
+  bx.fillRect(0, 0, W, H);
+
+  // Subtle cellular chlorophyll mottling
+  const nCell = makeValueNoise(6151, 16);
+  const cellImg = x.getImageData(0, 0, W, H);
+  const bImg = bx.getImageData(0, 0, W, H);
+  for (let py = 0; py < H; py += 1) {
+    for (let px = 0; px < W; px += 1) {
+      const m = fbm(nCell, (px / W) * 14, (py / H) * 28, 3);
+      const delta = (m - 0.5) * 22;
+      const o = (py * W + px) * 4;
+      cellImg.data[o] = Math.max(0, Math.min(255, cellImg.data[o] + delta * 0.7));
+      cellImg.data[o + 1] = Math.max(0, Math.min(255, cellImg.data[o + 1] + delta));
+      cellImg.data[o + 2] = Math.max(0, Math.min(255, cellImg.data[o + 2] + delta * 0.5));
+      const bh = Math.max(0, Math.min(255, 122 + (m - 0.5) * 34));
+      bImg.data[o] = bImg.data[o + 1] = bImg.data[o + 2] = bh;
+    }
+  }
+  x.putImageData(cellImg, 0, 0);
+  bx.putImageData(bImg, 0, 0);
+
+  const hg = x.createLinearGradient(0, 0, W, 0);
+  hg.addColorStop(0, "rgba(46,72,40,0.24)");
   hg.addColorStop(0.5, "rgba(255,255,255,0)");
-  hg.addColorStop(1, "rgba(55,80,48,0.22)");
+  hg.addColorStop(1, "rgba(46,72,40,0.24)");
   x.fillStyle = hg;
-  x.fillRect(0, 0, 128, 256);
-  x.strokeStyle = "rgba(245,252,226,0.92)";
-  x.lineWidth = 3.5;
-  x.beginPath();
-  x.moveTo(64, 256);
-  x.lineTo(64, 4);
-  x.stroke();
-  x.lineWidth = 1.5;
-  x.strokeStyle = "rgba(236,248,215,0.68)";
-  for (let i = 0; i < 11; i += 1) {
-    const y = 244 - i * 22;
-    x.beginPath();
-    x.moveTo(64, y);
-    x.quadraticCurveTo(38, y - 10, 4, y - 28);
-    x.moveTo(64, y);
-    x.quadraticCurveTo(90, y - 10, 124, y - 28);
-    x.stroke();
+  x.fillRect(0, 0, W, H);
+
+  // Tapered midrib + arched primary lateral veins + fine secondary veinlets
+  for (const [ctx, midCol, latCol, secCol] of [
+    [x, "rgba(246,253,228,0.95)", "rgba(236,249,214,0.75)", "rgba(226,244,204,0.42)"],
+    [bx, "#f2f2f2", "#cccccc", "#9e9e9e"]
+  ]) {
+    ctx.lineCap = "round";
+    ctx.strokeStyle = midCol;
+    ctx.lineWidth = 6.2;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, H);
+    ctx.lineTo(W / 2, 10);
+    ctx.stroke();
+
+    for (let i = 0; i < 14; i += 1) {
+      const y = H - 22 - i * 34;
+      for (const s of [-1, 1]) {
+        const cx1 = W / 2 + s * 56;
+        const cy1 = y - 18;
+        const ex = W / 2 + s * (W * 0.47);
+        const ey = y - 58;
+        ctx.strokeStyle = latCol;
+        ctx.lineWidth = 2.6 - (i / 14) * 0.9;
+        ctx.beginPath();
+        ctx.moveTo(W / 2, y);
+        ctx.quadraticCurveTo(cx1, cy1, ex, ey);
+        ctx.stroke();
+        // Secondary branching veinlets
+        ctx.strokeStyle = secCol;
+        ctx.lineWidth = 1.1;
+        for (const t of [0.42, 0.72]) {
+          const bx0 = (1 - t) * (1 - t) * (W / 2) + 2 * (1 - t) * t * cx1 + t * t * ex;
+          const by0 = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cy1 + t * t * ey;
+          ctx.beginPath();
+          ctx.moveTo(bx0, by0);
+          ctx.quadraticCurveTo(bx0 + s * 14, by0 - 14, bx0 + s * 24, by0 - 26);
+          ctx.stroke();
+        }
+      }
+    }
   }
   veinTex = canvasTexture(c);
   veinTex.wrapS = veinTex.wrapT = THREE.ClampToEdgeWrapping;
-  veinBumpTex = canvasTexture(c, { srgb: false });
+  veinBumpTex = canvasTexture(bc, { srgb: false });
   veinBumpTex.wrapS = veinBumpTex.wrapT = THREE.ClampToEdgeWrapping;
   return veinTex;
 }
 function getPetalTexture() {
   if (petalTex) return petalTex;
-  const c = createCanvas(128, 128);
+  const S = 512;
+  const c = createCanvas(S, S);
+  const bc = createCanvas(S, S);
   const x = c.getContext("2d");
-  const bg = x.createLinearGradient(0, 128, 0, 0);
-  bg.addColorStop(0, "#d8d4ce");
-  bg.addColorStop(0.3, "#f6f5f2");
+  const bx = bc.getContext("2d");
+  const bg = x.createLinearGradient(0, S, 0, 0);
+  bg.addColorStop(0, "#cfc9c0");
+  bg.addColorStop(0.24, "#f0eee9");
+  bg.addColorStop(0.75, "#fcfbfa");
   bg.addColorStop(1, "#ffffff");
   x.fillStyle = bg;
-  x.fillRect(0, 0, 128, 128);
-  x.strokeStyle = "rgba(0,0,0,0.085)";
-  x.lineWidth = 1.2;
-  for (let i = 0; i < 16; i += 1) {
-    const xx = 64 + (i - 7.5) * 6.5;
+  x.fillRect(0, 0, S, S);
+  bx.fillStyle = "#808080";
+  bx.fillRect(0, 0, S, S);
+
+  // Delicate velvety radial petal venation & silk striations
+  for (let i = 0; i < 34; i += 1) {
+    const t = (i / 33) * 2 - 1;
+    const xx = S / 2 + t * (S * 0.44);
+    const tipX = S / 2 + t * (S * 0.5);
+    x.strokeStyle = i % 3 === 0 ? "rgba(0,0,0,0.085)" : "rgba(0,0,0,0.045)";
+    x.lineWidth = i % 3 === 0 ? 2.2 : 1.2;
     x.beginPath();
-    x.moveTo(64, 128);
-    x.quadraticCurveTo(xx, 70, xx * 1.08 - 5, 0);
+    x.moveTo(S / 2, S);
+    x.quadraticCurveTo(xx, S * 0.54, tipX, 0);
     x.stroke();
+
+    bx.strokeStyle = i % 3 === 0 ? "#a6a6a6" : "#929292";
+    bx.lineWidth = i % 3 === 0 ? 2.6 : 1.4;
+    bx.beginPath();
+    bx.moveTo(S / 2, S);
+    bx.quadraticCurveTo(xx, S * 0.54, tipX, 0);
+    bx.stroke();
   }
   petalTex = canvasTexture(c);
   petalTex.wrapS = petalTex.wrapT = THREE.ClampToEdgeWrapping;
-  petalBumpTex = canvasTexture(c, { srgb: false });
+  petalBumpTex = canvasTexture(bc, { srgb: false });
   petalBumpTex.wrapS = petalBumpTex.wrapT = THREE.ClampToEdgeWrapping;
   return petalTex;
 }
 
 /* ========================================================================= */
-/* Shared plant materials                                                    */
+/* Shared plant materials (subsurface-like botanical sheen + selective glow) */
 /* ========================================================================= */
 
 const MAT = {};
@@ -890,31 +1051,41 @@ function plantMaterials() {
   if (MAT.leaf) return MAT;
   const vt = getVeinTexture();
   const pt = getPetalTexture();
-  MAT.leaf = new THREE.MeshStandardMaterial({
+  MAT.leaf = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     map: vt,
     bumpMap: veinBumpTex,
-    bumpScale: 0.16,
-    roughness: 0.5,
-    metalness: 0.02,
-    envMapIntensity: 0.85,
+    bumpScale: 0.18,
+    roughness: 0.42,
+    metalness: 0.01,
+    sheen: 0.36,
+    sheenRoughness: 0.62,
+    sheenColor: new THREE.Color("#b6e89c"),
+    clearcoat: 0.08,
+    clearcoatRoughness: 0.42,
+    envMapIntensity: 0.9,
     side: THREE.DoubleSide
   });
-  MAT.petal = new THREE.MeshStandardMaterial({
+  MAT.petal = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     map: pt,
     bumpMap: petalBumpTex,
-    bumpScale: 0.1,
-    roughness: 0.36,
-    metalness: 0.02,
-    envMapIntensity: 0.95,
+    bumpScale: 0.11,
+    roughness: 0.38,
+    metalness: 0.01,
+    sheen: 0.48,
+    sheenRoughness: 0.5,
+    sheenColor: new THREE.Color("#ffffff"),
+    clearcoat: 0.06,
+    clearcoatRoughness: 0.35,
+    envMapIntensity: 0.98,
     side: THREE.DoubleSide
   });
   MAT.stamen = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.32,
-    emissive: new THREE.Color("#ffcf5a"),
-    emissiveIntensity: 0.7
+    roughness: 0.3,
+    emissive: new THREE.Color("#ffd363"),
+    emissiveIntensity: 1.25
   });
   for (const m of Object.values(MAT)) m.userData.shared = true;
   return MAT;
@@ -922,16 +1093,35 @@ function plantMaterials() {
 const glowMats = new Map();
 function glowMaterial(hex) {
   if (glowMats.has(hex)) return glowMats.get(hex);
-  const m = new THREE.MeshStandardMaterial({
+  const m = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     map: getPetalTexture(),
-    roughness: 0.4,
+    bumpMap: petalBumpTex,
+    bumpScale: 0.09,
+    roughness: 0.38,
+    sheen: 0.4,
+    sheenRoughness: 0.55,
     emissive: new THREE.Color(hex),
-    emissiveIntensity: 0.85,
+    emissiveIntensity: 1.48,
     side: THREE.DoubleSide
   });
+  m.userData.shared = true;
+  m.userData.baseEmissive = 1.48;
   glowMats.set(hex, m);
   return m;
+}
+
+/** O(1) per-frame sinusoidal emissive breathing for Wing 4 bioluminescent blooms & crystal veins. */
+export function pulseGlowMaterials(t) {
+  let idx = 0;
+  for (const m of glowMats.values()) {
+    m.emissiveIntensity = (m.userData.baseEmissive || 1.48) * (0.88 + 0.22 * Math.sin(t * 1.85 + idx * 0.9));
+    idx += 1;
+  }
+  for (const m of crystalMats.values()) {
+    m.emissiveIntensity = (m.userData.baseEmissive || 0.92) * (0.86 + 0.24 * Math.sin(t * 1.35 + idx * 1.1));
+    idx += 1;
+  }
 }
 
 /* ========================================================================= */
@@ -1645,6 +1835,45 @@ function materialForBucket(name, species) {
   return species.glowHex ? glowMaterial(species.glowHex) : M.petal;
 }
 
+const AQUATIC_SPECIES_IDS = new Set([26, 28, 50, 74, 98, 99]);
+const STIFF_SHAPES = {
+  tree: 0.3,
+  cactus: 0.22,
+  succulent: 0.28,
+  moss: 0.18,
+  mushroom: 0.34,
+  fern: 0.82,
+  pitcher: 0.75,
+  lotus: 0.65,
+  spike: 0.85
+};
+
+let bubbleTex = null;
+let bubbleMat = null;
+function getBubbleMaterial() {
+  if (bubbleMat) return bubbleMat;
+  const c = createCanvas(32, 32);
+  const x = c.getContext("2d");
+  const g = x.createRadialGradient(12, 11, 1, 16, 16, 15);
+  g.addColorStop(0, "rgba(255,255,255,0.95)");
+  g.addColorStop(0.45, "rgba(185,244,255,0.45)");
+  g.addColorStop(0.85, "rgba(160,235,255,0.75)");
+  g.addColorStop(1, "rgba(160,235,255,0)");
+  x.fillStyle = g;
+  x.fillRect(0, 0, 32, 32);
+  bubbleTex = canvasTexture(c);
+  bubbleMat = new THREE.PointsMaterial({
+    map: bubbleTex,
+    size: 0.028,
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  bubbleMat.userData.shared = true;
+  return bubbleMat;
+}
+
 /**
  * Build a plant group. Geometry is cached/shared; only lightweight Object3D wrappers are new.
  * @returns {THREE.Group}
@@ -1673,10 +1902,37 @@ export function buildPlantMesh(species, stage = 3, { health = 100, water = 100 }
   }
   sway.add(headPivot);
   group.add(sway);
+
+  // Rising oxygen micro-bubbles + shimmering aquatic disc for Marimo Moss & aquatic species
+  let bubbles = null;
+  if (st >= 1 && (AQUATIC_SPECIES_IDS.has(species.id) || (species.shape === "moss" && species.vessel === "wardian"))) {
+    const bCount = 10;
+    const bPos = new Float32Array(bCount * 3);
+    const bSeeds = [];
+    const bRng = makeRng(species.id * 131 + 17);
+    for (let i = 0; i < bCount; i += 1) {
+      bSeeds.push({
+        a: bRng() * Math.PI * 2,
+        r: 0.03 + bRng() * 0.14,
+        phase: bRng(),
+        spd: 0.22 + bRng() * 0.25
+      });
+    }
+    const bGeo = new THREE.BufferGeometry();
+    bGeo.setAttribute("position", new THREE.BufferAttribute(bPos, 3));
+    const bPts = new THREE.Points(bGeo, getBubbleMaterial());
+    bPts.frustumCulled = false;
+    group.add(bPts);
+    bubbles = { geo: bGeo, seeds: bSeeds };
+  }
+
+  const flex = STIFF_SHAPES[species.shape] ?? 1.12;
   group.userData.plant = {
     speciesId: species.id,
     stage: st,
     wilted,
+    flex,
+    bubbles,
     sway,
     headPivot,
     phase: (species.id * 1.37 + Math.random() * 6.28) % 6.28,
@@ -1692,7 +1948,7 @@ export function pokePlant(group) {
   if (ud) ud.wobble = 1;
 }
 
-/** Per-frame breeze sway, tend wobble and droop. dt in seconds. */
+/** Per-frame multi-frequency breeze sway, species stiffness, tend wobble, droop & aquatic bubbles. */
 export function updatePlant(group, t, { health = 100, water = 100, wobble = 0, dt = 0.016, wind = 1 } = {}) {
   const ud = group && group.userData && group.userData.plant;
   if (!ud) return;
@@ -1700,12 +1956,28 @@ export function updatePlant(group, t, { health = 100, water = 100, wobble = 0, d
   const wilting = Number(health) < 40 || Number(water) <= 0;
   const target = wilting ? 0.35 : 0;
   ud.droop += (target - ud.droop) * Math.min(1, dt * 2);
-  const amp = 0.035 * wind;
-  const sw = Math.sin(t * 1.3 + ud.phase) * amp + Math.sin(t * 2.3 + ud.phase * 1.7) * amp * 0.4;
-  ud.sway.rotation.z = sw;
-  ud.sway.rotation.x = sw * 0.5 + ud.droop * 0.35;
-  ud.headPivot.rotation.x = ud.droop * 0.9 + sw * 0.9;
-  ud.headPivot.rotation.z = sw * 0.6;
+  const amp = 0.036 * wind * (ud.flex ?? 1);
+  const swZ = Math.sin(t * 1.25 + ud.phase) * amp + Math.sin(t * 2.45 + ud.phase * 1.7) * amp * 0.38;
+  const swX = Math.cos(t * 1.05 + ud.phase * 0.8) * amp * 0.62 + Math.sin(t * 2.9 + ud.phase * 2.1) * amp * 0.24;
+  const flutter = Math.sin(t * 3.8 + ud.phase * 2.3) * amp * 0.42;
+  ud.sway.rotation.z = swZ;
+  ud.sway.rotation.x = swX + ud.droop * 0.35;
+  ud.headPivot.rotation.x = ud.droop * 0.9 + swX * 0.95 + flutter * 0.6;
+  ud.headPivot.rotation.z = swZ * 0.72 + flutter;
+
+  if (ud.bubbles) {
+    const arr = ud.bubbles.geo.attributes.position.array;
+    for (let i = 0; i < ud.bubbles.seeds.length; i += 1) {
+      const b = ud.bubbles.seeds[i];
+      const u = (b.phase + t * b.spd) % 1;
+      const wob = Math.sin(t * 3.2 + i * 1.4) * 0.014;
+      arr[i * 3] = Math.cos(b.a) * b.r + wob;
+      arr[i * 3 + 1] = 0.02 + u * 0.56;
+      arr[i * 3 + 2] = Math.sin(b.a) * b.r - wob;
+    }
+    ud.bubbles.geo.attributes.position.needsUpdate = true;
+  }
+
   if (ud.wobble > 0.001) {
     ud.wobble = Math.max(0, ud.wobble - dt * 1.4);
     const w = ud.wobble;

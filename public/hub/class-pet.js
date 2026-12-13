@@ -18,7 +18,7 @@ import {
   STAGE_H,
   createClassPetStageRenderer,
   paintAllPetIconsIn
-} from "./class-pet-renderer.js?v=4";
+} from "./class-pet-renderer.js?v=5";
 
 function esc(str) {
   return String(str ?? "")
@@ -92,6 +92,13 @@ function ensureSanctuaryStyles() {
   const st = document.createElement("style");
   st.id = "petSanctuaryStyles";
   st.textContent = `
+    .pet-main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(230px, 21vw, 276px);
+      gap: 14px;
+      align-items: start;
+    }
+    .pet-left-col, .pet-right-col { min-width: 0; }
     .pet-shell button, .pet-shell a, .pet-shell input { touch-action: manipulation; }
     .pet-pixel-icon {
       display: inline-block; vertical-align: -3px; flex-shrink: 0;
@@ -133,15 +140,19 @@ function ensureSanctuaryStyles() {
       width: 92px; padding: 6px 8px; border-radius: 8px; border: 1px solid #475569;
       background: #0f172a; color: #f8fafc; font-weight: 800; font-size: 13px;
     }
+    .pet-right-col .panel-box {
+      padding: 10px 12px;
+      margin-bottom: 0 !important;
+    }
     .pet-rival-card {
       background: linear-gradient(145deg, rgba(30,27,75,0.9), rgba(15,23,42,0.94));
-      border: 1.5px solid rgba(244, 63, 94, 0.55); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;
+      border: 1.5px solid rgba(244, 63, 94, 0.55); border-radius: 14px; padding: 10px 12px; margin-bottom: 0;
     }
-    .pet-rival-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    .pet-rival-row { display: flex; align-items: center; gap: 10px; margin-top: 7px; }
     .pet-rival-thumb {
-      width: 60px; height: 60px; border-radius: 12px; border: 1.5px solid #475569;
+      width: 48px; height: 48px; flex: 0 0 48px; border-radius: 10px; border: 1.5px solid #475569;
       background: radial-gradient(circle at 50% 40%, #1e293b, #020617);
-      object-fit: contain; image-rendering: auto; padding: 4px;
+      object-fit: contain; image-rendering: auto; padding: 3px;
     }
     .pet-teacher-drawer {
       background: linear-gradient(145deg, rgba(15,23,42,0.94), rgba(30,41,59,0.92));
@@ -161,6 +172,12 @@ function ensureSanctuaryStyles() {
       border-color: #facc15; background: linear-gradient(180deg, rgba(250,204,21,0.18), rgba(15,23,42,0.9));
       color: #fef08a; font-weight: 800; box-shadow: 0 0 14px rgba(250,204,21,0.18);
     }
+    .pet-stage-pip.secret {
+      border-color: rgba(99, 102, 241, 0.35);
+      background: linear-gradient(180deg, rgba(30, 27, 75, 0.55), rgba(15, 23, 42, 0.88));
+      color: #a5b4fc;
+    }
+    .pet-stage-pip.secret img { opacity: 0.9; }
     .pet-stage-pip img {
       width: 42px; height: 42px; object-fit: contain; image-rendering: auto;
       filter: drop-shadow(0 3px 6px rgba(2,6,23,0.6)); display: block; margin: 0 auto 3px;
@@ -184,12 +201,15 @@ function ensureSanctuaryStyles() {
       display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
     }
     .pet-feed-list {
-      display: flex; flex-direction: column; gap: 7px; max-height: 260px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto;
     }
     .pet-feed-row {
-      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
-      border-radius: 10px; background: rgba(15, 23, 42, 0.82);
-      border: 1px solid rgba(148, 163, 184, 0.18); font-size: 12.5px;
+      display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+      border-radius: 9px; background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.18); font-size: 11.5px;
+    }
+    .pet-right-col .pet-leader-row {
+      padding: 6px 8px; font-size: 11.5px; gap: 6px;
     }
     .pet-feed-row .leader-mini-avatar {
       display: inline-flex; align-items: center; justify-content: center;
@@ -206,6 +226,9 @@ function ensureSanctuaryStyles() {
     .pet-feed-row .avatar-pet-shiny-star,
     .pet-leader-row .avatar-pet-shiny-star {
       width: 8px; height: 8px; top: -2px; right: -2px;
+    }
+    @media (max-width: 920px) {
+      .pet-main-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 640px) {
       .pet-stage-roadmap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -632,22 +655,31 @@ export function createClassPetController({
             <div class="pet-stage-card">
               <div class="pet-stage-topbar">
                 <span class="pet-mood-chip pet-inline-badge">${iconTag(moodIconKind(pet.mood), 15)} <span>${esc(stripLegacyEmojis(pet.mood.label))}</span></span>
-                <span class="pet-xp-chip pet-inline-badge">${iconTag("star", 15)} <span>${pet.xp} XP${pet.stage.nextStage ? ` &middot; Next: ${esc(pet.stage.nextStage.title)} (${pet.stage.nextStage.minXp} XP)` : " &middot; MAX STAGE!"}</span></span>
+                <span class="pet-xp-chip pet-inline-badge">${iconTag("star", 15)} <span>${pet.xp} XP${pet.stage.nextStage ? ` &middot; Next: Lv.${pet.stage.nextStage.stage} ??? (${pet.stage.nextStage.minXp} XP)` : " &middot; MAX STAGE!"}</span></span>
               </div>
               <canvas id="classPetCanvas" width="${STAGE_W}" height="${STAGE_H}" class="pet-stage-canvas" title="Tap your class pet!"></canvas>
               <div class="pet-xp-track"><div class="pet-xp-fill" style="width:${pet.stage.progressPct}%;"></div></div>
 
               <div class="pet-stage-roadmap">
                 ${(petData.stages || [])
-                  .map(
-                    (st) => `
-                  <div class="pet-stage-pip${pet.stage.stage === st.stage ? " current" : pet.stage.stage > st.stage ? " reached" : ""}">
-                    <img src="${esc(st.idleSprite)}" alt="${esc(st.title)}" loading="lazy" decoding="async" />
-                    <div>Lv.${st.stage} ${esc(st.title)}</div>
+                  .map((st) => {
+                    const isSecret = Boolean(st.isSecret || st.stage > pet.stage.stage);
+                    const pipCls =
+                      pet.stage.stage === st.stage
+                        ? " current"
+                        : pet.stage.stage > st.stage
+                          ? " reached"
+                          : " secret";
+                    const pipSprite = isSecret ? "/hub/assets/pet/stage_secret.png?v=4" : st.idleSprite;
+                    const pipTitle = isSecret ? "???" : st.title;
+                    return `
+                  <div class="pet-stage-pip${pipCls}">
+                    <img src="${esc(pipSprite)}" alt="${isSecret ? "Secret Evolution" : esc(st.title)}" loading="lazy" decoding="async" />
+                    <div>Lv.${st.stage} ${esc(pipTitle)}</div>
                     <div style="opacity:0.75;">${st.minXp} XP</div>
                   </div>
-                `
-                  )
+                `;
+                  })
                   .join("")}
               </div>
 
@@ -821,27 +853,32 @@ export function createClassPetController({
           <div class="pet-right-col">
             ${
               rival
-                ? `
+                ? (() => {
+                    const rivalSecret = Boolean(rival.stage?.isSecret || rival.stage?.stage > pet.stage.stage);
+                    const rivalSprite = rivalSecret ? "/hub/assets/pet/stage_secret.png?v=4" : rival.stage.idleSprite;
+                    const rivalTitle = rivalSecret ? "???" : rival.stage.title;
+                    return `
               <div class="pet-rival-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong class="pet-inline-badge" style="color:#fda4af;font-size:12.5px;">${iconTag("rival", 15)} <span>RIVAL CLASS WATCH &middot; CLASS ${esc(rival.className)}</span></strong>
-                  <span class="pet-inline-badge" style="font-size:11.5px;color:#fef08a;">${iconTag("piggy", 14)} <span>${rival.piggyBank.toLocaleString()}</span> ${iconTag("coin", 13)}</span>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong class="pet-inline-badge" style="color:#fda4af;font-size:11.5px;">${iconTag("rival", 14)} <span>RIVAL &middot; CLASS ${esc(rival.className)}</span></strong>
+                  <span class="pet-inline-badge" style="font-size:11px;color:#fef08a;">${iconTag("piggy", 13)} <span>${rival.piggyBank.toLocaleString()}</span> ${iconTag("coin", 12)}</span>
                 </div>
                 <div class="pet-rival-row">
-                  <img src="${esc(rival.stage.idleSprite)}" alt="${esc(rival.petName)}" class="pet-rival-thumb" loading="lazy" decoding="async" />
-                  <div style="font-size:12px;color:#e2e8f0;line-height:1.5;">
-                    <div><strong>${esc(rival.petName)}</strong> &middot; Lv.${rival.stage.stage} ${esc(rival.stage.title)}</div>
-                    <div class="pet-inline-badge" style="color:#cbd5e1;">
-                      ${iconTag(moodIconKind(rival.mood), 14)}
+                  <img src="${esc(rivalSprite)}" alt="${rivalSecret ? "Secret Evolution" : esc(rival.petName)}" class="pet-rival-thumb" loading="lazy" decoding="async" />
+                  <div style="font-size:11.5px;color:#e2e8f0;line-height:1.4;min-width:0;">
+                    <div><strong>${esc(rival.petName)}</strong> &middot; Lv.${rival.stage.stage} ${esc(rivalTitle)}</div>
+                    <div class="pet-inline-badge" style="color:#cbd5e1;flex-wrap:wrap;gap:4px;">
+                      ${iconTag(moodIconKind(rival.mood), 13)}
                       <span>${esc(stripLegacyEmojis(rival.mood.label))}</span>
                       <span>&middot;</span>
-                      ${iconTag("star", 13)}
+                      ${iconTag("star", 12)}
                       <span>${rival.xp} XP</span>
                     </div>
                   </div>
                 </div>
               </div>
-            `
+            `;
+                  })()
                 : ""
             }
 

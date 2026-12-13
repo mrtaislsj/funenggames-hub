@@ -132,49 +132,44 @@ const PAINTERS = {
     bakeSet(
       "iron",
       (u, v, n1, n2) => {
-        const f = fbm(n1, u * 0.6, v * 0.6, 4);
-        const rust = Math.max(0, fbm(n2, u * 0.35, v * 0.35, 3) - 0.62) * 2.4;
-        return [34 + f * 22 + rust * 90, 37 + f * 20 + rust * 42, 42 + f * 20 + rust * 18, 0.45 + f * 0.15 - rust * 0.1, 0.55 + f * 0.2 + rust * 0.2];
+        const f = fbm(n1, u * 0.9, v * 0.9, 4);
+        const patina = Math.max(0, fbm(n2, u * 0.45, v * 0.45, 3) - 0.58) * 2.1;
+        // Authentic Victorian conservatory heritage Brunswick green-iron with subtle bronze patina
+        return [
+          24 + f * 16 + patina * 34,
+          38 + f * 20 + patina * 28,
+          33 + f * 16 + patina * 14,
+          0.48 + f * 0.16,
+          0.44 + f * 0.2 + patina * 0.16
+        ];
       },
       (d, b, r, s) => {
-        // Rivet rows along both edges + seam plates
+        // Subtle recessed panel moulding lines & delicate small rivets
         const step = s / 8;
-        for (const ctx of [d, b, r]) ctx.save();
-        for (let i = 0; i < 8; i += 1) {
-          for (const yy of [s * 0.12, s * 0.88]) {
-            const xx = i * step + step / 2;
-            const gd = d.createRadialGradient(xx - 2, yy - 2, 1, xx, yy, 7);
-            gd.addColorStop(0, "#8f969e");
-            gd.addColorStop(1, "#1b1e22");
-            d.fillStyle = gd;
-            d.beginPath();
-            d.arc(xx, yy, 6, 0, Math.PI * 2);
-            d.fill();
-            const gb = b.createRadialGradient(xx, yy, 0, xx, yy, 7);
-            gb.addColorStop(0, "#ffffff");
-            gb.addColorStop(1, "#777777");
-            b.fillStyle = gb;
-            b.beginPath();
-            b.arc(xx, yy, 6.5, 0, Math.PI * 2);
-            b.fill();
-            r.fillStyle = "#555";
-            r.beginPath();
-            r.arc(xx, yy, 6, 0, Math.PI * 2);
-            r.fill();
-          }
-        }
-        d.strokeStyle = "rgba(0,0,0,0.55)";
-        b.strokeStyle = "#333";
+        d.strokeStyle = "rgba(10,16,13,0.45)";
+        b.strokeStyle = "#3a3a3a";
         for (const ctx of [d, b]) {
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.moveTo(0, s * 0.22);
-          ctx.lineTo(s, s * 0.22);
-          ctx.moveTo(0, s * 0.78);
-          ctx.lineTo(s, s * 0.78);
+          ctx.moveTo(0, s * 0.16);
+          ctx.lineTo(s, s * 0.16);
+          ctx.moveTo(0, s * 0.84);
+          ctx.lineTo(s, s * 0.84);
           ctx.stroke();
         }
-        for (const ctx of [d, b, r]) ctx.restore();
+        for (let i = 0; i < 8; i += 1) {
+          for (const yy of [s * 0.09, s * 0.91]) {
+            const xx = i * step + step / 2;
+            d.fillStyle = "rgba(58,76,66,0.7)";
+            d.beginPath();
+            d.arc(xx, yy, 2.6, 0, Math.PI * 2);
+            d.fill();
+            b.fillStyle = "#b8b8b8";
+            b.beginPath();
+            b.arc(xx, yy, 2.8, 0, Math.PI * 2);
+            b.fill();
+          }
+        }
       }
     ),
   terracotta: () =>
@@ -267,39 +262,205 @@ const PAINTERS = {
         }
       }
     ),
-  tile: () =>
+  limestone: () =>
     bakeSet(
-      "tile",
-      (u, v, n1) => {
-        const f = n1(u * 3, v * 3);
-        return [206 + f * 20, 192 + f * 18, 160 + f * 16, 0.6, 0.45 + f * 0.1];
+      "limestone",
+      (u, v, n1, n2) => {
+        const f = fbm(n1, u * 0.75, v * 0.75, 4);
+        const m = Math.max(0, fbm(n2, u * 0.45, v * 0.45, 3) - 0.62) * 1.6;
+        return [
+          198 + f * 22 - m * 24,
+          191 + f * 20 - m * 10,
+          176 + f * 18 - m * 28,
+          0.56 + f * 0.18,
+          0.62 + f * 0.16 + m * 0.12
+        ];
       },
       (d, b, r, s) => {
-        // Victorian encaustic tile: terracotta diamonds with teal stars on a cream field
-        const n = 4;
-        const c = s / n;
-        for (let i = 0; i < n; i += 1) {
-          for (let j = 0; j < n; j += 1) {
-            const x = i * c;
-            const y = j * c;
-            d.fillStyle = (i + j) % 2 ? "#9a3f24" : "#1f5d5a";
-            d.beginPath();
-            d.moveTo(x + c / 2, y + 4);
-            d.lineTo(x + c - 4, y + c / 2);
-            d.lineTo(x + c / 2, y + c - 4);
-            d.lineTo(x + 4, y + c / 2);
-            d.closePath();
-            d.fill();
-            d.fillStyle = "#e9d9b0";
-            d.beginPath();
-            d.arc(x + c / 2, y + c / 2, c * 0.12, 0, Math.PI * 2);
-            d.fill();
-            d.strokeStyle = "rgba(40,30,20,0.6)";
-            d.lineWidth = 2;
-            d.strokeRect(x + 1, y + 1, c - 2, c - 2);
-            b.strokeStyle = "#222";
-            b.lineWidth = 3;
-            b.strokeRect(x + 1, y + 1, c - 2, c - 2);
+        // Low-contrast honed limestone ashlar paving (calm & seamless in world-space)
+        const rows = 4;
+        const h = s / rows;
+        const rng = makeRng(314);
+        for (let row = 0; row < rows; row += 1) {
+          const off = (row % 2) * (s / 4);
+          for (let col = -1; col < 3; col += 1) {
+            const x = off + col * (s / 2);
+            const y = row * h;
+            const shade = (rng() - 0.5) * 12;
+            d.fillStyle = shade >= 0 ? `rgba(255,250,240,${shade / 255})` : `rgba(80,72,58,${-shade / 255})`;
+            d.fillRect(x + 1, y + 1, s / 2 - 2, h - 2);
+          }
+        }
+        d.strokeStyle = "rgba(128,120,106,0.42)";
+        b.strokeStyle = "#525252";
+        r.strokeStyle = "#d8d8d8";
+        for (const ctx of [d, b, r]) {
+          ctx.lineWidth = ctx === b ? 2.2 : 1.6;
+          for (let row = 0; row <= rows; row += 1) {
+            const y = row * h;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(s, y);
+            ctx.stroke();
+            if (row < rows) {
+              const off = (row % 2) * (s / 4);
+              for (let k = 0; k < 3; k += 1) {
+                const x = (off + k * (s / 2)) % s;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x, y + h);
+                ctx.stroke();
+              }
+            }
+          }
+        }
+      }
+    ),
+  tile: () => PAINTERS.limestone(),
+  herringbone: () =>
+    bakeSet(
+      "herringbone",
+      (u, v, n1, n2) => {
+        const f = fbm(n1, u * 1.1, v * 1.1, 4);
+        const w = fbm(n2, u * 0.5, v * 0.5, 3);
+        return [
+          164 + f * 24 + w * 12,
+          126 + f * 18 + w * 10,
+          98 + f * 15 + w * 8,
+          0.54 + f * 0.2,
+          0.68 + f * 0.16
+        ];
+      },
+      (d, b, _r, s) => {
+        // Muted low-contrast weathered terracotta & sand brick walkway
+        const cols = 8;
+        const rows = 8;
+        const cw = s / cols;
+        const ch = s / rows;
+        const rng = makeRng(707);
+        for (let j = 0; j < rows; j += 1) {
+          for (let i = 0; i < cols; i += 1) {
+            const horiz = (i + j) % 2 === 0;
+            const x = i * cw;
+            const y = j * ch;
+            const tint = (rng() - 0.5) * 18;
+            d.fillStyle = tint > 0 ? `rgba(225,195,165,${tint / 170})` : `rgba(95,62,44,${-tint / 170})`;
+            if (horiz) {
+              d.fillRect(x + 1, y + 1, cw - 2, ch * 0.5 - 2);
+              d.fillRect(x + 1, y + ch * 0.5 + 1, cw - 2, ch * 0.5 - 2);
+            } else {
+              d.fillRect(x + 1, y + 1, cw * 0.5 - 2, ch - 2);
+              d.fillRect(x + cw * 0.5 + 1, y + 1, cw * 0.5 - 2, ch - 2);
+            }
+            for (const [ctx, col, lw] of [[d, "rgba(105,88,72,0.42)", 1.3], [b, "#4a4a4a", 2]]) {
+              ctx.strokeStyle = col;
+              ctx.lineWidth = lw;
+              if (horiz) {
+                ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch * 0.5 - 1);
+                ctx.strokeRect(x + 0.5, y + ch * 0.5 + 0.5, cw - 1, ch * 0.5 - 1);
+              } else {
+                ctx.strokeRect(x + 0.5, y + 0.5, cw * 0.5 - 1, ch - 1);
+                ctx.strokeRect(x + cw * 0.5 + 0.5, y + 0.5, cw * 0.5 - 1, ch - 1);
+              }
+            }
+          }
+        }
+      }
+    ),
+  dwarfWall: () =>
+    bakeSet(
+      "dwarfWall",
+      (u, v, n1, n2, _x, y) => {
+        const f = fbm(n1, u * 1.1, v * 1.1, 4);
+        const damp = Math.pow(Math.max(0, (y / TEX_SIZE - 0.52) / 0.48), 1.4);
+        const moss = Math.min(1, Math.max(0, fbm(n2, u * 0.8, v * 0.8, 4) - 0.46) * 2.2 + damp * 0.55);
+        return [
+          156 + f * 32 - moss * 62,
+          148 + f * 28 + moss * 6,
+          132 + f * 24 - moss * 58,
+          0.52 + f * 0.24,
+          0.74 + f * 0.16 + moss * 0.08
+        ];
+      },
+      (d, b, _r, s) => {
+        const rows = 6;
+        const h = s / rows;
+        const rng = makeRng(519);
+        for (let j = 0; j < rows; j += 1) {
+          const y = j * h;
+          const off = (j % 2) * (s / 6);
+          for (let i = -1; i < 4; i += 1) {
+            const x = off + i * (s / 3);
+            const sh = (rng() - 0.5) * 18;
+            d.fillStyle = sh > 0 ? `rgba(240,226,204,${sh / 180})` : `rgba(74,64,52,${-sh / 180})`;
+            d.fillRect(x + 1.5, y + 1.5, s / 3 - 3, h - 3);
+          }
+          for (const [ctx, col, lw] of [[d, "rgba(62,58,48,0.6)", 2.2], [b, "#242424", 3]]) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = lw;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(s, y);
+            ctx.stroke();
+            for (let i = 0; i < 4; i += 1) {
+              const xx = (off + i * (s / 3)) % s;
+              ctx.beginPath();
+              ctx.moveTo(xx, y);
+              ctx.lineTo(xx, y + h);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+    ),
+  marble: () =>
+    bakeSet("marble", (u, v, n1, n2) => {
+      const w = fbm(n1, u * 0.55, v * 0.55, 4);
+      const vein = Math.pow(1 - Math.min(1, Math.abs(Math.sin((u * 0.55 + v * 0.35 + w * 2.2) * Math.PI)) * 2.4), 2.4);
+      const fine = n2(u * 3, v * 3) * 0.08;
+      return [
+        226 - vein * 54 + fine * 30,
+        222 - vein * 42 + fine * 28,
+        212 - vein * 48 + fine * 24,
+        0.58 - vein * 0.08 + fine,
+        0.22 + vein * 0.2
+      ];
+    }),
+  slate: () =>
+    bakeSet(
+      "slate",
+      (u, v, n1, n2) => {
+        const f = fbm(n1, u * 0.85, v * 0.85, 4);
+        const fleck = n2(u * 9, v * 9) > 0.86 ? 1 : 0;
+        return [
+          42 + f * 22 + fleck * 28,
+          48 + f * 24 + fleck * 38,
+          72 + f * 28 + fleck * 55,
+          0.5 + f * 0.22,
+          0.52 + f * 0.2 - fleck * 0.18
+        ];
+      },
+      (d, b, _r, s) => {
+        const rows = 4;
+        const h = s / rows;
+        for (const [ctx, col, lw] of [[d, "rgba(18,22,36,0.55)", 1.8], [b, "#262626", 2.4]]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = lw;
+          for (let j = 0; j <= rows; j += 1) {
+            ctx.beginPath();
+            ctx.moveTo(0, j * h);
+            ctx.lineTo(s, j * h);
+            ctx.stroke();
+            if (j < rows) {
+              const off = (j % 2) * (s / 4);
+              for (let i = 0; i < 3; i += 1) {
+                const xx = (off + i * (s / 2)) % s;
+                ctx.beginPath();
+                ctx.moveTo(xx, j * h);
+                ctx.lineTo(xx, j * h + h);
+                ctx.stroke();
+              }
+            }
           }
         }
       }
@@ -315,13 +476,18 @@ export function getTextureSet(name) {
 }
 
 const SURFACE_PROPS = {
-  brass: { metalness: 0.92, roughness: 1, bumpScale: 0.6 },
-  iron: { metalness: 0.62, roughness: 1, bumpScale: 1.4 },
-  terracotta: { metalness: 0, roughness: 1, bumpScale: 1.2 },
-  teak: { metalness: 0.02, roughness: 1, bumpScale: 0.8 },
-  soil: { metalness: 0, roughness: 1, bumpScale: 1.8 },
-  stone: { metalness: 0, roughness: 1, bumpScale: 1.6 },
-  tile: { metalness: 0.05, roughness: 1, bumpScale: 0.8 }
+  brass: { metalness: 0.88, roughness: 0.34, bumpScale: 0.45 },
+  iron: { metalness: 0.58, roughness: 0.46, bumpScale: 0.65 },
+  terracotta: { metalness: 0.02, roughness: 0.78, bumpScale: 0.9 },
+  teak: { metalness: 0.03, roughness: 0.62, bumpScale: 0.65 },
+  soil: { metalness: 0, roughness: 0.94, bumpScale: 1.5 },
+  stone: { metalness: 0.02, roughness: 0.82, bumpScale: 1.3 },
+  limestone: { metalness: 0.02, roughness: 0.72, bumpScale: 0.55 },
+  tile: { metalness: 0.02, roughness: 0.72, bumpScale: 0.55 },
+  herringbone: { metalness: 0.02, roughness: 0.75, bumpScale: 0.6 },
+  dwarfWall: { metalness: 0.02, roughness: 0.8, bumpScale: 1.1 },
+  marble: { metalness: 0.06, roughness: 0.24, bumpScale: 0.25 },
+  slate: { metalness: 0.08, roughness: 0.54, bumpScale: 0.55 }
 };
 
 const surfaceMats = new Map();
@@ -361,16 +527,20 @@ const glassMats = new Map();
 export function getGlassMaterial(tintHex = "#e8f6ff", opacity = 0.16) {
   const key = `${tintHex}|${opacity}`;
   if (glassMats.has(key)) return glassMats.get(key);
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(tintHex),
-    metalness: 0.15,
-    roughness: 0.04,
+    metalness: 0.04,
+    roughness: 0.06,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.08,
+    reflectivity: 0.9,
     transparent: true,
     opacity,
     depthWrite: false,
     side: THREE.DoubleSide,
-    envMapIntensity: 1.6
+    envMapIntensity: 1.65
   });
+  mat.userData.shared = true;
   glassMats.set(key, mat);
   return mat;
 }
@@ -411,62 +581,75 @@ export function getCondensationTexture() {
   return condensationTex;
 }
 
-/* Vein + petal detail maps (multiplied by vertex colors) */
+/* Vein + petal detail & bump maps (multiplied by vertex colors) */
 let veinTex = null;
+let veinBumpTex = null;
 let petalTex = null;
+let petalBumpTex = null;
 function getVeinTexture() {
   if (veinTex) return veinTex;
   const c = createCanvas(128, 256);
   const x = c.getContext("2d");
-  const g = x.createLinearGradient(0, 0, 128, 0);
-  g.addColorStop(0, "#c9d6c4");
-  g.addColorStop(0.5, "#ffffff");
-  g.addColorStop(1, "#c9d6c4");
-  x.fillStyle = g;
+  // Base-to-tip botanical tonal gradient + subtle margin darkening
+  const vg = x.createLinearGradient(0, 256, 0, 0);
+  vg.addColorStop(0, "#aebfa7");
+  vg.addColorStop(0.35, "#e6f0df");
+  vg.addColorStop(0.85, "#ffffff");
+  vg.addColorStop(1, "#f4fbe8");
+  x.fillStyle = vg;
   x.fillRect(0, 0, 128, 256);
-  x.strokeStyle = "rgba(255,255,240,0.95)";
-  x.lineWidth = 4;
+  const hg = x.createLinearGradient(0, 0, 128, 0);
+  hg.addColorStop(0, "rgba(55,80,48,0.22)");
+  hg.addColorStop(0.5, "rgba(255,255,255,0)");
+  hg.addColorStop(1, "rgba(55,80,48,0.22)");
+  x.fillStyle = hg;
+  x.fillRect(0, 0, 128, 256);
+  x.strokeStyle = "rgba(245,252,226,0.92)";
+  x.lineWidth = 3.5;
   x.beginPath();
   x.moveTo(64, 256);
-  x.lineTo(64, 0);
+  x.lineTo(64, 4);
   x.stroke();
-  x.lineWidth = 1.6;
-  x.strokeStyle = "rgba(255,255,235,0.7)";
-  for (let i = 0; i < 10; i += 1) {
-    const y = 240 - i * 24;
+  x.lineWidth = 1.5;
+  x.strokeStyle = "rgba(236,248,215,0.68)";
+  for (let i = 0; i < 11; i += 1) {
+    const y = 244 - i * 22;
     x.beginPath();
     x.moveTo(64, y);
-    x.quadraticCurveTo(40, y - 12, 4, y - 30);
+    x.quadraticCurveTo(38, y - 10, 4, y - 28);
     x.moveTo(64, y);
-    x.quadraticCurveTo(88, y - 12, 124, y - 30);
+    x.quadraticCurveTo(90, y - 10, 124, y - 28);
     x.stroke();
   }
   veinTex = canvasTexture(c);
   veinTex.wrapS = veinTex.wrapT = THREE.ClampToEdgeWrapping;
+  veinBumpTex = canvasTexture(c, { srgb: false });
+  veinBumpTex.wrapS = veinBumpTex.wrapT = THREE.ClampToEdgeWrapping;
   return veinTex;
 }
 function getPetalTexture() {
   if (petalTex) return petalTex;
   const c = createCanvas(128, 128);
   const x = c.getContext("2d");
-  x.fillStyle = "#ffffff";
+  const bg = x.createLinearGradient(0, 128, 0, 0);
+  bg.addColorStop(0, "#d8d4ce");
+  bg.addColorStop(0.3, "#f6f5f2");
+  bg.addColorStop(1, "#ffffff");
+  x.fillStyle = bg;
   x.fillRect(0, 0, 128, 128);
-  x.strokeStyle = "rgba(0,0,0,0.07)";
+  x.strokeStyle = "rgba(0,0,0,0.085)";
   x.lineWidth = 1.2;
-  for (let i = 0; i < 14; i += 1) {
-    const xx = 64 + (i - 7) * 7;
+  for (let i = 0; i < 16; i += 1) {
+    const xx = 64 + (i - 7.5) * 6.5;
     x.beginPath();
     x.moveTo(64, 128);
-    x.quadraticCurveTo(xx, 70, xx * 1.1 - 6, 0);
+    x.quadraticCurveTo(xx, 70, xx * 1.08 - 5, 0);
     x.stroke();
   }
-  const g = x.createLinearGradient(0, 128, 0, 0);
-  g.addColorStop(0, "rgba(255,255,255,0)");
-  g.addColorStop(1, "rgba(255,255,255,0.35)");
-  x.fillStyle = g;
-  x.fillRect(0, 0, 128, 128);
   petalTex = canvasTexture(c);
   petalTex.wrapS = petalTex.wrapT = THREE.ClampToEdgeWrapping;
+  petalBumpTex = canvasTexture(c, { srgb: false });
+  petalBumpTex.wrapS = petalBumpTex.wrapT = THREE.ClampToEdgeWrapping;
   return petalTex;
 }
 
@@ -477,9 +660,35 @@ function getPetalTexture() {
 const MAT = {};
 function plantMaterials() {
   if (MAT.leaf) return MAT;
-  MAT.leaf = new THREE.MeshStandardMaterial({ vertexColors: true, map: getVeinTexture(), roughness: 0.62, metalness: 0, side: THREE.DoubleSide });
-  MAT.petal = new THREE.MeshStandardMaterial({ vertexColors: true, map: getPetalTexture(), roughness: 0.48, metalness: 0, side: THREE.DoubleSide });
-  MAT.stamen = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: new THREE.Color("#ffcf5a"), emissiveIntensity: 0.55 });
+  const vt = getVeinTexture();
+  const pt = getPetalTexture();
+  MAT.leaf = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: vt,
+    bumpMap: veinBumpTex,
+    bumpScale: 0.16,
+    roughness: 0.5,
+    metalness: 0.02,
+    envMapIntensity: 0.85,
+    side: THREE.DoubleSide
+  });
+  MAT.petal = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: pt,
+    bumpMap: petalBumpTex,
+    bumpScale: 0.1,
+    roughness: 0.36,
+    metalness: 0.02,
+    envMapIntensity: 0.95,
+    side: THREE.DoubleSide
+  });
+  MAT.stamen = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.32,
+    emissive: new THREE.Color("#ffcf5a"),
+    emissiveIntensity: 0.7
+  });
+  for (const m of Object.values(MAT)) m.userData.shared = true;
   return MAT;
 }
 const glowMats = new Map();
@@ -684,9 +893,13 @@ function flower(ctx, bk, M, size, kind = ctx.sp.shape) {
     return;
   }
   const P = protos();
-  const { pri, sec, stamen } = ctx.c;
+  const { pri, sec, stamen, leaf, leafDark } = ctx.c;
   const rng = ctx.rng;
   const n = Math.max(4, ctx.sp.petalCount || 6);
+  // Green calyx sepals cradling the underside of open blooms
+  if (kind !== "mushroom" && kind !== "pitcher") {
+    ring(bk.leaf, M.clone().multiply(TRS(0, -size * 0.03, 0)), P.petalPoint, 5, 1.54, size * 0.46, 0.72, leafDark || leaf, leaf, 0.31);
+  }
   switch (kind) {
     case "daisy": {
       ring(bk.petal, M, P.petalRay, n, 1.38, size, 1, mixColor(pri, sec, 0.25), pri, 0, rng, 0.15);
@@ -1209,8 +1422,18 @@ export function buildPlantMesh(species, stage = 3, { health = 100, water = 100 }
   const sway = new THREE.Group();
   const headPivot = new THREE.Group();
   headPivot.position.y = geo.headY;
-  for (const [name, g] of Object.entries(geo.base)) sway.add(new THREE.Mesh(g, materialForBucket(name, species)));
-  for (const [name, g] of Object.entries(geo.head)) headPivot.add(new THREE.Mesh(g, materialForBucket(name, species)));
+  for (const [name, g] of Object.entries(geo.base)) {
+    const m = new THREE.Mesh(g, materialForBucket(name, species));
+    m.castShadow = true;
+    m.receiveShadow = true;
+    sway.add(m);
+  }
+  for (const [name, g] of Object.entries(geo.head)) {
+    const m = new THREE.Mesh(g, materialForBucket(name, species));
+    m.castShadow = true;
+    m.receiveShadow = true;
+    headPivot.add(m);
+  }
   sway.add(headPivot);
   group.add(sway);
   group.userData.plant = {
@@ -1263,39 +1486,118 @@ export function updatePlant(group, t, { health = 100, water = 100, wobble = 0, d
 const VGEO = {};
 function vesselGeos() {
   if (VGEO.pot) return VGEO;
+  // Fluted terracotta pot with rolled collar rim + matching drainage saucer
   const pts = [
-    [0.0, 0.0], [0.2, 0.0], [0.215, 0.02], [0.27, 0.3], [0.315, 0.31], [0.322, 0.4], [0.3, 0.41], [0.29, 0.36], [0.0, 0.355]
+    [0.0, 0.02], [0.205, 0.02], [0.218, 0.045], [0.275, 0.31], [0.305, 0.32], [0.33, 0.345], [0.334, 0.41], [0.305, 0.422], [0.288, 0.37], [0.0, 0.36]
   ].map(([x, y]) => new THREE.Vector2(x, y));
-  VGEO.pot = new THREE.LatheGeometry(pts, 22);
-  VGEO.potSoil = new THREE.CircleGeometry(0.288, 22).rotateX(-Math.PI / 2).translate(0, 0.36, 0);
-  VGEO.jarBase = new THREE.CylinderGeometry(0.42, 0.45, 0.1, 6).translate(0, 0.05, 0);
-  VGEO.jarGlass = new THREE.CylinderGeometry(0.39, 0.39, 0.82, 6, 1, true).translate(0, 0.51, 0);
-  VGEO.jarRoof = new THREE.ConeGeometry(0.41, 0.32, 6, 1, true).translate(0, 1.08, 0);
-  const frameSrc = new THREE.CylinderGeometry(0.39, 0.39, 0.82, 6, 1).translate(0, 0.51, 0);
-  VGEO.jarFrame = new THREE.EdgesGeometry(frameSrc, 1);
-  frameSrc.dispose();
-  const roofSrc = new THREE.ConeGeometry(0.41, 0.32, 6, 1).translate(0, 1.08, 0);
-  VGEO.jarRoofFrame = new THREE.EdgesGeometry(roofSrc, 1);
-  roofSrc.dispose();
-  VGEO.finial = new THREE.SphereGeometry(0.035, 10, 8).translate(0, 1.26, 0);
-  VGEO.jarSoil = new THREE.CircleGeometry(0.37, 6).rotateX(-Math.PI / 2).translate(0, 0.105, 0);
-  VGEO.orb = new THREE.SphereGeometry(0.36, 22, 14, 0, Math.PI * 2, 0.72, Math.PI - 0.72).translate(0, 0.4, 0);
-  VGEO.orbRim = new THREE.TorusGeometry(0.236, 0.016, 8, 28).rotateX(Math.PI / 2).translate(0, 0.4 + 0.36 * Math.cos(0.72), 0);
-  VGEO.orbCradle = new THREE.TorusGeometry(0.3, 0.014, 8, 28).rotateX(Math.PI / 2).translate(0, 0.26, 0);
-  VGEO.orbLeg = new THREE.CylinderGeometry(0.01, 0.012, 0.3, 6).translate(0, 0.15, 0);
-  VGEO.orbBase = new THREE.CylinderGeometry(0.2, 0.24, 0.04, 18).translate(0, 0.02, 0);
-  VGEO.orbSoil = new THREE.CircleGeometry(0.29, 18).rotateX(-Math.PI / 2).translate(0, 0.18, 0);
-  VGEO.crystal = new THREE.OctahedronGeometry(0.045, 0);
+  const potLathe = new THREE.LatheGeometry(pts, 32);
+  // Subtle vertical fluting along the pot body
+  const pPos = potLathe.attributes.position;
+  for (let i = 0; i < pPos.count; i += 1) {
+    const vx = pPos.getX(i);
+    const vy = pPos.getY(i);
+    const vz = pPos.getZ(i);
+    const r = Math.hypot(vx, vz);
+    if (vy > 0.05 && vy < 0.315 && r > 0.16) {
+      const ang = Math.atan2(vz, vx);
+      const flute = 1 + Math.cos(ang * 16) * 0.018 * Math.sin(((vy - 0.05) / 0.265) * Math.PI);
+      pPos.setX(i, vx * flute);
+      pPos.setZ(i, vz * flute);
+    }
+  }
+  potLathe.computeVertexNormals();
+  const saucerPts = [
+    [0.0, 0.0], [0.245, 0.0], [0.275, 0.038], [0.262, 0.044], [0.235, 0.014], [0.0, 0.014]
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  VGEO.pot = mergeGeometries([potLathe, new THREE.LatheGeometry(saucerPts, 28)], false);
+  potLathe.dispose();
+  // Domed organic soil mound + scattered 3D perlite/pebbles
+  const potDome = new THREE.SphereGeometry(0.286, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.36);
+  potDome.scale(1, 0.24, 1);
+  potDome.translate(0, 0.342, 0);
+  VGEO.potSoil = potDome;
+  const pebbles = [];
+  const pRng = makeRng(808);
+  for (let i = 0; i < 14; i += 1) {
+    const a = pRng() * Math.PI * 2;
+    const rad = 0.06 + pRng() * 0.18;
+    const s = 0.012 + pRng() * 0.014;
+    const g = new THREE.DodecahedronGeometry(s, 0);
+    g.scale(1.2, 0.55, 1);
+    g.rotateY(pRng() * 3);
+    g.translate(Math.cos(a) * rad, 0.368 - rad * rad * 0.08, Math.sin(a) * rad);
+    pebbles.push(g);
+  }
+  VGEO.potPebbles = mergeGeometries(pebbles, false);
+  pebbles.forEach((g) => g.dispose());
+
+  // Hexagonal Victorian Wardian Glass Terrarium with solid 3D brass mullions & rafters
+  VGEO.jarBase = new THREE.CylinderGeometry(0.43, 0.46, 0.11, 6).translate(0, 0.055, 0);
+  VGEO.jarGlass = new THREE.CylinderGeometry(0.39, 0.39, 0.82, 6, 1, true).translate(0, 0.52, 0);
+  VGEO.jarRoof = new THREE.ConeGeometry(0.405, 0.34, 6, 1, true).translate(0, 1.1, 0);
+  const frameBars = [];
+  const barR = 0.012;
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const a2 = ((i + 1) / 6) * Math.PI * 2 + Math.PI / 6;
+    const cx = Math.cos(a) * 0.392;
+    const cz = Math.sin(a) * 0.392;
+    const nx = Math.cos(a2) * 0.392;
+    const nz = Math.sin(a2) * 0.392;
+    // Vertical corner mullion
+    frameBars.push(new THREE.CylinderGeometry(barR, barR, 0.84, 6).translate(cx, 0.52, cz));
+    // Lower & eaves horizontal bars
+    for (const hy of [0.115, 0.93]) {
+      const len = Math.hypot(nx - cx, nz - cz);
+      const bar = new THREE.CylinderGeometry(barR, barR, len, 6);
+      bar.rotateZ(Math.PI / 2);
+      bar.rotateY(-Math.atan2(nz - cz, nx - cx));
+      bar.translate((cx + nx) / 2, hy, (cz + nz) / 2);
+      frameBars.push(bar);
+    }
+    // Roof rafter to apex
+    const apexY = 1.27;
+    const dx = -cx;
+    const dy = apexY - 0.93;
+    const dz = -cz;
+    const rLen = Math.hypot(dx, dy, dz);
+    const raf = new THREE.CylinderGeometry(barR * 0.9, barR, rLen, 6);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
+    raf.applyQuaternion(q);
+    raf.translate(cx * 0.5, 0.93 + dy * 0.5, cz * 0.5);
+    frameBars.push(raf);
+  }
+  frameBars.push(new THREE.SphereGeometry(0.036, 10, 8).translate(0, 1.28, 0));
+  frameBars.push(new THREE.TorusGeometry(0.032, 0.008, 6, 14).translate(0, 1.33, 0));
+  VGEO.jarBrassFrame = mergeGeometries(frameBars, false);
+  frameBars.forEach((g) => g.dispose());
+  const jarDome = new THREE.SphereGeometry(0.365, 16, 7, 0, Math.PI * 2, 0, Math.PI * 0.34);
+  jarDome.scale(1, 0.22, 1);
+  jarDome.translate(0, 0.1, 0);
+  VGEO.jarSoil = jarDome;
+
+  // Bioluminescent Crystal Planter Orb with brass filigree band & tripod cradle
+  VGEO.orb = new THREE.SphereGeometry(0.36, 24, 16, 0, Math.PI * 2, 0.68, Math.PI - 0.68).translate(0, 0.4, 0);
+  VGEO.orbRim = new THREE.TorusGeometry(0.244, 0.018, 8, 30).rotateX(Math.PI / 2).translate(0, 0.4 + 0.36 * Math.cos(0.68), 0);
+  VGEO.orbCradle = new THREE.TorusGeometry(0.31, 0.016, 8, 30).rotateX(Math.PI / 2).translate(0, 0.27, 0);
+  VGEO.orbLeg = new THREE.CylinderGeometry(0.012, 0.016, 0.32, 8).translate(0, 0.16, 0);
+  VGEO.orbBase = new THREE.CylinderGeometry(0.22, 0.26, 0.048, 20).translate(0, 0.024, 0);
+  const orbDome = new THREE.SphereGeometry(0.295, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.38);
+  orbDome.scale(1, 0.26, 1);
+  orbDome.translate(0, 0.165, 0);
+  VGEO.orbSoil = orbDome;
+  VGEO.crystal = new THREE.OctahedronGeometry(0.048, 0);
+  for (const g of Object.values(VGEO)) g.userData.shared = true;
   return VGEO;
 }
 
 const VESSEL_INFO = {
-  terracotta: { soilY: 0.36, plantScale: 1.0 },
-  wardian: { soilY: 0.11, plantScale: 0.74 },
-  orb: { soilY: 0.18, plantScale: 0.8 }
+  terracotta: { soilY: 0.37, plantScale: 1.0 },
+  wardian: { soilY: 0.125, plantScale: 0.74 },
+  orb: { soilY: 0.19, plantScale: 0.82 }
 };
 
-let lineBrass = null;
+let pebbleMat = null;
 let crystalMat = null;
 
 /** Build a vessel group. Returns { group, soilY, plantScale, type }. */
@@ -1305,31 +1607,51 @@ export function buildVessel(type = "terracotta", { tintHex = "#e8f6ff", glowHex 
   const group = new THREE.Group();
   group.name = `vessel-${t}`;
   const soil = getSurfaceMaterial("soil");
+  if (!pebbleMat) {
+    pebbleMat = new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.75, metalness: 0.02 });
+    pebbleMat.userData.shared = true;
+  }
   if (t === "terracotta") {
     const pot = new THREE.Mesh(G.pot, getSurfaceMaterial("terracotta", 1, { side: THREE.DoubleSide }));
     pot.castShadow = true;
-    group.add(pot, new THREE.Mesh(G.potSoil, soil));
+    pot.receiveShadow = true;
+    const soilM = new THREE.Mesh(G.potSoil, soil);
+    soilM.receiveShadow = true;
+    group.add(pot, soilM, new THREE.Mesh(G.potPebbles, pebbleMat));
   } else if (t === "wardian") {
-    if (!lineBrass) lineBrass = new THREE.LineBasicMaterial({ color: 0xc9a24a });
-    const base = new THREE.Mesh(G.jarBase, getSurfaceMaterial("brass"));
+    const brass = getSurfaceMaterial("brass");
+    const base = new THREE.Mesh(G.jarBase, getSurfaceMaterial("slate"));
     base.castShadow = true;
-    const glass = new THREE.Mesh(G.jarGlass, getGlassMaterial(tintHex, 0.2));
-    const roof = new THREE.Mesh(G.jarRoof, getGlassMaterial(tintHex, 0.24));
+    base.receiveShadow = true;
+    const frame = new THREE.Mesh(G.jarBrassFrame, brass);
+    frame.castShadow = true;
+    const glass = new THREE.Mesh(G.jarGlass, getGlassMaterial(tintHex, 0.18));
+    const roof = new THREE.Mesh(G.jarRoof, getGlassMaterial(tintHex, 0.22));
     glass.renderOrder = 2;
     roof.renderOrder = 2;
-    group.add(base, glass, roof, new THREE.LineSegments(G.jarFrame, lineBrass), new THREE.LineSegments(G.jarRoofFrame, lineBrass), new THREE.Mesh(G.finial, getSurfaceMaterial("brass")), new THREE.Mesh(G.jarSoil, soil));
+    const soilM = new THREE.Mesh(G.jarSoil, soil);
+    soilM.receiveShadow = true;
+    group.add(base, frame, glass, roof, soilM);
   } else {
-    if (!crystalMat) crystalMat = new THREE.MeshStandardMaterial({ color: 0xbff8ff, emissive: new THREE.Color(glowHex), emissiveIntensity: 1.2, roughness: 0.2, metalness: 0.1 });
+    if (!crystalMat) {
+      crystalMat = new THREE.MeshStandardMaterial({ color: 0xbff8ff, emissive: new THREE.Color(glowHex), emissiveIntensity: 1.25, roughness: 0.18, metalness: 0.12 });
+      crystalMat.userData.shared = true;
+    }
     const brass = getSurfaceMaterial("brass");
-    const orb = new THREE.Mesh(G.orb, getGlassMaterial("#cfe9ff", 0.22));
+    const orb = new THREE.Mesh(G.orb, getGlassMaterial("#cfe9ff", 0.2));
     orb.renderOrder = 2;
-    group.add(orb, new THREE.Mesh(G.orbRim, brass), new THREE.Mesh(G.orbCradle, brass), new THREE.Mesh(G.orbBase, brass), new THREE.Mesh(G.orbSoil, soil));
+    const rim = new THREE.Mesh(G.orbRim, brass);
+    const cradle = new THREE.Mesh(G.orbCradle, brass);
+    const base = new THREE.Mesh(G.orbBase, brass);
+    base.castShadow = true;
+    group.add(orb, rim, cradle, base, new THREE.Mesh(G.orbSoil, soil));
     for (let i = 0; i < 3; i += 1) {
       const a = (i / 3) * Math.PI * 2;
       const leg = new THREE.Mesh(G.orbLeg, brass);
       leg.position.set(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22);
       leg.rotation.z = Math.cos(a) * -0.25;
       leg.rotation.x = Math.sin(a) * 0.25;
+      leg.castShadow = true;
       group.add(leg);
     }
     for (let i = 0; i < 4; i += 1) {
@@ -1342,6 +1664,139 @@ export function buildVessel(type = "terracotta", { tintHex = "#e8f6ff", glowHex 
     }
   }
   return { group, type: t, ...VESSEL_INFO[t] };
+}
+
+/* ========================================================================= */
+/* Shared ambient conservatory greenery & hanging baskets (for InstancedMesh)*/
+/* ========================================================================= */
+
+let _ambientAssets = null;
+export function getAmbientFoliageAssets() {
+  if (_ambientAssets) return _ambientAssets;
+  const P = protos();
+  const M = plantMaterials();
+  const cDark = new THREE.Color("#1d5a32");
+  const cMid = new THREE.Color("#3b8c4b");
+  const cTip = new THREE.Color("#7bc96f");
+  const cPalmDark = new THREE.Color("#1f6038");
+  const cPalmTip = new THREE.Color("#68b85d");
+  const cIvyDark = new THREE.Color("#1b5230");
+  const cIvyTip = new THREE.Color("#5cad56");
+
+  // 1. Lush Sword-Fern Rosette Clump
+  const fernParts = [];
+  const fRng = makeRng(1201);
+  for (let tier = 0; tier < 2; tier += 1) {
+    const count = tier === 0 ? 11 : 7;
+    for (let i = 0; i < count; i += 1) {
+      const ang = (i / count) * Math.PI * 2 + tier * 0.4 + (fRng() - 0.5) * 0.2;
+      const tilt = (tier === 0 ? 1.05 : 0.62) + (fRng() - 0.5) * 0.18;
+      const len = (tier === 0 ? 0.72 : 0.54) + fRng() * 0.16;
+      add(fernParts, P.leaf, TRS(0, 0.04, 0, tilt, ang, 0, len * 0.36, len, len), cDark, tier === 0 ? cMid : cTip);
+    }
+  }
+  const fernGeo = mergeGeometries(fernParts, false);
+  fernParts.forEach((g) => g.dispose());
+  fernGeo.userData.shared = true;
+
+  // 2. Conservatory Fan-Palm Clump (stems + broad arching palmate fronds)
+  const palmParts = [];
+  const pRng = makeRng(2202);
+  for (let k = 0; k < 5; k += 1) {
+    const yaw = (k / 5) * Math.PI * 2 + pRng() * 0.4;
+    const h = 1.05 + pRng() * 0.65;
+    const lean = 0.22 + pRng() * 0.25;
+    const end = new V3(Math.sin(yaw) * lean * h, h, Math.cos(yaw) * lean * h);
+    const mid = new V3(end.x * 0.45, h * 0.55, end.z * 0.45);
+    tube(palmParts, [new V3(0, 0, 0), mid, end], 0.026, cDark, cPalmDark, 6);
+    const fanM = TRS(end.x, end.y, end.z, 0.55 + pRng() * 0.2, yaw, 0);
+    for (let f = -4; f <= 4; f += 1) {
+      const sp = f * 0.24;
+      const bl = 0.62 - Math.abs(f) * 0.05;
+      add(palmParts, P.blade, fanM.clone().multiply(TRS(0, 0, 0, 0.85, sp, 0, bl * 1.4, bl, bl)), cPalmDark, cPalmTip);
+    }
+  }
+  const palmGeo = mergeGeometries(palmParts, false);
+  palmParts.forEach((g) => g.dispose());
+  palmGeo.userData.shared = true;
+
+  // 3. Cascading Ceiling Ivy Vine Cluster (grows downward from y=0)
+  const ivyParts = [];
+  const iRng = makeRng(3303);
+  for (let s = 0; s < 4; s += 1) {
+    const len = 1.15 + iRng() * 0.95;
+    const ox = (iRng() - 0.5) * 0.26;
+    const oz = (iRng() - 0.5) * 0.26;
+    const pts = [
+      new V3(ox, 0, oz),
+      new V3(ox + (iRng() - 0.5) * 0.16, -len * 0.45, oz + (iRng() - 0.5) * 0.16),
+      new V3(ox + (iRng() - 0.5) * 0.22, -len, oz + (iRng() - 0.5) * 0.22)
+    ];
+    const curve = tube(ivyParts, pts, 0.01, cIvyDark, cIvyTip, 7);
+    const leaves = 7 + Math.floor(iRng() * 4);
+    for (let l = 1; l <= leaves; l += 1) {
+      const u = l / (leaves + 1);
+      const pt = curve.getPoint(u);
+      const yaw = l * 2.3 + s;
+      const sc = 0.16 * (1 - u * 0.35);
+      add(ivyParts, P.heart, TRS(pt.x, pt.y, pt.z, 1.25, yaw, 0, sc, sc, sc), cIvyDark, cIvyTip);
+    }
+  }
+  const ivyGeo = mergeGeometries(ivyParts, false);
+  ivyParts.forEach((g) => g.dispose());
+  ivyGeo.userData.shared = true;
+
+  // 4. Hanging Fern Basket (foliage geometry + separate brass bowl & vertical iron chain geometry)
+  const basketFoliage = [];
+  for (let i = 0; i < 12; i += 1) {
+    const ang = (i / 12) * Math.PI * 2;
+    const droop = 1.28 + (i % 3) * 0.22;
+    const len = 0.48 + (i % 2) * 0.14;
+    add(basketFoliage, P.leaf, TRS(Math.sin(ang) * 0.12, -0.02, Math.cos(ang) * 0.12, droop, ang, 0, len * 0.4, len, len), cDark, cTip);
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const ang = (i / 6) * Math.PI * 2 + 0.25;
+    add(basketFoliage, P.heart, TRS(Math.sin(ang) * 0.18, -0.08, Math.cos(ang) * 0.18, 1.85, ang, 0, 0.24, 0.42, 0.24), cIvyDark, cIvyTip);
+  }
+  const basketLeafGeo = mergeGeometries(basketFoliage, false);
+  basketFoliage.forEach((g) => g.dispose());
+  basketLeafGeo.userData.shared = true;
+
+  const metalParts = [
+    // Brass hemispherical wire bowl + rim
+    new THREE.SphereGeometry(0.26, 16, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+    new THREE.TorusGeometry(0.26, 0.018, 6, 24).rotateX(Math.PI / 2),
+    // Central vertical suspension chain rod up to y = +1.35m + 3 angled hanger chains
+    new THREE.CylinderGeometry(0.011, 0.011, 0.9, 6).translate(0, 0.95, 0),
+    new THREE.TorusGeometry(0.035, 0.01, 6, 12).translate(0, 0.5, 0)
+  ];
+  for (let i = 0; i < 3; i += 1) {
+    const a = (i / 3) * Math.PI * 2;
+    const sx = Math.cos(a) * 0.25;
+    const sz = Math.sin(a) * 0.25;
+    const dx = -sx;
+    const dy = 0.48;
+    const dz = -sz;
+    const len = Math.hypot(dx, dy, dz);
+    const strut = new THREE.CylinderGeometry(0.008, 0.008, len, 5);
+    strut.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), new V3(dx, dy, dz).normalize()));
+    strut.translate(sx * 0.5, dy * 0.5, sz * 0.5);
+    metalParts.push(strut);
+  }
+  const basketMetalGeo = mergeGeometries(metalParts.map((g) => (g.index ? g.toNonIndexed() : g)), false);
+  metalParts.forEach((g) => g.dispose());
+  basketMetalGeo.userData.shared = true;
+
+  _ambientAssets = {
+    leafMat: M.leaf,
+    potGeo: vesselGeos().pot,
+    fernGeo,
+    palmGeo,
+    ivyGeo,
+    basketLeafGeo,
+    basketMetalGeo
+  };
+  return _ambientAssets;
 }
 
 /* ========================================================================= */

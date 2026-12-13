@@ -3027,11 +3027,14 @@
 
 .pet-stage-canvas {
   width: 100%;
-  aspect-ratio: 480 / 260;
+  aspect-ratio: 16 / 9;
   border-radius: 14px;
-  border: 2px solid rgba(253, 224, 71, 0.45);
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  border: 2px solid rgba(253, 224, 71, 0.48);
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  image-rendering: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   cursor: pointer;
   display: block;
 }
@@ -3112,11 +3115,11 @@
 }
 
 .pet-item-img {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  image-rendering: auto;
+  filter: drop-shadow(0 4px 8px rgba(2, 6, 23, 0.55));
   flex-shrink: 0;
 }
 

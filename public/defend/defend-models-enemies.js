@@ -8,8 +8,8 @@
 //                   armored cockpit turret, twin rocket pods, rotating multi-barrel cannon
 // - megabot      -> Wave Boss: Hive Titan (organic factions) / Dreadnought Overlord (machine factions), 2.2x scale,
 //                   crowned horns/antennae, rotating energy shield ring, heavy siege limbs
-// Organic factions use iridescent chitin; machine factions use cyber-alloy plating. Every unit stands on a
-// scorched-earth miniature base.
+// Organic factions use iridescent chitin; machine factions use cyber-alloy plating. Every unit is ringed by a
+// crisp crimson ground halo line to differentiate enemies from green-ringed allies.
 // Strictly ZERO Emojis and ZERO SVG.
 
 import * as THREE from "three";
@@ -47,7 +47,7 @@ function factionMats(spec) {
 function buildSwarmer(spec, F) {
   const root = new THREE.Group();
   const rig = { kind: "swarmer", legs: [], tailSegs: [], mandibles: [], dropItems: [], stride: 0.7, attackPost: 0.45 };
-  rig.base = buildMiniatureBase(0.45, "scorched");
+  rig.base = buildMiniatureBase(0.44, "enemy");
   root.add(rig.base);
   const body = joint(root, 0, BASE_H, 0);
   rig.body = body;
@@ -119,11 +119,8 @@ function buildSaucer(spec, F) {
   const root = new THREE.Group();
   const rig = { kind: "saucer", dropItems: [], attackPost: 0.4 };
   const fb = joint(root);
-  fb.add(buildMiniatureBase(0.4, "scorched"));
-  const stem = joint(fb, 0, BASE_H, 0);
-  part(stem, cg("flightStem", () => latheProfile([[0.02, 0], [0.018, 1]], 8)), getGlassMaterial(0xdbeafe), false);
+  fb.add(buildMiniatureBase(0.46, "enemy"));
   rig.flightBase = fb;
-  rig.stem = stem;
   const body = joint(root);
   rig.body = body;
   const hull = joint(body);
@@ -165,7 +162,7 @@ function buildPlasmaRifle(F) {
 function buildTrooper(spec, F) {
   const root = new THREE.Group();
   const rig = { kind: "trooper", dropItems: [], pelvisY: 0.56, spineY: 0.04, stride: 1.0, attackPost: 0.5, style: "gun" };
-  rig.base = buildMiniatureBase(0.42, "scorched");
+  rig.base = buildMiniatureBase(0.42, "enemy");
   root.add(rig.base);
   const body = joint(root, 0, BASE_H, 0);
   rig.body = body;
@@ -232,7 +229,7 @@ function buildTrooper(spec, F) {
 function buildMech(spec, F) {
   const root = new THREE.Group();
   const rig = { kind: "mech", legs: [], dropItems: [], stride: 1.5, attackPost: 0.8 };
-  rig.base = buildMiniatureBase(0.78, "scorched");
+  rig.base = buildMiniatureBase(0.76, "enemy");
   root.add(rig.base);
   const body = joint(root, 0, BASE_H, 0);
   rig.body = body;
@@ -300,7 +297,7 @@ function buildBoss(spec, F) {
   const root = new THREE.Group();
   const titan = F.organic;
   const rig = { kind: "boss", dropItems: [], pelvisY: 0.82, spineY: 0.06, stride: 1.25, attackPost: 0.95, titan };
-  rig.base = buildMiniatureBase(0.7, "scorched");
+  rig.base = buildMiniatureBase(0.66, "enemy");
   root.add(rig.base);
   const body = joint(root, 0, BASE_H, 0);
   rig.body = body;
@@ -411,8 +408,8 @@ function buildBoss(spec, F) {
   part(shieldRing, cg("bsShield", () => mp([{ geo: new THREE.TorusGeometry(0.78, 0.022, 6, 48).rotateX(PI / 2) }, ...Array.from({ length: 6 }, (_, k) => ({ geo: new THREE.OctahedronGeometry(0.06, 0), matrix: M(Math.cos((k * PI) / 3) * 0.78, 0, Math.sin((k * PI) / 3) * 0.78) }))])), F.glow, false);
   rig.shieldRing = shieldRing;
   const spot = new THREE.Mesh(
-    cg("bsSpot", () => new THREE.CylinderGeometry(0.2, 0.95, 2.5, 18, 1, true)),
-    new THREE.MeshBasicMaterial({ color: F.glowHex, transparent: true, opacity: spec.isFinalBoss ? 0.22 : 0.15, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    cg("bsSpot", () => new THREE.CylinderGeometry(0.16, 0.56, 2.4, 18, 1, true)),
+    new THREE.MeshBasicMaterial({ color: F.glowHex, transparent: true, opacity: spec.isFinalBoss ? 0.08 : 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
   );
   spot.position.y = 1.25;
   spot.userData.noOutline = true;

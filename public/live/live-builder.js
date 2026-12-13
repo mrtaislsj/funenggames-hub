@@ -1,7 +1,7 @@
 // Teacher Live Deck Builder (All 13 Formats), Kid-Safe Image Search & 1-Click Pinboard Converter
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { mountInteractivePinCanvas } from "./live-canvas.js";
+import { LiveVisualTokens, mountInteractivePinCanvas } from "./live-canvas.js";
 
 export const ITEM_TYPE_CATALOG = Object.freeze([
   { id: "quiz", group: "Test Knowledge (Scored)", label: "1. Multiple-Choice Quiz (2-6)" },
@@ -607,11 +607,29 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
       specBox.appendChild(modeRow);
 
       item.options.forEach((optVal, optIdx) => {
+        const tok = LiveVisualTokens.getChoiceStyle("quiz", optIdx);
         const row = document.createElement("div");
         row.style.display = "flex";
         row.style.alignItems = "center";
         row.style.gap = "8px";
         row.style.marginBottom = "8px";
+
+        const badge = document.createElement("span");
+        badge.style.display = "inline-flex";
+        badge.style.alignItems = "center";
+        badge.style.justifyContent = "center";
+        badge.style.gap = "4px";
+        badge.style.padding = "4px 8px";
+        badge.style.borderRadius = "8px";
+        badge.style.background = `linear-gradient(180deg, ${tok.bgTop} 0%, ${tok.bgBottom} 100%)`;
+        badge.style.border = `1.5px solid ${tok.border}`;
+        badge.style.borderBottom = `3px solid ${tok.lip}`;
+        badge.style.fontFamily = "Orbitron, sans-serif";
+        badge.style.fontSize = "12px";
+        badge.style.fontWeight = "900";
+        badge.style.color = "#ffffff";
+        badge.style.flexShrink = "0";
+        badge.append(LiveVisualTokens.createChoiceEmblemCanvas("quiz", optIdx, 18), document.createTextNode(tok.letter));
 
         const cb = document.createElement("input");
         cb.type = "checkbox";
@@ -636,7 +654,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
           item.options[optIdx] = inp.value;
         });
 
-        row.append(cb, inp);
+        row.append(badge, cb, inp);
         if (item.options.length > 2) {
           const rm = document.createElement("button");
           rm.type = "button";
@@ -667,14 +685,24 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
         specBox.appendChild(addBtn);
       }
     } else if (item.type === "true_false") {
-      specBox.innerHTML = `<label class="live-field-label">Correct Answer</label>`;
+      specBox.innerHTML = `<label class="live-field-label">Correct Answer (Matches Projector &amp; iPad Pads)</label>`;
       const row = document.createElement("div");
-      row.className = "live-chip-row";
-      ["True", "False"].forEach((lbl, idx) => {
+      row.style.display = "grid";
+      row.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
+      row.style.gap = "10px";
+      [0, 1].forEach((idx) => {
+        const tok = LiveVisualTokens.getChoiceStyle("true_false", idx);
         const b = document.createElement("button");
         b.type = "button";
-        b.className = `live-chip ${Number(item.correct_index) === idx ? "is-selected" : ""}`;
-        b.textContent = lbl;
+        const selected = Number(item.correct_index) === idx;
+        b.className = `live-choice-btn ${selected ? "is-selected" : "is-dimmed"}`;
+        b.style.minHeight = "60px";
+        b.style.justifyContent = "center";
+        LiveVisualTokens.applyChoiceButtonStyle(b, tok);
+        b.append(
+          LiveVisualTokens.createChoiceEmblemCanvas("true_false", idx, 26),
+          document.createTextNode(tok.label)
+        );
         b.addEventListener("click", () => {
           item.correct_index = idx;
           render();
@@ -732,8 +760,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
         row.style.alignItems = "center";
         row.style.gap = "8px";
         row.style.marginBottom = "8px";
-        const num = document.createElement("strong");
-        num.textContent = `#${idx + 1}`;
+        const num = LiveVisualTokens.createPuzzleBadgeElement(idx);
         const inp = document.createElement("input");
         inp.type = "text";
         inp.maxLength = 80;
@@ -842,10 +869,29 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
       if (!Array.isArray(item.options)) item.options = ["Choice 1", "Choice 2"];
       specBox.innerHTML = `<label class="live-field-label">Poll Choices (2 to 6, No Wrong Answer)</label>`;
       item.options.forEach((optVal, optIdx) => {
+        const tok = LiveVisualTokens.getChoiceStyle("poll", optIdx);
         const row = document.createElement("div");
         row.style.display = "flex";
+        row.style.alignItems = "center";
         row.style.gap = "8px";
         row.style.marginBottom = "8px";
+
+        const badge = document.createElement("span");
+        badge.style.display = "inline-flex";
+        badge.style.alignItems = "center";
+        badge.style.gap = "4px";
+        badge.style.padding = "4px 8px";
+        badge.style.borderRadius = "8px";
+        badge.style.background = `linear-gradient(180deg, ${tok.bgTop} 0%, ${tok.bgBottom} 100%)`;
+        badge.style.border = `1.5px solid ${tok.border}`;
+        badge.style.borderBottom = `3px solid ${tok.lip}`;
+        badge.style.fontFamily = "Orbitron, sans-serif";
+        badge.style.fontSize = "12px";
+        badge.style.fontWeight = "900";
+        badge.style.color = "#ffffff";
+        badge.style.flexShrink = "0";
+        badge.append(LiveVisualTokens.createChoiceEmblemCanvas("poll", optIdx, 18), document.createTextNode(tok.letter));
+
         const inp = document.createElement("input");
         inp.type = "text";
         inp.maxLength = 90;
@@ -854,7 +900,7 @@ export function createLiveBuilderController({ container, onSaved, onCancel, onNo
         inp.addEventListener("input", () => {
           item.options[optIdx] = inp.value;
         });
-        row.appendChild(inp);
+        row.append(badge, inp);
         if (item.options.length > 2) {
           const rm = document.createElement("button");
           rm.type = "button";

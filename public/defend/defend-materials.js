@@ -1702,8 +1702,81 @@ export function getWeaponTrailMaterial(hex = 0xffffff) {
 
 export function getHitFlashMaterial() {
   if (MAT.has("hitFlash")) return MAT.get("hitFlash");
-  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.85, 1.5) });
+  // Keep luminance below UnrealBloom threshold (1.42) so hit flashes stay crisp without blinding bloom blowout.
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.22, 1.12, 0.98) });
   MAT.set("hitFlash", m);
+  return m;
+}
+
+const HALO_STYLES = {
+  ally: { glow: "rgba(34, 197, 94, 0.36)", glowFade: "rgba(34, 197, 94, 0)", line: "#4ade80", core: "#dcfce7" },
+  enemy: { glow: "rgba(244, 63, 94, 0.38)", glowFade: "rgba(244, 63, 94, 0)", line: "#fb7185", core: "#ffe4e6" },
+  champion: { glow: "rgba(250, 204, 21, 0.40)", glowFade: "rgba(250, 204, 21, 0)", line: "#facc15", core: "#fef9c3" }
+};
+
+export function getGroundHaloMaterial(team = "ally") {
+  const kind = HALO_STYLES[team] ? team : "ally";
+  const key = `groundHalo:${kind}`;
+  if (MAT.has(key)) return MAT.get(key);
+
+  const H = 256;
+  const cx = H / 2;
+  const rRing = H * 0.435;
+  const c = canvas(H);
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, H, H);
+  const st = HALO_STYLES[kind];
+
+  // Soft outer/inner halo feather (center stays 100% transparent — no solid pad)
+  const g = ctx.createRadialGradient(cx, cx, rRing - 16, cx, cx, rRing + 14);
+  g.addColorStop(0, st.glowFade);
+  g.addColorStop(0.42, st.glow);
+  g.addColorStop(0.58, st.glow);
+  g.addColorStop(1, st.glowFade);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cx, rRing + 14, 0, Math.PI * 2);
+  ctx.arc(cx, cx, rRing - 16, 0, Math.PI * 2, true);
+  ctx.fill();
+
+  // Subtle dark contrast under-stroke so the halo line reads on any bright or green terrain
+  ctx.beginPath();
+  ctx.arc(cx, cx, rRing, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(6, 10, 20, 0.42)";
+  ctx.lineWidth = 7.5;
+  ctx.stroke();
+
+  // Crisp colored halo line + bright inner filament
+  ctx.beginPath();
+  ctx.arc(cx, cx, rRing, 0, Math.PI * 2);
+  ctx.strokeStyle = st.line;
+  ctx.lineWidth = 4.6;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cx, rRing, 0, Math.PI * 2);
+  ctx.strokeStyle = st.core;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = _aniso;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+
+  const m = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  });
+  MAT.set(key, m);
   return m;
 }
 
@@ -1723,14 +1796,12 @@ export function initDefendMaterials() {
   getOsrsMetalMaterial("black");
   getLeatherMaterial("brown");
   getLeatherMaterial("dark");
-  getBaseRimMaterial();
   getTimberMaterial("oak", "plank");
   getTimberMaterial("dark", "grain");
   getSkinMaterial();
   getHoofMaterial();
-  getMiniatureBaseMaterial("grass");
-  getMiniatureBaseMaterial("cobblestone");
-  getMiniatureBaseMaterial("scorched");
+  getGroundHaloMaterial("ally");
+  getGroundHaloMaterial("enemy");
 }
 
 export function updateMaterialAnimations(time = 0) {

@@ -1,5 +1,5 @@
 // Articulated Hierarchical Tabletop Miniature Rigs for DEFEND! allied forces.
-// - Every unit stands on a beveled circular miniature base (mossy cobblestone / grass tufts).
+// - Every unit stands directly on the terrain inside a crisp hollow ground halo circle line (green = ally, gold = champion).
 // - Humanoids: root -> body -> pelvis -> spine -> neck -> head, shoulder -> elbow -> wrist, hip -> knee -> ankle,
 //   plus cape and plume pivots for secondary spring motion.
 // - Cavalry: sculpted multi-joint warhorse / camel / battle elephant rigs (neck, head, ears, segmented tail,
@@ -14,10 +14,10 @@ import * as THREE from "three";
 import { M, mergeParts, latheProfile, extrudeProfile, bevelBar, attachInkOutlineToGroup } from "./defend-models.js";
 import { getChampionNameplateTexture } from "./defend-textures.js";
 import {
-  getBaseRimMaterial,
   getCanopyMaterial,
   getEquineCoatMaterial,
   getGoldTrimMaterial,
+  getGroundHaloMaterial,
   getHeraldicClothMaterial,
   getHoofMaterial,
   getLeatherMaterial,
@@ -32,7 +32,7 @@ import {
   metalHexForTier
 } from "./defend-materials.js";
 
-export const BASE_H = 0.055;
+export const BASE_H = 0;
 const PI = Math.PI;
 
 /* ------------------------------------------------------------------------- */
@@ -156,38 +156,25 @@ export function tubeGeo(points, tube = 0.012, seg = 16, radial = 5) {
 
 const mp = (parts) => mergeParts(parts);
 
-export function buildMiniatureBase(radius = 0.3, style = "grass") {
-  const g = new THREE.Group();
-  part(
-    g,
-    cg(`baseRim:${radius}`, () =>
-      latheProfile(
-        [
-          [radius * 1.04, 0],
-          [radius * 1.04, 0.014],
-          [radius * 0.99, BASE_H - 0.008],
-          [radius * 0.955, BASE_H]
-        ],
-        28
-      )
-    ),
-    getBaseRimMaterial(),
-    true
-  );
-  const top = part(
-    g,
-    cg(`baseTop:${radius}`, () => {
-      const c = new THREE.CircleGeometry(radius * 0.955, 28);
-      c.rotateX(-PI / 2);
-      c.translate(0, BASE_H, 0);
-      return c;
-    }),
-    getMiniatureBaseMaterial(style),
-    false
-  );
-  top.receiveShadow = true;
-  g.userData.isBase = true;
-  return g;
+export function buildMiniatureBase(radius = 0.34, styleOrTeam = "ally") {
+  const team = styleOrTeam === "enemy" || styleOrTeam === "scorched" ? "enemy" : styleOrTeam === "champion" ? "champion" : "ally";
+  // Hollow ground halo circle line (zero solid pad, zero interior triangles).
+  // RingGeometry maps UVs radially to outerR (UV radius 0.5); the crisp painted ring sits at 0.435 / 0.5 = 0.87 of outerR.
+  const outerR = radius / 0.87;
+  const innerR = outerR * 0.72;
+  const geo = cg(`groundHalo:${radius.toFixed(3)}`, () => {
+    const ring = new THREE.RingGeometry(innerR, outerR, 48, 1);
+    ring.rotateX(-PI / 2);
+    return ring;
+  });
+  const m = new THREE.Mesh(geo, getGroundHaloMaterial(team));
+  m.position.y = 0.035;
+  m.castShadow = false;
+  m.receiveShadow = false;
+  m.renderOrder = 2;
+  m.userData.noOutline = true;
+  m.userData.isBase = true;
+  return m;
 }
 
 export function finalizeRig(root, rig, inkPush = 0.017) {
@@ -730,7 +717,7 @@ export function buildHumanoid(opts = {}) {
     bow: null
   };
   if (withBase) {
-    rig.base = buildMiniatureBase(0.3, baseStyle);
+    rig.base = buildMiniatureBase(0.34, "ally");
     root.add(rig.base);
   }
   const body = joint(root, 0, withBase ? BASE_H : 0, 0);
@@ -1116,7 +1103,7 @@ function buildCavalryRig(stats, opts, royal) {
   const coat = royal ? "royal_white" : mount === "camel" ? "camel" : mount === "elephant" ? "elephant" : HORSE_COATS[seed % HORSE_COATS.length];
   const root = new THREE.Group();
   const q = QUAD[mount];
-  const base = buildMiniatureBase(q.baseR, royal ? "cobblestone" : "grass");
+  const base = buildMiniatureBase(q.baseR, "ally");
   root.add(base);
   const body = joint(root, 0, BASE_H, 0);
   const horse = buildQuadruped(body, mount, {
@@ -1175,11 +1162,11 @@ export function buildChampionMesh(stats, championLabel = "CHAMPION", bannerColor
   const rig = buildCavalryRig({ ...stats, lineId: "royal_champion", mount: "horse", ageIndex: 2 }, { bannerColor }, true);
   const root = rig.root;
   const aura = new THREE.Mesh(
-    cg("champAura4", () => new THREE.RingGeometry(0.75, 0.96, 32)),
+    cg("champAura4", () => new THREE.RingGeometry(0.72, 0.76, 48)),
     getCachedAuraMaterial()
   );
   aura.rotation.x = -PI / 2;
-  aura.position.y = 0.065;
+  aura.position.y = 0.038;
   aura.castShadow = false;
   aura.userData.noOutline = true;
   root.add(aura);
@@ -1248,9 +1235,9 @@ function buildSiegeRig(stats, opts) {
   const darkPlank = getTimberMaterial("dark", "plank");
   const grain = getTimberMaterial("dark", "grain");
   const rope = getRopeMaterial();
-  const baseR = { battering_ram: 1.05, scorpion: 0.85, mangonel: 0.95, siege_tower: 0.95, trebuchet: 1.35 }[line] || 0.95;
+  const baseR = { battering_ram: 0.95, scorpion: 0.78, mangonel: 0.88, siege_tower: 0.88, trebuchet: 1.2 }[line] || 0.88;
   const root = new THREE.Group();
-  const base = buildMiniatureBase(baseR, "cobblestone");
+  const base = buildMiniatureBase(baseR, "ally");
   root.add(base);
   const body = joint(root, 0, BASE_H, 0);
   const chassis = joint(body, 0, 0, 0);

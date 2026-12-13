@@ -8,7 +8,7 @@
 // - Attacks: telegraphed keyframed combos with glowing weapon trails, bow draw + string vibration,
 //   siege recoil (wheels roll backward on the blast), rotary cannon spin-up
 // - Hit: directional knockback flinch + brief emissive flash (shared material swap, no material clones)
-// - Death: stagger -> drop weapon -> topple onto the miniature base -> shrink & sink fade out
+// - Death: stagger -> drop weapon -> topple inside ground halo -> shrink & sink fade out
 // Strictly ZERO Emojis and ZERO SVG.
 
 import { getHitFlashMaterial } from "./defend-materials.js";
@@ -776,6 +776,15 @@ export function stepDeathAnimation(root, a, dt) {
   const topple = smooth((u - 0.45) / 0.4);
   const fade = smooth((u - 0.85) / 0.15);
   const fall = clamp01((u - 0.2) / 0.3);
+  const haloScale = Math.max(0.001, 1 - topple);
+  if (rig.base) {
+    rig.base.scale.setScalar(haloScale);
+    rig.base.visible = haloScale > 0.02;
+  }
+  if (rig.flightBase) {
+    rig.flightBase.scale.setScalar(haloScale);
+    rig.flightBase.visible = haloScale > 0.02;
+  }
   for (const item of rig.dropItems || []) {
     const d = item.userData.drop;
     if (!d) continue;

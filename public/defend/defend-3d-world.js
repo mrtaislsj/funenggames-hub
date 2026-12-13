@@ -1082,7 +1082,7 @@ export class Defend3DWorld {
         const sc = m.scale.y || 1;
         const lift = Math.max(0.05, (m.position.y - ground) / sc);
         ud.flightBase.position.y = -lift;
-        ud.stem.scale.y = Math.max(0.01, lift - 0.15);
+        if (ud.stem) ud.stem.scale.y = Math.max(0.01, lift - 0.15);
       }
     }
     for (const [id, rec] of this.invaderMeshes.entries()) {

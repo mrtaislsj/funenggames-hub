@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/live/live.css?v=2" />
+  <link rel="stylesheet" href="/live/live.css?v=3" />
 </head>
-<body class="live-page-body" data-live-theme="stadium">
+<body class="live-page-body" data-live-theme="stadium" data-live-scene="lobby">
   <!-- Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file -->
   <canvas id="liveBgCanvas" aria-hidden="true"></canvas>
 
@@ -22,13 +22,13 @@
           <span>SLSJ LIVE</span>
         </div>
         <span id="liveTopPin" class="live-pin-chip hidden"></span>
-        <span id="liveUserTag" style="font-size:13px; font-weight:800; color:var(--live-muted);"></span>
+        <span id="liveUserTag" style="font-size:13px; font-weight:800; color:var(--live-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:34vw;"></span>
       </div>
       <div id="liveTopActions" class="live-topbar-actions"></div>
     </header>
 
     <div id="liveToastBar" class="hidden" role="status" aria-live="polite"
-      style="margin:10px auto 0; padding:10px 18px; border-radius:9px; background:rgba(15,23,42,0.96); border:2px solid var(--live-accent); font-weight:900; font-size:13.5px; max-width:92vw;">
+      style="position:fixed; top:58px; left:50%; transform:translateX(-50%); z-index:9500; padding:9px 18px; border-radius:10px; background:rgba(15,23,42,0.96); border:2px solid var(--live-accent); box-shadow:0 8px 24px rgba(0,0,0,0.65); font-weight:900; font-size:13.5px; max-width:92vw;">
     </div>
 
     <main id="liveMainStage" class="live-main">
@@ -41,13 +41,44 @@
   <script src="/session-guard.js?v=1"></script>
   <script src="/live/live-watchdog.js?v=1" defer></script>
   <script type="module">
-    import { mountLiveThemeBackdrop, paintLivePixelIcon } from "/live/live-canvas.js?v=1";
-    import { createLiveHostController } from "/live/live-host.js?v=2";
-    import { createLivePlayerController } from "/live/live-player.js?v=1";
+    import { mountLiveThemeBackdrop, paintLivePixelIcon } from "/live/live-canvas.js?v=3";
+    import { createLiveHostController } from "/live/live-host.js?v=3";
+    import { createLivePlayerController } from "/live/live-player.js?v=3";
 
-    let activeTheme = "stadium";
-    mountLiveThemeBackdrop(document.getElementById("liveBgCanvas"), () => activeTheme);
+    // iPad Virtual Keyboard Safety: keep --safe-vh synchronized with visualViewport in real time
+    function syncSafeViewportHeight() {
+      const vv = window.visualViewport;
+      const safeH = vv ? Math.max(220, Math.round(vv.height)) : window.innerHeight;
+      document.documentElement.style.setProperty("--safe-vh", `${safeH}px`);
+      if (document.body.classList.contains("live-role-student") && vv && vv.offsetTop > 0) {
+        window.scrollTo(0, 0);
+      }
+    }
+    syncSafeViewportHeight();
+    window.addEventListener("resize", syncSafeViewportHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncSafeViewportHeight);
+      window.visualViewport.addEventListener("scroll", syncSafeViewportHeight);
+    }
+
+    const liveVisualState = {
+      themeId: "stadium",
+      sceneState: "lobby"
+    };
+    const backdropCtrl = mountLiveThemeBackdrop(
+      document.getElementById("liveBgCanvas"),
+      () => liveVisualState
+    );
     paintLivePixelIcon(document.getElementById("liveTopBroadcastIcon"), "broadcast", 2);
+
+    function handleVisualStateChanged(update = {}) {
+      if (update.sceneState) {
+        liveVisualState.sceneState = update.sceneState;
+      }
+      if (update.burst && typeof backdropCtrl.triggerBurst === "function") {
+        backdropCtrl.triggerBurst(update.burst);
+      }
+    }
 
     const toastEl = document.getElementById("liveToastBar");
     let toastTimer = null;
@@ -56,7 +87,7 @@
       toastEl.textContent = msg;
       toastEl.classList.remove("hidden");
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 4200);
+      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 4000);
     }
 
     function setLedLiveState(isLive) {
@@ -100,22 +131,27 @@
         const urlPin = (params.get("pin") || "").trim();
 
         if (isStaff && params.get("player") !== "1") {
+          document.body.classList.remove("live-role-student");
           const hostCtrl = createLiveHostController({
             container: stageEl,
             headerActionsEl: document.getElementById("liveTopActions"),
             headerPinEl: document.getElementById("liveTopPin"),
-            onThemeChanged: (t) => { activeTheme = t || "stadium"; },
+            onThemeChanged: (t) => { liveVisualState.themeId = t || "stadium"; },
+            onVisualStateChanged: handleVisualStateChanged,
             onLiveActiveChanged: (isLive) => setLedLiveState(isLive),
             onNotify: showToast
           });
           hostCtrl.mount(urlPin);
         } else {
+          document.body.classList.add("live-role-student");
+          syncSafeViewportHeight();
           const playerCtrl = createLivePlayerController({
             container: stageEl,
             user,
             headerActionsEl: document.getElementById("liveTopActions"),
             headerPinEl: document.getElementById("liveTopPin"),
-            onThemeChanged: (t) => { activeTheme = t || "stadium"; },
+            onThemeChanged: (t) => { liveVisualState.themeId = t || "stadium"; },
+            onVisualStateChanged: handleVisualStateChanged,
             onLiveActiveChanged: (isLive) => setLedLiveState(isLive),
             onNotify: showToast
           });

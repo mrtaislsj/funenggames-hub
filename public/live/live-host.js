@@ -4,7 +4,7 @@
 import {
   CHOICE_COLORS,
   LIVE_THEME_LIST,
-  createChoiceShapeCanvas,
+  LiveVisualTokens,
   createCompanionElement,
   createLiveAudioController,
   createLivePixelIconCanvas,
@@ -49,6 +49,7 @@ export function createLiveHostController({
   headerActionsEl,
   headerPinEl,
   onThemeChanged,
+  onVisualStateChanged,
   onLiveActiveChanged,
   onNotify
 }) {
@@ -60,6 +61,8 @@ export function createLiveHostController({
     selectedSetId: null,
     selectedClasses: [], // empty = All Classes
     themeId: "stadium",
+    sceneState: "lobby",
+    lastBurstKey: "",
     mirrorOnIpad: true,
     activeRoomPreview: null,
     pin: "",
@@ -80,6 +83,14 @@ export function createLiveHostController({
   function setTheme(themeId) {
     state.themeId = themeId || "stadium";
     if (typeof onThemeChanged === "function") onThemeChanged(state.themeId);
+  }
+
+  function emitSceneState(nextScene, burstKind = "") {
+    const changed = state.sceneState !== nextScene;
+    state.sceneState = nextScene;
+    if (typeof onVisualStateChanged === "function" && (changed || burstKind)) {
+      onVisualStateChanged({ sceneState: nextScene, burst: burstKind });
+    }
   }
 
   const builder = createLiveBuilderController({
@@ -206,6 +217,7 @@ export function createLiveHostController({
   }
 
   function renderLauncher() {
+    emitSceneState("lobby");
     renderHeaderControls();
     container.innerHTML = "";
 
@@ -564,6 +576,7 @@ export function createLiveHostController({
     if (countdownCanvasEl) {
       renderCountdownBarCanvas(countdownCanvasEl, rem, totalSec);
     }
+    emitSceneState(rem > 0 && rem <= 5 ? "urgent" : "question");
 
     const timerKey = `${snap.room.pin}:${snap.room.current_index}:${snap.room.phase_started_ms}`;
     if (rem <= 0 && state.autoTimerTriggeredFor !== timerKey) {
@@ -603,6 +616,21 @@ export function createLiveHostController({
     const snap = state.snapshot;
     if (!snap?.room) return;
     const { room, item, aggregates, players } = snap;
+
+    const burstKey = `${room.pin}:${room.current_index}:${room.phase}`;
+    if (room.phase === "lobby") {
+      emitSceneState("lobby");
+    } else if (room.phase === "podium" || room.phase === "ended") {
+      const shouldBurst = room.phase === "podium" && state.lastBurstKey !== burstKey;
+      if (shouldBurst) state.lastBurstKey = burstKey;
+      emitSceneState("podium", shouldBurst ? "podium" : "");
+    } else if (room.phase === "reveal" || room.phase === "leaderboard") {
+      const shouldBurst = room.phase === "reveal" && state.lastBurstKey !== burstKey;
+      if (shouldBurst) state.lastBurstKey = burstKey;
+      emitSceneState("reveal", shouldBurst ? "reveal" : "");
+    } else {
+      emitSceneState("question");
+    }
 
     // LOBBY PHASE
     if (room.phase === "lobby") {
@@ -856,7 +884,8 @@ export function createLiveHostController({
     }
 
     if (item.type === "quiz" || item.type === "true_false" || item.type === "poll") {
-      const counts = aggregates?.option_counts || new Array(item.options.length).fill(0);
+      const displayLabels = item.type === "true_false" ? ["TRUE", "FALSE"] : item.options;
+      const counts = aggregates?.option_counts || new Array(displayLabels.length).fill(0);
       const correctList =
         item.type === "quiz"
           ? item.correct_indices || [0]
@@ -871,10 +900,12 @@ export function createLiveHostController({
         chartWrap.style.marginBottom = "16px";
         const chartCvs = document.createElement("canvas");
         renderBarChartCanvas(chartCvs, {
-          labels: item.options,
+          labels: displayLabels,
           counts,
           correctIndices: room.phase === "reveal" ? correctList : null,
-          colors: CHOICE_COLORS
+          colors: CHOICE_COLORS,
+          itemType: item.type,
+          animate: room.phase === "reveal"
         });
         chartWrap.appendChild(chartCvs);
         stageBox.appendChild(chartWrap);
@@ -882,14 +913,22 @@ export function createLiveHostController({
 
       const grid = document.createElement("div");
       grid.className = "live-options-grid";
-      item.options.forEach((opt, idx) => {
+      displayLabels.forEach((opt, idx) => {
+        const tok = LiveVisualTokens.getChoiceStyle(item.type, idx);
         const card = document.createElement("div");
         const isCorrect = Array.isArray(correctList) && correctList.includes(idx);
-        card.className = `live-choice-btn live-choice-${idx % 6} ${
+        card.className = `live-choice-btn ${
           room.phase === "reveal" && correctList ? (isCorrect ? "is-correct-reveal" : "is-dimmed") : ""
         }`;
+        LiveVisualTokens.applyChoiceButtonStyle(card, tok);
         card.style.cursor = "default";
-        card.appendChild(createChoiceShapeCanvas(idx, 36));
+        if (item.type === "true_false") {
+          card.style.minHeight = "96px";
+          card.style.fontSize = "clamp(20px, 2.6vw, 28px)";
+          card.style.fontFamily = "Orbitron, sans-serif";
+          card.style.letterSpacing = "0.05em";
+        }
+        card.appendChild(LiveVisualTokens.createChoiceEmblemCanvas(item.type, idx, 38));
         const lbl = document.createElement("span");
         lbl.style.flex = "1";
         lbl.textContent = opt;
@@ -898,6 +937,9 @@ export function createLiveHostController({
         if (room.phase === "reveal" || item.type === "poll") {
           const badge = document.createElement("strong");
           badge.style.fontFamily = "Orbitron, sans-serif";
+          badge.style.padding = "3px 10px";
+          badge.style.borderRadius = "999px";
+          badge.style.background = "rgba(8, 13, 26, 0.55)";
           badge.textContent = `${counts[idx] || 0}`;
           card.appendChild(badge);
         }
@@ -964,7 +1006,12 @@ export function createLiveHostController({
         const tile = document.createElement("div");
         tile.className = "live-puzzle-tile";
         tile.style.cursor = "default";
-        tile.innerHTML = `<span>#${idx + 1} — ${escapeHtml(t)}</span>`;
+        const left = document.createElement("div");
+        left.style.display = "flex";
+        left.style.alignItems = "center";
+        left.style.gap = "10px";
+        left.append(LiveVisualTokens.createPuzzleBadgeElement(idx), document.createTextNode(t));
+        tile.appendChild(left);
         list.appendChild(tile);
       });
       stageBox.appendChild(list);

@@ -608,7 +608,8 @@ export function createPohController({
       createEl("span", "", audio.isMuted() ? "Muted" : "Sound")
     );
     muteBtn.addEventListener("click", () => {
-      audio.toggleMute();
+      const muted = audio.toggleMute();
+      window.__funengSetViewAudioMuted?.("poh", muted);
       renderHeader();
     });
     actions.appendChild(muteBtn);

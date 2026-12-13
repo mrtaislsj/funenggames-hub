@@ -182,7 +182,7 @@ class CrossExamApp {
       this.audioCtx = new AudioCtx();
       this.voiceSynth.init(this.audioCtx);
       await this.midiPlayer.init(this.audioCtx);
-      this.midiPlayer.setVolume(0.30); // Exact 30% volume throughout the game
+      this.midiPlayer.setVolume(0.20); // Exact 20% volume throughout the game
       this.midiPlayer.start();
     } catch (err) {
       console.warn("Audio init deferred:", err);
@@ -193,7 +193,7 @@ class CrossExamApp {
     this.el.btnMusicToggle.addEventListener("click", async () => {
       await this._ensureAudioStarted();
       const muted = this.midiPlayer.toggleMute();
-      this.el.musicLabel.textContent = muted ? "BGM OFF" : "BGM 30%";
+      this.el.musicLabel.textContent = muted ? "BGM OFF" : "BGM 20%";
       this.el.btnMusicToggle.classList.toggle("active", !muted);
     });
 

@@ -50,7 +50,7 @@
 
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.isMuted ? 0 : 0.28;
+      this.masterGain.gain.value = this.isMuted ? 0 : 0.20;
       this.masterGain.connect(this.ctx.destination);
 
       // Shared white-noise buffer for brushed drums
@@ -83,7 +83,7 @@
       this.isMuted = Boolean(muted);
       if (this.masterGain && this.ctx) {
         this.masterGain.gain.setTargetAtTime(
-          this.isMuted ? 0 : 0.28,
+          this.isMuted ? 0 : 0.20,
           this.ctx.currentTime,
           0.06
         );

@@ -1064,6 +1064,7 @@ export function createClassPetController({
     container.querySelector("#classPetCanvas")?.addEventListener("pointerdown", triggerTapInteraction);
     container.querySelector("#petAudioToggleBtn")?.addEventListener("click", () => {
       AUDIO.muted = !AUDIO.muted;
+      window.__funengSetViewAudioMuted?.("pet", AUDIO.muted);
       render();
     });
 

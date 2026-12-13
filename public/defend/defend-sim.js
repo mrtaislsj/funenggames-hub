@@ -622,6 +622,7 @@ export class DefendBattleSim {
   _resolveInvader(inv, killed) {
     if (!inv.alive) return;
     inv.alive = false;
+    inv.killed = Boolean(killed);
     inv.hp = 0;
     this.resolvedTotal += 1;
     this._emit("bot_gear_burst", {
@@ -665,6 +666,12 @@ export class DefendBattleSim {
     let armor = unit.stats.armor;
     if (unit.garrison && unit.garrison.length) armor += 12 * unit.garrison.length;
     unit.hp -= Math.max(0.5, raw * (1 - armor / (armor + 32)));
+    unit.hitFlash = 0.16;
+    // Heavily armored shield-bearers deflect blows with a metallic spark burst (deterministic, throttled per unit)
+    if (armor >= 14 && unit.stats.usesWeapon && !unit.stats.projectile && !(unit.deflectCd > this.elapsed)) {
+      unit.deflectCd = this.elapsed + 0.6;
+      this._emit("shield_deflect", { x: unit.x, y: unit.y + 0.75, z: unit.z });
+    }
     if (unit.hp <= 0) {
       unit.alive = false;
       this._emit("soldier_parachute", {
@@ -835,6 +842,7 @@ export class DefendBattleSim {
       const st = unit.stats;
       unit.atkTimer -= dt;
       unit.swing = Math.max(0, unit.swing - dt * 3.2);
+      unit.hitFlash = Math.max(0, (unit.hitFlash || 0) - dt);
 
       // Courtyard Trebuchet
       if (unit.mode === "stationary") {

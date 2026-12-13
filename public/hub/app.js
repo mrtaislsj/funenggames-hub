@@ -18,20 +18,20 @@ import {
   getPohRoomAnchors,
   renderHouseExteriorImg
 } from "./city-renderer.js";
-import { createFishingZoneController } from "./fishing-zone.js?v=2";
-import { createClassPetController } from "./class-pet.js?v=6";
+import { createFishingZoneController } from "./fishing-zone.js?v=4";
+import { createClassPetController } from "./class-pet.js?v=7";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
-import { createPohController } from "../poh/poh-ui.js?v=3";
+import { createPohController } from "../poh/poh-ui.js?v=4";
 import {
   createSafariIconCanvas,
   createSafariZoneController,
   parseEquippedPokemonId,
   renderProfileSafariPokedexSection
 } from "../safari/safari-ui.js?v=1";
-import { initChristmasSideHud } from "./xmas-hud.js?v=9";
-import { startHubNormalDayBgm } from "./hub-bgm.js?v=4";
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
-import { createDefendController, createDefendIconCanvas } from "../defend/defend-ui.js?v=2";
+import { initChristmasSideHud } from "./xmas-hud.js?v=10";
+import { startHubNormalDayBgm, syncHubViewBgm } from "./hub-bgm.js?v=6";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=5";
+import { createDefendController, createDefendIconCanvas } from "../defend/defend-ui.js?v=4";
 import { formatCampaignCountdown } from "../defend/defend-units.js?v=2";
 import { createWordwallCardIconCanvas, createWordwallController } from "./wordwall.js?v=1";
 import { createPadletController } from "../padlet/padlet-board.js?v=1";
@@ -41,6 +41,7 @@ import {
   createInboxController,
   persistTelexSessionSnapshot
 } from "../inbox/inbox.js?v=1";
+import { paintLivePixelIcon } from "../live/live-canvas.js?v=1";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3", "Tools"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -245,7 +246,8 @@ const state = {
   adminActivityLoginId: null,
   leaderboard: null,
   adminOverview: null,
-  changelog: []
+  changelog: [],
+  liveSession: null
 };
 
 let bannerTimer = null;
@@ -669,7 +671,8 @@ function renderGames() {
 
   filtered.forEach((g, idx) => {
     const restrictedForStudent = g.accessible === false && !isAdmin;
-    const lockedForStudent = (g.locked || restrictedForStudent) && !isAdmin;
+    const lockedByLive = isLockedByActiveLiveSession();
+    const lockedForStudent = (g.locked || restrictedForStudent || lockedByLive) && !isAdmin;
     const neonTrackClass = TRACK_NEON_CLASSES[g.track] || TRACK_NEON_CLASSES[g.tag] || "";
     const isWordwall = Boolean(g.isWordwall && g.embedUrl);
 
@@ -690,6 +693,11 @@ function renderGames() {
       card.addEventListener("click", (e) => {
         e.preventDefault();
         audio.play("error");
+        if (lockedByLive) {
+          showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
+          navigateToLiveStage();
+          return;
+        }
         showBanner(
           restrictedForStudent
             ? isWordwall
@@ -4844,6 +4852,15 @@ function openActivityZoneMenu() {
 
 function switchView(view, opts = {}) {
   closeActivityZoneMenu();
+  if (
+    isLockedByActiveLiveSession() &&
+    ["safari", "defend", "fishing", "xmas"].includes(view)
+  ) {
+    audio.play("error");
+    showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
+    navigateToLiveStage();
+    return;
+  }
   const lockableViews = {
     padlet: "Class Pinboard",
     safari: "Safari Zone",
@@ -4858,6 +4875,8 @@ function switchView(view, opts = {}) {
     showBanner(`${lockableViews[view]} is currently locked for your class by your teacher.`);
     return;
   }
+  const prevView = state.activeView;
+  syncHubViewBgm(view, { prevView });
   if (state.activeView === "safari" && view !== "safari") {
     safariCtrl.unmount();
   }
@@ -5050,6 +5069,8 @@ async function loadHubData() {
 
   const firstLoad = !state.user;
   state.user = data.user;
+  window.__arcadeUser = data.user;
+  window.__triggerLiveWatchdogCheck?.();
   state.games = data.games || [];
   state.comingSoon = data.comingSoon || [];
   state.shopItems = data.shopItems || [];
@@ -5164,6 +5185,11 @@ document.getElementById("adminStudentSearch")?.addEventListener("input", renderT
 document.getElementById("subjectChooser").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-subject]");
   if (!btn) return;
+  if (isLockedByActiveLiveSession()) {
+    audio.play("error");
+    navigateToLiveStage();
+    return;
+  }
   audio.play("portal");
   selectSubject(btn.dataset.subject);
 });
@@ -5579,5 +5605,87 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
 initChristmasSideHud();
 startHubNormalDayBgm();
 syncControlButtons();
+
+function isLockedByActiveLiveSession() {
+  return Boolean(
+    state.user &&
+      !isAdminUser() &&
+      state.liveSession?.active &&
+      state.liveSession?.room?.pin
+  );
+}
+
+function navigateToLiveStage() {
+  const pin = state.liveSession?.active ? state.liveSession?.room?.pin : "";
+  window.location.href = pin ? `/live.html?pin=${encodeURIComponent(pin)}` : "/live.html";
+}
+
+function syncLiveUiAndLockout() {
+  const isLive = Boolean(state.liveSession?.active && state.liveSession?.room?.pin);
+  ["liveNavBtn", "liveNavLedDot", "liveLobbyEntryBar", "liveLobbyLedDot", "liveLobbyBtnLedDot"].forEach((id) => {
+    document.getElementById(id)?.classList.toggle("is-live", isLive);
+  });
+
+  const subText = document.getElementById("liveLobbySubText");
+  const btnLabel = document.getElementById("liveLobbyBtnLabel");
+  if (subText) {
+    if (isLive) {
+      const r = state.liveSession.room;
+      const clsTxt = r.class_filter || "All Classes";
+      subText.textContent = `LIVE NOW: ${r.title || "Classroom Quiz"} (PIN ${r.pin} | ${clsTxt})`;
+    } else {
+      subText.textContent = isAdminUser()
+        ? "Host whole-class interactive quizzes, polls, word clouds, brainstorms & slides"
+        : "Standby — Red LED flashes when your teacher starts a Live session";
+    }
+  }
+  if (btnLabel) {
+    btnLabel.textContent = isLive
+      ? "ENTER LIVE ROOM"
+      : isAdminUser()
+        ? "HOST LIVE STUDIO"
+        : "JOIN LIVE";
+  }
+
+  const locked = isLockedByActiveLiveSession();
+  document.getElementById("liveHubLockoutCard")?.classList.toggle("hidden", !locked);
+  ["subjectChooser", "spotlights", "subjectGamesArea", "activityZoneDropdown"].forEach((id) => {
+    document.getElementById(id)?.classList.toggle("live-locked-section", locked);
+  });
+
+  if (locked) {
+    document.getElementById("wordwallModal")?.classList.add("hidden");
+    if (["safari", "defend", "fishing", "xmas"].includes(state.activeView)) {
+      switchView("home");
+    }
+  }
+}
+
+(function initLiveHubWidgets() {
+  const bIcon = document.getElementById("liveLobbyBroadcastIcon");
+  if (bIcon) paintLivePixelIcon(bIcon, "broadcast", 2);
+  const lockIcon = document.getElementById("liveHubLockCanvas");
+  if (lockIcon) paintLivePixelIcon(lockIcon, "lock", 4);
+
+  ["liveNavBtn", "liveLobbyLaunchBtn", "liveHubReturnBtn"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.play("portal");
+      navigateToLiveStage();
+    });
+  });
+
+  if (window.__liveActiveState) {
+    state.liveSession = window.__liveActiveState;
+  }
+  syncLiveUiAndLockout();
+
+  window.addEventListener("live:status", (e) => {
+    state.liveSession = e.detail || null;
+    syncLiveUiAndLockout();
+  });
+})();
+
 window.__arcadeBooted = true;
 restoreSession();

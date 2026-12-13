@@ -1,0 +1,189 @@
+// Site-Wide Live Session Watchdog, Force-Redirect Banner & Hub Status Broadcaster
+// Included across index.html (Hub/Safari/DEFEND!/Pinboard), telex.html, live.html & all standalone games.
+// Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
+
+(function () {
+  if (window.__liveWatchdogMounted) return;
+  window.__liveWatchdogMounted = true;
+
+  var POLL_MS = 3000;
+  var pollTimer = null;
+  var redirecting = false;
+  var inFlight = false;
+
+  function draw32BitBroadcastCanvas() {
+    var cvs = document.createElement("canvas");
+    var scale = 5;
+    cvs.width = 12 * scale;
+    cvs.height = 12 * scale;
+    cvs.style.imageRendering = "pixelated";
+    var ctx = cvs.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    var pal = {
+      K: "#080d1a",
+      C: "#22d3ee",
+      R: "#ef4444",
+      S: "#e2e8f0",
+      Y: "#facc15"
+    };
+    var grid = [
+      "..CC....CC..",
+      ".C..C..C..C.",
+      "C.CC.KK.CC.C",
+      "C.C.KRRK.C.C",
+      "C.C.KRRK.C.C",
+      "..C..KK..C..",
+      ".....KK.....",
+      "....KYYK....",
+      "....KSSK....",
+      "...KSSSSK...",
+      "..KKKKKKKK..",
+      "............"
+    ];
+    for (var y = 0; y < grid.length; y += 1) {
+      var row = grid[y];
+      for (var x = 0; x < row.length; x += 1) {
+        var hex = pal[row.charAt(x)];
+        if (hex) {
+          ctx.fillStyle = hex;
+          ctx.fillRect(x * scale, y * scale, scale, scale);
+        }
+      }
+    }
+    return cvs;
+  }
+
+  function showForceRedirectBannerAndGo(pin, roomTitle) {
+    if (redirecting) return;
+    redirecting = true;
+
+    if (document.pointerLockElement && typeof document.exitPointerLock === "function") {
+      try {
+        document.exitPointerLock();
+      } catch (_) {}
+    }
+
+    var overlay = document.createElement("div");
+    overlay.id = "liveForceRedirectBanner";
+    overlay.setAttribute("role", "alert");
+    overlay.style.position = "fixed";
+    overlay.style.inset = "0";
+    overlay.style.zIndex = "2147483646";
+    overlay.style.background = "radial-gradient(circle at center, #2d0a16 0%, #050816 100%)";
+    overlay.style.border = "6px solid #ef4444";
+    overlay.style.display = "flex";
+    overlay.style.flexDirection = "column";
+    overlay.style.alignItems = "center";
+    overlay.style.justifyContent = "center";
+    overlay.style.gap = "16px";
+    overlay.style.padding = "24px";
+    overlay.style.textAlign = "center";
+    overlay.style.color = "#ffffff";
+    overlay.style.fontFamily = "'Press Start 2P', 'Orbitron', Consolas, monospace";
+
+    overlay.appendChild(draw32BitBroadcastCanvas());
+
+    var title = document.createElement("div");
+    title.style.fontSize = "clamp(15px, 2.5vw, 22px)";
+    title.style.fontWeight = "900";
+    title.style.lineHeight = "1.65";
+    title.style.color = "#fef08a";
+    title.style.maxWidth = "760px";
+    title.textContent = "TEACHER STARTED A LIVE SESSION — ENTERING LIVE ROOM...";
+    overlay.appendChild(title);
+
+    var sub = document.createElement("div");
+    sub.style.fontSize = "13px";
+    sub.style.fontWeight = "800";
+    sub.style.color = "#fca5a5";
+    sub.style.fontFamily = "system-ui, -apple-system, sans-serif";
+    sub.textContent = (roomTitle ? roomTitle + " | " : "") + "ROOM PIN " + pin;
+    overlay.appendChild(sub);
+
+    if (document.body) {
+      document.body.appendChild(overlay);
+    }
+
+    var targetUrl = "/live.html?pin=" + encodeURIComponent(pin);
+    setTimeout(function () {
+      window.location.href = targetUrl;
+    }, 320);
+  }
+
+  function isAlreadyInRoom(pin) {
+    var path = window.location.pathname || "";
+    if (path !== "/live.html" && path !== "/live") return false;
+    var curPin = new URLSearchParams(window.location.search).get("pin") || "";
+    return curPin.trim() === String(pin).trim();
+  }
+
+  async function checkActiveLiveSession() {
+    if (inFlight || redirecting) return;
+    if (document.hidden) return;
+    inFlight = true;
+    try {
+      var clsHint = (window.__arcadeUser && window.__arcadeUser.class) || "";
+      var qs = clsHint ? "?class=" + encodeURIComponent(clsHint) : "";
+      var res = await fetch("/api/live/active" + qs, {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      if (!res.ok) return;
+      var data = await res.json();
+      if (!data || data.ok === false) return;
+
+      window.__liveActiveState = data;
+      window.dispatchEvent(new CustomEvent("live:status", { detail: data }));
+
+      if (!data.authenticated) return;
+
+      if (data.role === "student" && data.active && data.room && data.room.pin) {
+        var kickedPin = "";
+        try {
+          kickedPin = sessionStorage.getItem("live_kicked_pin") || "";
+        } catch (_) {}
+        if (kickedPin === String(data.room.pin)) {
+          return;
+        }
+        if (!isAlreadyInRoom(data.room.pin)) {
+          showForceRedirectBannerAndGo(data.room.pin, data.room.title || "");
+        }
+      }
+    } catch (_) {
+      // Ignore offline/network transients
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  function startWatchdog() {
+    checkActiveLiveSession();
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(function () {
+      if (!document.hidden) {
+        checkActiveLiveSession();
+      }
+    }, POLL_MS);
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) {
+      checkActiveLiveSession();
+    }
+  });
+
+  window.addEventListener("pageshow", function () {
+    redirecting = false;
+    var oldBanner = document.getElementById("liveForceRedirectBanner");
+    if (oldBanner) oldBanner.remove();
+    checkActiveLiveSession();
+  });
+
+  window.__triggerLiveWatchdogCheck = checkActiveLiveSession;
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startWatchdog);
+  } else {
+    startWatchdog();
+  }
+})();

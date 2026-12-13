@@ -40,14 +40,24 @@ import {
 import {
   buildBridgeMesh,
   buildDestructibleCitadel,
-  buildInvaderMesh,
-  buildParachuteSoldierMesh,
   buildSpawnGate,
-  buildTroopMesh,
   buildWindmillMesh,
   createDefendMaterialBank,
   createDressingGeometries
 } from "./defend-models.js";
+import { buildParachuteSoldierMesh, buildTroopMesh } from "./defend-models-troops.js";
+import { buildInvaderMesh } from "./defend-models-enemies.js";
+import { configureDefendMaterialQuality, initDefendMaterials, updateMaterialAnimations } from "./defend-materials.js";
+import { beginDeath, createAnimState, stepDeathAnimation, stepUnitAnimation } from "./defend-animations.js";
+
+const MAX_DYING_UNITS = 28;
+
+function hashId(id) {
+  const s = String(id || "");
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i += 1) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
 
 const QUALITY_TIERS = {
   high: { id: "high", composer: true, bloom: true, dprCap: 2, shadowMap: 2048, samples: 4, tiltShift: true, shafts: true, inkOutlines: true },
@@ -159,6 +169,8 @@ export class Defend3DWorld {
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     configureDefendTextureQuality({ anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), terrainSize: 256 });
+    configureDefendMaterialQuality({ anisotropy: Math.min(4, this.renderer.capabilities.getMaxAnisotropy()) });
+    initDefendMaterials();
 
     this.scene = new THREE.Scene();
     this.fog = new THREE.FogExp2(0xbfe7ff, 0.006);
@@ -227,6 +239,8 @@ export class Defend3DWorld {
     this.flames = [];
     this.invaderMeshes = new Map();
     this.allyMeshes = new Map();
+    this.dyingUnits = [];
+    this._animFrame = { dt: 0, t: 0, moving: false, speed: 0, fwd: 0, yawRate: 0, strike: false, windup: 0, cooldown: 1, hit: false, victory: false, engaged: false, pack: 1, garrison: 0 };
     this.parachutes = [];
     this.debris = [];
     this.coins = [];
@@ -443,9 +457,21 @@ export class Defend3DWorld {
   }
 
   _syncInkOutlineQuality() {
-    const show = Boolean(this.tier.inkOutlines);
-    this.entityGroup.traverse((o) => {
-      if (o.userData?.isInkOutline) o.visible = show;
+    for (const ch of this.entityGroup.children) this._applyUnitQuality(ch);
+  }
+
+  // Per-tier unit LOD: ink outlines (medium/high), unit shadows + micro-detail meshes (hidden on low tier).
+  _applyUnitQuality(root) {
+    const low = this.tierId === "low";
+    const ink = Boolean(this.tier.inkOutlines);
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.userData.isInkOutline) {
+        o.visible = ink;
+        return;
+      }
+      if (o.userData.unitShadow !== undefined) o.castShadow = low ? false : o.userData.unitShadow;
+      if (o.userData.lodDetail) o.visible = !low;
     });
   }
 
@@ -530,6 +556,7 @@ export class Defend3DWorld {
     for (const g of [this.mapGroup, this.entityGroup, this.vfxGroup]) this._clearGroup(g);
     this.invaderMeshes.clear();
     this.allyMeshes.clear();
+    this.dyingUnits = [];
     this.windmills = [];
     this.spawnGates = [];
     this.lightShafts = [];
@@ -1017,143 +1044,114 @@ export class Defend3DWorld {
     const t = this.sharedUniforms.uTime.value;
     this.syncArmory(sim.armory);
 
-    // Invaders (7 map-specific sculpted factions)
+    // Invaders (7 map-specific factions as articulated alien / robot rigs)
     const liveInv = new Set();
+    const F = this._animFrame;
     for (const inv of sim.invaders) {
       liveInv.add(inv.id);
-      let m = this.invaderMeshes.get(inv.id);
-      if (!m) {
-        m = buildInvaderMesh(inv, this.bank);
-        m.userData.baseScale = m.scale.x || 1;
-        if (!this.tier.inkOutlines) {
-          m.traverse((o) => {
-            if (o.userData?.isInkOutline) o.visible = false;
-          });
-        }
-        this.entityGroup.add(m);
-        this.invaderMeshes.set(inv.id, m);
+      let rec = this.invaderMeshes.get(inv.id);
+      if (!rec) {
+        const mesh = buildInvaderMesh(inv, this.bank);
+        this._applyUnitQuality(mesh);
+        this.entityGroup.add(mesh);
+        rec = { mesh, unit: inv, anim: createAnimState(hashId(inv.id)), px: inv.x, pz: inv.z, pyaw: inv.yaw, speed: 0, yawRate: 0, prevAtk: inv.atkTimer, prevFlash: 0 };
+        this.invaderMeshes.set(inv.id, rec);
       }
+      rec.unit = inv;
+      const m = rec.mesh;
       const bob = inv.flying ? Math.sin(t * 4.5 + inv.dist) * 0.14 : 0;
       m.position.set(inv.x, inv.y + bob, inv.z);
       m.rotation.y = inv.yaw;
-      m.scale.setScalar((m.userData.baseScale || 1) * (inv.hitFlash > 0 ? 1.08 : 1));
+      this._fillMotion(F, rec, inv.x, inv.z, inv.yaw, dt, t);
+      F.moving = !inv.attacking && !(inv.stunTimer > 0) && rec.speed > 0.08;
+      F.strike = inv.atkTimer > rec.prevAtk + 0.05;
+      rec.prevAtk = inv.atkTimer;
+      const W = Math.min(0.6, (inv.cooldown || 1) * 0.6);
+      F.windup = inv.attacking && inv.atkTimer > 0 && inv.atkTimer < W ? 1 - inv.atkTimer / W : 0;
+      F.cooldown = inv.cooldown || 1;
+      F.hit = inv.hitFlash > rec.prevFlash + 0.01;
+      rec.prevFlash = inv.hitFlash;
+      F.engaged = Boolean(inv.attacking);
+      F.victory = false;
+      F.pack = 1;
+      F.garrison = 0;
+      stepUnitAnimation(m, rec.anim, F);
       const ud = m.userData;
-      if (ud.wheelL) {
-        ud.wheelL.rotation.x += dt * 10;
-        ud.wheelR.rotation.x += dt * 10;
-        ud.antenna.rotation.z = Math.sin(t * 9) * 0.18;
+      if (ud.flightBase) {
+        const ground = getMapHeight(this.map.id, inv.x, inv.z);
+        const sc = m.scale.y || 1;
+        const lift = Math.max(0.05, (m.position.y - ground) / sc);
+        ud.flightBase.position.y = -lift;
+        ud.stem.scale.y = Math.max(0.01, lift - 0.15);
       }
-      if (ud.rim) ud.rim.rotation.z += dt * 4;
-      if (ud.legL) {
-        const stride = inv.attacking ? 0 : Math.sin((inv.walkPhase || inv.dist * 3.2)) * 0.38;
-        ud.legL.rotation.x = stride;
-        ud.legR.rotation.x = -stride;
-      }
-      if (ud.armL) {
-        const punch = inv.attacking ? Math.sin(t * 9.5) * 0.78 : Math.sin(t * 3 + inv.dist) * 0.22;
-        ud.armL.rotation.x = punch;
-        ud.armR.rotation.x = -punch;
-      }
-      if (ud.walkerLegs) {
-        ud.walkerLegs.forEach((lg, i) => {
-          lg.rotation.x = Math.sin((inv.walkPhase || inv.dist * 2.6) + i * Math.PI * 0.5) * 0.34;
-        });
-      }
-      if (ud.radar) ud.radar.rotation.y += dt * 3.5;
     }
-    for (const [id, m] of this.invaderMeshes.entries()) {
+    for (const [id, rec] of this.invaderMeshes.entries()) {
       if (!liveInv.has(id)) {
-        this.entityGroup.remove(m);
+        if (rec.unit?.killed && this.worldPhase === "active") this._startDying(rec);
+        else this.entityGroup.remove(rec.mesh);
         this.invaderMeshes.delete(id);
       }
     }
 
-    // Allied troops, siege engines & Royal Paladin Hero Champion
+    // Allied troops, siege engines & Royal Paladin Hero Champion (articulated miniature rigs)
     const liveAlly = new Set();
     for (const a of sim.allies) {
       liveAlly.add(a.id);
-      const key = `${a.isChampion ? "CHAMP" : a.stats.lineId}:${a.stats.metalTier}:${a.stats.weaponId || ""}:${a.championLabel || ""}`;
+      const key = `${a.isChampion ? "CHAMP" : a.stats.lineId}:${a.stats.metalTier}:${a.stats.weaponId || ""}:${a.stats.ageIndex || 0}:${a.championLabel || ""}`;
       let rec = this.allyMeshes.get(a.id);
       if (!rec || rec.key !== key) {
         if (rec) this.entityGroup.remove(rec.mesh);
         const mesh = buildTroopMesh(a.stats, this.bank, {
           championLabel: a.championLabel,
-          bannerColor: this.bannerColor
+          bannerColor: this.bannerColor,
+          seed: hashId(a.id)
         });
-        if (!this.tier.inkOutlines) {
-          mesh.traverse((o) => {
-            if (o.userData?.isInkOutline) o.visible = false;
-          });
-        }
+        this._applyUnitQuality(mesh);
         this.entityGroup.add(mesh);
-        rec = { mesh, key };
+        rec = {
+          mesh,
+          key,
+          unit: a,
+          anim: createAnimState(hashId(a.id)),
+          px: rec ? rec.px : a.x,
+          pz: rec ? rec.pz : a.z,
+          pyaw: a.yaw,
+          speed: 0,
+          yawRate: 0,
+          prevSwing: a.swing || 0,
+          prevFlash: 0,
+          lastStrikeT: -99
+        };
         this.allyMeshes.set(a.id, rec);
       }
+      rec.unit = a;
       const m = rec.mesh;
       const celebrateHop = this.worldPhase === "victory" ? Math.abs(Math.sin(t * 5.5 + a.walkPhase)) * 0.22 : 0;
       m.position.set(a.x, a.y + celebrateHop, a.z);
       m.rotation.y = a.yaw;
-      const ud = m.userData;
-
-      // Multi-jointed hip + knee stride
-      const ph = a.walkPhase || 0;
-      const stride = a.moving ? Math.sin(ph) * 0.56 : 0;
-      if (ud.legs?.length) {
-        ud.legs[0].rotation.x = stride;
-        ud.legs[1].rotation.x = -stride;
-        if (ud.knees?.length) {
-          ud.knees[0].rotation.x = a.moving ? Math.max(0, -Math.cos(ph)) * 0.65 : 0;
-          ud.knees[1].rotation.x = a.moving ? Math.max(0, Math.cos(ph)) * 0.65 : 0;
-        }
-      }
-      // Multi-jointed 4-leg mount gallop
-      if (ud.quadLegs?.length) {
-        ud.quadLegs.forEach((lg, i) => {
-          const gph = ph * 1.3 + (i % 2 ? Math.PI : 0) + (i > 1 ? 0.65 : 0);
-          lg.rotation.x = a.moving ? Math.sin(gph) * 0.52 : 0;
-          if (ud.quadKnees?.[i]) {
-            ud.quadKnees[i].rotation.x = a.moving ? Math.max(0, -Math.cos(gph)) * 0.58 : 0;
-          }
-        });
-      }
-      // Multi-jointed shoulder + elbow weapon slash & bow draw
-      if (ud.weaponArm) {
-        const sw = Math.sin(a.swing * Math.PI);
-        const cheer = this.worldPhase === "victory" ? Math.abs(Math.sin(t * 6 + ph)) * 0.9 : 0;
-        ud.weaponArm.rotation.x = -0.25 - sw * 1.35 - cheer;
-        if (ud.weaponElbow) ud.weaponElbow.rotation.x = -0.15 - sw * 0.55;
-      }
-      if (ud.bowArm) {
-        ud.bowArm.rotation.x = -1.15 - a.swing * 0.25;
-        if (ud.bowElbow) ud.bowElbow.rotation.x = -0.2 - a.swing * 0.45;
-      }
-      // Royal Paladin Champion flowing golden cape & aura
-      if (ud.capeSegs?.length) {
-        const flutter = a.moving ? 1.45 : 0.7;
-        ud.capeSegs.forEach((seg, i) => {
-          const base = i === 0 ? (a.moving ? 0.55 : 0.34) : 0.12;
-          seg.rotation.x = base + Math.sin(t * 6.5 - i * 0.85) * 0.18 * flutter;
-        });
-      }
-      if (ud.auraRing) {
-        ud.auraRing.rotation.z = t * 1.4;
-        ud.auraRing.scale.setScalar(0.95 + 0.08 * Math.sin(t * 4.2));
-      }
-      // Siege wheels & artillery arms
-      if (ud.wheels?.length && a.moving) ud.wheels.forEach((wh) => (wh.rotation.x += dt * 4.2));
-      if (ud.ramHead) ud.ramHead.position.z = -Math.sin(a.swing * Math.PI) * 0.38;
-      if (ud.garrisonFlags) ud.garrisonFlags.forEach((f, i) => (f.visible = i < (a.garrison?.length || 0)));
-      if (ud.frame) {
-        const pack = a.pack ?? 0;
-        ud.frame.scale.y = 0.45 + 0.55 * pack;
-        ud.arm.rotation.x = pack < 1 ? 1.25 * (1 - pack) - 0.5 * pack : -0.5 + Math.sin(a.swing * Math.PI) * 2.2;
-      } else if (ud.arm) {
-        ud.arm.rotation.x = (ud.armRest || 0) + Math.sin(a.swing * Math.PI) * (ud.armRest ? 1.6 : 0.14);
-      }
+      this._fillMotion(F, rec, a.x, a.z, a.yaw, dt, t);
+      const cd = a.stats.cooldown || 1;
+      F.moving = Boolean(a.moving) && rec.speed > 0.05;
+      F.strike = (a.swing || 0) > rec.prevSwing + 0.3;
+      rec.prevSwing = a.swing || 0;
+      if (F.strike) rec.lastStrikeT = t;
+      const engaged = !a.moving && t - rec.lastStrikeT < cd + 0.6;
+      const W = Math.min(0.5, cd * 0.55);
+      F.windup = engaged && a.atkTimer > 0 && a.atkTimer < W ? 1 - a.atkTimer / W : 0;
+      F.cooldown = cd;
+      F.hit = (a.hitFlash || 0) > rec.prevFlash + 0.01;
+      rec.prevFlash = a.hitFlash || 0;
+      F.engaged = engaged;
+      F.victory = this.worldPhase === "victory";
+      F.pack = a.pack ?? 1;
+      F.garrison = a.garrison?.length || 0;
+      stepUnitAnimation(m, rec.anim, F);
     }
     for (const [id, rec] of this.allyMeshes.entries()) {
       if (!liveAlly.has(id)) {
-        this.entityGroup.remove(rec.mesh);
+        const u = rec.unit;
+        if (u && !u.garrisoned && u.hp <= 0 && this.worldPhase !== "rebuilding") this._startDying(rec);
+        else this.entityGroup.remove(rec.mesh);
         this.allyMeshes.delete(id);
       }
     }
@@ -1205,11 +1203,76 @@ export class Defend3DWorld {
     this.aoInst.instanceMatrix.needsUpdate = true;
   }
 
+  _fillMotion(F, rec, x, z, yaw, dt, t) {
+    const dx = x - rec.px;
+    const dz = z - rec.pz;
+    rec.px = x;
+    rec.pz = z;
+    let dist = Math.hypot(dx, dz);
+    if (dist > 3) dist = 0;
+    const fwd = dist > 0 ? dx * Math.sin(yaw) + dz * Math.cos(yaw) : 0;
+    const spd = dt > 0 ? dist / dt : 0;
+    rec.speed += (spd - rec.speed) * Math.min(1, dt * 10);
+    let dyaw = yaw - rec.pyaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    rec.pyaw = yaw;
+    const yr = dt > 0 ? dyaw / dt : 0;
+    rec.yawRate += (Math.max(-6, Math.min(6, yr)) - rec.yawRate) * Math.min(1, dt * 6);
+    F.dt = dt;
+    F.t = t;
+    F.speed = rec.speed;
+    F.fwd = dist > 3 ? 0 : fwd;
+    F.yawRate = rec.yawRate;
+  }
+
+  _startDying(rec) {
+    beginDeath(rec.mesh, rec.anim);
+    this.dyingUnits.push(rec);
+    while (this.dyingUnits.length > MAX_DYING_UNITS) {
+      const old = this.dyingUnits.shift();
+      this.entityGroup.remove(old.mesh);
+    }
+  }
+
+  _updateDying(dt) {
+    if (!this.dyingUnits.length) return;
+    this.dyingUnits = this.dyingUnits.filter((rec) => {
+      const done = stepDeathAnimation(rec.mesh, rec.anim, dt);
+      if (done) this.entityGroup.remove(rec.mesh);
+      return !done;
+    });
+  }
+
+  _spawnSparks(x, y, z, n = 8, color = 0xfff1b8) {
+    for (let i = 0; i < n; i += 1) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1.6 + Math.random() * 2.6;
+      this.debris.push({
+        kind: "star",
+        x,
+        y,
+        z,
+        vx: Math.cos(ang) * spd,
+        vy: 1.2 + Math.random() * 2.4,
+        vz: Math.sin(ang) * spd,
+        rx: 0,
+        ry: 0,
+        life: 0,
+        maxLife: 0.32 + Math.random() * 0.2,
+        color,
+        small: true
+      });
+    }
+  }
+
   clearSimEntities() {
-    for (const m of this.invaderMeshes.values()) this.entityGroup.remove(m);
+    for (const r of this.invaderMeshes.values()) this.entityGroup.remove(r.mesh);
     for (const r of this.allyMeshes.values()) this.entityGroup.remove(r.mesh);
+    for (const r of this.dyingUnits) this.entityGroup.remove(r.mesh);
     this.invaderMeshes.clear();
     this.allyMeshes.clear();
+    this.dyingUnits = [];
     this.arrowInst.count = 0;
     this.boulderInst.count = 0;
   }
@@ -1390,8 +1453,18 @@ export class Defend3DWorld {
         case "cannon_puff":
           this._puff(ev.x, ev.y, ev.z, 2);
           break;
+        case "shield_deflect":
+          this._spawnSparks(ev.x, ev.y, ev.z, 9, 0xfff1b8);
+          break;
+        case "crit_spark":
+          this._spawnSparks(ev.x, ev.y, ev.z, 6, 0xfacc15);
+          break;
         case "projectile_fired":
           if (ev.lineId === "hand_cannoneer") this._puff(ev.x, ev.y, ev.z, 2);
+          if (ev.kind === "boulder" || ev.kind === "bolt") {
+            this._puff(ev.x, ev.y, ev.z, ev.kind === "boulder" ? 3 : 1);
+            this._spawnSparks(ev.x, ev.y, ev.z, 4, 0xffb347);
+          }
           break;
         case "starfall": {
           const meteor = new THREE.Mesh(this.dressGeos.star, this.bank.glowViolet);
@@ -1693,6 +1766,8 @@ export class Defend3DWorld {
   render(dt) {
     this.sharedUniforms.uTime.value += dt;
     updateDragonShimmer(this.sharedUniforms.uTime.value);
+    updateMaterialAnimations(this.sharedUniforms.uTime.value);
+    this._updateDying(dt);
     this._updateCitadel(dt);
     this._updateVfx(dt);
     this._updateCamera(dt);

@@ -199,7 +199,7 @@ export class MidiPlayer {
     this.midi = null;
     this.isPlaying = false;
     this.isMuted = false;
-    this.volume = 0.30; // Exact 30% default volume as requested!
+    this.volume = 0.20; // Exact 20% default volume
     this.schedulerId = null;
     this.songStartTime = 0;
     this.eventCursor = 0;

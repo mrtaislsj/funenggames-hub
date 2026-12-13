@@ -220,6 +220,9 @@ class RuneScapeMidiSuiteEngine {
     this.listeners = new Set();
     this.initPromise = null;
     this.loadToken = 0;
+    this._fadeTimer = null;
+    this._fadePromise = null;
+    this._fadeResolve = null;
     this.gestureBound = false;
     this.progressTimer = null;
     this.suiteOpen = false;
@@ -818,7 +821,56 @@ class RuneScapeMidiSuiteEngine {
     }
   }
 
+  _clearFadeOut() {
+    if (this._fadeTimer) {
+      clearTimeout(this._fadeTimer);
+      this._fadeTimer = null;
+    }
+    const resolve = this._fadeResolve;
+    this._fadeResolve = null;
+    this._fadePromise = null;
+    if (resolve) resolve();
+  }
+
+  fadeOutAndPause(durationMs = 400) {
+    if (this._fadePromise) return this._fadePromise;
+    if (this.status !== "playing" || !this.masterGain || !this.ctx || this.muted) {
+      this.pause();
+      return Promise.resolve();
+    }
+    const durMs = Math.max(80, Number(durationMs) || 400);
+    const durSec = durMs / 1000;
+    const now = this.ctx.currentTime;
+    try {
+      this.masterGain.gain.cancelScheduledValues(now);
+      const curVal = Math.max(0.0001, this.masterGain.gain.value || this.volume);
+      this.masterGain.gain.setValueAtTime(curVal, now);
+      this.masterGain.gain.linearRampToValueAtTime(0.0001, now + durSec);
+    } catch {
+      this.pause();
+      return Promise.resolve();
+    }
+
+    this._fadePromise = new Promise((resolve) => {
+      this._fadeResolve = resolve;
+      this._fadeTimer = setTimeout(() => {
+        this._fadeTimer = null;
+        this._fadePromise = null;
+        this._fadeResolve = null;
+        this.pause();
+        if (this.masterGain && this.ctx) {
+          const t = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(t);
+          this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, t);
+        }
+        resolve();
+      }, durMs + 20);
+    });
+    return this._fadePromise;
+  }
+
   async playUrl(url, opts = {}) {
+    this._clearFadeOut();
     const cleanUrl = String(url || "");
     if (!cleanUrl) return false;
     const sourceTag = opts.sourceTag || "game-bgm";
@@ -946,6 +998,7 @@ class RuneScapeMidiSuiteEngine {
   }
 
   async play() {
+    this._clearFadeOut();
     if (!this.rawMidiBuffer) return false;
     if (this.status === "playing" && this.sequencer && !this.sequencer.paused && this.ctx?.state === "running") {
       return true;
@@ -1003,20 +1056,24 @@ class RuneScapeMidiSuiteEngine {
   }
 
   setVolume(val, { persist = true } = {}) {
+    this._clearFadeOut();
     this.volume = clamp01(val);
     if (persist) writeStorage(PREF_VOL_KEY, this.volume);
     if (this.masterGain && this.ctx) {
       const target = this.muted ? 0 : this.volume;
+      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.03);
     }
     this._emit();
   }
 
   setMuted(nextMuted, { persist = true } = {}) {
+    this._clearFadeOut();
     this.muted = !!nextMuted;
     if (persist) writeStorage(PREF_MUTED_KEY, this.muted ? "1" : "0");
     if (this.masterGain && this.ctx) {
       const target = this.muted ? 0 : this.volume;
+      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.03);
     }
     this._emit();
@@ -1122,7 +1179,7 @@ class RuneScapeMidiSuiteEngine {
       this.registerTrackOption({
         label: decodeURIComponent(midiSrc.split("/").pop() || "Track.mid").replace(/\.midi?$/i, ""),
         url: midiSrc,
-        volume: clamp01(el.volume || 0.25),
+        volume: clamp01(el.volume || 0.2),
         loop: isLoop,
         sourceTag: isFanfare ? "game-fanfare" : "game-bgm"
       });
@@ -1137,7 +1194,7 @@ class RuneScapeMidiSuiteEngine {
         return engine
           .playUrl(midiSrc, {
             loop: isLoop,
-            volume: clamp01(el.volume > 0 ? el.volume : 0.25),
+            volume: clamp01(el.volume > 0 ? el.volume : 0.2),
             sourceTag: isFanfare ? "game-fanfare" : "game-bgm",
             autoplay: true
           })

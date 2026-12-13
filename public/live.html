@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SLSJ LIVE // Whole-Class Interactive Stage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/live/live.css?v=1" />
+</head>
+<body class="live-page-body" data-live-theme="stadium">
+  <!-- Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file -->
+  <canvas id="liveBgCanvas" aria-hidden="true"></canvas>
+
+  <div class="live-app-shell">
+    <header class="live-topbar" role="banner">
+      <div class="live-brand-cluster">
+        <div id="liveTopBrandPill" class="live-brand-pill">
+          <span id="liveTopLedDot" class="live-led-dot" aria-hidden="true"></span>
+          <canvas id="liveTopBroadcastIcon" width="24" height="24" class="live-pixel-canvas" aria-hidden="true"></canvas>
+          <span>SLSJ LIVE</span>
+        </div>
+        <span id="liveTopPin" class="live-pin-chip hidden"></span>
+        <span id="liveUserTag" style="font-size:13px; font-weight:800; color:var(--live-muted);"></span>
+      </div>
+      <div id="liveTopActions" class="live-topbar-actions"></div>
+    </header>
+
+    <div id="liveToastBar" class="hidden" role="status" aria-live="polite"
+      style="margin:10px auto 0; padding:10px 18px; border-radius:9px; background:rgba(15,23,42,0.96); border:2px solid var(--live-accent); font-weight:900; font-size:13.5px; max-width:92vw;">
+    </div>
+
+    <main id="liveMainStage" class="live-main">
+      <div class="live-panel" style="text-align:center; padding:32px; font-family:Orbitron,sans-serif;">
+        CONNECTING TO LIVE STAGE...
+      </div>
+    </main>
+  </div>
+
+  <script src="/live/live-watchdog.js?v=1" defer></script>
+  <script type="module">
+    import { mountLiveThemeBackdrop, paintLivePixelIcon } from "/live/live-canvas.js?v=1";
+    import { createLiveHostController } from "/live/live-host.js?v=1";
+    import { createLivePlayerController } from "/live/live-player.js?v=1";
+
+    let activeTheme = "stadium";
+    mountLiveThemeBackdrop(document.getElementById("liveBgCanvas"), () => activeTheme);
+    paintLivePixelIcon(document.getElementById("liveTopBroadcastIcon"), "broadcast", 2);
+
+    const toastEl = document.getElementById("liveToastBar");
+    let toastTimer = null;
+    function showToast(msg) {
+      if (!toastEl || !msg) return;
+      toastEl.textContent = msg;
+      toastEl.classList.remove("hidden");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 4200);
+    }
+
+    function setLedLiveState(isLive) {
+      document.getElementById("liveTopBrandPill")?.classList.toggle("is-live", Boolean(isLive));
+      document.getElementById("liveTopLedDot")?.classList.toggle("is-live", Boolean(isLive));
+    }
+
+    window.addEventListener("live:status", (e) => {
+      if (typeof e.detail?.active === "boolean") {
+        setLedLiveState(e.detail.active);
+      }
+    });
+
+    async function bootLiveApp() {
+      const stageEl = document.getElementById("liveMainStage");
+      try {
+        const res = await fetch("/api/me?full=1", { credentials: "same-origin", cache: "no-store" });
+        if (res.status === 401) {
+          const next = encodeURIComponent(window.location.pathname + window.location.search);
+          window.location.replace("/?next=" + next);
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok || !data?.ok || !data?.user) {
+          stageEl.innerHTML = '<div class="live-panel" style="text-align:center;">Please sign in from the Arcade Hub first. <a href="/" class="live-btn">Go to Login</a></div>';
+          return;
+        }
+
+        const user = data.user;
+        window.__arcadeUser = user;
+        const userTag = document.getElementById("liveUserTag");
+        const roleLower = String(user.role || "").toLowerCase();
+        const isStaff = roleLower === "admin" || roleLower === "teacher" || String(user.class || "").toLowerCase() === "staff";
+        if (userTag) {
+          userTag.textContent = isStaff
+            ? `HOST: ${user.display_name || user.login_id}`
+            : `${user.class || ""}${user.class_number ? " No. " + user.class_number : ""} — ${user.display_name || user.login_id}`;
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const urlPin = (params.get("pin") || "").trim();
+
+        if (isStaff && params.get("player") !== "1") {
+          const hostCtrl = createLiveHostController({
+            container: stageEl,
+            headerActionsEl: document.getElementById("liveTopActions"),
+            headerPinEl: document.getElementById("liveTopPin"),
+            onThemeChanged: (t) => { activeTheme = t || "stadium"; },
+            onLiveActiveChanged: (isLive) => setLedLiveState(isLive),
+            onNotify: showToast
+          });
+          hostCtrl.mount(urlPin);
+        } else {
+          const playerCtrl = createLivePlayerController({
+            container: stageEl,
+            user,
+            headerActionsEl: document.getElementById("liveTopActions"),
+            headerPinEl: document.getElementById("liveTopPin"),
+            onThemeChanged: (t) => { activeTheme = t || "stadium"; },
+            onLiveActiveChanged: (isLive) => setLedLiveState(isLive),
+            onNotify: showToast
+          });
+          playerCtrl.mount(urlPin);
+        }
+      } catch {
+        stageEl.innerHTML = '<div class="live-panel" style="text-align:center;">Connection error loading Live Stage. <button type="button" class="live-btn" onclick="location.reload()">Retry</button></div>';
+      }
+    }
+
+    bootLiveApp();
+  </script>
+</body>
+</html>

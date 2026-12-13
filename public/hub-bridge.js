@@ -512,7 +512,7 @@
           if (!player) throw new Error("RuneScape MIDI player unavailable");
           const ok = player.playUrl(midiSrc, {
             loop: isLoop,
-            volume: Math.max(0, Math.min(1, Number(el.volume) > 0 ? Number(el.volume) : 0.25)),
+            volume: Math.max(0, Math.min(1, Number(el.volume) > 0 ? Number(el.volume) : 0.2)),
             sourceTag: isFanfare ? "game-fanfare" : "game-bgm",
             autoplay: true
           });

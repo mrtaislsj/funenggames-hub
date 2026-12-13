@@ -3,7 +3,7 @@
 // Every icon, OSRS metal crest, weapon badge, Hero Champion crown, countdown banner, and meter is drawn
 // natively on HTML5 canvas with ctx.imageSmoothingEnabled = false.
 
-import { createDefendAudio } from "./defend-audio.js";
+import { createDefendAudio } from "./defend-audio.js?v=3";
 import { Defend3DWorld } from "./defend-3d-world.js";
 import { getMapById } from "./defend-maps.js";
 import { DefendBattleSim } from "./defend-sim.js";
@@ -759,14 +759,14 @@ export function createDefendController({ container, getUser, onNotify = () => {}
     // Strictly 3 Clean Category Tabs
     const tabs = el("div", "defend-council-tabs");
     const tabDefs = [
-      { id: "metals", label: `1. OSRS Metals (${activeMetal.name})`, icon: "metal_shield", hex: activeMetal.hex },
+      { id: "metals", label: `Metal (${activeMetal.name})`, icon: "metal_shield", hex: activeMetal.hex },
       {
         id: "weapons",
-        label: `2. OSRS Weapons (${armory.unlockedWeapons.length}/${OSRS_WEAPONS.length})`,
+        label: `Weapons (${armory.unlockedWeapons.length}/${OSRS_WEAPONS.length})`,
         icon: activeWpn.id,
         hex: activeMetal.hex
       },
-      { id: "troops", label: "3. AoE2 Troop Rosters", icon: "barracks", hex: activeMetal.hex }
+      { id: "troops", label: "Troops", icon: "barracks", hex: activeMetal.hex }
     ];
     for (const td of tabDefs) {
       const tb = el("button", `defend-council-tab ${state.councilTab === td.id ? "active" : ""}`);
@@ -1299,8 +1299,17 @@ export function createDefendController({ container, getUser, onNotify = () => {}
 
   function onVisibility() {
     if (document.hidden) audio.stopBgm();
-    else if (mounted && sim && sim.phase === "active" && !audio.isMuted()) {
-      audio.startBgm({ isBoss: sim.waveNumber % 5 === 0 });
+    else if (mounted && !audio.isMuted()) {
+      audio.startBgm({ isBoss: Boolean(sim && sim.waveNumber % 5 === 0) });
+    }
+  }
+
+  function onLiveStatus(e) {
+    const d = e?.detail;
+    if (mounted && d?.authenticated && d?.role === "student" && d?.active && d?.room?.pin) {
+      audio.stopBgm();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
     }
   }
 
@@ -1311,7 +1320,9 @@ export function createDefendController({ container, getUser, onNotify = () => {}
         return;
       }
       mounted = true;
+      window.addEventListener("live:status", onLiveStatus);
       buildShell();
+      if (!audio.isMuted()) audio.startBgm();
       world = new Defend3DWorld({ canvas: dom.glCanvas });
       onResize();
       window.addEventListener("resize", onResize);
@@ -1345,6 +1356,7 @@ export function createDefendController({ container, getUser, onNotify = () => {}
       pollTimer = null;
       clockTimer = null;
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("live:status", onLiveStatus);
       document.removeEventListener("visibilitychange", onVisibility);
       world?.dispose();
       world = null;

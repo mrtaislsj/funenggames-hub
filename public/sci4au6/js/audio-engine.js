@@ -105,7 +105,7 @@ window.AquaLine = window.AquaLine || {};
       this.ctx = null;
       this.initialized = false;
       this.muted = false;
-      this.bgmVolume = 0.30; // Explicit 30% default volume for Synthwave BGM
+      this.bgmVolume = 0.20; // Explicit 20% default volume for Synthwave BGM
       this.sfxVolume = 0.55;
       this.engineVolume = 0.14;
 

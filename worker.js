@@ -135,6 +135,19 @@ import {
   postMessageReply,
   updateMessageSettings
 } from "./lib/messages.js";
+import {
+  LIVE_CLASSES,
+  controlLiveRoom,
+  createLiveRoom,
+  getActiveLiveRoomSnapshot,
+  getSharedLiveStateSnapshot,
+  joinLiveRoom,
+  listLiveQuestionSets,
+  personalizeLiveState,
+  saveLiveQuestionSet,
+  submitLiveAnswer,
+  submitLiveVote
+} from "./lib/live.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -150,6 +163,7 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/defend/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/padlet/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/inbox/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/live/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
 const USER_SELECT_SQL =
@@ -160,7 +174,10 @@ function applySecurityHeaders(headers, isHttps = true) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
-  headers.set("Content-Security-Policy", "frame-src 'self' https://wordwall.net https://*.wordwall.net");
+  headers.set(
+    "Content-Security-Policy",
+    "frame-src 'self' https://wordwall.net https://*.wordwall.net https://www.youtube.com https://www.youtube-nocookie.com"
+  );
   if (isHttps) {
     headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
@@ -1249,7 +1266,7 @@ class HubBarInjector {
   element(element) {
     const safeGame = escapeHtmlAttr(this.gameFolder);
     element.append(
-      `<div id="funeng-hub-bar" data-game="${safeGame}"></div><script src="/hub-bridge.js" defer></script>`,
+      `<div id="funeng-hub-bar" data-game="${safeGame}"></div><script src="/hub-bridge.js" defer></script><script src="/live/live-watchdog.js?v=1" defer></script>`,
       { html: true }
     );
   }
@@ -1364,6 +1381,29 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         }
         return jsonResponse({ ok: false, error: "Game is locked for your class by teacher." }, 403);
       }
+
+      if (!isStaffRole(userRow?.role) && isPageNavigation(request, url.pathname)) {
+        try {
+          const studentCls = String(userRow?.class || "").trim().toUpperCase();
+          if (studentCls) {
+            const liveSnap = await withSharedEdgeCache(
+              liveActiveCachePath(studentCls),
+              2,
+              () => getActiveLiveRoomSnapshot(env.DB, studentCls)
+            );
+            if (liveSnap?.active && liveSnap?.room?.pin) {
+              const liveUrl = new URL("/live.html", url.origin);
+              liveUrl.searchParams.set("pin", liveSnap.room.pin);
+              return new Response(null, {
+                status: 302,
+                headers: { Location: liveUrl.toString(), "Cache-Control": "no-store" }
+              });
+            }
+          }
+        } catch {
+          // Ignore transient live lookup failure during asset navigation
+        }
+      }
     }
   }
 
@@ -1374,6 +1414,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
   const isGameHtml =
     !isPublic &&
     url.pathname !== "/telex.html" &&
+    url.pathname !== "/live.html" &&
     assetResponse.status === 200 &&
     request.method === "GET" &&
     contentType.includes("text/html");
@@ -1389,6 +1430,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname.startsWith("/defend/") ||
     url.pathname.startsWith("/padlet/") ||
     url.pathname.startsWith("/inbox/") ||
+    url.pathname.startsWith("/live/") ||
     url.pathname.startsWith("/sprites/") ||
     url.pathname === "/shop-sprites.js"
   ) {
@@ -2079,6 +2121,214 @@ async function handleMessageById(request, env, url, messageId) {
   return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "PATCH, DELETE" });
 }
 
+/* =========================================================
+   LIVE WHOLE-CLASS INTERACTIVE QUIZ & PRESENTATION HANDLERS
+   ========================================================= */
+function liveStateCachePath(pin) {
+  return `/shared/live/state?pin=${encodeURIComponent(String(pin || "").trim())}`;
+}
+
+function liveActiveCachePath(classKey) {
+  return `/shared/live/active?class=${encodeURIComponent(String(classKey || "ALL").trim().toUpperCase())}`;
+}
+
+async function putSharedEdgeCache(cacheKeyPath, maxAgeSec, payload) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  if (!cache || !payload || payload.ok === false) return;
+  try {
+    const cacheReq = new Request(`https://edge-cache.funenggames.uk${cacheKeyPath}`, { method: "GET" });
+    await cache.put(
+      cacheReq,
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": `public, max-age=${maxAgeSec}`
+        }
+      })
+    );
+  } catch {
+    // Ignore cache write errors
+  }
+}
+
+async function refreshLiveStateEdgeCache(env, pin) {
+  if (!pin) return null;
+  const path = liveStateCachePath(pin);
+  const fresh = await getSharedLiveStateSnapshot(env.DB, pin);
+  if (fresh && fresh.ok) {
+    await putSharedEdgeCache(path, 1, fresh);
+  } else {
+    await purgeSharedEdgeCache(path);
+  }
+  return fresh;
+}
+
+async function purgeAllLiveActiveEdgeCaches() {
+  const keys = ["STAFF", "ALL", ...LIVE_CLASSES];
+  await Promise.all(keys.map((k) => purgeSharedEdgeCache(liveActiveCachePath(k))));
+}
+
+async function handleLiveSets(request, env, url) {
+  if (request.method === "GET") {
+    const { errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const setId = url.searchParams.get("id") || url.searchParams.get("setId") || null;
+    const result = await listLiveQuestionSets(env.DB, { setId });
+    return jsonResponse(result.body, result.status);
+  }
+  if (request.method === "POST") {
+    const { user, errorResponse } = await requireAdminUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const body = (await parseJsonBody(request)) || {};
+    const result = await saveLiveQuestionSet(env.DB, user, body);
+    return jsonResponse(result.body, result.status);
+  }
+  return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET, POST" });
+}
+
+async function handleLiveActive(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const token = getCookieValue(request, SESSION_COOKIE_NAME);
+  if (!token || !hasSessionSecret(env)) {
+    return jsonResponse({ ok: true, authenticated: false, active: false, room: null }, 200);
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse || !user) {
+    return jsonResponse({ ok: true, authenticated: false, active: false, room: null }, 200);
+  }
+
+  const staff = isStaffUser(user);
+  const reqClass = (url.searchParams.get("class") || "").trim().toUpperCase();
+  const effectiveClass = staff
+    ? (LIVE_CLASSES.includes(reqClass) ? reqClass : "STAFF")
+    : String(user.class || "").trim().toUpperCase() || "ALL";
+
+  const snapshot = await withSharedEdgeCache(liveActiveCachePath(effectiveClass), 2, () =>
+    getActiveLiveRoomSnapshot(env.DB, effectiveClass)
+  );
+
+  return jsonResponse(
+    {
+      ...snapshot,
+      authenticated: true,
+      role: staff ? "admin" : "student",
+      user_class: String(user.class || "").trim().toUpperCase(),
+      login_id: user.login_id,
+      display_name: user.display_name || user.login_id
+    },
+    200
+  );
+}
+
+async function handleLiveCreate(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await createLiveRoom(env.DB, user, body);
+  if (result.body?.ok && result.body.pin) {
+    await Promise.all([
+      purgeAllLiveActiveEdgeCaches(),
+      refreshLiveStateEdgeCache(env, result.body.pin)
+    ]);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleLiveJoin(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await joinLiveRoom(env.DB, user, body);
+  if (result.body?.ok && result.body.pin && !result.body.isHost) {
+    await refreshLiveStateEdgeCache(env, result.body.pin);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleLiveControl(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await controlLiveRoom(env.DB, user, body);
+  if (result.body?.ok && result.body.pin) {
+    const tasks = [refreshLiveStateEdgeCache(env, result.body.pin), purgeAllLiveActiveEdgeCaches()];
+    if (Array.isArray(result.body.bondClasses)) {
+      for (const cls of result.body.bondClasses) {
+        if (cls) tasks.push(purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(cls)}`));
+      }
+    }
+    await Promise.all(tasks);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleLiveState(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const pin = (url.searchParams.get("pin") || "").trim();
+  if (!/^\d{6}$/.test(pin)) {
+    return jsonResponse({ ok: false, error: "Missing or invalid 6-digit Room PIN." }, 400);
+  }
+
+  const cachePath = liveStateCachePath(pin);
+  if (isStaffUser(user) && url.searchParams.get("sync") === "1") {
+    await purgeSharedEdgeCache(cachePath);
+  }
+
+  const snapshot = await withSharedEdgeCache(cachePath, 1, () => getSharedLiveStateSnapshot(env.DB, pin));
+  const personalized = personalizeLiveState(snapshot, user);
+  return jsonResponse(personalized.body, personalized.status);
+}
+
+async function handleLiveAnswer(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await submitLiveAnswer(env.DB, user, body);
+  if (result.body?.ok && body.pin) {
+    await purgeSharedEdgeCache(liveStateCachePath(body.pin));
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleLiveVote(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await submitLiveVote(env.DB, user, body);
+  if (result.body?.ok && body.pin) {
+    await purgeSharedEdgeCache(liveStateCachePath(body.pin));
+  }
+  return jsonResponse(result.body, result.status);
+}
+
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
@@ -2153,7 +2403,15 @@ const API_ROUTES = {
   "/api/messages": handleMessages,
   "/api/messages/thread": handleMessageThread,
   "/api/messages/reply": handleMessageReply,
-  "/api/messages/read": handleMessageRead
+  "/api/messages/read": handleMessageRead,
+  "/api/live/sets": handleLiveSets,
+  "/api/live/active": handleLiveActive,
+  "/api/live/create": handleLiveCreate,
+  "/api/live/join": handleLiveJoin,
+  "/api/live/control": handleLiveControl,
+  "/api/live/state": handleLiveState,
+  "/api/live/answer": handleLiveAnswer,
+  "/api/live/vote": handleLiveVote
 };
 
 export default {

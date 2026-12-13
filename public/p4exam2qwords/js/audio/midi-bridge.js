@@ -10,7 +10,7 @@
   const Noir49 = (global.Noir49 = global.Noir49 || {});
 
   Noir49.MidiBridge = {
-    volume: 0.25,
+    volume: 0.20,
     available: false,
     loadedTrack: null,
 

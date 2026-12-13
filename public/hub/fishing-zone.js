@@ -9,7 +9,7 @@
  * - Automatic 1.5-minute expiry redirect back to Student Profile Fish Display
  */
 
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=5";
 
 const SOUND = {
   ctx: null,
@@ -106,29 +106,40 @@ const SFX = {
   timesUp() {
     [784, 659, 523].forEach((f, idx) => playTone(f, 0.22, "triangle", 0.09, idx * 0.16));
   },
-  startBgm() {
-    this.stopBgm();
+  async startBgm() {
+    this.stopBgm({ allowFade: true });
     if (SOUND.muted) return;
+    const myToken = (SOUND.bgmToken = (SOUND.bgmToken || 0) + 1);
+    const pendingFade = typeof window !== "undefined" ? window.__funengBgmFadePromise : null;
+    if (pendingFade) {
+      await pendingFade.catch(() => {});
+    }
+    if (SOUND.muted || myToken !== SOUND.bgmToken) return;
     const player = getRuneScapeMidiPlayer();
     if (player) {
       SOUND.midiPlayer = player;
       player.setMuted(false, { persist: false });
       void player
         .playUrl("/hub/assets/audio/fishing.mid?v=1", {
-          volume: 0.3,
+          volume: 0.2,
           loop: true,
           muted: SOUND.muted,
           sourceTag: "game-bgm",
           label: "Fishing Zone (Sea Shanty)",
           fileName: "fishing.mid",
-          autoplay: true
+          autoplay: true,
+          force: true
         })
         .then((ok) => {
           SOUND.midiLoaded = !!ok;
         });
     }
   },
-  stopBgm() {
+  stopBgm({ allowFade = false, forceStop = false } = {}) {
+    SOUND.bgmToken = (SOUND.bgmToken || 0) + 1;
+    if (!forceStop && (allowFade || (typeof window !== "undefined" && window.__funengBgmFadingOut))) {
+      return;
+    }
     if (SOUND.midiPlayer && SOUND.midiPlayer.sourceTag === "game-bgm") {
       SOUND.midiPlayer.stop();
     }
@@ -1314,7 +1325,7 @@ export function createFishingZoneController(options) {
     container.querySelector("#fishCastAgainBarBtn")?.addEventListener("click", startCast);
     container.querySelector("#fishSoundToggleBtn")?.addEventListener("click", () => {
       SOUND.muted = !SOUND.muted;
-      if (SOUND.muted) SFX.stopBgm();
+      if (SOUND.muted) SFX.stopBgm({ forceStop: true });
       else SFX.startBgm();
       render();
     });

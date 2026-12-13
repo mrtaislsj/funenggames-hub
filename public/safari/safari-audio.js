@@ -1,7 +1,7 @@
 // Safari Zone One-Shot SFX Engine (Music/BGM is handled exclusively by the site-wide OSRS MIDI synth engine)
 // Strictly ZERO external audio assets required, ZERO SVG/emojis.
 
-import { getRuneScapeMidiPlayer } from "../hub/rs-midi-player.js?v=4";
+import { getRuneScapeMidiPlayer } from "../hub/rs-midi-player.js?v=5";
 
 export function createSafariAudio() {
   let ctx = null;

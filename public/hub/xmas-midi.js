@@ -5,7 +5,7 @@
  * strictly using the OSRS MIDI Player engine (Old School RuneScape HQ SoundFont).
  */
 
-import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=4";
+import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=5";
 
 export const XMAS_MIDI_URL = "/hub/assets/xmas/scape_santa.mid?v=1";
 export const XMAS_BGM_VOLUME = 0.2; // 20% volume
@@ -37,8 +37,13 @@ export function startSiteWideChristmasBgm({ volume = XMAS_BGM_VOLUME } = {}) {
     });
   }
 
+  let suspendedForView = false;
+
+  const isExclusiveViewActive = () =>
+    typeof window !== "undefined" && Boolean(window.__funengExclusiveBgmView);
+
   const triggerPlay = (force = false) => {
-    if (!player || muted) return;
+    if (!player || muted || suspendedForView || isExclusiveViewActive()) return;
     if (typeof player.setSoundFont === "function" && player.selectedSoundFont !== "osrs-hq") {
       void player.setSoundFont("osrs-hq");
     }
@@ -54,17 +59,17 @@ export function startSiteWideChristmasBgm({ volume = XMAS_BGM_VOLUME } = {}) {
     });
   };
 
-  // Start immediately on site load
+  // Start immediately on site load (unless an exclusive view is already active)
   if (player) {
     if (muted) {
       player.setMuted(true, { persist: false });
-    } else {
+    } else if (!isExclusiveViewActive()) {
       triggerPlay(true);
     }
 
     // If the browser blocks autoplay until first user gesture, resume once on first interaction
     const unlockOnce = () => {
-      if (muted) return;
+      if (muted || suspendedForView || isExclusiveViewActive()) return;
       if (player.status === "waiting-gesture") {
         void player.resume();
       }
@@ -83,6 +88,22 @@ export function startSiteWideChristmasBgm({ volume = XMAS_BGM_VOLUME } = {}) {
     isMuted: () => (player ? player.muted : muted),
     getVolume: () => targetVol,
     getPlayer: () => player,
+    pauseForView() {
+      suspendedForView = true;
+      if (player && player.sourceTag === "xmas-hud") {
+        player.pause();
+      }
+    },
+    resumeAfterView() {
+      suspendedForView = false;
+      if (!player || muted || isExclusiveViewActive()) return;
+      player.setMuted(false, { persist: false });
+      if (player.sourceTag === "xmas-hud" && player.status === "paused") {
+        void player.play();
+      } else if (player.sourceTag !== "xmas-hud" || player.status !== "playing") {
+        triggerPlay(true);
+      }
+    },
     setMuted(nextMuted) {
       muted = !!nextMuted;
       try {
@@ -92,7 +113,7 @@ export function startSiteWideChristmasBgm({ volume = XMAS_BGM_VOLUME } = {}) {
       }
       if (player) {
         player.setMuted(muted, { persist: false });
-        if (!muted) {
+        if (!muted && !suspendedForView && !isExclusiveViewActive()) {
           triggerPlay(true);
         }
       }

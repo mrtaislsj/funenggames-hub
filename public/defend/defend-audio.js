@@ -1,44 +1,44 @@
-// 32-Bit Web Audio API Engine for DEFEND!
-// Synthesizes multi-channel tactical adventure BGM (with Boss motif & mute toggle)
+// 32-Bit Web Audio API SFX + Exclusive OSRS MIDI Shuffle Engine for DEFEND!
+// Shuffles attack_1.mid, dangerous_road.mid, and dark.mid at 20% volume via RuneScape MIDI Suite
 // plus crisp SFX for Bonds, building, bubbles, lightning, catapults, Knights, sirens & fanfares.
-// Strictly ZERO external audio assets, ZERO Emojis, and ZERO SVG.
 
-const NORMAL_LEAD = [
-  523.25, 0, 659.25, 783.99, 880.0, 0, 783.99, 659.25,
-  587.33, 659.25, 698.46, 0, 659.25, 587.33, 523.25, 0,
-  523.25, 659.25, 783.99, 1046.5, 987.77, 880.0, 783.99, 659.25,
-  587.33, 0, 698.46, 783.99, 659.25, 0, 523.25, 0
-];
-const NORMAL_BASS = [
-  130.81, 0, 196.0, 0, 146.83, 0, 220.0, 0,
-  174.61, 0, 196.0, 0, 130.81, 0, 196.0, 0,
-  130.81, 0, 196.0, 0, 164.81, 0, 220.0, 0,
-  174.61, 0, 196.0, 0, 130.81, 130.81, 196.0, 0
-];
+import { getRuneScapeMidiPlayer } from "../hub/rs-midi-player.js?v=5";
 
-const BOSS_LEAD = [
-  440.0, 440.0, 523.25, 0, 493.88, 440.0, 392.0, 0,
-  440.0, 523.25, 659.25, 0, 587.33, 523.25, 493.88, 0,
-  440.0, 0, 659.25, 622.25, 587.33, 523.25, 493.88, 440.0,
-  392.0, 440.0, 493.88, 587.33, 659.25, 0, 880.0, 0
+const DEFEND_BGM_VOLUME = 0.2;
+const DEFEND_MIDI_TRACKS = [
+  { label: "Attack 1", fileName: "attack_1.mid", url: "/defend/assets/attack_1.mid?v=1" },
+  { label: "Dangerous Road", fileName: "dangerous_road.mid", url: "/defend/assets/dangerous_road.mid?v=1" },
+  { label: "Dark", fileName: "dark.mid", url: "/defend/assets/dark.mid?v=1" }
 ];
-const BOSS_BASS = [
-  110.0, 110.0, 110.0, 130.81, 110.0, 110.0, 98.0, 110.0,
-  110.0, 110.0, 164.81, 146.83, 130.81, 110.0, 98.0, 110.0,
-  110.0, 110.0, 164.81, 155.56, 146.83, 130.81, 123.47, 110.0,
-  98.0, 110.0, 123.47, 146.83, 164.81, 164.81, 110.0, 0
-];
+const DEFEND_TRACK_URLS = new Set(DEFEND_MIDI_TRACKS.map((t) => t.url));
+
+function shuffleTracks(list, avoidFirstUrl = null) {
+  const arr = list.slice();
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  if (avoidFirstUrl && arr.length > 1 && arr[0].url === avoidFirstUrl) {
+    const swapIdx = 1 + Math.floor(Math.random() * (arr.length - 1));
+    const tmp = arr[0];
+    arr[0] = arr[swapIdx];
+    arr[swapIdx] = tmp;
+  }
+  return arr;
+}
 
 export function createDefendAudio() {
   let ctx = null;
   let master = null;
-  let bgmGain = null;
   let sfxGain = null;
   let muted = false;
-  let bgmTimer = null;
   let bgmActive = false;
   let bossMode = false;
-  let stepIdx = 0;
+  let bgmToken = 0;
+  let queue = [];
+  let queueIdx = 0;
 
   function ensureCtx() {
     if (muted) return null;
@@ -48,11 +48,8 @@ export function createDefendAudio() {
       ctx = new AudioCtx();
       master = ctx.createGain();
       master.gain.value = 0.72;
-      bgmGain = ctx.createGain();
-      bgmGain.gain.value = 0.28;
       sfxGain = ctx.createGain();
       sfxGain.gain.value = 0.85;
-      bgmGain.connect(master);
       sfxGain.connect(master);
       master.connect(ctx.destination);
     }
@@ -115,49 +112,79 @@ export function createDefendAudio() {
     }
   }
 
-  function tickBgm() {
-    if (!bgmActive || muted || (typeof document !== "undefined" && document.hidden)) return;
-    const c = ensureCtx();
-    if (!c || !bgmGain) return;
-
-    const leadArr = bossMode ? BOSS_LEAD : NORMAL_LEAD;
-    const bassArr = bossMode ? BOSS_BASS : NORMAL_BASS;
-    const idx = stepIdx % leadArr.length;
-    const leadHz = leadArr[idx];
-    const bassHz = bassArr[idx];
-
-    if (leadHz > 0) {
-      tone(bgmGain, leadHz, bossMode ? 0.14 : 0.17, bossMode ? "sawtooth" : "square", 0.065);
-      // Warm harmony fifth on strong beats
-      if (idx % 4 === 0) {
-        tone(bgmGain, leadHz * 0.75, 0.22, "triangle", 0.045);
+  function playCurrentMidiTrack() {
+    if (!bgmActive || muted) return;
+    const player = getRuneScapeMidiPlayer?.();
+    if (!player) return;
+    if (!queue.length) {
+      queue = shuffleTracks(DEFEND_MIDI_TRACKS);
+      queueIdx = 0;
+    }
+    const track = queue[queueIdx];
+    if (!track) return;
+    const myToken = bgmToken;
+    if (typeof player.setSoundFont === "function" && player.selectedSoundFont !== "osrs-hq") {
+      void player.setSoundFont("osrs-hq");
+    }
+    player.setMuted(false, { persist: false });
+    void player.playUrl(track.url, {
+      volume: DEFEND_BGM_VOLUME,
+      loop: false,
+      muted: false,
+      sourceTag: "game-bgm",
+      label: track.label,
+      fileName: track.fileName,
+      autoplay: true,
+      force: true,
+      onEnded: () => {
+        if (!bgmActive || muted || myToken !== bgmToken) return;
+        queueIdx += 1;
+        if (queueIdx >= queue.length) {
+          queue = shuffleTracks(DEFEND_MIDI_TRACKS, track.url);
+          queueIdx = 0;
+        }
+        playCurrentMidiTrack();
       }
-    }
-    if (bassHz > 0) {
-      tone(bgmGain, bassHz, 0.16, "triangle", 0.11);
-    }
-    if (idx % 2 === 0) {
-      noise(bgmGain, 0.045, idx % 4 === 2 ? 0.065 : 0.025, idx % 4 === 2 ? 2200 : 4800, 1.4);
-    }
-    stepIdx += 1;
+    });
   }
 
-  function startBgm({ isBoss = false } = {}) {
+  async function startBgm({ isBoss = false } = {}) {
     bossMode = Boolean(isBoss);
-    if (bgmActive) {
-      // Restart timer to match tempo change
-      stopBgm();
+    if (muted) return;
+    const player = getRuneScapeMidiPlayer?.();
+    if (
+      bgmActive &&
+      player &&
+      player.sourceTag === "game-bgm" &&
+      DEFEND_TRACK_URLS.has(player.currentUrl) &&
+      (player.status === "playing" || player.status === "loading" || player.status === "waiting-gesture")
+    ) {
+      if (player.status === "waiting-gesture") {
+        void player.resume();
+      }
+      return;
     }
     bgmActive = true;
-    const stepMs = bossMode ? 145 : 185;
-    bgmTimer = setInterval(tickBgm, stepMs);
+    const myToken = ++bgmToken;
+    const pendingFade = typeof window !== "undefined" ? window.__funengBgmFadePromise : null;
+    if (pendingFade) {
+      await pendingFade.catch(() => {});
+    }
+    if (!bgmActive || muted || myToken !== bgmToken) return;
+    queue = shuffleTracks(DEFEND_MIDI_TRACKS);
+    queueIdx = 0;
+    playCurrentMidiTrack();
   }
 
-  function stopBgm() {
+  function stopBgm({ forceStop = false } = {}) {
     bgmActive = false;
-    if (bgmTimer) {
-      clearInterval(bgmTimer);
-      bgmTimer = null;
+    bgmToken += 1;
+    if (!forceStop && typeof window !== "undefined" && window.__funengBgmFadingOut) {
+      return;
+    }
+    const player = getRuneScapeMidiPlayer?.();
+    if (player && player.sourceTag === "game-bgm" && DEFEND_TRACK_URLS.has(player.currentUrl)) {
+      player.stop();
     }
   }
 
@@ -170,25 +197,30 @@ export function createDefendAudio() {
       if (master) {
         master.gain.value = muted ? 0 : 0.72;
       }
-      if (muted && ctx && ctx.state === "running") {
-        ctx.suspend().catch(() => {});
-      } else if (!muted && ctx && ctx.state === "suspended") {
-        ctx.resume().catch(() => {});
+      if (muted) {
+        stopBgm({ forceStop: true });
+        if (ctx && ctx.state === "running") {
+          ctx.suspend().catch(() => {});
+        }
+      } else {
+        if (ctx && ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+        }
+        startBgm({ isBoss: bossMode });
       }
       return muted;
     },
     unlock() {
       ensureCtx();
+      const player = getRuneScapeMidiPlayer?.();
+      if (!muted && bgmActive && player && player.status === "waiting-gesture") {
+        void player.resume();
+      }
     },
     startBgm,
     stopBgm,
     setBossMode(nextBoss) {
-      const next = Boolean(nextBoss);
-      if (next !== bossMode && bgmActive) {
-        startBgm({ isBoss: next });
-      } else {
-        bossMode = next;
-      }
+      bossMode = Boolean(nextBoss);
     },
     playBondDeposit() {
       [523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => tone(sfxGain, hz, 0.13, "triangle", 0.09, i * 0.05));

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/defend/defend.css?v=3" />
   <link rel="stylesheet" href="/padlet/padlet.css?v=1" />
   <link rel="stylesheet" href="/inbox/inbox.css?v=1" />
+  <link rel="stylesheet" href="/live/live.css?v=1" />
   <script type="importmap">
     {
       "imports": {
@@ -94,6 +95,7 @@
         <nav class="top-nav" aria-label="Arcade Navigation">
           <div class="nav-group" id="mainNav">
             <button type="button" class="nav-btn active" data-view="home">🕹️ Arcade</button>
+            <button type="button" class="nav-btn live-hub-nav-btn" id="liveNavBtn" title="Whole-Class Live Stage"><span class="live-led-dot" id="liveNavLedDot" aria-hidden="true"></span><span>LIVE</span></button>
             <button type="button" class="nav-btn xmas-nav-btn hidden" id="xmasJumbleNavBtn" data-view="xmas">🎄 Xmas Jumble</button>
             <button type="button" class="nav-btn" data-view="padlet" id="padletNavBtn"><canvas id="padletNavIcon" width="18" height="18" class="padlet-pixel-icon"></canvas> <span>Pinboard</span></button>
             <button type="button" class="nav-btn" data-view="shop">🛒 Shop</button>
@@ -118,6 +120,28 @@
         <!-- VIEW: HOME -->
         <section id="view-home">
           <section id="homeInboxSection" class="home-inbox-card hidden" aria-label="Teacher Telex Inbox"></section>
+          <div id="liveLobbyEntryBar" class="live-lobby-entry-bar">
+            <div class="live-lobby-left">
+              <canvas id="liveLobbyBroadcastIcon" width="24" height="24" class="live-pixel-canvas" aria-hidden="true"></canvas>
+              <div>
+                <div class="live-lobby-title">
+                  <span id="liveLobbyLedDot" class="live-led-dot" aria-hidden="true"></span>
+                  <span>LIVE CLASSROOM STAGE</span>
+                </div>
+                <div id="liveLobbySubText" class="live-lobby-sub">Standby — Red LED flashes when your teacher starts a Live session</div>
+              </div>
+            </div>
+            <button type="button" id="liveLobbyLaunchBtn" class="live-lobby-launch-btn">
+              <span class="live-led-dot" id="liveLobbyBtnLedDot" aria-hidden="true"></span>
+              <span id="liveLobbyBtnLabel">OPEN LIVE</span>
+            </button>
+          </div>
+          <div id="liveHubLockoutCard" class="live-hub-lockout-card hidden" role="region" aria-label="Live Session Lockout">
+            <canvas id="liveHubLockCanvas" width="48" height="48" class="live-pixel-canvas" aria-hidden="true"></canvas>
+            <div class="live-hub-lockout-title">LOCKED DURING LIVE SESSION</div>
+            <div id="liveHubLockoutSub" class="live-hub-lockout-sub">Arcade, Activity Zone, Safari Zone &amp; DEFEND! are paused for your class until your teacher ends the Live session.</div>
+            <button type="button" id="liveHubReturnBtn" class="live-hub-return-btn">[RETURN TO LIVE ROOM]</button>
+          </div>
           <div class="subject-chooser" id="subjectChooser">
             <button type="button" class="subject-btn" id="btnSubjectEnglish" data-subject="English">
               <div class="portal-top">
@@ -320,10 +344,10 @@
           <!-- ORGANIZED TEACHER SUB-TABS -->
           <div class="admin-subtabs" id="adminSubTabs">
             <button type="button" class="tab active" data-admin-subtab="students">👥 Students &amp; Controls</button>
+            <button type="button" class="tab" data-admin-subtab="messages">📨 Telex Messages<span id="adminMessagesTabBadge"></span></button>
             <button type="button" class="tab" data-admin-subtab="coins">🪙 Coins &amp; Rewards</button>
             <button type="button" class="tab" data-admin-subtab="stages">🎮 Stages (Pin &amp; Lock)</button>
-            <button type="button" class="tab" data-admin-subtab="defend">DEFEND! Warfare</button>
-            <button type="button" class="tab" data-admin-subtab="messages">Telex Messages<span id="adminMessagesTabBadge"></span></button>
+            <button type="button" class="tab" data-admin-subtab="defend">🛡️ DEFEND! Warfare</button>
           </div>
 
           <!-- SUBTAB 1: STUDENTS & ACCOUNT CONTROLS -->
@@ -598,7 +622,8 @@
 
   <div id="inboxToastHost" class="inbox-toast-host hidden"></div>
 
-  <script type="module" src="/hub/app.js?v=54"></script>
+  <script src="/live/live-watchdog.js?v=1" defer></script>
+  <script type="module" src="/hub/app.js?v=57"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

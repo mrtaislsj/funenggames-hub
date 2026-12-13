@@ -1752,9 +1752,20 @@ export function createSafariZoneController({
     }
   }
 
+  function onLiveStatus(e) {
+    const d = e?.detail;
+    if (state.mounted && d?.authenticated && d?.role === "student" && d?.active && d?.room?.pin) {
+      state.mounted = false;
+      stopLoop();
+      unbindKeyboard();
+      audio.stopBgm();
+    }
+  }
+
   return {
     mount() {
       state.mounted = true;
+      window.addEventListener("live:status", onLiveStatus);
       buildShellOnce();
       if (dom.viewport && world) {
         const rect = dom.viewport.getBoundingClientRect();
@@ -1775,6 +1786,7 @@ export function createSafariZoneController({
     },
     unmount() {
       state.mounted = false;
+      window.removeEventListener("live:status", onLiveStatus);
       stopLoop();
       unbindKeyboard();
       audio.stopBgm();

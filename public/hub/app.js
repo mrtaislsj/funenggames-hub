@@ -4970,8 +4970,14 @@ function redirectToLoginNow(reason = "timed_out") {
   state.user = null;
   state.changelog = [];
   renderHomeChangelog();
-  const param = reason === "account_locked" ? "account_locked=1" : "timed_out=1";
-  window.location.replace(`/?${param}`);
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+  } catch {
+    // ignore
+  }
+  const target = reason === "account_locked" ? "/?account_locked=1" : "/?reason=timeout";
+  window.location.replace(target);
 }
 
 async function checkActiveSessionHeartbeat() {
@@ -5020,20 +5026,20 @@ function showLogin(customNotice = "") {
   const lockedGame = params.get("locked");
   const restrictedGame = params.get("restricted");
   const accountLocked = params.get("account_locked");
-  const timedOut = params.get("timed_out");
+  const timedOut = params.get("timed_out") || params.get("reason") === "timeout";
   const blindGuess = params.get("blind_guess");
   const notice = document.getElementById("loginNotice");
   if (customNotice) {
     notice.textContent = customNotice;
     notice.classList.remove("hidden");
   } else if (blindGuess) {
-    notice.textContent = "⚠️ You were timed out for 60 seconds for blind-guessing / spamming questions. Please read each question carefully when you log back in!";
+    notice.textContent = "You were timed out for 60 seconds for blind-guessing / spamming questions. Please read each question carefully when you log back in.";
     notice.classList.remove("hidden");
   } else if (accountLocked) {
-    notice.textContent = "🔒 Your account has been locked by your teacher. Please ask your teacher to unlock it.";
+    notice.textContent = "Your account has been locked by your teacher. Please ask your teacher to unlock it.";
     notice.classList.remove("hidden");
   } else if (timedOut) {
-    notice.textContent = "⏱️ You were timed out and signed out by your teacher. Please log in again.";
+    notice.textContent = "You were timed out and signed out by your teacher. Please log in again.";
     notice.classList.remove("hidden");
   } else if (lockedGame) {
     notice.textContent = `🔒 "${lockedGame}" is currently locked by your teacher.`;

@@ -151,7 +151,7 @@ import {
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
-const PUBLIC_ASSET_PATHS = new Set(["/", "/index.html", "/favicon.ico"]);
+const PUBLIC_ASSET_PATHS = new Set(["/", "/index.html", "/favicon.ico", "/session-guard.js"]);
 
 function isPublicAssetPath(pathname) {
   if (PUBLIC_ASSET_PATHS.has(pathname)) return true;
@@ -360,8 +360,10 @@ async function requireAuthenticatedUser(request, env, url) {
       errorResponse: jsonResponse(
         {
           ok: false,
+          force_logout: true,
           timedOut: true,
           antiSpamTimeout: true,
+          reason: "Teacher forced a timeout.",
           retryAfterSeconds: authState.timeoutRemainingSeconds,
           error: `You are in a short anti-spam timeout (${authState.timeoutRemainingSeconds}s remaining). Please read questions carefully!`
         },
@@ -370,15 +372,25 @@ async function requireAuthenticatedUser(request, env, url) {
       )
     };
   }
-  if ((session.sv ?? 1) !== authState.sessionVersion) {
+  const sessionIssuedMs = Number(session.lms || (session.iat ? session.iat * 1000 : 0));
+  const revokedByTimestamp = authState.forceLogoutMs > 0 && sessionIssuedMs <= authState.forceLogoutMs;
+  if ((session.sv ?? 1) !== authState.sessionVersion || revokedByTimestamp) {
     return {
-      errorResponse: jsonResponse({ ok: false, timedOut: true, error: "Session signed out. Please log in again." }, 401, {
-        "Set-Cookie": clearCookie
-      })
+      errorResponse: jsonResponse(
+        {
+          ok: false,
+          force_logout: true,
+          timedOut: true,
+          reason: "Teacher forced a timeout.",
+          error: "Teacher forced a timeout. Please log in again."
+        },
+        401,
+        { "Set-Cookie": clearCookie }
+      )
     };
   }
 
-  return { user };
+  return { user, loginIssuedMs: sessionIssuedMs };
 }
 
 function isStaffUser(user) {
@@ -507,7 +519,14 @@ async function handleLogin(request, env, url) {
     );
   }
   const sessionVersion = authState.sessionVersion;
-  const token = await createSessionToken(userRow.login_id, env.SESSION_SECRET, undefined, sessionVersion);
+  const loginIssuedMs = Math.max(Date.now(), (authState.forceLogoutMs || 0) + 1);
+  const token = await createSessionToken(
+    userRow.login_id,
+    env.SESSION_SECRET,
+    Math.floor(loginIssuedMs / 1000),
+    sessionVersion,
+    loginIssuedMs
+  );
   const user = {
     login_id: userRow.login_id,
     display_name: userRow.display_name,
@@ -519,7 +538,7 @@ async function handleLogin(request, env, url) {
   };
   console.log(JSON.stringify({ event: "login_success", loginId: user.login_id, role: user.role }));
 
-  return jsonResponse({ ok: true, user }, 200, {
+  return jsonResponse({ ok: true, user, login_issued_ms: loginIssuedMs }, 200, {
     "Set-Cookie": buildSessionCookie(token, SESSION_TTL_SECONDS, url.protocol === "https:")
   });
 }
@@ -562,6 +581,11 @@ async function handleAdminForceLogout(request, env, url) {
     classPrefix: body?.classPrefix
   });
   if (result.body?.ok) {
+    await Promise.all([
+      purgeSharedEdgeCache("/shared/leaderboard"),
+      purgeSharedEdgeCache("/shared/poh-directory"),
+      purgeAllLiveActiveEdgeCaches()
+    ]);
     console.log(
       JSON.stringify({
         event: "admin_force_logout",
@@ -682,13 +706,13 @@ async function handleMe(request, env, url) {
   if (request.method !== "GET") {
     return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
   }
-  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  const { user, loginIssuedMs, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) {
     return errorResponse;
   }
   // Heartbeat checks only need active session validation; avoid extra D1 writes/reads unless full=1
   if (url.searchParams.get("full") !== "1") {
-    return jsonResponse({ ok: true, user }, 200);
+    return jsonResponse({ ok: true, user, login_issued_ms: loginIssuedMs }, 200);
   }
   await ensureHubTables(env.DB);
   const profile = await getUserProfile(env.DB, user.login_id);
@@ -1266,7 +1290,7 @@ class HubBarInjector {
   element(element) {
     const safeGame = escapeHtmlAttr(this.gameFolder);
     element.append(
-      `<div id="funeng-hub-bar" data-game="${safeGame}"></div><script src="/hub-bridge.js" defer></script><script src="/live/live-watchdog.js?v=1" defer></script>`,
+      `<div id="funeng-hub-bar" data-game="${safeGame}"></div><script src="/session-guard.js?v=1" defer></script><script src="/hub-bridge.js" defer></script><script src="/live/live-watchdog.js?v=1" defer></script>`,
       { html: true }
     );
   }
@@ -1338,12 +1362,26 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         );
       }
     }
-  if ((session.sv ?? 1) !== authState.sessionVersion) {
+    const sessionIssuedMs = Number(session.lms || (session.iat ? session.iat * 1000 : 0));
+    const revokedByTimestamp = authState.forceLogoutMs > 0 && sessionIssuedMs <= authState.forceLogoutMs;
+    if ((session.sv ?? 1) !== authState.sessionVersion || revokedByTimestamp) {
       const clearCookie = buildSessionCookie("", 0, url.protocol === "https:");
       if (isPageNavigation(request, url.pathname)) {
-        return buildLoginRedirect(url, { "Set-Cookie": clearCookie });
+        const timeoutUrl = new URL("/", url.origin);
+        timeoutUrl.searchParams.set("reason", "timeout");
+        const headers = new Headers({
+          Location: timeoutUrl.toString(),
+          "Cache-Control": "no-store",
+          "Set-Cookie": clearCookie
+        });
+        applySecurityHeaders(headers, url.protocol === "https:");
+        return new Response(null, { status: 302, headers });
       }
-      return jsonResponse({ ok: false, error: "Session signed out." }, 401, { "Set-Cookie": clearCookie });
+      return jsonResponse(
+        { ok: false, force_logout: true, timedOut: true, reason: "Teacher forced a timeout.", error: "Session signed out." },
+        401,
+        { "Set-Cookie": clearCookie }
+      );
     }
 
     const firstSegment = url.pathname.split("/").filter(Boolean)[0];
@@ -1432,6 +1470,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname.startsWith("/inbox/") ||
     url.pathname.startsWith("/live/") ||
     url.pathname.startsWith("/sprites/") ||
+    url.pathname === "/session-guard.js" ||
     url.pathname === "/shop-sprites.js"
   ) {
     headers.set("Cache-Control", "no-cache");

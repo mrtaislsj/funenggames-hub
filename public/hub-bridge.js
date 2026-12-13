@@ -237,8 +237,14 @@
   function redirectToLoginImmediately(reason = "timed_out") {
     if (sessionRedirecting) return;
     sessionRedirecting = true;
-    const param = reason === "account_locked" ? "account_locked=1" : "timed_out=1";
-    window.location.replace(`/?${param}`);
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+    } catch {
+      // ignore
+    }
+    const target = reason === "account_locked" ? "/?account_locked=1" : "/?reason=timeout";
+    window.location.replace(target);
   }
 
   function triggerBlindGuessWarning() {

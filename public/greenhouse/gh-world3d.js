@@ -6,16 +6,19 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GREENHOUSE_RARITIES, GREENHOUSE_WINGS, SEED_PACKETS, SPECIES_BY_ID, WING_BY_ID } from "./gh-species.js";
 import {
+  applyWorldBoxUVs,
+  buildCrystalClusterGeo,
   buildPlantMesh,
   buildVessel,
   drawSeedPacketIcon,
   getAmbientFoliageAssets,
   getCondensationTexture,
+  getCrystalMaterial,
   getGlassMaterial,
   getSurfaceMaterial,
   pokePlant,
   updatePlant
-} from "./gh-flora3d.js";
+} from "./gh-flora3d.js?v=4";
 
 /* ------------------------------------------------------------------------- */
 /* Layout constants                                                          */
@@ -28,8 +31,9 @@ const WING_Z0 = 8;
 const WING_Z1 = 34;
 const WING_LEN = WING_Z1 - WING_Z0;
 const WING_ZC = (WING_Z0 + WING_Z1) / 2;
-const AISLE = 2.2;
-const WALK_LEN = 32.6;
+const AISLE = 1.94;
+const PLAYER_R = 0.34;
+const WALK_LEN = 32.4;
 const WALL_H = 3.6;
 const PLOT_LAT = 3.35;
 const PLOT_Z0 = 12;
@@ -387,9 +391,10 @@ function figGeos() {
   FIG.hairTuft = new THREE.ConeGeometry(0.055, 0.16, 6);
   FIG.ponytail = new THREE.CapsuleGeometry(0.055, 0.2, 4, 8);
   const hatPts = [
-    [0.42, 0.0], [0.43, 0.018], [0.34, 0.042], [0.245, 0.048], [0.232, 0.165], [0.18, 0.22], [0.06, 0.235], [0.0, 0.232]
+    [0.42, 0.0], [0.435, 0.012], [0.428, 0.026], [0.355, 0.044], [0.275, 0.05], [0.246, 0.064],
+    [0.236, 0.145], [0.215, 0.195], [0.165, 0.224], [0.085, 0.236], [0.0, 0.235]
   ].map(([x, y]) => new THREE.Vector2(x, y));
-  FIG.hat = new THREE.LatheGeometry(hatPts, 26);
+  FIG.hat = new THREE.LatheGeometry(hatPts, 32);
   FIG.hatBand = new THREE.CylinderGeometry(0.239, 0.248, 0.045, 24, 1, true).translate(0, 0.072, 0);
   FIG.hatPin = new THREE.SphereGeometry(0.025, 8, 6);
 
@@ -402,13 +407,16 @@ function figGeos() {
   FIG.canteen = new THREE.CylinderGeometry(0.058, 0.058, 0.042, 14).rotateZ(Math.PI / 2);
   FIG.canteenCap = new THREE.CylinderGeometry(0.016, 0.018, 0.035, 8);
 
-  // Articulated limbs
-  FIG.upperArm = new THREE.CapsuleGeometry(0.052, 0.12, 4, 8).translate(0, -0.09, 0);
+  // Articulated limbs + smooth rounded joint caps
+  FIG.jointShoulder = new THREE.SphereGeometry(0.056, 10, 8);
+  FIG.jointElbow = new THREE.SphereGeometry(0.046, 10, 8);
+  FIG.jointKnee = new THREE.SphereGeometry(0.056, 10, 8);
+  FIG.upperArm = new THREE.CapsuleGeometry(0.052, 0.12, 5, 10).translate(0, -0.09, 0);
   FIG.sleeveCuff = new THREE.TorusGeometry(0.054, 0.015, 5, 12).rotateX(Math.PI / 2);
-  FIG.foreArm = new THREE.CapsuleGeometry(0.044, 0.11, 4, 8).translate(0, -0.08, 0);
+  FIG.foreArm = new THREE.CapsuleGeometry(0.044, 0.11, 5, 10).translate(0, -0.08, 0);
   FIG.hand = new THREE.SphereGeometry(0.052, 10, 8);
-  FIG.thigh = new THREE.CapsuleGeometry(0.064, 0.12, 4, 8).translate(0, -0.09, 0);
-  FIG.shin = new THREE.CapsuleGeometry(0.05, 0.11, 4, 8).translate(0, -0.08, 0);
+  FIG.thigh = new THREE.CapsuleGeometry(0.064, 0.12, 5, 10).translate(0, -0.09, 0);
+  FIG.shin = new THREE.CapsuleGeometry(0.05, 0.11, 5, 10).translate(0, -0.08, 0);
   FIG.sock = new THREE.CylinderGeometry(0.055, 0.055, 0.055, 10);
   FIG.boot = new THREE.BoxGeometry(0.115, 0.088, 0.2);
   FIG.bootToe = new THREE.SphereGeometry(0.058, 10, 8);
@@ -638,22 +646,24 @@ function buildFigure({
   pin.position.set(0.22, 0.18, 0.08);
   headGrp.add(hat, band, pin);
 
-  // Articulated arms (with rolled sleeves & right-hand tool mount)
+  // Articulated arms (smooth shoulder/elbow joints, rolled sleeves & right-hand tool mount)
   const mkArm = (side) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.22, 0.35, 0);
     torsoGrp.add(shoulder);
+    const shJoint = new THREE.Mesh(G.jointShoulder, shirtMat);
     const upper = new THREE.Mesh(G.upperArm, shirtMat);
     const cuff = new THREE.Mesh(G.sleeveCuff, vestMat);
     cuff.position.y = -0.15;
-    shoulder.add(upper, cuff);
+    shoulder.add(shJoint, upper, cuff);
     const elbow = new THREE.Group();
     elbow.position.y = -0.18;
     shoulder.add(elbow);
+    const elJoint = new THREE.Mesh(G.jointElbow, skinMat);
     const fore = new THREE.Mesh(G.foreArm, skinMat);
     const hand = new THREE.Mesh(G.hand, skinMat);
     hand.position.y = -0.165;
-    elbow.add(fore, hand);
+    elbow.add(elJoint, fore, hand);
     let toolMount = null;
     if (side > 0) {
       toolMount = new THREE.Group();
@@ -665,7 +675,7 @@ function buildFigure({
   const armL = mkArm(-1);
   const armR = mkArm(1);
 
-  // Articulated legs (thigh -> knee -> shin -> folded sock -> sculpted boot + lug sole)
+  // Articulated legs (smooth knee joints + individual grounded boot ambient-occlusion contact shadows)
   const mkLeg = (side) => {
     const hip = new THREE.Group();
     hip.position.set(side * 0.095, -0.06, 0);
@@ -675,6 +685,7 @@ function buildFigure({
     const knee = new THREE.Group();
     knee.position.y = -0.19;
     hip.add(knee);
+    const knJoint = new THREE.Mesh(G.jointKnee, skinMat);
     const shin = new THREE.Mesh(G.shin, skinMat);
     const sock = new THREE.Mesh(G.sock, shirtMat);
     sock.position.y = -0.16;
@@ -684,8 +695,11 @@ function buildFigure({
     toe.position.set(0, -0.232, 0.095);
     const sole = new THREE.Mesh(G.sole, soleMat);
     sole.position.set(0, -0.272, 0.03);
-    knee.add(shin, sock, boot, toe, sole);
-    return { hip, knee };
+    knee.add(knJoint, shin, sock, boot, toe, sole);
+    const bootShadow = makeContactShadow(0.32, 0.85);
+    bootShadow.position.set(side * 0.095, 0.016, 0.03);
+    group.add(bootShadow);
+    return { hip, knee, bootShadow };
   };
   const legL = mkLeg(-1);
   const legR = mkLeg(1);
@@ -741,6 +755,18 @@ function animateFigure(fig, speed01, dt, t = 0) {
   fig.torsoGrp.rotation.y = Math.sin(w) * 0.08 * amp;
   fig.torsoGrp.rotation.x = moving ? 0.05 * amp : 0;
   fig.headGrp.rotation.y = moving ? -Math.sin(w) * 0.05 * amp : Math.sin(t * 0.9 + fig.walk * 0.2) * 0.08;
+
+  // Ground individual boot contact shadows directly under each foot during stride
+  if (fig.legL.bootShadow && fig.legR.bootShadow) {
+    const zL = 0.03 - Math.sin(fig.legL.hip.rotation.x) * 0.34;
+    const zR = 0.03 - Math.sin(fig.legR.hip.rotation.x) * 0.34;
+    const sL = 0.32 * (1 - kneeL * 0.22);
+    const sR = 0.32 * (1 - kneeR * 0.22);
+    fig.legL.bootShadow.position.z = zL;
+    fig.legR.bootShadow.position.z = zR;
+    fig.legL.bootShadow.scale.setScalar(sL);
+    fig.legR.bootShadow.scale.setScalar(sR);
+  }
 }
 
 function buildCompanionPet(seedStr = "pet") {
@@ -1195,7 +1221,7 @@ export class GreenhouseWorld {
     this.scene.add(balusters);
 
     const pierCount = 16;
-    const piers = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 1.22, 0.75).translate(0, 0.61, 0), dwarfMat, pierCount);
+    const piers = new THREE.InstancedMesh(applyWorldBoxUVs(new THREE.BoxGeometry(0.75, 1.22, 0.75).translate(0, 0.61, 0), 1.4), dwarfMat, pierCount);
     const urns = new THREE.InstancedMesh(amb.potGeo, terracotta, pierCount);
     for (let i = 0; i < pierCount; i += 1) {
       const a = (i / pierCount) * Math.PI * 2 + Math.PI / 16;
@@ -1210,43 +1236,71 @@ export class GreenhouseWorld {
     piers.castShadow = urns.castShadow = true;
     this.scene.add(piers, urns);
 
-    // 3. Swaying Exterior Rooftop Palms & Leafy Subtropical Trees
+    // 3. Sculpted Ringed Exterior Rooftop Palms, Trimmed Hedges, Flowering Shrubs & Leafy Subtropical Trees
     const trunkMat = getSurfaceMaterial("teak");
     const canopyMat = new THREE.MeshStandardMaterial({ color: 0x356e3c, roughness: 0.78, metalness: 0 });
+    const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x295d32, roughness: 0.86, metalness: 0 });
     const palmSpots = [];
     const treeSpots = [];
+    const shrubSpots = [];
     for (let qIdx = 0; qIdx < 4; qIdx += 1) {
       const baseA = (qIdx + 0.5) * (Math.PI / 2);
       for (let k = 0; k < 5; k += 1) {
         const a = baseA + (k - 2) * 0.14;
         const rad = 18 + (k % 3) * 5.8;
-        palmSpots.push({ x: Math.sin(a) * rad, z: Math.cos(a) * rad, h: 2.8 + (k % 3) * 0.9, yaw: k * 1.3 + qIdx });
+        palmSpots.push({ x: Math.sin(a) * rad, z: Math.cos(a) * rad, h: 2.9 + (k % 3) * 0.95, yaw: k * 1.3 + qIdx });
       }
       for (let k = 0; k < 4; k += 1) {
         const a = baseA + (k - 1.5) * 0.22;
         const rad = 33 + (k % 2) * 6.5;
         treeSpots.push({ x: Math.sin(a) * rad, z: Math.cos(a) * rad, h: 3.4 + (k % 2) * 1.1, s: 1.2 + (k % 3) * 0.25 });
       }
+      // Flowering courtyard shrubs & trimmed boxwood borders visible right outside every glass wing wall
+      for (let k = 0; k < 10; k += 1) {
+        const a = baseA + (k - 4.5) * 0.11;
+        const rad = 14.5 + (k % 3) * 7.2;
+        shrubSpots.push({ x: Math.sin(a) * rad, z: Math.cos(a) * rad, yaw: k * 1.7 + qIdx, sc: 0.95 + (k % 3) * 0.28 });
+      }
     }
-    // Also place palms in the 16 pier urns
     const extPalms = new THREE.InstancedMesh(amb.palmGeo, amb.leafMat, palmSpots.length + pierCount);
-    const palmTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.18, 1, 8).translate(0, 0.5, 0), trunkMat, palmSpots.length);
+    const palmTrunks = new THREE.InstancedMesh(amb.palmTrunkGeo, amb.barkMat, palmSpots.length);
     let pIdx = 0;
     palmSpots.forEach((p, idx) => {
-      q.setFromEuler(new THREE.Euler(0.06, p.yaw, 0.04));
-      m.compose(new THREE.Vector3(p.x, 0, p.z), q, new THREE.Vector3(1, p.h, 1));
+      q.setFromEuler(new THREE.Euler(0.03, p.yaw, 0.02));
+      m.compose(new THREE.Vector3(p.x, 0, p.z), q, new THREE.Vector3(1.05, p.h, 1.05));
       palmTrunks.setMatrixAt(idx, m);
-      m.compose(new THREE.Vector3(p.x, p.h - 0.15, p.z), q, new THREE.Vector3(1.5, 1.35, 1.5));
+      // Offset crown slightly to follow the gentle trunk curve top (0.06, 1.0, 0.03)
+      const cOff = new THREE.Vector3(0.06, p.h - 0.1, 0.03).applyQuaternion(q);
+      m.compose(new THREE.Vector3(p.x + cOff.x, cOff.y, p.z + cOff.z), q, new THREE.Vector3(1.38, 1.28, 1.38));
       extPalms.setMatrixAt(pIdx, m);
       pIdx += 1;
     });
     for (let i = 0; i < pierCount; i += 1) {
       const a = (i / pierCount) * Math.PI * 2 + Math.PI / 16;
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a * 2);
-      m.compose(new THREE.Vector3(Math.sin(a) * (terraceR - 0.5), 1.55, Math.cos(a) * (terraceR - 0.5)), q, new THREE.Vector3(0.9, 0.85, 0.9));
+      m.compose(new THREE.Vector3(Math.sin(a) * (terraceR - 0.5), 1.56, Math.cos(a) * (terraceR - 0.5)), q, new THREE.Vector3(0.68, 0.68, 0.68));
       extPalms.setMatrixAt(pIdx, m);
       pIdx += 1;
     }
+    // Flowering exterior courtyard shrubs + low boxwood hedge border around balustrade
+    const extShrubLeaves = new THREE.InstancedMesh(amb.shrubLeafGeo, amb.leafMat, shrubSpots.length);
+    const extShrubBlooms = new THREE.InstancedMesh(amb.shrubBloomGeo, amb.petalMat, shrubSpots.length);
+    shrubSpots.forEach((sh, i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), sh.yaw);
+      m.compose(new THREE.Vector3(sh.x, 0, sh.z), q, new THREE.Vector3(sh.sc, sh.sc, sh.sc));
+      extShrubLeaves.setMatrixAt(i, m);
+      extShrubBlooms.setMatrixAt(i, m);
+    });
+    const hedgeSegs = 48;
+    const hedges = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.45, 1.8, 4, 8).rotateZ(Math.PI / 2), hedgeMat, hedgeSegs);
+    for (let i = 0; i < hedgeSegs; i += 1) {
+      const a = (i / hedgeSegs) * Math.PI * 2;
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), a);
+      m.compose(new THREE.Vector3(Math.sin(a) * (terraceR - 2.1), 0.36, Math.cos(a) * (terraceR - 2.1)), q, new THREE.Vector3(1.1, 0.92, 0.9));
+      hedges.setMatrixAt(i, m);
+    }
+    extShrubLeaves.castShadow = hedges.castShadow = true;
+    this.scene.add(extShrubLeaves, extShrubBlooms, hedges);
     const treeTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.26, 1, 8).translate(0, 0.5, 0), trunkMat, treeSpots.length);
     const treeCrowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.55, 1), canopyMat, treeSpots.length * 3);
     let cIdx = 0;
@@ -1536,9 +1590,11 @@ export class GreenhouseWorld {
         const a = th + s * OPEN_HALF;
         const cx = Math.sin(a) * ROTUNDA_R;
         const cz = Math.cos(a) * ROTUNDA_R;
-        const ped = new THREE.Mesh(new THREE.BoxGeometry(0.56, DWARF_H + 0.08, 0.56), dwarfMat);
+        const ped = new THREE.Mesh(applyWorldBoxUVs(new THREE.BoxGeometry(0.56, DWARF_H + 0.08, 0.56), 1.4), dwarfMat);
         ped.position.set(cx, (DWARF_H + 0.08) / 2, cz);
         ped.castShadow = ped.receiveShadow = true;
+        if (!this.obstacles) this.obstacles = [];
+        this.obstacles.push({ x: cx, z: cz, r: 0.42 + PLAYER_R });
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 3.35, 12), iron);
         col.position.set(cx, DWARF_H + 1.68, cz);
         col.castShadow = true;
@@ -1654,10 +1710,11 @@ export class GreenhouseWorld {
     const teak = getSurfaceMaterial("teak");
     const brass = getSurfaceMaterial("brass");
     const iron = getSurfaceMaterial("iron");
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.09, 0.7), teak);
+    const shelf = new THREE.Mesh(applyWorldBoxUVs(new THREE.BoxGeometry(2.8, 0.09, 0.7), 1.6), teak);
     shelf.position.y = 0.9;
     shelf.castShadow = shelf.receiveShadow = true;
     rack.add(shelf);
+    this._addBoxCollider(rack.position.x, rack.position.z, 1.46, 0.42, rack.rotation.y);
     for (const sx of [-1.3, 1.3]) {
       for (const sz of [-0.28, 0.28]) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 8), iron);
@@ -2049,7 +2106,7 @@ export class GreenhouseWorld {
     const limestone = getSurfaceMaterial("limestone");
     const herringbone = getSurfaceMaterial("herringbone");
     const dwarfMat = getSurfaceMaterial("dwarfWall");
-    const soilMat = getSurfaceMaterial("soil", 5);
+    const soilMat = getSurfaceMaterial("soil");
 
     // Seamless world-space floor UVs (matches Rotunda limestone with zero UV discontinuity!)
     const wingWorldM = new THREE.Matrix4().makeRotationY(WING_YAW[id]).multiply(new THREE.Matrix4().makeTranslation(0, 0, WING_ZC));
@@ -2068,16 +2125,19 @@ export class GreenhouseWorld {
     runner.receiveShadow = true;
     g.add(runner);
 
+    const innerCurbGeo = applyWorldBoxUVs(new THREE.BoxGeometry(0.14, 0.05, WING_LEN - 1.2), 1.45);
+    const bedSoilGeo = applyWorldBoxUVs(new THREE.PlaneGeometry(2.3, WING_LEN - 0.8).rotateX(-Math.PI / 2), 1.35);
+    const bedCurbGeo = applyWorldBoxUVs(new THREE.BoxGeometry(0.18, 0.15, WING_LEN - 0.8), 1.45);
     for (const s of [-1, 1]) {
-      // Inner walkway stone curb
-      const innerCurb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, WING_LEN - 1.2), dwarfMat);
+      // Inner walkway stone curb (world-box UVs — zero stretching)
+      const innerCurb = new THREE.Mesh(innerCurbGeo, dwarfMat);
       innerCurb.position.set(s * (runnerW / 2 + 0.07), 0.025, WING_ZC + 0.3);
       innerCurb.receiveShadow = true;
       // Outer sunken soil garden bed + raised stone garden curb along the dwarf wall
-      const bedSoil = new THREE.Mesh(new THREE.PlaneGeometry(2.3, WING_LEN - 0.8).rotateX(-Math.PI / 2), soilMat);
+      const bedSoil = new THREE.Mesh(bedSoilGeo, soilMat);
       bedSoil.position.set(s * (WING_HALF - 1.25), 0.012, WING_ZC + 0.2);
       bedSoil.receiveShadow = true;
-      const bedCurb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.15, WING_LEN - 0.8), dwarfMat);
+      const bedCurb = new THREE.Mesh(bedCurbGeo, dwarfMat);
       bedCurb.position.set(s * 2.42, 0.075, WING_ZC + 0.2);
       bedCurb.castShadow = bedCurb.receiveShadow = true;
       g.add(innerCurb, bedSoil, bedCurb);
@@ -2086,14 +2146,16 @@ export class GreenhouseWorld {
     const tint = wing.glassTint;
     const glass = id === 4 ? getGlassMaterial("#2d3380", 0.3) : getGlassMaterial(tint, 0.14);
 
-    // Side walls: 0.85m mossy limestone dwarf wall + stone coping + mullioned glass
+    // Side walls: 0.85m carved limestone dwarf wall + stone coping + mullioned glass (world-box UVs)
     const glassH = WALL_H - DWARF_H;
     const glassMidY = DWARF_H + glassH / 2;
+    const sideDwarfGeo = applyWorldBoxUVs(new THREE.BoxGeometry(0.32, DWARF_H, WING_LEN), 1.5);
+    const sideCopingGeo = applyWorldBoxUVs(new THREE.BoxGeometry(0.42, 0.08, WING_LEN + 0.1), 1.5);
     for (const s of [-1, 1]) {
-      const dwarf = new THREE.Mesh(new THREE.BoxGeometry(0.32, DWARF_H, WING_LEN), dwarfMat);
+      const dwarf = new THREE.Mesh(sideDwarfGeo, dwarfMat);
       dwarf.position.set(s * WING_HALF, DWARF_H / 2, WING_ZC);
       dwarf.castShadow = dwarf.receiveShadow = true;
-      const coping = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, WING_LEN + 0.1), limestone);
+      const coping = new THREE.Mesh(sideCopingGeo, limestone);
       coping.position.set(s * WING_HALF, DWARF_H + 0.03, WING_ZC);
       coping.castShadow = coping.receiveShadow = true;
       g.add(dwarf, coping);
@@ -2121,10 +2183,10 @@ export class GreenhouseWorld {
     g.add(roof);
 
     // End wall: 0.85m dwarf wall + mullioned glass + Victorian brass rose window tracery
-    const endDwarf = new THREE.Mesh(new THREE.BoxGeometry(WING_HALF * 2 + 0.32, DWARF_H, 0.32), dwarfMat);
+    const endDwarf = new THREE.Mesh(applyWorldBoxUVs(new THREE.BoxGeometry(WING_HALF * 2 + 0.32, DWARF_H, 0.32), 1.5), dwarfMat);
     endDwarf.position.set(0, DWARF_H / 2, WING_Z1);
     endDwarf.castShadow = endDwarf.receiveShadow = true;
-    const endCoping = new THREE.Mesh(new THREE.BoxGeometry(WING_HALF * 2 + 0.44, 0.08, 0.44), limestone);
+    const endCoping = new THREE.Mesh(applyWorldBoxUVs(new THREE.BoxGeometry(WING_HALF * 2 + 0.44, 0.08, 0.44), 1.5), limestone);
     endCoping.position.set(0, DWARF_H + 0.03, WING_Z1);
     g.add(endDwarf, endCoping);
 
@@ -2177,11 +2239,11 @@ export class GreenhouseWorld {
     const slatParts = [];
     for (let i = 0; i < 6; i += 1) {
       const dx = -0.68 + i * 0.272;
-      slatParts.push(new THREE.BoxGeometry(0.22, 0.055, len).translate(dx, height - 0.028, 21));
+      slatParts.push(applyWorldBoxUVs(new THREE.BoxGeometry(0.22, 0.055, len).translate(dx, height - 0.028, 21), 1.8));
     }
     for (let i = 0; i < 4; i += 1) {
       const dx = -0.54 + i * 0.36;
-      slatParts.push(new THREE.BoxGeometry(0.26, 0.04, len - 0.4).translate(dx, 0.28, 21));
+      slatParts.push(applyWorldBoxUVs(new THREE.BoxGeometry(0.26, 0.04, len - 0.4).translate(dx, 0.28, 21), 1.8));
     }
     const benchWoodGeo = mergeGeometries(slatParts, false);
     slatParts.forEach((p) => p.dispose());
@@ -2213,7 +2275,7 @@ export class GreenhouseWorld {
       g.add(trestles);
 
       if (trimMat) {
-        const fascia = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.11, len + 0.06), trimMat);
+        const fascia = new THREE.Mesh(applyWorldBoxUVs(new THREE.BoxGeometry(0.045, 0.11, len + 0.06), 1.6), trimMat);
         fascia.position.set(s * (PLOT_LAT - 0.82), height - 0.045, 21);
         g.add(fascia);
       }
@@ -2327,6 +2389,9 @@ export class GreenhouseWorld {
     const basin = new THREE.Mesh(this._buildCurvedWallArcGeo(2.15, 2.52, 0, 0.48, 18, Math.PI / 2, Math.PI, 0.5), stone);
     basin.position.set(0, 0, WING_Z1 - 0.45);
     basin.castShadow = basin.receiveShadow = true;
+    const wfWorld = this.wingPoint(2, 0, WING_Z1 - 0.45);
+    if (!this.obstacles) this.obstacles = [];
+    this.obstacles.push({ x: wfWorld.x, z: wfWorld.z, r: 2.56 + PLAYER_R });
     const pool = new THREE.Mesh(
       new THREE.CircleGeometry(2.22, 18, 0, Math.PI).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ color: 0x2c8394, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5 })
@@ -2378,28 +2443,26 @@ export class GreenhouseWorld {
     brassInst.castShadow = topInst.castShadow = topInst.receiveShadow = true;
     g.add(brassInst, topInst);
 
-    // Delicate faceted crystal prisms suspended high in the vault (NO floor-clipping rainbow cones!)
-    const prismMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf4f0ff,
-      roughness: 0.04,
-      metalness: 0.12,
-      clearcoat: 1,
-      transparent: true,
-      opacity: 0.62,
-      envMapIntensity: 2.4
-    });
+    // Faceted hexagonal quartz prisms mounted inside brass gimbal rings with physical brass collets
+    const prismGeo = buildCrystalClusterGeo(19, 1, 1.35);
+    const prismMat = getCrystalMaterial("quartz");
     this.prisms = [];
     for (let i = 0; i < 4; i += 1) {
       const z = 13.5 + i * 5.2;
-      const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), prismMat);
-      prism.scale.set(0.85, 1.55, 0.85);
-      prism.position.set(0, 5.75, z);
+      const mount = new THREE.Group();
+      mount.position.set(0, 5.75, z);
+      const prism = new THREE.Mesh(prismGeo, prismMat);
+      prism.position.y = -0.26;
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.016, 6, 24), brass);
-      ring.position.copy(prism.position);
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 2.5, 5), brass);
-      chain.position.set(0, 7.25, z);
-      g.add(prism, ring, chain);
-      this.prisms.push({ prism, ring });
+      const topPin = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.18, 6), brass);
+      topPin.position.y = 0.28;
+      const botPin = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.014, 0.18, 6), brass);
+      botPin.position.y = -0.28;
+      mount.add(prism, ring, topPin, botPin);
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 2.32, 5), brass);
+      chain.position.set(0, 7.26, z);
+      g.add(mount, chain);
+      this.prisms.push({ prism: mount, ring });
     }
     this.addUpdater((dt) => {
       for (const p of this.prisms) {
@@ -2437,20 +2500,31 @@ export class GreenhouseWorld {
     plinths.castShadow = plinths.receiveShadow = true;
     g.add(plinths, collars);
 
-    // Glowing crystal clusters along the sunken beds
-    const crystalMat = new THREE.MeshStandardMaterial({ color: 0x9be9ff, emissive: 0x38e1ff, emissiveIntensity: 1.35, roughness: 0.15 });
-    const crystals = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.22, 0), crystalMat, 28);
+    // Shaded multi-faceted hexagonal crystal clusters (aqua, amethyst & citrine — zero flat white diamonds!)
+    const clusterAqua = new THREE.InstancedMesh(buildCrystalClusterGeo(101, 4, 1.25), getCrystalMaterial("aqua"), 12);
+    const clusterAmethyst = new THREE.InstancedMesh(buildCrystalClusterGeo(202, 4, 1.2), getCrystalMaterial("amethyst"), 10);
+    const clusterCitrine = new THREE.InstancedMesh(buildCrystalClusterGeo(303, 3, 1.05), getCrystalMaterial("citrine"), 8);
     const q = new THREE.Quaternion();
     let cSeed = 313;
     const crng = () => ((cSeed = (Math.imul(cSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
-    for (let i = 0; i < 28; i += 1) {
-      const s = i % 2 ? 1 : -1;
-      q.setFromEuler(new THREE.Euler((crng() - 0.5) * 0.6, crng() * 3, (crng() - 0.5) * 0.6));
-      const k = 0.6 + crng() * 0.9;
-      m.compose(new THREE.Vector3(s * (4.35 + (crng() - 0.5) * 0.35), 0.24 * k, 10 + (i / 28) * 22.5), q, new THREE.Vector3(k * 0.58, k * 1.85, k * 0.58));
-      crystals.setMatrixAt(i, m);
-    }
-    g.add(crystals);
+    const placeClusters = (inst, total, offset) => {
+      for (let i = 0; i < total; i += 1) {
+        const s = (i + offset) % 2 ? 1 : -1;
+        q.setFromEuler(new THREE.Euler((crng() - 0.5) * 0.2, crng() * Math.PI * 2, (crng() - 0.5) * 0.2));
+        const k = 0.78 + crng() * 0.55;
+        m.compose(
+          new THREE.Vector3(s * (4.22 + (crng() - 0.5) * 0.45), 0.02, 10.2 + ((i + offset * 0.35) / total) * 21.8),
+          q,
+          new THREE.Vector3(k, k, k)
+        );
+        inst.setMatrixAt(i, m);
+      }
+      inst.castShadow = true;
+      g.add(inst);
+    };
+    placeClusters(clusterAqua, 12, 0);
+    placeClusters(clusterAmethyst, 10, 1);
+    placeClusters(clusterCitrine, 8, 2);
 
     this.nightLights = [];
     const haloMat = new THREE.SpriteMaterial({ map: getDotTexture(), color: 0x7cf7ff, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -2692,24 +2766,34 @@ export class GreenhouseWorld {
     });
     this.scene.add(ivies);
 
-    // 3. 56 Lush Sword-Fern Rosettes & 20 Conservatory Fan-Palms in the sunken soil beds & Rotunda alcoves
+    // 3. Lush Layered Understory (Boston Ferns, Broadleaf Hostas, Velvety Moss Cushions, River Pebbles & Ringed Palms)
     const fernSpots = [];
+    const hostaSpots = [];
+    const mossSpots = [];
+    const pebbleSpots = [];
     const palmSpots = [];
     for (const id of [1, 2, 3, 4]) {
-      for (let k = 0; k < 7; k += 1) {
+      for (let k = 0; k < 10; k += 1) {
         for (const s of [-1, 1]) {
-          const along = 10.2 + k * 3.6 + (rng() - 0.5) * 0.8;
-          const lat = s * (4.15 + (rng() - 0.5) * 0.55);
-          fernSpots.push({ pos: this.wingPoint(id, lat, along, 0.02), yaw: rng() * 6.28, sc: 0.72 + rng() * 0.42 });
+          const along = 9.8 + k * 2.4 + (rng() - 0.5) * 0.55;
+          const lat = s * (4.12 + (rng() - 0.5) * 0.58);
+          fernSpots.push({ pos: this.wingPoint(id, lat, along, 0.02), yaw: rng() * 6.28, sc: 0.74 + rng() * 0.42 });
+          const hLat = s * (2.95 + (rng() - 0.5) * 0.72);
+          const hAlong = 10.4 + k * 2.35 + (rng() - 0.5) * 0.65;
+          hostaSpots.push({ pos: this.wingPoint(id, hLat, hAlong, 0.02), yaw: rng() * 6.28, sc: 0.78 + rng() * 0.44 });
+          if (k % 2 === 0) {
+            mossSpots.push({ pos: this.wingPoint(id, s * (3.4 + (rng() - 0.5) * 1.3), along + 0.5, 0.01), yaw: rng() * 6.28, sc: 0.8 + rng() * 0.65 });
+            pebbleSpots.push({ pos: this.wingPoint(id, s * (2.68 + rng() * 0.45), along - 0.4, 0.012), yaw: rng() * 6.28, sc: 0.85 + rng() * 0.5 });
+          }
         }
       }
-      for (const [lat, along] of [[-4.2, 9.4], [4.2, 9.4], [-4.15, 32.4], [4.15, 32.4]]) {
-        palmSpots.push({ pos: this.wingPoint(id, lat, along, 0.02), yaw: rng() * 6.28, sc: 0.95 + rng() * 0.28 });
+      for (const [lat, along] of [[-4.15, 9.4], [4.15, 9.4], [-4.1, 32.3], [4.1, 32.3]]) {
+        palmSpots.push({ pos: this.wingPoint(id, lat, along, 0.02), yaw: rng() * 6.28, h: 1.55 + rng() * 0.55, sc: 0.82 + rng() * 0.22 });
       }
     }
     for (let k = 0; k < 4; k += 1) {
       const a = (k + 0.5) * (Math.PI / 2) + 0.28;
-      palmSpots.push({ pos: new THREE.Vector3(Math.sin(a) * 7.85, 0.02, Math.cos(a) * 7.85), yaw: -a, sc: 1.05 });
+      palmSpots.push({ pos: new THREE.Vector3(Math.sin(a) * 7.85, 0.02, Math.cos(a) * 7.85), yaw: -a, h: 1.85, sc: 0.92 });
     }
     const ferns = new THREE.InstancedMesh(amb.fernGeo, amb.leafMat, fernSpots.length);
     fernSpots.forEach((f, i) => {
@@ -2717,14 +2801,39 @@ export class GreenhouseWorld {
       m.compose(f.pos, q, sV.set(f.sc, f.sc, f.sc));
       ferns.setMatrixAt(i, m);
     });
+    const hostas = new THREE.InstancedMesh(amb.hostaGeo, amb.leafMat, hostaSpots.length);
+    hostaSpots.forEach((h, i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), h.yaw);
+      m.compose(h.pos, q, sV.set(h.sc, h.sc, h.sc));
+      hostas.setMatrixAt(i, m);
+    });
+    const mossMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+    const mosses = new THREE.InstancedMesh(amb.mossCushionGeo, mossMat, mossSpots.length);
+    mossSpots.forEach((ms, i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ms.yaw);
+      m.compose(ms.pos, q, sV.set(ms.sc * 1.2, ms.sc * 0.75, ms.sc));
+      mosses.setMatrixAt(i, m);
+    });
+    const pebMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.04 });
+    const pebbles = new THREE.InstancedMesh(amb.pebbleClusterGeo, pebMat, pebbleSpots.length);
+    pebbleSpots.forEach((pb, i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pb.yaw);
+      m.compose(pb.pos, q, sV.set(pb.sc, pb.sc, pb.sc));
+      pebbles.setMatrixAt(i, m);
+    });
+    const inPalmTrunks = new THREE.InstancedMesh(amb.palmTrunkGeo, amb.barkMat, palmSpots.length);
     const palms = new THREE.InstancedMesh(amb.palmGeo, amb.leafMat, palmSpots.length);
     palmSpots.forEach((p, i) => {
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw);
-      m.compose(p.pos, q, sV.set(p.sc, p.sc, p.sc));
+      m.compose(p.pos, q, sV.set(0.68, p.h, 0.68));
+      inPalmTrunks.setMatrixAt(i, m);
+      const topOff = new THREE.Vector3(0.04, p.h - 0.08, 0.02).applyQuaternion(q);
+      m.compose(new THREE.Vector3(p.pos.x + topOff.x, p.pos.y + topOff.y, p.pos.z + topOff.z), q, sV.set(p.sc, p.sc, p.sc));
       palms.setMatrixAt(i, m);
     });
-    ferns.castShadow = palms.castShadow = true;
-    this.scene.add(ferns, palms);
+    ferns.castShadow = hostas.castShadow = inPalmTrunks.castShadow = palms.castShadow = true;
+    mosses.receiveShadow = pebbles.receiveShadow = true;
+    this.scene.add(ferns, hostas, mosses, pebbles, inPalmTrunks, palms);
 
     // 4. Stacked Spare Terracotta Pots under Wing 1 benches & Mossy Garden Stones in sunken beds
     const sparePots = new THREE.InstancedMesh(amb.potGeo, terracotta, 24);
@@ -3295,6 +3404,11 @@ export class GreenhouseWorld {
     this.joy.y = clamp(Number(y) || 0, -1, 1);
   }
 
+  _addBoxCollider(cx, cz, hx, hz, yaw = 0) {
+    if (!this.boxColliders) this.boxColliders = [];
+    this.boxColliders.push({ cx, cz, hx, hz, c: Math.cos(yaw), s: Math.sin(yaw) });
+  }
+
   _resolveWalk(x, z) {
     let px = x;
     let pz = z;
@@ -3328,6 +3442,7 @@ export class GreenhouseWorld {
         pz = bz;
       }
     }
+    // Capsule-vs-circle collisions (fountain curb, portal stone pedestals, waterfall basin, chamber)
     for (const o of this.obstacles || []) {
       const dx = px - o.x;
       const dz = pz - o.z;
@@ -3335,6 +3450,34 @@ export class GreenhouseWorld {
       if (d < o.r && d > 1e-4) {
         px = o.x + (dx / d) * o.r;
         pz = o.z + (dz / d) * o.r;
+      }
+    }
+    // Capsule-vs-oriented-AABB collisions (tool rack, leaderboard easel, raised curbs/benches)
+    for (const b of this.boxColliders || []) {
+      const rx = px - b.cx;
+      const rz = pz - b.cz;
+      const lx = rx * b.c - rz * b.s;
+      const lz = rx * b.s + rz * b.c;
+      const clx = clamp(lx, -b.hx, b.hx);
+      const clz = clamp(lz, -b.hz, b.hz);
+      const dx = lx - clx;
+      const dz = lz - clz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < PLAYER_R * PLAYER_R) {
+        let nlx = lx;
+        let nlz = lz;
+        if (d2 > 1e-6) {
+          const d = Math.sqrt(d2);
+          nlx = clx + (dx / d) * PLAYER_R;
+          nlz = clz + (dz / d) * PLAYER_R;
+        } else {
+          const penX = b.hx - Math.abs(lx);
+          const penZ = b.hz - Math.abs(lz);
+          if (penX < penZ) nlx = (lx >= 0 ? 1 : -1) * (b.hx + PLAYER_R);
+          else nlz = (lz >= 0 ? 1 : -1) * (b.hz + PLAYER_R);
+        }
+        px = b.cx + nlx * b.c + nlz * b.s;
+        pz = b.cz - nlx * b.s + nlz * b.c;
       }
     }
     return { x: px, z: pz };

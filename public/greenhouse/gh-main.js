@@ -12,7 +12,7 @@ import {
   WING_BY_ID
 } from "./gh-species.js";
 import { createGreenhouseAudio } from "./gh-audio.js";
-import { drawSeedPacketIcon, drawSpeciesThumbnail } from "./gh-flora3d.js";
+import { drawSeedPacketIcon, drawSpeciesThumbnail } from "./gh-flora3d.js?v=4";
 
 const MID = "\u00b7";
 const DEG = "\u00b0";
@@ -1317,8 +1317,8 @@ async function boot() {
 
   // 2. 3D world (friendly fallback if WebGL is unavailable)
   try {
-    const { GreenhouseWorld } = await import("./gh-world3d.js?v=3");
-    const { GreenhouseEvents } = await import("./gh-events3d.js?v=3");
+    const { GreenhouseWorld } = await import("./gh-world3d.js?v=4");
+    const { GreenhouseEvents } = await import("./gh-events3d.js?v=4");
     app.world = new GreenhouseWorld({
       canvas: $("ghCanvas"),
       audio: app.audio,

@@ -197,30 +197,96 @@ const PAINTERS = {
     bakeSet(
       "soil",
       (u, v, n1, n2) => {
-        const f = fbm(n1, u * 1.5, v * 1.5, 4);
-        const clump = n2(u * 4, v * 4);
-        return [46 + f * 34, 31 + f * 22, 22 + f * 14, 0.3 + f * 0.4 + clump * 0.2, 0.9 + clump * 0.1];
+        // Multi-layered rich dark organic potting loam + humus clumps (512x512)
+        const base = fbm(n1, u * 1.15, v * 1.15, 5);
+        const clump = fbm(n2, u * 3.1, v * 3.1, 4);
+        const grain = n1(u * 7.5, v * 7.5);
+        const rich = base * 0.58 + clump * 0.3 + grain * 0.12;
+        return [
+          38 + rich * 36,
+          26 + rich * 23,
+          17 + rich * 14,
+          0.22 + clump * 0.45 + grain * 0.2,
+          0.88 + clump * 0.08
+        ];
       },
       (d, b, r, s) => {
         const rng = makeRng(99);
-        for (let i = 0; i < 260; i += 1) {
+        // Subtle organic humus clumps & fine root fibers
+        d.lineCap = "round";
+        for (let i = 0; i < 180; i += 1) {
           const x = rng() * s;
           const y = rng() * s;
-          const rad = 0.8 + rng() * 2.2;
-          d.fillStyle = rng() < 0.85 ? "rgba(236,232,222,0.92)" : "rgba(140,170,90,0.9)";
+          const len = 4 + rng() * 11;
+          const ang = rng() * Math.PI * 2;
+          d.strokeStyle = i % 2 ? "rgba(74,52,32,0.34)" : "rgba(28,18,12,0.42)";
+          d.lineWidth = 0.9 + rng() * 1.1;
+          d.beginPath();
+          d.moveTo(x, y);
+          d.quadraticCurveTo(x + Math.cos(ang + 0.4) * len * 0.5, y + Math.sin(ang + 0.4) * len * 0.5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+          d.stroke();
+        }
+        for (let i = 0; i < 110; i += 1) {
+          const x = rng() * s;
+          const y = rng() * s;
+          const rad = 2.2 + rng() * 4.5;
+          d.fillStyle = rng() < 0.55 ? "rgba(30,20,14,0.35)" : "rgba(66,46,30,0.28)";
           d.beginPath();
           d.arc(x, y, rad, 0, Math.PI * 2);
           d.fill();
-          b.fillStyle = "#fff";
+          b.fillStyle = "rgba(185,185,185,0.28)";
           b.beginPath();
           b.arc(x, y, rad, 0, Math.PI * 2);
           b.fill();
-          r.fillStyle = "#bbb";
+        }
+        // Tiny soft-edged circular perlite & vermiculite grains (1-2px dots, never streaks)
+        for (let i = 0; i < 240; i += 1) {
+          const x = rng() * s;
+          const y = rng() * s;
+          const rad = 0.9 + rng() * 1.3;
+          const g = d.createRadialGradient(x, y, 0, x, y, rad * 1.3);
+          if (rng() < 0.82) {
+            g.addColorStop(0, "rgba(222,216,204,0.72)");
+            g.addColorStop(1, "rgba(222,216,204,0)");
+          } else {
+            g.addColorStop(0, "rgba(154,132,96,0.68)");
+            g.addColorStop(1, "rgba(154,132,96,0)");
+          }
+          d.fillStyle = g;
+          d.beginPath();
+          d.arc(x, y, rad * 1.3, 0, Math.PI * 2);
+          d.fill();
+          b.fillStyle = "rgba(235,235,235,0.65)";
+          b.beginPath();
+          b.arc(x, y, rad, 0, Math.PI * 2);
+          b.fill();
+          r.fillStyle = "rgba(228,228,228,0.6)";
           r.beginPath();
           r.arc(x, y, rad, 0, Math.PI * 2);
           r.fill();
         }
-      }
+      },
+      512
+    ),
+  palmBark: () =>
+    bakeSet(
+      "palmBark",
+      (u, v, n1, n2) => {
+        // Fibrous ringed palm trunk bark with horizontal leaf-scar bands
+        const f = fbm(n1, u * 1.2, v * 0.7, 4);
+        const fiber = n2(u * 6.5, v * 1.4);
+        const ringWave = Math.pow(0.5 + 0.5 * Math.sin((v * 2.4 + f * 0.8) * Math.PI * 2), 2.2);
+        const ridge = ringWave * 0.35;
+        return [
+          96 + f * 30 - ridge * 28 + fiber * 12,
+          76 + f * 24 - ridge * 24 + fiber * 10,
+          56 + f * 18 - ridge * 18 + fiber * 8,
+          0.42 + ridge * 0.42 + fiber * 0.14,
+          0.8 + (1 - ridge) * 0.12
+        ];
+      },
+      null,
+      256
     ),
   stone: () =>
     bakeSet(
@@ -266,18 +332,18 @@ const PAINTERS = {
     bakeSet(
       "limestone",
       (u, v, n1, n2) => {
-        const f = fbm(n1, u * 0.75, v * 0.75, 4);
-        const m = Math.max(0, fbm(n2, u * 0.45, v * 0.45, 3) - 0.62) * 1.6;
+        const f = fbm(n1, u * 0.8, v * 0.8, 5);
+        const vein = Math.max(0, fbm(n2, u * 1.3, v * 0.6, 4) - 0.56) * 1.5;
         return [
-          198 + f * 22 - m * 24,
-          191 + f * 20 - m * 10,
-          176 + f * 18 - m * 28,
-          0.56 + f * 0.18,
-          0.62 + f * 0.16 + m * 0.12
+          202 + f * 20 - vein * 18,
+          195 + f * 18 - vein * 15,
+          181 + f * 16 - vein * 16,
+          0.56 + f * 0.16 - vein * 0.06,
+          0.56 + f * 0.18 + vein * 0.1
         ];
       },
       (d, b, r, s) => {
-        // Low-contrast honed limestone ashlar paving (calm & seamless in world-space)
+        // Honed warm cream-gray limestone ashlar paving with beveled mortar joints (512x512)
         const rows = 4;
         const h = s / rows;
         const rng = makeRng(314);
@@ -286,16 +352,28 @@ const PAINTERS = {
           for (let col = -1; col < 3; col += 1) {
             const x = off + col * (s / 2);
             const y = row * h;
-            const shade = (rng() - 0.5) * 12;
-            d.fillStyle = shade >= 0 ? `rgba(255,250,240,${shade / 255})` : `rgba(80,72,58,${-shade / 255})`;
-            d.fillRect(x + 1, y + 1, s / 2 - 2, h - 2);
+            const shade = (rng() - 0.5) * 15;
+            d.fillStyle = shade >= 0 ? `rgba(255,250,240,${shade / 240})` : `rgba(82,74,60,${-shade / 240})`;
+            d.fillRect(x + 2, y + 2, s / 2 - 4, h - 4);
+            // Per-slab roughness variation (0.50-0.72)
+            const rv = Math.round(132 + rng() * 52);
+            r.fillStyle = `rgb(${rv},${rv},${rv})`;
+            r.fillRect(x + 3, y + 3, s / 2 - 6, h - 6);
+            // Subtle beveled top-left highlight & bottom-right shadow
+            d.strokeStyle = "rgba(255,252,244,0.22)";
+            d.lineWidth = 2;
+            d.beginPath();
+            d.moveTo(x + 2, y + h - 3);
+            d.lineTo(x + 2, y + 2);
+            d.lineTo(x + s / 2 - 3, y + 2);
+            d.stroke();
           }
         }
-        d.strokeStyle = "rgba(128,120,106,0.42)";
-        b.strokeStyle = "#525252";
-        r.strokeStyle = "#d8d8d8";
+        d.strokeStyle = "rgba(116,108,96,0.48)";
+        b.strokeStyle = "#3a3a3a";
+        r.strokeStyle = "#dcdcdc";
         for (const ctx of [d, b, r]) {
-          ctx.lineWidth = ctx === b ? 2.2 : 1.6;
+          ctx.lineWidth = ctx === b ? 3.5 : 2.6;
           for (let row = 0; row <= rows; row += 1) {
             const y = row * h;
             ctx.beginPath();
@@ -314,75 +392,83 @@ const PAINTERS = {
             }
           }
         }
-      }
+      },
+      512
     ),
   tile: () => PAINTERS.limestone(),
   herringbone: () =>
     bakeSet(
       "herringbone",
       (u, v, n1, n2) => {
-        const f = fbm(n1, u * 1.1, v * 1.1, 4);
-        const w = fbm(n2, u * 0.5, v * 0.5, 3);
+        const f = fbm(n1, u * 1.15, v * 1.15, 5);
+        const w = fbm(n2, u * 0.55, v * 0.55, 3);
         return [
-          164 + f * 24 + w * 12,
-          126 + f * 18 + w * 10,
-          98 + f * 15 + w * 8,
-          0.54 + f * 0.2,
-          0.68 + f * 0.16
+          166 + f * 24 + w * 10,
+          128 + f * 18 + w * 8,
+          100 + f * 14 + w * 6,
+          0.54 + f * 0.18,
+          0.6 + f * 0.16
         ];
       },
-      (d, b, _r, s) => {
-        // Muted low-contrast weathered terracotta & sand brick walkway
+      (d, b, r, s) => {
+        // Refined warm herringbone terracotta-sandstone walkway (512x512)
         const cols = 8;
         const rows = 8;
         const cw = s / cols;
         const ch = s / rows;
         const rng = makeRng(707);
+        const paintBrick = (bx, by, bw, bh) => {
+          const tint = (rng() - 0.5) * 20;
+          d.fillStyle = tint > 0 ? `rgba(232,202,172,${tint / 170})` : `rgba(92,58,40,${-tint / 170})`;
+          d.fillRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+          const rv = Math.round(135 + rng() * 58);
+          r.fillStyle = `rgb(${rv},${rv},${rv})`;
+          r.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
+          d.strokeStyle = "rgba(100,82,66,0.48)";
+          d.lineWidth = 2;
+          d.strokeRect(bx + 0.8, by + 0.8, bw - 1.6, bh - 1.6);
+          b.strokeStyle = "#3a3a3a";
+          b.lineWidth = 3;
+          b.strokeRect(bx + 0.8, by + 0.8, bw - 1.6, bh - 1.6);
+          r.strokeStyle = "#e0e0e0";
+          r.lineWidth = 2.4;
+          r.strokeRect(bx + 0.8, by + 0.8, bw - 1.6, bh - 1.6);
+        };
         for (let j = 0; j < rows; j += 1) {
           for (let i = 0; i < cols; i += 1) {
             const horiz = (i + j) % 2 === 0;
             const x = i * cw;
             const y = j * ch;
-            const tint = (rng() - 0.5) * 18;
-            d.fillStyle = tint > 0 ? `rgba(225,195,165,${tint / 170})` : `rgba(95,62,44,${-tint / 170})`;
             if (horiz) {
-              d.fillRect(x + 1, y + 1, cw - 2, ch * 0.5 - 2);
-              d.fillRect(x + 1, y + ch * 0.5 + 1, cw - 2, ch * 0.5 - 2);
+              paintBrick(x, y, cw, ch * 0.5);
+              paintBrick(x, y + ch * 0.5, cw, ch * 0.5);
             } else {
-              d.fillRect(x + 1, y + 1, cw * 0.5 - 2, ch - 2);
-              d.fillRect(x + cw * 0.5 + 1, y + 1, cw * 0.5 - 2, ch - 2);
-            }
-            for (const [ctx, col, lw] of [[d, "rgba(105,88,72,0.42)", 1.3], [b, "#4a4a4a", 2]]) {
-              ctx.strokeStyle = col;
-              ctx.lineWidth = lw;
-              if (horiz) {
-                ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch * 0.5 - 1);
-                ctx.strokeRect(x + 0.5, y + ch * 0.5 + 0.5, cw - 1, ch * 0.5 - 1);
-              } else {
-                ctx.strokeRect(x + 0.5, y + 0.5, cw * 0.5 - 1, ch - 1);
-                ctx.strokeRect(x + cw * 0.5 + 0.5, y + 0.5, cw * 0.5 - 1, ch - 1);
-              }
+              paintBrick(x, y, cw * 0.5, ch);
+              paintBrick(x + cw * 0.5, y, cw * 0.5, ch);
             }
           }
         }
-      }
+      },
+      512
     ),
   dwarfWall: () =>
     bakeSet(
       "dwarfWall",
       (u, v, n1, n2, _x, y) => {
-        const f = fbm(n1, u * 1.1, v * 1.1, 4);
-        const damp = Math.pow(Math.max(0, (y / TEX_SIZE - 0.52) / 0.48), 1.4);
-        const moss = Math.min(1, Math.max(0, fbm(n2, u * 0.8, v * 0.8, 4) - 0.46) * 2.2 + damp * 0.55);
+        // Carved weathered cream-gray limestone blocks with subtle moss crevices (no green-white stripes)
+        const f = fbm(n1, u * 1.05, v * 1.05, 5);
+        const micro = n2(u * 4.5, v * 4.5);
+        const baseDamp = Math.pow(Math.max(0, (y / 512 - 0.68) / 0.32), 1.6);
+        const moss = Math.min(0.65, Math.max(0, fbm(n2, u * 0.9, v * 0.9, 4) - 0.54) * 1.9 + baseDamp * 0.42);
         return [
-          156 + f * 32 - moss * 62,
-          148 + f * 28 + moss * 6,
-          132 + f * 24 - moss * 58,
-          0.52 + f * 0.24,
-          0.74 + f * 0.16 + moss * 0.08
+          176 + f * 24 - moss * 52 + micro * 6,
+          169 + f * 22 - moss * 14 + micro * 5,
+          154 + f * 18 - moss * 56 + micro * 4,
+          0.5 + f * 0.24 + micro * 0.08,
+          0.74 + f * 0.14 + moss * 0.08
         ];
       },
-      (d, b, _r, s) => {
+      (d, b, r, s) => {
         const rows = 6;
         const h = s / rows;
         const rng = makeRng(519);
@@ -391,11 +477,23 @@ const PAINTERS = {
           const off = (j % 2) * (s / 6);
           for (let i = -1; i < 4; i += 1) {
             const x = off + i * (s / 3);
-            const sh = (rng() - 0.5) * 18;
-            d.fillStyle = sh > 0 ? `rgba(240,226,204,${sh / 180})` : `rgba(74,64,52,${-sh / 180})`;
-            d.fillRect(x + 1.5, y + 1.5, s / 3 - 3, h - 3);
+            const sh = (rng() - 0.5) * 20;
+            d.fillStyle = sh > 0 ? `rgba(244,235,218,${sh / 185})` : `rgba(82,74,62,${-sh / 185})`;
+            d.fillRect(x + 2, y + 2, s / 3 - 4, h - 4);
+            // Bevel highlight on top edge of each carved block
+            d.strokeStyle = "rgba(255,250,240,0.24)";
+            d.lineWidth = 2;
+            d.beginPath();
+            d.moveTo(x + 2, y + 3);
+            d.lineTo(x + s / 3 - 3, y + 3);
+            d.stroke();
           }
-          for (const [ctx, col, lw] of [[d, "rgba(62,58,48,0.6)", 2.2], [b, "#242424", 3]]) {
+          // Subtle recessed mortar + moss crevice tuck along lower courses
+          for (const [ctx, col, lw] of [
+            [d, j >= 4 ? "rgba(56,74,46,0.52)" : "rgba(74,68,58,0.54)", 3.2],
+            [b, "#202020", 4.6],
+            [r, "#e6e6e6", 3.6]
+          ]) {
             ctx.strokeStyle = col;
             ctx.lineWidth = lw;
             ctx.beginPath();
@@ -411,7 +509,8 @@ const PAINTERS = {
             }
           }
         }
-      }
+      },
+      512
     ),
   marble: () =>
     bakeSet("marble", (u, v, n1, n2) => {
@@ -430,20 +529,37 @@ const PAINTERS = {
     bakeSet(
       "slate",
       (u, v, n1, n2) => {
-        const f = fbm(n1, u * 0.85, v * 0.85, 4);
-        const fleck = n2(u * 9, v * 9) > 0.86 ? 1 : 0;
+        // Honed charcoal-blue architectural slate with subtle mineral veining (zero noisy speckles)
+        const f = fbm(n1, u * 0.85, v * 0.85, 5);
+        const w = fbm(n2, u * 0.6, v * 0.6, 4);
+        const vein = Math.pow(1 - Math.min(1, Math.abs(Math.sin((u * 0.45 + v * 0.25 + w * 2.0) * Math.PI)) * 3.2), 3.0);
         return [
-          42 + f * 22 + fleck * 28,
-          48 + f * 24 + fleck * 38,
-          72 + f * 28 + fleck * 55,
-          0.5 + f * 0.22,
-          0.52 + f * 0.2 - fleck * 0.18
+          40 + f * 18 + vein * 22,
+          47 + f * 20 + vein * 26,
+          62 + f * 24 + vein * 30,
+          0.48 + f * 0.2 - vein * 0.06,
+          0.5 + f * 0.16 - vein * 0.08
         ];
       },
-      (d, b, _r, s) => {
+      (d, b, r, s) => {
         const rows = 4;
         const h = s / rows;
-        for (const [ctx, col, lw] of [[d, "rgba(18,22,36,0.55)", 1.8], [b, "#262626", 2.4]]) {
+        const rng = makeRng(811);
+        for (let j = 0; j < rows; j += 1) {
+          const off = (j % 2) * (s / 4);
+          for (let i = -1; i < 3; i += 1) {
+            const x = off + i * (s / 2);
+            const y = j * h;
+            const shade = (rng() - 0.5) * 14;
+            d.fillStyle = shade >= 0 ? `rgba(140,165,198,${shade / 240})` : `rgba(14,18,28,${-shade / 200})`;
+            d.fillRect(x + 2, y + 2, s / 2 - 4, h - 4);
+            // Varied per-tile roughness (0.45-0.74) for natural specular reflections
+            const rv = Math.round(115 + rng() * 74);
+            r.fillStyle = `rgb(${rv},${rv},${rv})`;
+            r.fillRect(x + 3, y + 3, s / 2 - 6, h - 6);
+          }
+        }
+        for (const [ctx, col, lw] of [[d, "rgba(18,22,32,0.68)", 2.8], [b, "#1e1e1e", 4.0], [r, "#e4e4e4", 3.0]]) {
           ctx.strokeStyle = col;
           ctx.lineWidth = lw;
           for (let j = 0; j <= rows; j += 1) {
@@ -463,7 +579,8 @@ const PAINTERS = {
             }
           }
         }
-      }
+      },
+      512
     )
 };
 
@@ -480,14 +597,15 @@ const SURFACE_PROPS = {
   iron: { metalness: 0.58, roughness: 0.46, bumpScale: 0.65 },
   terracotta: { metalness: 0.02, roughness: 0.78, bumpScale: 0.9 },
   teak: { metalness: 0.03, roughness: 0.62, bumpScale: 0.65 },
-  soil: { metalness: 0, roughness: 0.94, bumpScale: 1.5 },
+  soil: { metalness: 0, roughness: 0.92, bumpScale: 1.45 },
+  palmBark: { metalness: 0, roughness: 0.86, bumpScale: 1.25 },
   stone: { metalness: 0.02, roughness: 0.82, bumpScale: 1.3 },
-  limestone: { metalness: 0.02, roughness: 0.72, bumpScale: 0.55 },
-  tile: { metalness: 0.02, roughness: 0.72, bumpScale: 0.55 },
-  herringbone: { metalness: 0.02, roughness: 0.75, bumpScale: 0.6 },
-  dwarfWall: { metalness: 0.02, roughness: 0.8, bumpScale: 1.1 },
+  limestone: { metalness: 0.02, roughness: 0.68, bumpScale: 0.6 },
+  tile: { metalness: 0.02, roughness: 0.68, bumpScale: 0.6 },
+  herringbone: { metalness: 0.02, roughness: 0.72, bumpScale: 0.65 },
+  dwarfWall: { metalness: 0.02, roughness: 0.78, bumpScale: 1.15 },
   marble: { metalness: 0.06, roughness: 0.24, bumpScale: 0.25 },
-  slate: { metalness: 0.08, roughness: 0.54, bumpScale: 0.55 }
+  slate: { metalness: 0.06, roughness: 0.62, bumpScale: 0.65 }
 };
 
 const surfaceMats = new Map();
@@ -579,6 +697,116 @@ export function getCondensationTexture() {
   x.globalCompositeOperation = "source-over";
   condensationTex = canvasTexture(c, { srgb: true });
   return condensationTex;
+}
+
+/**
+ * World/mesh-scale box (triplanar) UV projection so rectangular beds, curbs, dwarf walls,
+ * benches, and pedestals never stretch textures along long faces.
+ */
+export function applyWorldBoxUVs(geometry, metersPerTile = 1.6) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  const uv = new Float32Array(pos.count * 2);
+  const inv = 1 / Math.max(0.05, metersPerTile);
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ax = Math.abs(nor.getX(i));
+    const ay = Math.abs(nor.getY(i));
+    const az = Math.abs(nor.getZ(i));
+    let u;
+    let v;
+    if (ay >= ax && ay >= az) {
+      u = x * inv;
+      v = z * inv;
+    } else if (ax >= az) {
+      u = z * inv;
+      v = y * inv;
+    } else {
+      u = x * inv;
+      v = y * inv;
+    }
+    uv[i * 2] = u;
+    uv[i * 2 + 1] = v;
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  if (g !== geometry) geometry.dispose();
+  return g;
+}
+
+/* ========================================================================= */
+/* Faceted 3D hexagonal crystal clusters & physical gem materials            */
+/* ========================================================================= */
+
+function makeSingleHexCrystalGeo(radius = 0.05, shaftH = 0.22, tipH = 0.09) {
+  const shaft = new THREE.CylinderGeometry(radius * 0.86, radius, shaftH, 6, 1, false).translate(0, shaftH * 0.5, 0);
+  const tip = new THREE.ConeGeometry(radius * 0.86, tipH, 6, 1, false).translate(0, shaftH + tipH * 0.5, 0);
+  const parts = [shaft.toNonIndexed(), tip.toNonIndexed()];
+  shaft.dispose();
+  tip.dispose();
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  // Flat-faceted bevel normals so every hexagonal face catches crisp specular highlights
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/** Multi-faceted hexagonal quartz/amethyst/citrine crystal cluster (non-indexed flat facets). */
+export function buildCrystalClusterGeo(seed = 1, count = 4, scale = 1) {
+  const rng = makeRng(seed * 97 + 13);
+  const parts = [];
+  for (let i = 0; i < count; i += 1) {
+    const main = i === 0;
+    const rad = (main ? 0.068 : 0.036 + rng() * 0.026) * scale;
+    const sh = (main ? 0.34 : 0.16 + rng() * 0.18) * scale;
+    const tip = (main ? 0.12 : 0.06 + rng() * 0.06) * scale;
+    const g = makeSingleHexCrystalGeo(rad, sh, tip);
+    const ang = (i / Math.max(1, count - 1)) * Math.PI * 2 + rng() * 0.5;
+    const tilt = main ? 0.08 + rng() * 0.08 : 0.26 + rng() * 0.34;
+    const off = main ? 0 : (0.04 + rng() * 0.055) * scale;
+    g.rotateY(rng() * Math.PI);
+    g.rotateX(tilt);
+    g.rotateY(ang);
+    g.translate(Math.cos(ang) * off, -0.02 * scale, Math.sin(ang) * off);
+    parts.push(g);
+  }
+  const cluster = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  cluster.computeVertexNormals();
+  cluster.userData.shared = true;
+  return cluster;
+}
+
+const crystalMats = new Map();
+const CRYSTAL_PALETTE = {
+  aqua: { color: "#69d8eb", emissive: "#1b7a96", attenuation: "#38b6d4" },
+  amethyst: { color: "#b185f5", emissive: "#4f2a8c", attenuation: "#8b5cf6" },
+  citrine: { color: "#f2c96b", emissive: "#7c5214", attenuation: "#e0a534" },
+  quartz: { color: "#d6ebff", emissive: "#3a6e96", attenuation: "#9ec9ef" }
+};
+export function getCrystalMaterial(kind = "aqua") {
+  if (crystalMats.has(kind)) return crystalMats.get(kind);
+  const spec = CRYSTAL_PALETTE[kind] || CRYSTAL_PALETTE.aqua;
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(spec.color),
+    emissive: new THREE.Color(spec.emissive),
+    emissiveIntensity: 0.24,
+    roughness: 0.15,
+    metalness: 0.05,
+    transmission: 0.55,
+    thickness: 0.42,
+    ior: 1.45,
+    attenuationColor: new THREE.Color(spec.attenuation),
+    attenuationDistance: 0.55,
+    flatShading: true,
+    envMapIntensity: 1.8
+  });
+  mat.userData.shared = true;
+  crystalMats.set(kind, mat);
+  return mat;
 }
 
 /* Vein + petal detail & bump maps (multiplied by vertex colors) */
@@ -768,13 +996,14 @@ function makeBlade({ width = 0.45, cup = 0.15, curl = 0.1, fold = 0, profile = "
 const PROTO = {};
 function protos() {
   if (PROTO.leaf) return PROTO;
-  PROTO.petalRound = makeBlade({ width: 0.62, cup: 0.2, curl: 0.08, profile: "round" });
-  PROTO.petalPoint = makeBlade({ width: 0.42, cup: 0.14, curl: 0.12, profile: "point" });
-  PROTO.petalRay = makeBlade({ width: 0.17, cup: 0.06, curl: 0.06, profile: "ray", segU: 2 });
-  PROTO.petalBell = makeBlade({ width: 0.7, cup: 0.32, curl: 0.2, profile: "round" });
-  PROTO.leaf = makeBlade({ width: 0.48, cup: 0.04, curl: 0.2, fold: 0.1, profile: "leaf" });
-  PROTO.heart = makeBlade({ width: 0.62, cup: 0.05, curl: 0.15, fold: 0.06, profile: "heart" });
-  PROTO.blade = makeBlade({ width: 0.12, cup: 0.02, curl: 0.35, fold: 0.04, profile: "point", segU: 2 });
+  PROTO.petalRound = makeBlade({ width: 0.62, cup: 0.22, curl: 0.1, profile: "round" });
+  PROTO.petalPoint = makeBlade({ width: 0.42, cup: 0.16, curl: 0.14, fold: 0.05, profile: "point" });
+  PROTO.petalRay = makeBlade({ width: 0.17, cup: 0.06, curl: 0.08, profile: "ray", segU: 2 });
+  PROTO.petalBell = makeBlade({ width: 0.72, cup: 0.34, curl: 0.22, profile: "round" });
+  // Explicit V-folded central midrib crease & graceful lateral arch on leaves
+  PROTO.leaf = makeBlade({ width: 0.5, cup: 0.06, curl: 0.24, fold: 0.19, profile: "leaf" });
+  PROTO.heart = makeBlade({ width: 0.64, cup: 0.08, curl: 0.18, fold: 0.15, profile: "heart" });
+  PROTO.blade = makeBlade({ width: 0.13, cup: 0.03, curl: 0.36, fold: 0.12, profile: "point", segU: 4, segV: 6 });
   PROTO.sphere = finalize(new THREE.SphereGeometry(1, 10, 8));
   PROTO.pod = finalize(new THREE.SphereGeometry(0.5, 8, 6).translate(0, 0.5, 0));
   PROTO.cyl = finalize(new THREE.CylinderGeometry(1, 1, 1, 7, 1).translate(0, 0.5, 0));
@@ -878,11 +1107,19 @@ function bud(ctx, bk, M, size) {
 
 function stamens(ctx, bk, M, n, r, h, col) {
   const P = protos();
+  const filCol = mixColor(ctx.c.leaf, col, 0.45);
+  // Central pistil + stigma
+  add(bk.leaf, P.cyl, M.clone().multiply(TRS(0, 0, 0, 0, 0, 0, 0.0045, h * 1.12, 0.0045)), ctx.c.leaf, filCol);
+  add(bk.stamen, P.sphere, M.clone().multiply(TRS(0, h * 1.14, 0, 0, 0, 0, 0.014, 0.01, 0.014)), col, col);
+  // Slender angled filament stems + glowing pollen anthers
   for (let i = 0; i < n; i += 1) {
     const a = (i / n) * Math.PI * 2;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    add(bk.stamen, P.sphere, M.clone().multiply(TRS(x, h, z, 0, 0, 0, 0.011)), col, col);
+    const tilt = Math.atan2(r, Math.max(0.02, h));
+    const flen = Math.hypot(r, h);
+    add(bk.leaf, P.cyl, M.clone().multiply(TRS(0, 0, 0, tilt, Math.atan2(x, z), 0, 0.0032, flen, 0.0032)), filCol, col);
+    add(bk.stamen, P.sphere, M.clone().multiply(TRS(x, h, z, 0, a, 0, 0.013, 0.009, 0.009)), col, col);
   }
 }
 
@@ -1576,17 +1813,47 @@ function vesselGeos() {
   jarDome.translate(0, 0.1, 0);
   VGEO.jarSoil = jarDome;
 
-  // Bioluminescent Crystal Planter Orb with brass filigree band & tripod cradle
+  // Bioluminescent Crystal Planter Orb with attached 4-rib brass meridian cage & tripod cradle
   VGEO.orb = new THREE.SphereGeometry(0.36, 24, 16, 0, Math.PI * 2, 0.68, Math.PI - 0.68).translate(0, 0.4, 0);
-  VGEO.orbRim = new THREE.TorusGeometry(0.244, 0.018, 8, 30).rotateX(Math.PI / 2).translate(0, 0.4 + 0.36 * Math.cos(0.68), 0);
-  VGEO.orbCradle = new THREE.TorusGeometry(0.31, 0.016, 8, 30).rotateX(Math.PI / 2).translate(0, 0.27, 0);
-  VGEO.orbLeg = new THREE.CylinderGeometry(0.012, 0.016, 0.32, 8).translate(0, 0.16, 0);
-  VGEO.orbBase = new THREE.CylinderGeometry(0.22, 0.26, 0.048, 20).translate(0, 0.024, 0);
+  const orbCrownY = 0.4 + 0.36 * Math.cos(0.68);
+  const orbCrownR = 0.36 * Math.sin(0.68);
+  const orbBrassParts = [
+    new THREE.TorusGeometry(orbCrownR, 0.017, 8, 30).rotateX(Math.PI / 2).translate(0, orbCrownY, 0),
+    new THREE.TorusGeometry(0.312, 0.016, 8, 30).rotateX(Math.PI / 2).translate(0, 0.27, 0),
+    new THREE.CylinderGeometry(0.22, 0.26, 0.048, 20).translate(0, 0.024, 0)
+  ];
+  // 4 curved brass meridian ribs structurally joining the cradle ring (y=0.27) up to the top crown ring
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const ribPts = [];
+    for (let s = 0; s <= 10; s += 1) {
+      const phi = 1.94 - (s / 10) * (1.94 - 0.68);
+      const r = 0.366 * Math.sin(phi);
+      const y = 0.4 + 0.366 * Math.cos(phi);
+      ribPts.push(new THREE.Vector3(ca * r, y, sa * r));
+    }
+    orbBrassParts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribPts), 14, 0.011, 6, false));
+    // Brass finial bead at the rim-rib solder joint
+    orbBrassParts.push(new THREE.SphereGeometry(0.022, 8, 6).translate(ca * orbCrownR, orbCrownY, sa * orbCrownR));
+  }
+  // 3 tripod legs joining base to cradle
+  for (let i = 0; i < 3; i += 1) {
+    const a = (i / 3) * Math.PI * 2;
+    const leg = new THREE.CylinderGeometry(0.012, 0.016, 0.32, 8).translate(0, 0.16, 0);
+    leg.rotateZ(Math.cos(a) * -0.25);
+    leg.rotateX(Math.sin(a) * 0.25);
+    leg.translate(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22);
+    orbBrassParts.push(leg);
+  }
+  VGEO.orbBrass = mergeGeometries(orbBrassParts.map((g) => (g.index ? g.toNonIndexed() : g)), false);
+  orbBrassParts.forEach((g) => g.dispose());
   const orbDome = new THREE.SphereGeometry(0.295, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.38);
   orbDome.scale(1, 0.26, 1);
   orbDome.translate(0, 0.165, 0);
   VGEO.orbSoil = orbDome;
-  VGEO.crystal = new THREE.OctahedronGeometry(0.048, 0);
+  VGEO.orbCrystals = buildCrystalClusterGeo(44, 4, 0.42);
   for (const g of Object.values(VGEO)) g.userData.shared = true;
   return VGEO;
 }
@@ -1633,35 +1900,18 @@ export function buildVessel(type = "terracotta", { tintHex = "#e8f6ff", glowHex 
     soilM.receiveShadow = true;
     group.add(base, frame, glass, roof, soilM);
   } else {
-    if (!crystalMat) {
-      crystalMat = new THREE.MeshStandardMaterial({ color: 0xbff8ff, emissive: new THREE.Color(glowHex), emissiveIntensity: 1.25, roughness: 0.18, metalness: 0.12 });
-      crystalMat.userData.shared = true;
-    }
     const brass = getSurfaceMaterial("brass");
     const orb = new THREE.Mesh(G.orb, getGlassMaterial("#cfe9ff", 0.2));
     orb.renderOrder = 2;
-    const rim = new THREE.Mesh(G.orbRim, brass);
-    const cradle = new THREE.Mesh(G.orbCradle, brass);
-    const base = new THREE.Mesh(G.orbBase, brass);
-    base.castShadow = true;
-    group.add(orb, rim, cradle, base, new THREE.Mesh(G.orbSoil, soil));
-    for (let i = 0; i < 3; i += 1) {
-      const a = (i / 3) * Math.PI * 2;
-      const leg = new THREE.Mesh(G.orbLeg, brass);
-      leg.position.set(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22);
-      leg.rotation.z = Math.cos(a) * -0.25;
-      leg.rotation.x = Math.sin(a) * 0.25;
-      leg.castShadow = true;
-      group.add(leg);
-    }
-    for (let i = 0; i < 4; i += 1) {
-      const a = i * 1.7;
-      const cr = new THREE.Mesh(G.crystal, crystalMat);
-      cr.position.set(Math.cos(a) * 0.17, 0.21, Math.sin(a) * 0.17);
-      cr.scale.set(0.8, 1.5 + (i % 2) * 0.6, 0.8);
-      cr.rotation.z = (i - 1.5) * 0.25;
-      group.add(cr);
-    }
+    const cage = new THREE.Mesh(G.orbBrass, brass);
+    cage.castShadow = true;
+    const crA = new THREE.Mesh(G.orbCrystals, getCrystalMaterial("aqua"));
+    crA.position.set(0.15, 0.19, 0.06);
+    const crB = new THREE.Mesh(G.orbCrystals, getCrystalMaterial("amethyst"));
+    crB.position.set(-0.14, 0.185, -0.08);
+    crB.rotation.y = 2.1;
+    crB.scale.setScalar(0.85);
+    group.add(orb, cage, new THREE.Mesh(G.orbSoil, soil), crA, crB);
   }
   return { group, type: t, ...VESSEL_INFO[t] };
 }
@@ -1675,52 +1925,198 @@ export function getAmbientFoliageAssets() {
   if (_ambientAssets) return _ambientAssets;
   const P = protos();
   const M = plantMaterials();
-  const cDark = new THREE.Color("#1d5a32");
-  const cMid = new THREE.Color("#3b8c4b");
-  const cTip = new THREE.Color("#7bc96f");
-  const cPalmDark = new THREE.Color("#1f6038");
-  const cPalmTip = new THREE.Color("#68b85d");
-  const cIvyDark = new THREE.Color("#1b5230");
+  const cDark = new THREE.Color("#184e2a");
+  const cMid = new THREE.Color("#2f7e41");
+  const cTip = new THREE.Color("#7ec868");
+  const cTipWarm = new THREE.Color("#b4d66c");
+  const cPalmDark = new THREE.Color("#1a5832");
+  const cPalmMid = new THREE.Color("#338246");
+  const cPalmTip = new THREE.Color("#88c963");
+  const cIvyDark = new THREE.Color("#194b2b");
   const cIvyTip = new THREE.Color("#5cad56");
+  const cHostaBase = new THREE.Color("#184f32");
+  const cHostaEdge = new THREE.Color("#8fd168");
 
-  // 1. Lush Sword-Fern Rosette Clump
+  // Helper: build an arching pinnate frond along a parabolic CatmullRomCurve3 rachis with paired leaflets
+  const pushPinnateFrond = (bucket, yaw, baseY, len, archH, droopY, pairs, leafletLen, leafletW, colA, colB, colTip) => {
+    const sx = Math.sin(yaw);
+    const cz = Math.cos(yaw);
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const pts = [
+      new V3(0, baseY, 0),
+      new V3(sx * len * 0.34, baseY + archH, cz * len * 0.34),
+      new V3(sx * len * 0.72, baseY + archH * 0.82, cz * len * 0.72),
+      new V3(sx * len, baseY + droopY, cz * len)
+    ];
+    const curve = tube(bucket, pts, 0.014, colA, colB, 8);
+    for (let i = 1; i <= pairs; i += 1) {
+      const u = 0.14 + (i / (pairs + 0.6)) * 0.84;
+      const pt = curve.getPoint(u);
+      const tan = curve.getTangent(u);
+      const env = Math.sin(Math.PI * Math.pow(u, 0.75));
+      const lLen = leafletLen * (0.38 + env * 0.68);
+      const cLeaf = mixColor(colB, colTip, u * 0.85);
+      for (const side of [-1, 1]) {
+        const dir = new V3(
+          tan.x * 0.48 + rx * side * 0.85,
+          tan.y * 0.35 - 0.32 - u * 0.28,
+          tan.z * 0.48 + rz * side * 0.85
+        ).normalize();
+        placeAlong(bucket, P.blade, pt, dir, lLen * leafletW, lLen, lLen * 0.9, colA, cLeaf, side * 0.32);
+      }
+    }
+  };
+
+  // 1. Lush Layered Boston Sword-Fern Clump (arching pinnate fronds in 2 tiers)
   const fernParts = [];
   const fRng = makeRng(1201);
   for (let tier = 0; tier < 2; tier += 1) {
-    const count = tier === 0 ? 11 : 7;
+    const count = tier === 0 ? 9 : 6;
     for (let i = 0; i < count; i += 1) {
-      const ang = (i / count) * Math.PI * 2 + tier * 0.4 + (fRng() - 0.5) * 0.2;
-      const tilt = (tier === 0 ? 1.05 : 0.62) + (fRng() - 0.5) * 0.18;
-      const len = (tier === 0 ? 0.72 : 0.54) + fRng() * 0.16;
-      add(fernParts, P.leaf, TRS(0, 0.04, 0, tilt, ang, 0, len * 0.36, len, len), cDark, tier === 0 ? cMid : cTip);
+      const ang = (i / count) * Math.PI * 2 + tier * 0.35 + (fRng() - 0.5) * 0.22;
+      const len = (tier === 0 ? 0.86 : 0.62) + fRng() * 0.18;
+      const arch = tier === 0 ? 0.38 : 0.48;
+      const droop = tier === 0 ? 0.04 : 0.22;
+      pushPinnateFrond(fernParts, ang, 0.04, len, arch, droop, 8, 0.22, 0.52, cDark, cMid, cTip);
     }
   }
   const fernGeo = mergeGeometries(fernParts, false);
   fernParts.forEach((g) => g.dispose());
   fernGeo.userData.shared = true;
 
-  // 2. Conservatory Fan-Palm Clump (stems + broad arching palmate fronds)
+  // 2. Sculpted Ringed Curved Palm Trunk (1.0m unit height, scaled per tree) + Arching Pinnate Palm Crown
+  const trunkPts = [
+    new V3(0, 0, 0),
+    new V3(0.04, 0.34, 0.02),
+    new V3(0.08, 0.68, 0.04),
+    new V3(0.06, 1.0, 0.03)
+  ];
+  const trunkCurve = new THREE.CatmullRomCurve3(trunkPts);
+  const trunkSegs = 14;
+  const radSegs = 9;
+  const tPos = [];
+  const tUv = [];
+  const tIdx = [];
+  for (let j = 0; j <= trunkSegs; j += 1) {
+    const v = j / trunkSegs;
+    const p = trunkCurve.getPoint(v);
+    // Tapered trunk with subtle bulbous root flare and periodic leaf-scar rings
+    const ringBump = 1 + Math.pow(0.5 + 0.5 * Math.sin(v * Math.PI * 2 * 7), 3) * 0.08;
+    const rad = (0.165 * (1 - v * 0.38) + Math.pow(Math.max(0, 1 - v * 4), 2) * 0.055) * ringBump;
+    for (let i = 0; i <= radSegs; i += 1) {
+      const u = i / radSegs;
+      const a = u * Math.PI * 2;
+      tPos.push(p.x + Math.cos(a) * rad, p.y, p.z + Math.sin(a) * rad);
+      tUv.push(u * 2, v * 4);
+    }
+  }
+  for (let j = 0; j < trunkSegs; j += 1) {
+    for (let i = 0; i < radSegs; i += 1) {
+      const a = j * (radSegs + 1) + i;
+      const b = a + 1;
+      const c = a + radSegs + 1;
+      const d = c + 1;
+      tIdx.push(a, b, c, b, d, c);
+    }
+  }
+  const palmTrunkGeo = new THREE.BufferGeometry();
+  palmTrunkGeo.setAttribute("position", new THREE.Float32BufferAttribute(tPos, 3));
+  palmTrunkGeo.setAttribute("uv", new THREE.Float32BufferAttribute(tUv, 2));
+  palmTrunkGeo.setIndex(tIdx);
+  palmTrunkGeo.computeVertexNormals();
+  palmTrunkGeo.userData.shared = true;
+
+  // Bulbous green crownshaft + 8 graceful arching pinnate fronds (individual drooping leaflets + chlorophyll gradient)
   const palmParts = [];
   const pRng = makeRng(2202);
-  for (let k = 0; k < 5; k += 1) {
-    const yaw = (k / 5) * Math.PI * 2 + pRng() * 0.4;
-    const h = 1.05 + pRng() * 0.65;
-    const lean = 0.22 + pRng() * 0.25;
-    const end = new V3(Math.sin(yaw) * lean * h, h, Math.cos(yaw) * lean * h);
-    const mid = new V3(end.x * 0.45, h * 0.55, end.z * 0.45);
-    tube(palmParts, [new V3(0, 0, 0), mid, end], 0.026, cDark, cPalmDark, 6);
-    const fanM = TRS(end.x, end.y, end.z, 0.55 + pRng() * 0.2, yaw, 0);
-    for (let f = -4; f <= 4; f += 1) {
-      const sp = f * 0.24;
-      const bl = 0.62 - Math.abs(f) * 0.05;
-      add(palmParts, P.blade, fanM.clone().multiply(TRS(0, 0, 0, 0.85, sp, 0, bl * 1.4, bl, bl)), cPalmDark, cPalmTip);
-    }
+  add(palmParts, P.pod, TRS(0, -0.05, 0, 0, 0, 0, 0.24, 0.42, 0.24), cDark, cPalmMid);
+  for (let k = 0; k < 9; k += 1) {
+    const upper = k >= 6;
+    const yaw = (k / (upper ? 3 : 6)) * Math.PI * 2 + (upper ? 0.52 : 0) + (pRng() - 0.5) * 0.22;
+    const len = (upper ? 1.15 : 1.55) + pRng() * 0.25;
+    const archH = upper ? 0.92 : 0.64;
+    const droopY = upper ? 0.28 : -0.18;
+    pushPinnateFrond(palmParts, yaw, upper ? 0.26 : 0.2, len, archH, droopY, 10, 0.46, 0.48, cPalmDark, cPalmMid, k % 3 === 0 ? cTipWarm : cPalmTip);
   }
   const palmGeo = mergeGeometries(palmParts, false);
   palmParts.forEach((g) => g.dispose());
   palmGeo.userData.shared = true;
 
-  // 3. Cascading Ceiling Ivy Vine Cluster (grows downward from y=0)
+  // 3. Broadleaf Hosta Understory Rosette (cupped veined leaves with emerald center & chartreuse tips)
+  const hostaParts = [];
+  const hRng = makeRng(4404);
+  for (let tier = 0; tier < 2; tier += 1) {
+    const cnt = tier === 0 ? 8 : 5;
+    for (let i = 0; i < cnt; i += 1) {
+      const ang = (i / cnt) * Math.PI * 2 + tier * 0.42 + (hRng() - 0.5) * 0.2;
+      const tilt = (tier === 0 ? 1.15 : 0.68) + (hRng() - 0.5) * 0.14;
+      const len = (tier === 0 ? 0.56 : 0.42) + hRng() * 0.1;
+      add(hostaParts, P.heart, TRS(0, 0.03, 0, tilt, ang, 0, len * 0.85, len, len * 0.85), cHostaBase, cHostaEdge);
+    }
+  }
+  const hostaGeo = mergeGeometries(hostaParts, false);
+  hostaParts.forEach((g) => g.dispose());
+  hostaGeo.userData.shared = true;
+
+  // 4. Velvety Moss Cushion Mound (organic displaced dome with rich moss vertex colors)
+  const mossNoise = makeValueNoise(5505, 8);
+  const mossBase = finalize(new THREE.IcosahedronGeometry(0.42, 2));
+  const mPos = mossBase.attributes.position;
+  const mCol = mossBase.attributes.color;
+  const cMossLow = new THREE.Color("#1f4e26");
+  const cMossHigh = new THREE.Color("#63a342");
+  for (let i = 0; i < mPos.count; i += 1) {
+    const x = mPos.getX(i);
+    const y = mPos.getY(i);
+    const z = mPos.getZ(i);
+    const n = fbm(mossNoise, x * 4 + 4, z * 4 + 4, 3);
+    const ny = Math.max(0, y * 0.48 + 0.04) * (0.78 + n * 0.5);
+    mPos.setXYZ(i, x * (0.9 + n * 0.24), ny, z * (0.9 + n * 0.24));
+    const t = Math.min(1, ny / 0.24);
+    mCol.setXYZ(i, cMossLow.r + (cMossHigh.r - cMossLow.r) * t, cMossLow.g + (cMossHigh.g - cMossLow.g) * t, cMossLow.b + (cMossHigh.b - cMossLow.b) * t);
+  }
+  mossBase.computeVertexNormals();
+  mossBase.userData.shared = true;
+
+  // 5. Smooth River Pebble Cluster (for bed edges & Cloudforest rockery)
+  const pebParts = [];
+  const pebRng = makeRng(6606);
+  const cPebA = new THREE.Color("#7f827c");
+  const cPebB = new THREE.Color("#b4afa2");
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + pebRng() * 0.4;
+    const rad = i === 0 ? 0 : 0.12 + pebRng() * 0.14;
+    const sc = 0.055 + pebRng() * 0.05;
+    add(pebParts, P.sphere, TRS(Math.cos(a) * rad, sc * 0.42, Math.sin(a) * rad, 0, pebRng() * 3, 0, sc * 1.25, sc * 0.52, sc * 0.95), cPebA, cPebB);
+  }
+  const pebbleClusterGeo = mergeGeometries(pebParts, false);
+  pebParts.forEach((g) => g.dispose());
+  pebbleClusterGeo.userData.shared = true;
+
+  // 6. Flowering Exterior Shrub Cluster (lush layered leaves + warm blossom puffs)
+  const shrubLeafParts = [];
+  const shrubBloomParts = [];
+  const sRng = makeRng(7707);
+  const cBlmA = new THREE.Color("#e86f8c");
+  const cBlmB = new THREE.Color("#ffd7a8");
+  for (let i = 0; i < 14; i += 1) {
+    const a = (i / 14) * Math.PI * 2 + sRng() * 0.3;
+    const r = 0.18 + sRng() * 0.35;
+    const h = 0.22 + sRng() * 0.34;
+    add(shrubLeafParts, P.heart, TRS(Math.cos(a) * r, h, Math.sin(a) * r, 0.8 + sRng() * 0.4, a, 0, 0.42, 0.48, 0.42), cDark, cTip);
+    if (i % 2 === 0) {
+      add(shrubBloomParts, P.sphere, TRS(Math.cos(a) * (r + 0.14), h + 0.26, Math.sin(a) * (r + 0.14), 0, 0, 0, 0.11 + sRng() * 0.04), cBlmA, cBlmB);
+    }
+  }
+  const shrubLeafGeo = mergeGeometries(shrubLeafParts, false);
+  const shrubBloomGeo = mergeGeometries(shrubBloomParts, false);
+  shrubLeafParts.forEach((g) => g.dispose());
+  shrubBloomParts.forEach((g) => g.dispose());
+  shrubLeafGeo.userData.shared = true;
+  shrubBloomGeo.userData.shared = true;
+
+  // 7. Cascading Ceiling Ivy Vine Cluster (grows downward from y=0)
   const ivyParts = [];
   const iRng = makeRng(3303);
   for (let s = 0; s < 4; s += 1) {
@@ -1789,9 +2185,17 @@ export function getAmbientFoliageAssets() {
 
   _ambientAssets = {
     leafMat: M.leaf,
+    petalMat: M.petal,
+    barkMat: getSurfaceMaterial("palmBark"),
     potGeo: vesselGeos().pot,
     fernGeo,
     palmGeo,
+    palmTrunkGeo,
+    hostaGeo,
+    mossCushionGeo: mossBase,
+    pebbleClusterGeo,
+    shrubLeafGeo,
+    shrubBloomGeo,
     ivyGeo,
     basketLeafGeo,
     basketMetalGeo

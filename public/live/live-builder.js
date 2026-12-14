@@ -158,6 +158,685 @@ export function build13FormatShowcaseDeck() {
   };
 }
 
+const BULK_TYPE_ALIASES = Object.freeze({
+  quiz: "quiz",
+  mc: "quiz",
+  mcq: "quiz",
+  "multiple-choice": "quiz",
+  multiple_choice: "quiz",
+  true_false: "true_false",
+  tf: "true_false",
+  "true/false": "true_false",
+  truefalse: "true_false",
+  boolean: "true_false",
+  type_answer: "type_answer",
+  type: "type_answer",
+  short: "type_answer",
+  short_answer: "type_answer",
+  fill: "type_answer",
+  text: "type_answer",
+  puzzle: "puzzle",
+  order: "puzzle",
+  arrange: "puzzle",
+  sequence: "puzzle",
+  slider: "slider",
+  number: "slider",
+  poll: "poll",
+  word_cloud: "word_cloud",
+  wordcloud: "word_cloud",
+  cloud: "word_cloud",
+  brainstorm: "brainstorm",
+  open_ended: "open_ended",
+  open: "open_ended",
+  slide: "slide"
+});
+
+function resolveBulkTypeAlias(raw) {
+  const key = String(raw || "").trim().toLowerCase().replace(/\s+/g, "_");
+  return BULK_TYPE_ALIASES[key] || "";
+}
+
+function parseDelimitedGrid(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+  const s = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (s[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"' && field.length === 0) {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(field.trim());
+      field = "";
+    } else if (ch === "\n") {
+      row.push(field.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+  row.push(field.trim());
+  if (row.some((c) => c.length > 0)) rows.push(row);
+  return rows;
+}
+
+function resolveQuizCorrectIndices(rawAnswer, options, inlineStarIndices = []) {
+  const indices = new Set(inlineStarIndices);
+  const tokens = String(rawAnswer || "")
+    .split(/[,;|/]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  for (const tok of tokens) {
+    const upper = tok.toUpperCase().replace(/^[(\[]|[)\].]$/g, "");
+    if (/^[A-F]$/.test(upper)) {
+      const idx = upper.charCodeAt(0) - 65;
+      if (idx >= 0 && idx < options.length) {
+        indices.add(idx);
+        continue;
+      }
+    }
+    if (/^[1-6]$/.test(upper)) {
+      const idx = Number(upper) - 1;
+      if (idx >= 0 && idx < options.length) {
+        indices.add(idx);
+        continue;
+      }
+    }
+    const exactIdx = options.findIndex((o) => o.toLowerCase() === tok.toLowerCase());
+    if (exactIdx !== -1) {
+      indices.add(exactIdx);
+    }
+  }
+  if (indices.size === 0) indices.add(0);
+  return [...indices].sort((a, b) => a - b);
+}
+
+function clampTimeLimit(raw, fallback = 20) {
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  return Math.max(5, Math.min(180, n));
+}
+
+function parseSpreadsheetRowsToItems(rows) {
+  const items = [];
+  const warnings = [];
+  if (!rows.length) return { items, warnings };
+
+  let startIdx = 0;
+  let layout = "auto"; // "slsj" | "kahoot" | "auto"
+  const firstLower = rows[0].map((c) => c.toLowerCase());
+  if (
+    firstLower.some((c) => c.includes("question") || c === "prompt") &&
+    (firstLower.some((c) => c.includes("option") || c.includes("answer") || c === "type") || rows[0].length >= 3)
+  ) {
+    startIdx = 1;
+    if (firstLower[0] === "type" || firstLower[0] === "format") {
+      layout = "slsj";
+    } else if (firstLower.some((c) => c.includes("answer 1")) && firstLower.some((c) => c.includes("time"))) {
+      layout = "kahoot";
+    }
+  }
+
+  for (let r = startIdx; r < rows.length; r += 1) {
+    const cols = rows[r];
+    if (!cols || cols.every((c) => !c)) continue;
+    if (cols[0].startsWith("#")) continue;
+
+    let itemType = "";
+    let rest = cols;
+    const maybeType = resolveBulkTypeAlias(cols[0]);
+    if (layout === "slsj" || maybeType) {
+      itemType = maybeType || "quiz";
+      rest = cols.slice(1);
+    } else if (layout === "kahoot") {
+      // Kahoot columns: Question, Answer 1, Answer 2, Answer 3, Answer 4, Time limit, Correct answer(s)
+      const prompt = (cols[0] || "").slice(0, 220);
+      if (!prompt) continue;
+      const rawOpts = [cols[1], cols[2], cols[3], cols[4]].map((c) => String(c || "").trim()).filter(Boolean);
+      const timeLimit = clampTimeLimit(cols[5], 20);
+      const correctRaw = cols[6] || "1";
+      if (rawOpts.length < 2) {
+        warnings.push(`Row ${r + 1}: Skipped (needs at least 2 answer choices).`);
+        continue;
+      }
+      const correctIndices = resolveQuizCorrectIndices(correctRaw, rawOpts);
+      items.push({
+        id: `bulk_${Date.now()}_${items.length + 1}`,
+        type: "quiz",
+        prompt,
+        image_url: "",
+        options: rawOpts.slice(0, 6).map((o) => o.slice(0, 90)),
+        correct_indices: correctIndices,
+        multi_select: correctIndices.length > 1,
+        time_limit: timeLimit,
+        points_base: 1000
+      });
+      continue;
+    } else {
+      itemType = "quiz";
+      rest = cols;
+    }
+
+    const prompt = String(rest[0] || "").trim().slice(0, 220);
+    if (!prompt) {
+      warnings.push(`Row ${r + 1}: Skipped (empty question prompt).`);
+      continue;
+    }
+
+    const id = `bulk_${Date.now()}_${items.length + 1}`;
+
+    if (itemType === "true_false") {
+      // Columns: Prompt, [OptionA, OptionB, ...] Correct (True/False), [TimeLimit]
+      const tail = rest.slice(1).filter(Boolean);
+      let ansToken = tail[0] || "True";
+      let timeVal = tail[1];
+      if (tail.length >= 3 && /^(true|false)$/i.test(tail[0]) && /^(true|false)$/i.test(tail[1])) {
+        ansToken = tail[2];
+        timeVal = tail[3];
+      }
+      const isFalse = /^(false|f|no|2|b)$/i.test(String(ansToken).trim());
+      items.push({
+        id,
+        type: "true_false",
+        prompt,
+        image_url: "",
+        options: ["True", "False"],
+        correct_index: isFalse ? 1 : 0,
+        time_limit: clampTimeLimit(timeVal, 20),
+        points_base: 1000
+      });
+      continue;
+    }
+
+    if (itemType === "type_answer") {
+      // Supported layouts:
+      // 1) Type, Question, AcceptableAnswers (pipe/semicolon separated), [TimeLimit]
+      // 2) Template 8-col: Type, Question, OptA..OptD (empty), CorrectAnswer (col 5), [TimeLimit (col 6)]
+      let rawAns = rest[1] || "";
+      let timeVal = rest[2];
+      if (!rawAns && rest.length >= 6) {
+        rawAns = rest[5] || "";
+        timeVal = rest[6];
+      }
+      const acceptable = String(rawAns || "")
+        .split(/[|;]+/)
+        .map((a) => a.trim().slice(0, 20))
+        .filter(Boolean)
+        .slice(0, 6);
+      if (acceptable.length === 0) {
+        warnings.push(`Row ${r + 1}: Skipped type_answer (missing acceptable answer).`);
+        continue;
+      }
+      items.push({
+        id,
+        type: "type_answer",
+        prompt,
+        image_url: "",
+        acceptable_answers: acceptable,
+        time_limit: clampTimeLimit(timeVal, 25),
+        points_base: 1000
+      });
+      continue;
+    }
+
+    if (itemType === "puzzle") {
+      // Tiles either across Option A..D columns or pipe-separated in col 1
+      let tiles = [];
+      let timeVal = 30;
+      if (rest[1] && rest[1].includes("|") && !rest[2]) {
+        tiles = rest[1].split("|").map((t) => t.trim()).filter(Boolean);
+        timeVal = clampTimeLimit(rest[2], 30);
+      } else {
+        const candidateCols = rest.slice(1, 5).map((t) => String(t || "").trim()).filter(Boolean);
+        tiles = candidateCols;
+        timeVal = clampTimeLimit(rest[6] || rest[5], 30);
+      }
+      if (tiles.length < 3) {
+        warnings.push(`Row ${r + 1}: Skipped puzzle (needs 3 to 4 tiles in order).`);
+        continue;
+      }
+      items.push({
+        id,
+        type: "puzzle",
+        prompt,
+        image_url: "",
+        items: tiles.slice(0, 4).map((t) => t.slice(0, 80)),
+        time_limit: timeVal,
+        points_base: 1000
+      });
+      continue;
+    }
+
+    if (itemType === "slider") {
+      // Prompt, Target (or Min, Max, Target, Margin, Unit), [Time]
+      const nums = rest.slice(1).filter((c) => c !== "");
+      const target = Number(nums[0]);
+      if (!Number.isFinite(target)) {
+        warnings.push(`Row ${r + 1}: Skipped slider (missing numeric target value).`);
+        continue;
+      }
+      const margin = Number.isFinite(Number(nums[1])) ? Math.max(0, Number(nums[1])) : 5;
+      const min = Number.isFinite(Number(nums[2])) ? Number(nums[2]) : Math.min(0, Math.floor(target - margin * 4));
+      const max = Number.isFinite(Number(nums[3])) ? Number(nums[3]) : Math.max(100, Math.ceil(target + margin * 4));
+      items.push({
+        id,
+        type: "slider",
+        prompt,
+        image_url: "",
+        min,
+        max,
+        step: 1,
+        target_value: target,
+        margin,
+        unit: String(nums[4] || "").slice(0, 16),
+        time_limit: clampTimeLimit(nums[5], 20),
+        points_base: 1000
+      });
+      continue;
+    }
+
+    if (itemType === "poll") {
+      const opts = rest.slice(1, 7).map((o) => String(o || "").trim()).filter(Boolean);
+      const cleanOpts = opts.filter((o) => !/^\d+$/.test(o) || opts.length <= 2).slice(0, 6);
+      if (cleanOpts.length < 2) {
+        warnings.push(`Row ${r + 1}: Skipped poll (needs at least 2 options).`);
+        continue;
+      }
+      items.push({
+        id,
+        type: "poll",
+        prompt,
+        image_url: "",
+        options: cleanOpts.map((o) => o.slice(0, 90)),
+        time_limit: clampTimeLimit(rest[6] || rest[5], 25),
+        points_base: 0
+      });
+      continue;
+    }
+
+    if (itemType === "word_cloud" || itemType === "brainstorm" || itemType === "open_ended") {
+      const defTime = itemType === "word_cloud" ? 30 : 45;
+      const lastNum = [...rest.slice(1)].reverse().find((c) => /^\d+$/.test(String(c || "").trim()));
+      items.push({
+        id,
+        type: itemType,
+        prompt,
+        image_url: "",
+        time_limit: clampTimeLimit(lastNum, defTime),
+        points_base: 0
+      });
+      continue;
+    }
+
+    if (itemType === "slide") {
+      const bodyTxt = rest.slice(1).find((c) => Boolean(String(c || "").trim())) || "";
+      items.push({
+        id,
+        type: "slide",
+        title: prompt.slice(0, 130),
+        prompt: prompt.slice(0, 130),
+        body_text: String(bodyTxt).slice(0, 600),
+        image_url: "",
+        video_url: "",
+        time_limit: 0,
+        points_base: 0
+      });
+      continue;
+    }
+
+    // Default: Multiple-Choice Quiz
+    // Supports standard 8-column row (Prompt, OptA, OptB, OptC, OptD, Correct, Time)
+    // OR compact row (Prompt, OptA, OptB, [OptC..], Correct, [Time])
+    let optCells = [];
+    let correctRaw = "";
+    let timeRaw = "";
+
+    if (rest.length >= 6) {
+      // Template shape: Prompt (0), OptA..OptD (1..4), Correct (5), Time (6)
+      optCells = rest.slice(1, 5);
+      correctRaw = rest[5] || "";
+      timeRaw = rest[6] || "";
+    } else {
+      const nonEmpty = rest.slice(1).filter((c) => c !== "");
+      if (nonEmpty.length >= 2 && /^\d+$/.test(nonEmpty[nonEmpty.length - 1]) && Number(nonEmpty[nonEmpty.length - 1]) >= 5) {
+        timeRaw = nonEmpty.pop();
+      }
+      const hasStar = nonEmpty.some((c) => c.trim().startsWith("*"));
+      if (!hasStar && nonEmpty.length >= 3) {
+        correctRaw = nonEmpty.pop();
+      }
+      optCells = nonEmpty;
+    }
+
+    const starIndices = [];
+    const cleanOpts = [];
+    optCells.forEach((rawOpt) => {
+      let txt = String(rawOpt || "").trim();
+      if (!txt) return;
+      if (txt.startsWith("*")) {
+        txt = txt.slice(1).trim();
+        if (txt) starIndices.push(cleanOpts.length);
+      }
+      if (txt) cleanOpts.push(txt.slice(0, 90));
+    });
+
+    if (cleanOpts.length < 2) {
+      warnings.push(`Row ${r + 1}: Skipped quiz (needs at least 2 options).`);
+      continue;
+    }
+
+    const correctIndices = resolveQuizCorrectIndices(correctRaw, cleanOpts, starIndices);
+    items.push({
+      id,
+      type: "quiz",
+      prompt,
+      image_url: "",
+      options: cleanOpts.slice(0, 6),
+      correct_indices: correctIndices,
+      multi_select: correctIndices.length > 1,
+      time_limit: clampTimeLimit(timeRaw, 20),
+      points_base: 1000
+    });
+  }
+
+  return { items, warnings };
+}
+
+function parsePlainTextBlocksToItems(rawText) {
+  const items = [];
+  const warnings = [];
+  const normalized = String(rawText || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+  if (!normalized) return { items, warnings };
+
+  // Split by blank lines; if single giant block with numbered Qs, split before numbered headers
+  let blocks = normalized.split(/\n\s*\n+/).map((b) => b.trim()).filter(Boolean);
+  if (blocks.length === 1 && /\n(?=(?:Q\d+|Question\s+\d+|\d+[.)])\s)/i.test(blocks[0])) {
+    blocks = blocks[0].split(/\n(?=(?:Q\d+|Question\s+\d+|\d+[.)])\s)/i).map((b) => b.trim()).filter(Boolean);
+  }
+
+  blocks.forEach((block, bIdx) => {
+    const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return;
+
+    let head = lines[0].replace(/^(?:Q\d+\s*[:.)]\s*|Question\s+\d+\s*[:.)]\s*|\d+\s*[.)]\s*)/i, "").trim();
+    let explicitType = "";
+    const tagMatch = /^\[([a-z0-9_/\-\s]+)\]\s*(.*)$/i.exec(head);
+    if (tagMatch) {
+      explicitType = resolveBulkTypeAlias(tagMatch[1]);
+      head = tagMatch[2].trim();
+    }
+
+    const id = `bulk_${Date.now()}_${items.length + 1}`;
+    let answerLineVal = "";
+    let timeLimitVal = "";
+    const bodyLines = [];
+
+    for (let i = 1; i < lines.length; i += 1) {
+      const ln = lines[i];
+      const ansMatch = /^(?:answer|ans|correct(?:\s+answer)?)\s*[:=]\s*(.+)$/i.exec(ln);
+      if (ansMatch) {
+        answerLineVal = ansMatch[1].trim();
+        continue;
+      }
+      const timeMatch = /^(?:time(?:\s+limit)?)\s*[:=]\s*(\d+)/i.exec(ln);
+      if (timeMatch) {
+        timeLimitVal = timeMatch[1];
+        continue;
+      }
+      bodyLines.push(ln);
+    }
+
+    if (!head) {
+      warnings.push(`Block ${bIdx + 1}: Skipped (missing question prompt).`);
+      return;
+    }
+
+    if (explicitType === "slide") {
+      items.push({
+        id,
+        type: "slide",
+        title: head.slice(0, 130),
+        prompt: head.slice(0, 130),
+        body_text: bodyLines.join("\n").slice(0, 600),
+        image_url: "",
+        video_url: "",
+        time_limit: 0,
+        points_base: 0
+      });
+      return;
+    }
+
+    if (explicitType === "word_cloud" || explicitType === "brainstorm" || explicitType === "open_ended") {
+      items.push({
+        id,
+        type: explicitType,
+        prompt: head.slice(0, 220),
+        image_url: "",
+        time_limit: clampTimeLimit(timeLimitVal, explicitType === "word_cloud" ? 30 : 45),
+        points_base: 0
+      });
+      return;
+    }
+
+    if (explicitType === "puzzle") {
+      const tiles =
+        bodyLines.length === 1 && bodyLines[0].includes("|")
+          ? bodyLines[0].split("|").map((t) => t.trim()).filter(Boolean)
+          : bodyLines.map((l) => l.replace(/^(?:[-*]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+      if (tiles.length < 3) {
+        warnings.push(`Block ${bIdx + 1}: Skipped puzzle (needs 3 to 4 ordered tiles).`);
+        return;
+      }
+      items.push({
+        id,
+        type: "puzzle",
+        prompt: head.slice(0, 220),
+        image_url: "",
+        items: tiles.slice(0, 4).map((t) => t.slice(0, 80)),
+        time_limit: clampTimeLimit(timeLimitVal, 30),
+        points_base: 1000
+      });
+      return;
+    }
+
+    // Extract A) / B) / - / * option lines if present
+    const starIndices = [];
+    const options = [];
+    bodyLines.forEach((ln) => {
+      let s = ln;
+      let starred = false;
+      if (s.startsWith("*")) {
+        starred = true;
+        s = s.slice(1).trim();
+      }
+      const optMatch = /^(?:[(\[]?[A-Fa-f1-6][)\].:-]\s*|-\s+)(.+)$/.exec(s);
+      let txt = optMatch ? optMatch[1].trim() : s;
+      if (txt.startsWith("*")) {
+        starred = true;
+        txt = txt.slice(1).trim();
+      }
+      if (txt.endsWith(" *")) {
+        starred = true;
+        txt = txt.slice(0, -2).trim();
+      }
+      if (txt) {
+        if (starred) starIndices.push(options.length);
+        options.push(txt.slice(0, 90));
+      }
+    });
+
+    if (explicitType === "poll") {
+      if (options.length < 2) {
+        warnings.push(`Block ${bIdx + 1}: Skipped poll (needs at least 2 options).`);
+        return;
+      }
+      items.push({
+        id,
+        type: "poll",
+        prompt: head.slice(0, 220),
+        image_url: "",
+        options: options.slice(0, 6),
+        time_limit: clampTimeLimit(timeLimitVal, 25),
+        points_base: 0
+      });
+      return;
+    }
+
+    // True / False detection
+    const isTfExplicit = explicitType === "true_false" || /^true\s+or\s+false\s*[:\-]/i.test(head);
+    const isTfAnswerOnly = options.length === 0 && /^(true|false|t|f)$/i.test(answerLineVal);
+    const isTfTwoOpts =
+      options.length === 2 &&
+      options.every((o) => /^(true|false)$/i.test(o)) &&
+      explicitType !== "quiz";
+    if (isTfExplicit || isTfAnswerOnly || isTfTwoOpts) {
+      const cleanPrompt = head.replace(/^true\s+or\s+false\s*[:\-]\s*/i, "").trim() || head;
+      let isFalse = /^(false|f|2|b)$/i.test(answerLineVal);
+      if (!answerLineVal && starIndices.length > 0) {
+        const starredText = options[starIndices[0]] || "";
+        isFalse = /^false$/i.test(starredText);
+      }
+      items.push({
+        id,
+        type: "true_false",
+        prompt: cleanPrompt.slice(0, 220),
+        image_url: "",
+        options: ["True", "False"],
+        correct_index: isFalse ? 1 : 0,
+        time_limit: clampTimeLimit(timeLimitVal, 20),
+        points_base: 1000
+      });
+      return;
+    }
+
+    // Short / Type Answer detection
+    if (explicitType === "type_answer" || (options.length === 0 && answerLineVal)) {
+      const acceptable = String(answerLineVal || bodyLines[0] || "")
+        .split(/[|;]+/)
+        .map((a) => a.trim().slice(0, 20))
+        .filter(Boolean)
+        .slice(0, 6);
+      if (acceptable.length === 0) {
+        warnings.push(`Block ${bIdx + 1}: Skipped short answer (missing Answer: ...).`);
+        return;
+      }
+      items.push({
+        id,
+        type: "type_answer",
+        prompt: head.slice(0, 220),
+        image_url: "",
+        acceptable_answers: acceptable,
+        time_limit: clampTimeLimit(timeLimitVal, 25),
+        points_base: 1000
+      });
+      return;
+    }
+
+    // Multiple-Choice Quiz
+    if (options.length >= 2) {
+      const correctIndices = resolveQuizCorrectIndices(answerLineVal, options, starIndices);
+      items.push({
+        id,
+        type: "quiz",
+        prompt: head.slice(0, 220),
+        image_url: "",
+        options: options.slice(0, 6),
+        correct_indices: correctIndices,
+        multi_select: correctIndices.length > 1,
+        time_limit: clampTimeLimit(timeLimitVal, 20),
+        points_base: 1000
+      });
+      return;
+    }
+
+    warnings.push(`Block ${bIdx + 1}: Skipped ("${head.slice(0, 40)}..." needs choices or Answer: line).`);
+  });
+
+  return { items, warnings };
+}
+
+export function parseBulkQuestionsInput(rawText) {
+  const trimmed = String(rawText || "").trim();
+  if (!trimmed) return { items: [], warnings: [], format: "empty" };
+
+  const nonEmptyLines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  const tabLines = nonEmptyLines.filter((l) => l.includes("\t"));
+  if (tabLines.length >= Math.ceil(nonEmptyLines.length * 0.6)) {
+    const res = parseSpreadsheetRowsToItems(parseDelimitedGrid(trimmed, "\t"));
+    return { ...res, format: "tsv" };
+  }
+
+  // Detect CSV: header starts with Type/Question, or majority of lines have >= 2 commas and no A)/B) block markers
+  const looksLikeBlock = nonEmptyLines.some((l) => /^(?:[A-Da-d][).]\s|Answer\s*:|Ans\s*:)/i.test(l.trim()));
+  const commaRichLines = nonEmptyLines.filter((l) => (l.match(/,/g) || []).length >= 2);
+  if (!looksLikeBlock && commaRichLines.length >= Math.ceil(nonEmptyLines.length * 0.6)) {
+    const res = parseSpreadsheetRowsToItems(parseDelimitedGrid(trimmed, ","));
+    return { ...res, format: "csv" };
+  }
+
+  const res = parsePlainTextBlocksToItems(trimmed);
+  return { ...res, format: "blocks" };
+}
+
+function buildBulkImportCsvTemplate() {
+  const rows = [
+    ["Type", "Question", "Option A", "Option B", "Option C", "Option D", "Correct Answer", "Time Limit"],
+    ["quiz", "Choose the correct past tense of 'go':", "go", "went", "gone", "going", "B", "20"],
+    ["quiz", "Which TWO words are reflexive pronouns?", "myself", "quickly", "ourselves", "museum", "A,C", "25"],
+    ["true_false", "We use 'an' before words starting with a vowel sound.", "True", "False", "", "", "True", "20"],
+    ["type_answer", "Type the plural form of 'child':", "", "", "", "", "children|kids", "25"],
+    ["puzzle", "Arrange the words into a correct sentence:", "Yesterday", "we visited", "the Space Museum", "in Tsim Sha Tsui.", "", "30"],
+    ["poll", "Which English activity do you enjoy most?", "Reading Stories", "Role-Play", "Arcade Quests", "Writing Comics", "", "25"],
+    ["slide", "Grammar Tip: Past Continuous", "Use was/were + verb-ing for an action in progress in the past.", "", "", "", "", "0"]
+  ];
+  const esc = (v) => {
+    const s = String(v ?? "");
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n");
+}
+
+function buildBulkImportSamplePaste() {
+  return [
+    "1. Choose the correct past tense of 'buy':",
+    "A) buyed",
+    "B) *bought",
+    "C) buying",
+    "D) buys",
+    "",
+    "2. Which TWO words are countable nouns?",
+    "A) apple",
+    "B) water",
+    "C) sandwich",
+    "D) homework",
+    "Answer: A, C",
+    "",
+    "3. True or False: 'Themselves' is the reflexive pronoun for 'they'.",
+    "Answer: True",
+    "",
+    "4. [Type] Type the comparative form of 'good':",
+    "Answer: better",
+    "",
+    "5. [Puzzle] Arrange the words into a correct question:",
+    "What were | you doing | at eight o'clock | last night?"
+  ].join("\n");
+}
+
 export function createLiveBuilderController({
   container,
   getThemeId = null,
@@ -290,6 +969,180 @@ export function createLiveBuilderController({
         statusEl.textContent = "Network error while searching images.";
       }
     });
+  }
+
+  function openQuickBulkImportModal() {
+    const backdrop = document.createElement("div");
+    backdrop.className = "live-modal-backdrop";
+
+    const card = document.createElement("div");
+    card.className = "live-panel";
+    card.style.width = "min(840px, 96vw)";
+    card.style.maxHeight = "88vh";
+    card.style.overflowY = "auto";
+    card.style.display = "flex";
+    card.style.flexDirection = "column";
+    card.style.gap = "10px";
+
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <strong style="font-family:var(--live-font-display); font-size:16px;">QUICK BULK IMPORT QUESTIONS (CSV / EXCEL / TEXT)</strong>
+        <button type="button" class="live-btn" data-close-bulk="1">Close</button>
+      </div>
+      <div style="font-size:12.5px; color:var(--live-muted); line-height:1.45;">
+        Upload a <strong>.csv</strong> spreadsheet (SLSJ Template or Kahoot table), paste rows directly from <strong>Excel / Google Sheets</strong>, or paste plain-text questions from <strong>Word / AI</strong> (mark correct choice with <code>*</code> or add <code>Answer: B</code>; use <code>[Type]</code> or <code>[Puzzle]</code> tags for other formats).
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button type="button" class="live-btn live-btn-gold" data-dl-template="1">Download CSV Template</button>
+        <label class="live-btn live-btn-primary" style="cursor:pointer; display:inline-flex; align-items:center;">
+          Upload .CSV / .TXT File
+          <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" data-bulk-file="1" style="display:none;" />
+        </label>
+        <button type="button" class="live-btn" data-load-sample-paste="1">Insert Sample Questions</button>
+        <button type="button" class="live-btn" data-clear-bulk="1">Clear</button>
+      </div>
+      <textarea class="live-input" data-bulk-textarea="1" rows="10" style="font-family:monospace; font-size:12.5px; line-height:1.4; resize:vertical;" placeholder="Paste Excel/Google Sheets rows, CSV lines, or numbered Q&amp;A blocks here..."></textarea>
+      <div data-bulk-preview="1" style="padding:10px 12px; border-radius:10px; background:rgba(8,15,36,0.9); border:1px solid rgba(56,189,248,0.35); max-height:190px; overflow-y:auto; font-size:12.5px;">
+        Paste or upload questions above to preview parsed items.
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="live-btn live-btn-primary" data-bulk-append="1" disabled>Append to Deck (0)</button>
+        <button type="button" class="live-btn live-btn-success" data-bulk-replace="1" disabled>Replace Deck Items (0)</button>
+      </div>
+    `;
+
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+
+    const close = () => backdrop.remove();
+    card.querySelector("[data-close-bulk]")?.addEventListener("click", close);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) close();
+    });
+
+    const ta = card.querySelector("[data-bulk-textarea]");
+    const previewEl = card.querySelector("[data-bulk-preview]");
+    const appendBtn = card.querySelector("[data-bulk-append]");
+    const replaceBtn = card.querySelector("[data-bulk-replace]");
+    const fileInp = card.querySelector("[data-bulk-file]");
+
+    let parsedItems = [];
+
+    function describeParsedItem(it, idx) {
+      if (it.type === "quiz") {
+        const letters = (it.correct_indices || [0]).map((i) => String.fromCharCode(65 + i)).join(",");
+        return `#${idx + 1} [QUIZ] ${it.prompt} (${it.options.length} opts, Correct: ${letters})`;
+      }
+      if (it.type === "true_false") {
+        return `#${idx + 1} [TRUE/FALSE] ${it.prompt} (Correct: ${it.correct_index === 1 ? "False" : "True"})`;
+      }
+      if (it.type === "type_answer") {
+        return `#${idx + 1} [TYPE ANSWER] ${it.prompt} (Accepts: ${it.acceptable_answers.join(" | ")})`;
+      }
+      if (it.type === "puzzle") {
+        return `#${idx + 1} [PUZZLE] ${it.prompt} (${it.items.join(" -> ")})`;
+      }
+      return `#${idx + 1} [${it.type.toUpperCase()}] ${it.prompt}`;
+    }
+
+    function updatePreview() {
+      const res = parseBulkQuestionsInput(ta.value);
+      parsedItems = res.items.slice(0, 60);
+      const count = parsedItems.length;
+      appendBtn.disabled = count === 0;
+      replaceBtn.disabled = count === 0;
+      appendBtn.textContent = `Append to Deck (+${count})`;
+      replaceBtn.textContent = `Replace Deck Items (${count})`;
+
+      if (!ta.value.trim()) {
+        previewEl.innerHTML = "<span style='color:var(--live-muted);'>Paste or upload questions above to preview parsed items.</span>";
+        return;
+      }
+
+      const scoredCount = parsedItems.filter((it) =>
+        ["quiz", "true_false", "type_answer", "puzzle", "slider", "pin_answer"].includes(it.type)
+      ).length;
+      const fmtLabel = res.format === "tsv" ? "Spreadsheet (TSV)" : res.format === "csv" ? "CSV Table" : "Text Blocks";
+
+      let html = `<div style="font-weight:900; color:#38bdf8; margin-bottom:6px;">
+        Detected ${fmtLabel}: ${count} valid item(s) ready (${scoredCount} scored for LIVE &amp; Multiplayer)${res.items.length > 60 ? " — capped at 60 max per deck" : ""}
+      </div>`;
+
+      if (res.warnings.length > 0) {
+        html += `<div style="color:#fca5a5; margin-bottom:6px;">${res.warnings.map(escapeHtml).join("<br/>")}</div>`;
+      }
+
+      html += parsedItems
+        .map((it, idx) => `<div style="padding:3px 0; border-bottom:1px solid rgba(148,163,184,0.14);">${escapeHtml(describeParsedItem(it, idx))}</div>`)
+        .join("");
+
+      previewEl.innerHTML = html;
+    }
+
+    ta.addEventListener("input", updatePreview);
+
+    card.querySelector("[data-dl-template]")?.addEventListener("click", () => {
+      const csv = buildBulkImportCsvTemplate();
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "slsj-live-deck-template.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    fileInp?.addEventListener("change", async () => {
+      const file = fileInp.files?.[0];
+      if (!file) return;
+      try {
+        const txt = await file.text();
+        ta.value = txt;
+        if (!state.title) {
+          const baseName = file.name.replace(/\.(csv|tsv|txt)$/i, "").replace(/[_-]+/g, " ").trim();
+          if (baseName) state.title = baseName.slice(0, 110);
+        }
+        updatePreview();
+      } catch {
+        notify("Could not read the selected file.");
+      }
+    });
+
+    card.querySelector("[data-load-sample-paste]")?.addEventListener("click", () => {
+      ta.value = buildBulkImportSamplePaste();
+      updatePreview();
+    });
+
+    card.querySelector("[data-clear-bulk]")?.addEventListener("click", () => {
+      ta.value = "";
+      if (fileInp) fileInp.value = "";
+      updatePreview();
+    });
+
+    function commitImport(mode) {
+      if (!parsedItems.length) return;
+      if (mode === "replace") {
+        state.items = parsedItems.slice(0, 60);
+        state.activeIndex = 0;
+      } else {
+        const remaining = Math.max(0, 60 - state.items.length);
+        if (remaining === 0) {
+          notify("Deck already has the maximum 60 items.");
+          return;
+        }
+        const startAt = state.items.length;
+        state.items = state.items.concat(parsedItems.slice(0, remaining));
+        state.activeIndex = startAt;
+      }
+      render();
+      notify(`Imported ${parsedItems.length} item(s) into the deck! Review and click 'Save Deck'.`);
+      close();
+    }
+
+    appendBtn?.addEventListener("click", () => commitImport("append"));
+    replaceBtn?.addEventListener("click", () => commitImport("replace"));
   }
 
   function openPinboardConverterModal() {
@@ -1117,6 +1970,7 @@ export function createLiveBuilderController({
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <select class="live-select" data-builder-theme-preview="1" style="width:auto; padding:6px 10px; font-size:12.5px;" title="Preview Theme Choice Tokens & HUD"></select>
+        <button type="button" class="live-btn live-btn-primary" data-bulk-import="1">Quick Bulk Import</button>
         <button type="button" class="live-btn live-btn-gold" data-pb-convert="1">Import Class Pinboard</button>
         <button type="button" class="live-btn" data-mp-publish="1">Publish to Multiplayer (Mode B)</button>
         <button type="button" class="live-btn" data-load-showcase="1">Load 13-Format Sample</button>
@@ -1290,6 +2144,7 @@ export function createLiveBuilderController({
     wrap.appendChild(grid);
     container.appendChild(wrap);
 
+    head.querySelector("[data-bulk-import]")?.addEventListener("click", openQuickBulkImportModal);
     head.querySelector("[data-pb-convert]")?.addEventListener("click", openPinboardConverterModal);
     head.querySelector("[data-load-showcase]")?.addEventListener("click", () => {
       const sample = build13FormatShowcaseDeck();

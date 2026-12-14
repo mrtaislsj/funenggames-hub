@@ -16,7 +16,7 @@ import {
   renderPodiumCanvas,
   renderWordCloudCanvas
 } from "./live-canvas.js?v=5";
-import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=6";
+import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=7";
 import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=4";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];

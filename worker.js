@@ -133,6 +133,19 @@ import {
   withLiveTimeOfDay
 } from "./lib/greenhouse.js";
 import {
+  createPlaygroundParty,
+  finishPlaygroundMatch,
+  getPlaygroundLobby,
+  joinPlaygroundParty,
+  leavePlaygroundParty,
+  pingPlaygroundLobby,
+  respondPlaygroundInvite,
+  sendPlaygroundInvite,
+  startPlaygroundMatch,
+  tickPlaygroundMatch,
+  updatePlaygroundPartyReady
+} from "./lib/playground.js";
+import {
   adminManageWarfare,
   buildOrUpgradeWarfareItem,
   getAllClassesWarfareOverview,
@@ -205,6 +218,7 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/safari/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/defend/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/greenhouse/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/playground/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/padlet/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/inbox/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/live/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
@@ -1500,6 +1514,10 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       const ghRedirect = await getGreenhousePageRedirect(env, url, session.sub);
       if (ghRedirect) return ghRedirect;
     }
+    if (!targetGame && isPlaygroundPagePath(url.pathname) && isPageNavigation(request, url.pathname)) {
+      const pgRedirect = await getPlaygroundPageRedirect(env, url, session.sub);
+      if (pgRedirect) return pgRedirect;
+    }
     if (targetGame) {
       const userRow = await env.DB.prepare("SELECT role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
         .bind(session.sub)
@@ -1593,6 +1611,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname !== "/mp.html" &&
     url.pathname !== "/mp" &&
     !isGreenhousePagePath(url.pathname) &&
+    !isPlaygroundPagePath(url.pathname) &&
     assetResponse.status === 200 &&
     request.method === "GET" &&
     contentType.includes("text/html");
@@ -1607,6 +1626,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname.startsWith("/poh/") ||
     url.pathname.startsWith("/defend/") ||
     url.pathname.startsWith("/greenhouse/") ||
+    url.pathname.startsWith("/playground/") ||
     url.pathname.startsWith("/padlet/") ||
     url.pathname.startsWith("/inbox/") ||
     url.pathname.startsWith("/live/") ||
@@ -2723,15 +2743,19 @@ function isGreenhousePagePath(pathname) {
   return pathname === "/greenhouse.html" || pathname === "/greenhouse";
 }
 
-async function getGreenhousePageRedirect(env, url, loginId) {
+function isPlaygroundPagePath(pathname) {
+  return pathname === "/playground.html" || pathname === "/playground";
+}
+
+async function getClassPageRedirect(env, url, loginId, featureId) {
   const userRow = await env.DB.prepare("SELECT login_id, role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
     .bind(loginId)
     .first();
   if (!userRow || isStaffUser(userRow)) return null;
   try {
-    if (await isFeatureLockedForUser(env.DB, userRow, "greenhouse")) {
+    if (await isFeatureLockedForUser(env.DB, userRow, featureId)) {
       const lockedUrl = new URL("/", url.origin);
-      lockedUrl.searchParams.set("locked", "greenhouse");
+      lockedUrl.searchParams.set("locked", featureId);
       return new Response(null, { status: 302, headers: { Location: lockedUrl.toString(), "Cache-Control": "no-store" } });
     }
     const studentCls = String(userRow.class || "").trim().toUpperCase();
@@ -2749,6 +2773,14 @@ async function getGreenhousePageRedirect(env, url, loginId) {
     // Ignore transient lookups; the client-side live watchdog still guards the page
   }
   return null;
+}
+
+async function getGreenhousePageRedirect(env, url, loginId) {
+  return getClassPageRedirect(env, url, loginId, "greenhouse");
+}
+
+async function getPlaygroundPageRedirect(env, url, loginId) {
+  return getClassPageRedirect(env, url, loginId, "playground");
 }
 
 // 10-minute edge cache: every classroom iPad shares one HKO fetch and zero D1 reads.
@@ -2805,6 +2837,55 @@ function makeGreenhouseMutation(engineFn) {
     }
     return jsonResponse(result.body, result.status);
   };
+}
+
+/* =========================================================
+   CLASS PLAYGROUND (3D COURTYARD LOBBY & PARTY ARENAS)
+   ========================================================= */
+async function handlePlaygroundLobby(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "playground", "Class Playground");
+  if (lockedRes) return lockedRes;
+
+  const className = url.searchParams.get("class") || "";
+  const result = await getPlaygroundLobby(env.DB, user, { className });
+  return jsonResponse(result.body, result.status);
+}
+
+function makePlaygroundPost(engineFn) {
+  return async function handlePlaygroundPost(request, env, url) {
+    if (request.method !== "POST") {
+      return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+    }
+    const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const lockedRes = await checkFeatureLockResponse(env, user, "playground", "Class Playground");
+    if (lockedRes) return lockedRes;
+
+    const body = (await parseJsonBody(request)) || {};
+    const result = await engineFn(env.DB, user, body);
+    return jsonResponse(result.body, result.status);
+  };
+}
+
+async function handlePlaygroundTick(request, env, url) {
+  if (request.method !== "GET" && request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET, POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "playground", "Class Playground");
+  if (lockedRes) return lockedRes;
+
+  const body = request.method === "POST"
+    ? ((await parseJsonBody(request)) || {})
+    : { partyId: url.searchParams.get("partyId") || "" };
+  const result = await tickPlaygroundMatch(env.DB, user, body);
+  return jsonResponse(result.body, result.status);
 }
 
 const API_ROUTES = {
@@ -2905,7 +2986,18 @@ const API_ROUTES = {
   "/api/greenhouse/tend": makeGreenhouseMutation(tendGreenhousePlot),
   "/api/greenhouse/pollinate": makeGreenhouseMutation(crossPollinateGreenhouse),
   "/api/greenhouse/event/roll": makeGreenhouseMutation(rollGreenhouseEvent),
-  "/api/greenhouse/event/interact": makeGreenhouseMutation(interactGreenhouseEvent)
+  "/api/greenhouse/event/interact": makeGreenhouseMutation(interactGreenhouseEvent),
+  "/api/playground/lobby": handlePlaygroundLobby,
+  "/api/playground/lobby-ping": makePlaygroundPost(pingPlaygroundLobby),
+  "/api/playground/party/create": makePlaygroundPost(createPlaygroundParty),
+  "/api/playground/party/join": makePlaygroundPost(joinPlaygroundParty),
+  "/api/playground/party/leave": makePlaygroundPost(leavePlaygroundParty),
+  "/api/playground/party/ready": makePlaygroundPost(updatePlaygroundPartyReady),
+  "/api/playground/invite": makePlaygroundPost(sendPlaygroundInvite),
+  "/api/playground/invite/respond": makePlaygroundPost(respondPlaygroundInvite),
+  "/api/playground/start": makePlaygroundPost(startPlaygroundMatch),
+  "/api/playground/tick": handlePlaygroundTick,
+  "/api/playground/finish": makePlaygroundPost(finishPlaygroundMatch)
 };
 
 async function finalizeApiDedupeCache(request, response) {

@@ -4481,7 +4481,8 @@ function renderAdminFeatureLocks() {
     { key: "feature:poh", label: "My House", icon: "🏡" },
     { key: "feature:city", label: "Arcade City", icon: "🏙️" },
     { key: "feature:defend", label: "DEFEND!", icon: "DF" },
-    { key: "feature:greenhouse", label: "Greenhouse", icon: "GH" }
+    { key: "feature:greenhouse", label: "Greenhouse", icon: "GH" },
+    { key: "feature:playground", label: "Playground", icon: "PG" }
   ];
 
   const colHead = document.getElementById("adminStageLockColHead");
@@ -4954,6 +4955,22 @@ async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
         ".ICCCTTCCCI.",
         "IIIIIIIIIIII"
       ]
+    },
+    playgroundNavIcon: {
+      pal: { S: "#cbd5e1", D: "#64748b", G: "#facc15", A: "#f59e0b", B: "#38bdf8", W: "#94a3b8" },
+      grid: [
+        "....GGGG....",
+        "...GAGGG....",
+        "..SSSSSSSS..",
+        ".SSDDDDDDSS.",
+        ".SD..BB..DS.",
+        ".SD.BBBB.DS.",
+        ".SD.BBBB.DS.",
+        ".SD..BB..DS.",
+        "WWSD....DSWW",
+        "WWSD....DSWW",
+        "SSSSSSSSSSSS"
+      ]
     }
   };
   for (const [id, def] of Object.entries(ICONS)) {
@@ -5317,6 +5334,23 @@ function openSkylineGreenhouse() {
   }
   audio.play("portal");
   window.location.href = "/greenhouse.html";
+}
+
+function openClassPlayground() {
+  closeActivityZoneMenu();
+  if (isLockedByActiveLiveSession()) {
+    audio.play("error");
+    showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
+    navigateToLiveStage();
+    return;
+  }
+  if (!isAdminUser() && state.classLocks?.features?.playground) {
+    audio.play("error");
+    showBanner("Class Playground is currently locked for your class by your teacher.");
+    return;
+  }
+  audio.play("portal");
+  window.location.href = "/playground.html";
 }
 
 function closeActivityZoneMenu() {
@@ -5734,6 +5768,11 @@ document.getElementById("mainNav").addEventListener("click", (e) => {
   if (e.target.closest("#greenhouseNavBtn")) {
     e.stopPropagation();
     openSkylineGreenhouse();
+    return;
+  }
+  if (e.target.closest("#playgroundNavBtn")) {
+    e.stopPropagation();
+    openClassPlayground();
     return;
   }
   const toggleBtn = e.target.closest("#activityZoneBtn");

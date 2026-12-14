@@ -216,6 +216,159 @@ export function createPlaygroundAudio() {
     }
   }
 
+  let currentAmbienceId = "";
+  let ambienceCleanup = null;
+
+  function stopBiomeAmbience() {
+    if (ambienceCleanup) {
+      try {
+        ambienceCleanup();
+      } catch (_) {}
+      ambienceCleanup = null;
+    }
+  }
+
+  function startAmbienceGraph(biomeId) {
+    stopBiomeAmbience();
+    if (!biomeId || muted || paused) return;
+    const c = ensureCtx();
+    if (!c || !noiseBuf) return;
+    try {
+      const ambBus = c.createGain();
+      ambBus.gain.setValueAtTime(0.0001, c.currentTime);
+      ambBus.gain.linearRampToValueAtTime(1.0, c.currentTime + 0.8);
+      ambBus.connect(master);
+
+      const src = c.createBufferSource();
+      src.buffer = noiseBuf;
+      src.loop = true;
+      const filt = c.createBiquadFilter();
+      const bedGain = c.createGain();
+
+      let filtType = "bandpass";
+      let filtHz = 1250;
+      let filtQ = 1.1;
+      let bedVol = 0.016;
+      let lfoHz = 0.16;
+      let lfoDepth = 260;
+
+      if (biomeId === "volcanic_jungle" || biomeId === "frontier_monastery") {
+        filtType = "lowpass";
+        filtHz = 165;
+        filtQ = 0.9;
+        bedVol = 0.028;
+        lfoHz = 0.11;
+        lfoDepth = 45;
+      } else if (biomeId === "twilight_abbey" || biomeId === "willow_manor") {
+        filtType = "bandpass";
+        filtHz = 540;
+        filtQ = 1.4;
+        bedVol = 0.013;
+        lfoHz = 0.14;
+        lfoDepth = 140;
+      } else if (biomeId === "frostfjord_harbor") {
+        filtType = "bandpass";
+        filtHz = 880;
+        filtQ = 1.6;
+        bedVol = 0.018;
+        lfoHz = 0.22;
+        lfoDepth = 320;
+      } else if (biomeId === "canopy_village") {
+        filtType = "bandpass";
+        filtHz = 760;
+        filtQ = 1.1;
+        bedVol = 0.016;
+        lfoHz = 0.18;
+        lfoDepth = 220;
+      } else if (biomeId === "sunstone_oasis") {
+        filtType = "bandpass";
+        filtHz = 680;
+        filtQ = 1.2;
+        bedVol = 0.015;
+        lfoHz = 0.15;
+        lfoDepth = 190;
+      } else if (biomeId === "riverbank_pasture" || biomeId === "clockwork_courtyard") {
+        filtType = "bandpass";
+        filtHz = 1180;
+        filtQ = 0.95;
+        bedVol = 0.018;
+        lfoHz = 0.24;
+        lfoDepth = 240;
+      }
+
+      filt.type = filtType;
+      filt.frequency.setValueAtTime(filtHz, c.currentTime);
+      filt.Q.value = filtQ;
+      bedGain.gain.value = bedVol;
+
+      const lfo = c.createOscillator();
+      const lfoGain = c.createGain();
+      lfo.frequency.value = lfoHz;
+      lfoGain.gain.value = lfoDepth;
+      lfo.connect(lfoGain);
+      lfoGain.connect(filt.frequency);
+
+      src.connect(filt);
+      filt.connect(bedGain);
+      bedGain.connect(ambBus);
+      src.start();
+      lfo.start();
+
+      let tickFlip = false;
+      const intervalMs = biomeId === "clockwork_courtyard" ? 1000 : 2800;
+      const timer = setInterval(() => {
+        if (muted || paused || (typeof document !== "undefined" && document.hidden)) return;
+        if (biomeId === "clockwork_courtyard") {
+          tickFlip = !tickFlip;
+          tone(tickFlip ? 1120 : 860, 0.028, "triangle", 0.02);
+        } else if (biomeId === "twilight_abbey" || biomeId === "willow_manor") {
+          if (Math.random() < 0.65) {
+            const base = 3750 + Math.random() * 450;
+            tone(base, 0.045, "sine", 0.016, 0);
+            tone(base * 1.03, 0.045, "sine", 0.015, 0.065);
+          }
+        } else if (biomeId === "frostfjord_harbor" || biomeId === "volcanic_jungle" || biomeId === "frontier_monastery") {
+          if (Math.random() < 0.7) {
+            noise(0.035, 0.022, "highpass", 2600 + Math.random() * 1200, 1.4);
+          }
+        } else if (biomeId === "riverbank_pasture" || biomeId === "canopy_village") {
+          if (Math.random() < 0.55) {
+            const f = 1560 + Math.random() * 620;
+            tone(f, 0.07, "sine", 0.015, 0, f * 1.18);
+          }
+        }
+      }, intervalMs);
+
+      ambienceCleanup = () => {
+        clearInterval(timer);
+        try {
+          src.stop();
+          lfo.stop();
+          ambBus.disconnect();
+        } catch (_) {}
+      };
+    } catch (_) {}
+  }
+
+  function setBiomeAmbience(biomeId) {
+    currentAmbienceId = String(biomeId || "");
+    if (!unlocked || muted || paused) {
+      if (!currentAmbienceId) stopBiomeAmbience();
+      return;
+    }
+    startAmbienceGraph(currentAmbienceId);
+  }
+
+  function playToadstoolBounce() {
+    tone(210, 0.26, "sine", 0.11, 0, 680);
+    tone(880, 0.2, "triangle", 0.075, 0.04, 1318.5);
+    tone(1318.5, 0.24, "sine", 0.06, 0.09, 1760);
+  }
+
+  function playLeafRustle() {
+    noise(0.12, 0.042, "bandpass", 2500, 1.2, 0, 1500);
+  }
+
   function playBurnSizzle() {
     noise(0.38, 0.11, "bandpass", 2400, 1.2, 0, 780);
     noise(0.28, 0.08, "highpass", 3600, 1.4, 0.04, 1600);
@@ -243,10 +396,27 @@ export function createPlaygroundAudio() {
 
   return {
     isMuted: () => muted,
-    setMuted,
-    toggleMute: () => setMuted(!muted),
+    setMuted: (next) => {
+      const m = setMuted(next);
+      if (m) stopBiomeAmbience();
+      else if (currentAmbienceId && unlocked) startAmbienceGraph(currentAmbienceId);
+      return m;
+    },
+    toggleMute: () => {
+      const m = setMuted(!muted);
+      if (m) stopBiomeAmbience();
+      else if (currentAmbienceId && unlocked) startAmbienceGraph(currentAmbienceId);
+      return m;
+    },
     setPaused,
-    unlock,
+    unlock: () => {
+      unlock();
+      if (currentAmbienceId && !ambienceCleanup && !muted && !paused) {
+        startAmbienceGraph(currentAmbienceId);
+      }
+    },
+    setBiomeAmbience,
+    stopBiomeAmbience,
     playFootstep,
     playSprintWhoosh,
     playTagImpact,
@@ -263,6 +433,8 @@ export function createPlaygroundAudio() {
     playSpeedBoost,
     playSpringHop,
     playSandstormGust,
-    playSlowSquish
+    playSlowSquish,
+    playToadstoolBounce,
+    playLeafRustle
   };
 }

@@ -19,6 +19,7 @@ import {
   formatPlaygroundLabel
 } from "./pg-modes.js";
 import {
+  WIND_TIME_UNIFORM,
   applyWorldBoxUVs,
   buildArenaScene,
   buildExteriorHorizon,
@@ -917,9 +918,9 @@ function buildArchSignboard(title, accentHex = "#f59e0b") {
   trimBot.position.y = -0.37;
   grp.add(trimTop, trimBot);
 
-  for (const sx of [-1.2, 1.2]) {
-    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.42, 8), brass);
-    mount.position.set(sx, -0.52, 0);
+  for (const sx of [-1.28, 1.28]) {
+    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.96, 8), brass);
+    mount.position.set(sx, -0.82, 0);
     grp.add(mount);
   }
 
@@ -962,15 +963,99 @@ function buildArchSignboard(title, accentHex = "#f59e0b") {
   return grp;
 }
 
+function buildMiniArenaDiorama(arenaId, accentHex = "#38bdf8") {
+  const grp = new THREE.Group();
+  const brass = getArenaMaterial("brass");
+  const stone = getArenaMaterial("limestone");
+  const wood = getArenaMaterial("nordicTimber");
+  const hedge = getArenaMaterial("topiaryHedge");
+  const basalt = getArenaMaterial("basalt");
+  const ice = getArenaMaterial("glacierIce");
+
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.62, 0.12, 18), brass);
+  plinth.position.y = -0.36;
+  grp.add(plinth);
+
+  const turntable = new THREE.Group();
+  turntable.position.y = -0.28;
+  grp.add(turntable);
+
+  if (arenaId === "volcanic_jungle") {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.56, 10, 1, true), basalt);
+    cone.position.y = 0.28;
+    const magma = new THREE.Mesh(
+      new THREE.CircleGeometry(0.18, 12).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xff7b00, emissive: 0xff4500, emissiveIntensity: 1.8 })
+    );
+    magma.position.y = 0.48;
+    turntable.add(cone, magma);
+  } else if (arenaId === "canopy_village") {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.52, 8), wood);
+    trunk.position.y = 0.26;
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.34, 0.06, 12), getArenaMaterial("timberPlank"));
+    deck.position.y = 0.42;
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.25 })
+    );
+    cap.position.set(0.18, 0.16, 0.12);
+    turntable.add(trunk, deck, cap);
+  } else if (arenaId === "whitestone_citadel") {
+    const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.2), hedge);
+    h1.position.y = 0.12;
+    const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.72), hedge);
+    h2.position.y = 0.12;
+    const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.13, 0.58, 4), getArenaMaterial("marble"));
+    ob.position.y = 0.32;
+    turntable.add(h1, h2, ob);
+  } else if (arenaId === "frostfjord_harbor") {
+    const floe = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.06, 14), ice);
+    floe.position.y = 0.03;
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.62), wood);
+    hull.position.y = 0.12;
+    const sail = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.28), getArenaMaterial("stripedCool", { side: THREE.DoubleSide }));
+    sail.position.set(0, 0.34, 0);
+    turntable.add(floe, hull, sail);
+  } else if (arenaId === "clockwork_courtyard") {
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.64, 0.28), stone);
+    tower.position.y = 0.32;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.28, 4), getArenaMaterial("copperVerdigris"));
+    spire.position.y = 0.78;
+    spire.rotation.y = Math.PI / 4;
+    const gear = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 6, 12), brass);
+    gear.position.set(0, 0.38, 0.16);
+    turntable.add(tower, spire, gear);
+  } else {
+    const tL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.56, 8), stone);
+    tL.position.set(-0.22, 0.28, 0);
+    const tR = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.56, 8), stone);
+    tR.position.set(0.22, 0.28, 0);
+    const span = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.18), stone);
+    span.position.y = 0.44;
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.11, 0),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(accentHex), emissive: new THREE.Color(accentHex), emissiveIntensity: 1.3 })
+    );
+    gem.position.y = 0.2;
+    turntable.add(tL, tR, span, gem);
+  }
+
+  return { group: grp, turntable };
+}
+
 function buildCourtyardLobbyScene() {
   const grp = new THREE.Group();
   const colliders = [];
+  const platforms = [];
+  const effectZones = [];
   const animators = [];
   const disposables = [];
 
   const limestone = getArenaMaterial("limestone");
   const timber = getArenaMaterial("timberPlank");
   const terracotta = getArenaMaterial("terracotta");
+  const iron = getArenaMaterial("wroughtIron");
+  const brass = getArenaMaterial("brass");
 
   // Harbor hills & distant ocean water framing the rooftop courtyard
   grp.add(buildExteriorHorizon({ groundHex: "#557d5a", ridgeHex: "#43645c", farHex: "#7695b2", waterHex: "#246c8e" }));
@@ -995,24 +1080,122 @@ function buildCourtyardLobbyScene() {
   deck.receiveShadow = true;
   grp.add(deck);
 
-  // Balustrade parapet walls overlooking the harbor
-  const wallGeoH = applyWorldBoxUVs(new THREE.BoxGeometry(36, 1.25, 0.75), 1.8);
-  const wallGeoV = applyWorldBoxUVs(new THREE.BoxGeometry(0.75, 1.25, 36), 1.8);
-  disposables.push(wallGeoH, wallGeoV);
+  // Balustrade parapet walls + ornate wrought-iron railings overlooking Victoria Harbour hills
+  const wallGeoH = applyWorldBoxUVs(new THREE.BoxGeometry(36, 1.05, 0.75), 1.8);
+  const wallGeoV = applyWorldBoxUVs(new THREE.BoxGeometry(0.75, 1.05, 36), 1.8);
+  const railBarH = new THREE.BoxGeometry(35.6, 0.06, 0.08);
+  const railBarV = new THREE.BoxGeometry(0.08, 0.06, 35.6);
+  const picketGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.52, 6);
+  disposables.push(wallGeoH, wallGeoV, railBarH, railBarV, picketGeo);
   for (const sz of [-17.6, 17.6]) {
     const w = new THREE.Mesh(wallGeoH, limestone);
-    w.position.set(0, 0.62, sz);
+    w.position.set(0, 0.52, sz);
     w.castShadow = true;
     w.receiveShadow = true;
-    grp.add(w);
+    const topRail = new THREE.Mesh(railBarH, iron);
+    topRail.position.set(0, 1.56, sz);
+    grp.add(w, topRail);
+    for (let px = -16.5; px <= 16.5; px += 1.5) {
+      const pk = new THREE.Mesh(picketGeo, iron);
+      pk.position.set(px, 1.3, sz);
+      grp.add(pk);
+    }
   }
   for (const sx of [-17.6, 17.6]) {
     const w = new THREE.Mesh(wallGeoV, limestone);
-    w.position.set(sx, 0.62, 0);
+    w.position.set(sx, 0.52, 0);
     w.castShadow = true;
     w.receiveShadow = true;
-    grp.add(w);
+    const topRail = new THREE.Mesh(railBarV, iron);
+    topRail.position.set(sx, 1.56, 0);
+    grp.add(w, topRail);
+    for (let pz = -16.5; pz <= 16.5; pz += 1.5) {
+      const pk = new THREE.Mesh(picketGeo, iron);
+      pk.position.set(sx, 1.3, pz);
+      grp.add(pk);
+    }
   }
+
+  // Warm swaying overhead string-lantern posts flanking the central terrace
+  const postGeo = new THREE.CylinderGeometry(0.06, 0.085, 3.3, 8);
+  const bulbGeo = new THREE.SphereGeometry(0.095, 8, 6);
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe8a3, emissive: 0xffa726, emissiveIntensity: 1.55, roughness: 0.25 });
+  disposables.push(postGeo, bulbGeo, bulbMat);
+  const lanternCorners = [[-6.4, -6.4], [6.4, -6.4], [6.4, 6.4], [-6.4, 6.4]];
+  const stringBulbs = [];
+  for (let i = 0; i < lanternCorners.length; i += 1) {
+    const [lx, lz] = lanternCorners[i];
+    const post = new THREE.Mesh(postGeo, iron);
+    post.position.set(lx, 1.65, lz);
+    post.castShadow = true;
+    grp.add(post);
+    colliders.push({ minX: lx - 0.22, maxX: lx + 0.22, minZ: lz - 0.22, maxZ: lz + 0.22, maxY: 3.4 });
+
+    const [nx, nz] = lanternCorners[(i + 1) % lanternCorners.length];
+    for (let bIdx = 1; bIdx <= 5; bIdx += 1) {
+      const u = bIdx / 6;
+      const sag = Math.sin(u * Math.PI) * 0.36;
+      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      const bx = lx + (nx - lx) * u;
+      const bz = lz + (nz - lz) * u;
+      const by = 3.18 - sag;
+      bulb.position.set(bx, by, bz);
+      grp.add(bulb);
+      stringBulbs.push({ mesh: bulb, y0: by, ph: i * 1.7 + bIdx * 0.8 });
+    }
+  }
+
+  // Mini Warm-Up Parkour & Stepping-Stone Course along the East Harbor Terrace (x = 11..14.6, z = 0.8..11.2)
+  const stepSpecs = [
+    [11.2, 1.8, 0.95, 0.32],
+    [12.8, 3.6, 0.9, 0.62],
+    [11.4, 5.5, 0.9, 0.92],
+    [13.2, 7.3, 0.95, 1.22]
+  ];
+  for (const [sx, sz, rad, topY] of stepSpecs) {
+    const pGeo = applyWorldBoxUVs(new THREE.CylinderGeometry(rad, rad * 1.06, topY, 16), 1.4);
+    const capGeo = applyWorldBoxUVs(new THREE.CylinderGeometry(rad + 0.06, rad + 0.06, 0.1, 16), 1.2);
+    disposables.push(pGeo, capGeo);
+    const pillar = new THREE.Mesh(pGeo, limestone);
+    pillar.position.set(sx, topY * 0.5, sz);
+    pillar.castShadow = true;
+    pillar.receiveShadow = true;
+    const cap = new THREE.Mesh(capGeo, timber);
+    cap.position.set(sx, topY - 0.02, sz);
+    cap.receiveShadow = true;
+    grp.add(pillar, cap);
+    platforms.push({ minX: sx - rad * 0.88, maxX: sx + rad * 0.88, minZ: sz - rad * 0.88, maxZ: sz + rad * 0.88, topY });
+  }
+  // Elevated timber balance beam leading from highest stepping stone to south lookout platform!
+  const beamGeo = applyWorldBoxUVs(new THREE.BoxGeometry(0.95, 0.18, 3.6), 1.4);
+  const endDeckGeo = applyWorldBoxUVs(new THREE.CylinderGeometry(1.35, 1.42, 1.25, 18), 1.5);
+  disposables.push(beamGeo, endDeckGeo);
+  const beam = new THREE.Mesh(beamGeo, timber);
+  beam.position.set(13.2, 1.18, 9.6);
+  beam.castShadow = true;
+  const endDeck = new THREE.Mesh(endDeckGeo, limestone);
+  endDeck.position.set(13.2, 0.625, 12.0);
+  endDeck.castShadow = true;
+  grp.add(beam, endDeck);
+  platforms.push({ minX: 12.68, maxX: 13.72, minZ: 7.8, maxZ: 11.4, topY: 1.26 });
+  platforms.push({ minX: 11.95, maxX: 14.45, minZ: 10.75, maxZ: 13.25, topY: 1.26 });
+
+  // Practice Spring-Hop Pad at the start of the warm-up parkour course!
+  const hopBase = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.95, 0.14, 18), brass);
+  hopBase.position.set(9.4, 0.07, 1.6);
+  const hopRim = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.74, 18).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.4 })
+  );
+  hopRim.position.set(9.4, 0.16, 1.6);
+  disposables.push(hopBase.geometry, hopRim.geometry, hopRim.material);
+  grp.add(hopBase, hopRim);
+  effectZones.push((px, py, pz) => {
+    if (Math.hypot(px - 9.4, pz - 1.6) <= 0.98 && py < 0.7) {
+      return { triggerBoost: true, boostMult: 1.42, boostDur: 2.2, triggerHop: true, jumpVel: 6.2, label: "WARM-UP PARKOUR HOP!", kind: "boost" };
+    }
+    return null;
+  });
 
   // Central tiered fountain with animated water caustics
   const fountain = buildTieredFountain({ stoneMat: limestone, radius: 2.5 });
@@ -1026,9 +1209,10 @@ function buildCourtyardLobbyScene() {
     harborWaterMat.bumpMap.offset.y = (t * 0.03) % 1;
   });
 
-  // Sculpted stone portal archways with overhead carved arena signboards!
+  // Sculpted stone portal archways with animated miniature 3D dioramas & raised overhead signboards (100% clear of keystones!)
   const portalMatList = [];
   const portalDiscs = [];
+  const portalDioramas = [];
   const pickPortalArena = (id, fallbackIdx) => PLAYGROUND_ARENA_BY_ID[id] || PLAYGROUND_ARENAS[fallbackIdx % PLAYGROUND_ARENAS.length];
   const portalSpecs = [
     [-9.5, -14.5, 0, pickPortalArena("cobblestone_square", 0)],
@@ -1046,18 +1230,25 @@ function buildCourtyardLobbyScene() {
     const pMat = new THREE.MeshBasicMaterial({
       map: pTex,
       transparent: true,
-      opacity: 0.84,
+      opacity: 0.56,
+      depthWrite: false,
       side: THREE.DoubleSide
     });
     portalMatList.push({ mat: pMat, ph: idx });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.12, 28), pMat);
+    const disc = new THREE.Mesh(new THREE.RingGeometry(0.68, 1.16, 32), pMat);
     disc.position.set(0, 1.85, 0);
     portalDiscs.push(disc);
     arch.add(disc);
 
-    // Overhead carved signboard mounted on top of the stone archway
+    // Animated miniature 3D landmark diorama floating inside each archway!
+    const diorama = buildMiniArenaDiorama(arenaMeta.id, arenaMeta.accentHex);
+    diorama.group.position.set(0, 1.78, 0);
+    arch.add(diorama.group);
+    portalDioramas.push(diorama);
+
+    // Overhead carved signboard mounted at y = 4.96 (well above the y = 4.29 stone keystone!)
     const sign = buildArchSignboard(arenaMeta.name, arenaMeta.accentHex);
-    sign.position.set(0, 4.22, 0);
+    sign.position.set(0, 4.96, 0);
     arch.add(sign);
 
     grp.add(arch);
@@ -1086,9 +1277,17 @@ function buildCourtyardLobbyScene() {
     trees.push(tr);
   }
   animators.push((_dt, t) => {
+    WIND_TIME_UNIFORM.value = t;
     portalMatList.forEach((p, idx) => {
-      p.mat.opacity = 0.74 + Math.sin(t * 2.2 + p.ph) * 0.14;
+      p.mat.opacity = 0.52 + Math.sin(t * 2.2 + p.ph) * 0.14;
       if (portalDiscs[idx]) portalDiscs[idx].rotation.z = t * 0.45 * (idx % 2 === 0 ? 1 : -1);
+    });
+    portalDioramas.forEach((d, idx) => {
+      d.turntable.rotation.y = t * 0.72 + idx;
+      d.group.position.y = 1.78 + Math.sin(t * 1.8 + idx) * 0.05;
+    });
+    stringBulbs.forEach((b) => {
+      b.mesh.position.y = b.y0 + Math.sin(t * 1.9 + b.ph) * 0.025;
     });
     trees.forEach((tr, idx) => {
       if (tr.canopy) tr.canopy.rotation.z = Math.sin(t * 1.3 + idx) * 0.03;
@@ -1111,10 +1310,30 @@ function buildCourtyardLobbyScene() {
     bloomThreshold: 1.18
   };
 
+  const getGroundY = (x, z, curY = 0) => {
+    let best = 0;
+    for (const p of platforms) {
+      if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) {
+        if (p.topY <= curY + 0.95 && p.topY > best) best = p.topY;
+      }
+    }
+    return best;
+  };
+
+  const sampleEffects = (x, y, z) => {
+    for (const fn of effectZones) {
+      const hit = fn(x, y, z);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
   const resolveMovement = (prev, next, radius = 0.38) => {
     let x = clamp(next.x, -16.8, 16.8);
     let z = clamp(next.z, -16.8, 16.8);
+    const curY = (prev.y || 0) + (prev.hopOffset || 0);
     for (const c of colliders) {
+      if (c.maxY && curY >= c.maxY - 0.12) continue;
       const cx = clamp(x, c.minX, c.maxX);
       const cz = clamp(z, c.minZ, c.maxZ);
       const dx = x - cx;
@@ -1130,7 +1349,9 @@ function buildCourtyardLobbyScene() {
         }
       }
     }
-    return { x: clamp(x, -16.8, 16.8), y: 0, z: clamp(z, -16.8, 16.8) };
+    const cx = clamp(x, -16.8, 16.8);
+    const cz = clamp(z, -16.8, 16.8);
+    return { x: cx, y: getGroundY(cx, cz, curY), z: cz };
   };
 
   return {
@@ -1138,7 +1359,9 @@ function buildCourtyardLobbyScene() {
     group: grp,
     mood,
     resolveMovement,
-    getSurfaceAt: (x, z) => (Math.abs(x) < 6 && Math.abs(z) < 6 ? "timber" : "cobblestone"),
+    getGroundY,
+    sampleEffects,
+    getSurfaceAt: (x, z, y = 0) => ((Math.abs(x) < 6 && Math.abs(z) < 6) || y > 0.2 ? "timber" : "cobblestone"),
     isNearCover: () => false,
     update: (dt, t) => animators.forEach((fn) => fn(dt, t)),
     dispose: () => disposables.forEach((d) => d.dispose && d.dispose())
@@ -1278,6 +1501,9 @@ export class PlaygroundWorld3D {
 
     this.remoteAvatars = new Map();
     this.pulseRings = [];
+    this.fxParticles = [];
+    this._lastSplashAt = 0;
+    this._lastRustleAt = 0;
     this.worldCrown = createGoldenCrownMesh();
     this.worldCrown.scale.setScalar(1.35);
     this.worldCrown.visible = false;
@@ -1446,6 +1672,47 @@ export class PlaygroundWorld3D {
     this.crouching = Boolean(c);
   }
 
+  spawnSplashRipple(x, y, z, colorHex = 0xdff6ff, maxScale = 2.5, maxAge = 0.65) {
+    const geo = new THREE.RingGeometry(0.18, 0.28, 22).rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    this.scene.add(m);
+    this.pulseRings.push({ mesh: m, age: 0, maxAge, grow: maxScale, baseAlpha: 0.68 });
+  }
+
+  spawnLeafRustle(x, y, z) {
+    const leafGeo = new THREE.PlaneGeometry(0.11, 0.07);
+    const leafMat = new THREE.MeshBasicMaterial({
+      color: 0x4ade80,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide
+    });
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i / 4) * Math.PI * 2 + this.clock * 2.1;
+      const m = new THREE.Mesh(leafGeo, leafMat);
+      m.position.set(x + Math.cos(a) * 0.25, y + 0.55 + (i % 2) * 0.2, z + Math.sin(a) * 0.25);
+      m.rotation.set(a, a * 0.7, i);
+      this.scene.add(m);
+      this.fxParticles.push({
+        mesh: m,
+        vx: Math.cos(a) * 0.85,
+        vy: 1.15 + (i % 2) * 0.4,
+        vz: Math.sin(a) * 0.85,
+        age: 0,
+        maxAge: 0.62,
+        sharedMat: i > 0,
+        sharedGeo: i > 0
+      });
+    }
+  }
   spawnPulseRing(x, y, z) {
     const geo = new THREE.RingGeometry(0.4, 0.8, 36).rotateX(-Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
@@ -1457,7 +1724,7 @@ export class PlaygroundWorld3D {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, (y || 0) + 0.14, z);
     this.scene.add(m);
-    this.pulseRings.push({ mesh: m, age: 0, maxAge: 1.15 });
+    this.pulseRings.push({ mesh: m, age: 0, maxAge: 1.15, grow: 20, baseAlpha: 0.88 });
   }
 
   syncWorldCrown(crown) {
@@ -1486,13 +1753,13 @@ export class PlaygroundWorld3D {
 
       const dist = Math.hypot(peer.x - this.selfPlayer.x, peer.z - this.selfPlayer.z);
       const nearCover = this.activeWorld?.isNearCover(peer.x, peer.z);
+      const inFoliage = this.activeWorld?.isInFoliage ? this.activeWorld.isInFoliage(peer.x, peer.z) : false;
       const hideNameplate =
         hideSeekActive &&
         selfRoleState === "seeker" &&
         peer.roleState === "hider" &&
-        peer.crouching &&
         !peer.revealed &&
-        (nearCover || dist > 6.5);
+        ((peer.crouching && (nearCover || dist > 6.5)) || (inFoliage && (peer.crouching || dist > 3.2)));
 
       entry.turnRate = (peer.yaw - entry.lastYaw) * 10;
       entry.lastYaw = peer.yaw;
@@ -1661,18 +1928,18 @@ export class PlaygroundWorld3D {
       this.pendingEffectSfx = "burn";
     }
 
-    // Trigger speed boost / spring vault hop
+    // Trigger speed boost / spring vault hop / bouncy giant toadstool launch
     if (fx?.triggerBoost && !sp.frozen && this.clock >= sp.burnStunUntil) {
       if (this.clock >= sp.boostUntil - 0.35) {
-        this.pendingEffectSfx = fx.triggerHop ? "hop" : "boost";
+        this.pendingEffectSfx = fx.triggerBounce ? "bounce" : fx.triggerHop ? "hop" : "boost";
       }
       sp.boostUntil = Math.max(sp.boostUntil, this.clock + (fx.boostDur || 3.0));
       sp.boostMult = Math.max(this.clock < sp.boostUntil ? sp.boostMult : 1, fx.boostMult || 1.45);
       sp.boostLabel = fx.label || "SPEED BOOST!";
     }
-    if (fx?.triggerHop && sp.hopOffset <= 0.05 && !sp.frozen && this.clock >= sp.burnStunUntil) {
-      sp.vy = 5.4;
-      this.pendingEffectSfx = "hop";
+    if (fx?.triggerHop && sp.hopOffset <= 0.08 && !sp.frozen && this.clock >= sp.burnStunUntil) {
+      sp.vy = fx.jumpVel || 5.4;
+      this.pendingEffectSfx = fx.triggerBounce ? "bounce" : "hop";
     }
     if (fx?.triggerSlow && !this._wasInSlow) {
       if (!this.pendingEffectSfx) this.pendingEffectSfx = "slow";
@@ -1717,15 +1984,25 @@ export class PlaygroundWorld3D {
     let turnRate = 0;
     const desVx = len > 0.05 && !lockedMove ? wx * moveSpeed : 0;
     const desVz = len > 0.05 && !lockedMove ? wz * moveSpeed : 0;
+    const slip = !lockedMove ? (typeof fx?.slippery === "number" ? fx.slippery : fx?.slippery ? 0.75 : 0) : 0;
 
-    if (fx?.slippery && !lockedMove) {
-      // Slippery Glacier Ice & Polished Marble skating inertia!
-      const traction = len > 0.05 ? 2.5 : 1.3;
+    if (slip > 0) {
+      // Ultra-slippery Glacier Ice (slip=1.0 -> wide skating drift & long low-friction coasting!) & Polished Marble
+      const steerGrip = 0.88 + (1 - slip) * 2.2;
+      const coastDrag = 0.22 + (1 - slip) * 1.3;
+      const traction = len > 0.05 ? steerGrip : coastDrag;
       sp.vx += (desVx - sp.vx) * Math.min(1, dt * traction);
       sp.vz += (desVz - sp.vz) * Math.min(1, dt * traction);
+      sp._iceCarry = 1;
+    } else if (sp._iceCarry > 0.02 && !lockedMove) {
+      // Smooth off-ice momentum bleed when skating onto snow or timber
+      sp.vx += (desVx - sp.vx) * Math.min(1, dt * 8.0);
+      sp.vz += (desVz - sp.vz) * Math.min(1, dt * 8.0);
+      sp._iceCarry = Math.max(0, sp._iceCarry - dt * 4.0);
     } else {
       sp.vx = desVx;
       sp.vz = desVz;
+      sp._iceCarry = 0;
     }
 
     if (len > 0.05 && !lockedMove) {
@@ -1733,8 +2010,8 @@ export class PlaygroundWorld3D {
       let diff = (targetYaw - sp.yaw) % (Math.PI * 2);
       if (diff > Math.PI) diff -= Math.PI * 2;
       if (diff < -Math.PI) diff += Math.PI * 2;
-      turnRate = diff * 10;
-      sp.yaw += diff * Math.min(1, dt * (fx?.slippery ? 9 : 14));
+      turnRate = diff * (slip > 0.8 ? 13 : 10);
+      sp.yaw += diff * Math.min(1, dt * (slip > 0 ? 4.8 + (1 - slip) * 5.5 : 14));
     }
 
     const pushVx = lockedMove ? 0 : (fx?.pushX || 0);
@@ -1745,34 +2022,71 @@ export class PlaygroundWorld3D {
     sp.sprinting = sprintNow;
     sp.crouching = this.crouching && !lockedMove;
 
-    // Vertical spring-hop arc integration
+    // Vertical spring-hop, toadstool launch & ledge drop gravity integration
+    const prevHop = sp.hopOffset;
     if (sp.hopOffset > 0 || sp.vy !== 0) {
       sp.hopOffset += sp.vy * dt;
       sp.vy -= 14.5 * dt;
       if (sp.hopOffset <= 0) {
         sp.hopOffset = 0;
         sp.vy = 0;
+        if (prevHop > 0.08) {
+          this.spawnSplashRipple(sp.x, sp.y + 0.04, sp.z, 0xfef3c7, 2.2, 0.45);
+        }
       }
     }
 
     const moveMag = Math.hypot(totVx, totVz);
     if (this.activeWorld && moveMag > 0.03) {
-      const next = this.activeWorld.resolveMovement(sp, { x: sp.x + totVx * dt, y: sp.y, z: sp.z + totVz * dt }, 0.38);
+      const prevTotalY = sp.y + sp.hopOffset;
+      const probe = { ...sp, y: prevTotalY };
+      const next = this.activeWorld.resolveMovement(probe, { x: sp.x + totVx * dt, y: prevTotalY, z: sp.z + totVz * dt }, 0.38);
       sp.x = next.x;
       sp.z = next.z;
-      sp.y += (next.y - sp.y) * Math.min(1, dt * 15);
+      if (next.y > sp.y + 0.35 && sp.hopOffset > 0.1) {
+        // Landed onto an elevated platform during a hop/bounce!
+        sp.y = next.y;
+        sp.hopOffset = Math.max(0, prevTotalY - next.y);
+      } else if (sp.y - next.y > 0.55) {
+        // Stepped off a high ledge — fall smoothly via gravity instead of snapping!
+        sp.hopOffset += sp.y - next.y;
+        sp.y = next.y;
+      } else {
+        sp.y += (next.y - sp.y) * Math.min(1, dt * 15);
+      }
+
+      const surf = this.activeWorld.getSurfaceAt(sp.x, sp.z, sp.y);
+      if (sp.speed > 0.35 && sp.hopOffset < 0.08) {
+        if ((surf === "water" || sp.y < -0.1) && this.clock - this._lastSplashAt > 0.3) {
+          this._lastSplashAt = this.clock;
+          this.spawnSplashRipple(sp.x, -0.045, sp.z, 0xdff6ff, 2.6, 0.65);
+        } else if (surf === "mud" && this.clock - this._lastSplashAt > 0.42) {
+          this._lastSplashAt = this.clock;
+          this.spawnSplashRipple(sp.x, sp.y + 0.035, sp.z, 0xd6b48a, 1.9, 0.55);
+        }
+        if (fx?.inFoliage && this.clock - this._lastRustleAt > 0.38) {
+          this._lastRustleAt = this.clock;
+          this.spawnLeafRustle(sp.x, sp.y, sp.z);
+          if (!this.pendingEffectSfx) this.pendingEffectSfx = "rustle";
+        }
+      }
+
       if (sp.speed > 0.15 && sp.hopOffset < 0.08) {
         sp.stepDist += sp.speed * dt;
         const stepStride = sprintNow ? 1.42 : 1.18;
         if (sp.stepDist >= stepStride) {
           sp.stepDist = 0;
-          const surf = this.activeWorld.getSurfaceAt(sp.x, sp.z, sp.y);
           this.onFootstep(surf, sprintNow);
         }
       }
     } else if (this.activeWorld) {
-      const ground = this.activeWorld.getGroundY ? this.activeWorld.getGroundY(sp.x, sp.z, sp.y) : 0;
-      sp.y += (ground - sp.y) * Math.min(1, dt * 12);
+      const ground = this.activeWorld.getGroundY ? this.activeWorld.getGroundY(sp.x, sp.z, sp.y + sp.hopOffset) : 0;
+      if (sp.y - ground > 0.55) {
+        sp.hopOffset += sp.y - ground;
+        sp.y = ground;
+      } else {
+        sp.y += (ground - sp.y) * Math.min(1, dt * 12);
+      }
     }
 
     this.selfAvatar.group.position.set(sp.x, sp.y + sp.hopOffset, sp.z);
@@ -1808,7 +2122,7 @@ export class PlaygroundWorld3D {
     }
     if (this.activeWorld) this.activeWorld.update(dt, this.clock);
 
-    // 3. Sonar pulse FX rings
+    // 3. Sonar pulse & water/landing FX rings + foliage leaf-rustle motes
     for (let i = this.pulseRings.length - 1; i >= 0; i -= 1) {
       const r = this.pulseRings[i];
       r.age += dt;
@@ -1819,8 +2133,27 @@ export class PlaygroundWorld3D {
         r.mesh.material.dispose();
         this.pulseRings.splice(i, 1);
       } else {
-        r.mesh.scale.setScalar(1 + u * 20);
-        r.mesh.material.opacity = (1 - u) * 0.88;
+        r.mesh.scale.setScalar(1 + u * (r.grow ?? 20));
+        r.mesh.material.opacity = (1 - u) * (r.baseAlpha ?? 0.88);
+      }
+    }
+    for (let i = this.fxParticles.length - 1; i >= 0; i -= 1) {
+      const p = this.fxParticles[i];
+      p.age += dt;
+      const u = p.age / p.maxAge;
+      if (u >= 1) {
+        this.scene.remove(p.mesh);
+        if (!p.sharedGeo) p.mesh.geometry.dispose();
+        if (!p.sharedMat) p.mesh.material.dispose();
+        this.fxParticles.splice(i, 1);
+      } else {
+        p.vy -= 3.2 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += dt * 5.2;
+        p.mesh.rotation.z += dt * 4.1;
+        if (!p.sharedMat) p.mesh.material.opacity = (1 - u) * 0.85;
       }
     }
 

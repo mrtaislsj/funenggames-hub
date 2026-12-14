@@ -389,6 +389,110 @@ const state = {
 };
 
 let world3d = null;
+let bannerTimers = [];
+
+function hideArenaEntryBanner() {
+  for (const t of bannerTimers) clearTimeout(t);
+  bannerTimers = [];
+  const cvs = $("pgArenaBanner");
+  if (cvs) {
+    cvs.classList.remove("fade-out");
+    cvs.hidden = true;
+  }
+}
+
+function showArenaEntryBanner(arenaMeta, modeMeta) {
+  const cvs = $("pgArenaBanner");
+  if (!cvs) return;
+  hideArenaEntryBanner();
+
+  const ctx = cvs.getContext("2d");
+  const W = cvs.width;
+  const H = cvs.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const accent = arenaMeta?.accentHex || "#f59e0b";
+  const roundPath = (x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+
+  roundPath(10, 10, W - 20, H - 20, 22);
+  const bg = ctx.createLinearGradient(0, 10, 0, H - 10);
+  bg.addColorStop(0, "rgba(18, 29, 45, 0.95)");
+  bg.addColorStop(1, "rgba(9, 15, 25, 0.96)");
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+
+  roundPath(19, 19, W - 38, H - 38, 15);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "rgba(253, 230, 138, 0.42)";
+  ctx.stroke();
+
+  // Ornamental corner diamond rivets (100% Canvas, zero SVG/emoji)
+  ctx.fillStyle = accent;
+  for (const [dx, dy] of [[34, H / 2], [W - 34, H / 2]]) {
+    ctx.beginPath();
+    ctx.moveTo(dx, dy - 9);
+    ctx.lineTo(dx + 9, dy);
+    ctx.lineTo(dx, dy + 9);
+    ctx.lineTo(dx - 9, dy);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const title = String(arenaMeta?.name || "COURTYARD ARENA").toUpperCase();
+  let tSize = 31;
+  do {
+    ctx.font = `900 ${tSize}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+    if (ctx.measureText(title).width <= W - 120) break;
+    tSize -= 1;
+  } while (tSize > 16);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+  ctx.fillText(title, W / 2, 60);
+  ctx.fillStyle = "#fffbeb";
+  ctx.fillText(title, W / 2, 57);
+
+  // Subtle gold divider rule
+  ctx.strokeStyle = "rgba(250, 204, 21, 0.36)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(110, 86);
+  ctx.lineTo(W - 110, 86);
+  ctx.stroke();
+
+  const modeLabel = modeMeta ? `${modeMeta.name.toUpperCase()}  \u00b7  ` : "";
+  const sub = `${modeLabel}${arenaMeta?.subtitle || "Tactical Multi-Lane Courtyard Arena"}`;
+  let sSize = 16;
+  do {
+    ctx.font = `700 ${sSize}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+    if (ctx.measureText(sub).width <= W - 108) break;
+    sSize -= 1;
+  } while (sSize > 11);
+  ctx.fillStyle = "#bae6fd";
+  ctx.fillText(sub, W / 2, 111);
+
+  cvs.classList.remove("fade-out");
+  cvs.hidden = false;
+  bannerTimers.push(
+    setTimeout(() => cvs.classList.add("fade-out"), 2050),
+    setTimeout(() => {
+      cvs.hidden = true;
+      cvs.classList.remove("fade-out");
+    }, 2550)
+  );
+}
 
 function computeLobbyDataSig() {
   const lobby = state.lobby;
@@ -1186,6 +1290,8 @@ function enterMatchState(match) {
   $("pgRuleBanner").hidden = false;
   $("pgRuleBanner").textContent = modeMeta ? modeMeta.shortRule : "";
   $("pgExitPreviewBtn").hidden = !match.isPreview;
+  showArenaEntryBanner(arenaMeta, modeMeta);
+  audio.setBiomeAmbience(match.arenaId);
   renderPartyDrawer({ force: true });
 }
 
@@ -1195,6 +1301,7 @@ function returnToLobby() {
   state.currentParty = null;
   state.wasInStorm = false;
   peerInterp.clear();
+  hideArenaEntryBanner();
   $("pgMatchBar").hidden = true;
   $("pgRadarWrap").hidden = true;
   $("pgRuleBanner").hidden = true;
@@ -1205,6 +1312,7 @@ function returnToLobby() {
   $("pgSubtitle").textContent = "Rooftop Courtyard Lobby";
   world3d.setSelfState({ roleState: "runner", frozen: false, blindfolded: false, hasCrown: false });
   world3d.enterCourtyardLobby();
+  audio.setBiomeAmbience("courtyard");
   void refreshLobby({ force: true });
 }
 
@@ -1481,6 +1589,7 @@ async function boot() {
   });
 
   setupTouchControls();
+  audio.setBiomeAmbience("courtyard");
   await refreshLobby();
   $("pgLoading").hidden = true;
 
@@ -1522,9 +1631,11 @@ async function boot() {
 
     const fxSfx = world3d.consumeEffectSfx();
     if (fxSfx === "burn") audio.playBurnSizzle();
+    else if (fxSfx === "bounce") audio.playToadstoolBounce();
     else if (fxSfx === "hop") audio.playSpringHop();
     else if (fxSfx === "boost") audio.playSpeedBoost();
     else if (fxSfx === "slow") audio.playSlowSquish();
+    else if (fxSfx === "rustle") audio.playLeafRustle();
 
     if (state.inMatch && state.match) {
       paintRadar($("pgRadarCanvas"), world3d.selfPlayer, Array.from(peersMap.values()), state.match);

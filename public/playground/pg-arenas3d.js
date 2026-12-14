@@ -842,7 +842,29 @@ const PAINTERS = {
         0.5 + streak * 0.2,
         0.44 + f * 0.24
       ];
-    })
+    }),
+  craggyRock: () =>
+    bakeSet(
+      "craggyRock",
+      (u, v, n1, n2) => {
+        // Natural weathered granite & slate rock with angular fissures, quartz flecks & moss pockets (ZERO bricks!)
+        const strata = fbm(n1, u * 0.95, v * 1.35 + Math.sin(u * 0.7) * 0.35, 5);
+        const micro = fbm(n2, u * 4.8, v * 4.8, 3);
+        const ridgeA = Math.abs(fbm(n2, u * 1.6 + 2.1, v * 1.6 + 0.7, 4) - 0.5);
+        const ridgeB = Math.abs(fbm(n1, u * 2.7 + 4.3, v * 2.3 + 1.9, 3) - 0.5);
+        const crack = Math.pow(Math.max(0, 1 - Math.min(ridgeA, ridgeB) * 14), 2.1);
+        const lichen = Math.max(0, fbm(n2, u * 1.15 + 5, v * 1.15 + 3, 4) - 0.61) * 2.1;
+        const base = 76 + strata * 54 + micro * 16;
+        const r = (base + 4) * (1 - crack * 0.58) * (1 - lichen * 0.28) + 74 * lichen * 0.35;
+        const g = (base + 2) * (1 - crack * 0.58) * (1 - lichen * 0.12) + 106 * lichen * 0.42;
+        const b = (base - 2) * (1 - crack * 0.55) * (1 - lichen * 0.32) + 64 * lichen * 0.28;
+        const h = Math.max(0.05, 0.52 + strata * 0.3 + micro * 0.1 - crack * 0.42);
+        const rough = Math.min(0.96, 0.74 + micro * 0.14 + crack * 0.08 + lichen * 0.08);
+        return [r, g, b, h, rough];
+      },
+      null,
+      { normalStrength: 3.1, aoStrength: 0.44 }
+    )
 };
 
 export function getTextureSet(name) {
@@ -882,7 +904,8 @@ const SURFACE_PROPS = {
   mudSludge: { metalness: 0.02, roughness: 0.62, bumpScale: 0.85, normalScale: 1.15 },
   riverbedPebble: { metalness: 0.02, roughness: 0.55, bumpScale: 0.95, normalScale: 1.25 },
   bazaarCarpet: { metalness: 0.02, roughness: 0.86, bumpScale: 0.35, normalScale: 0.65 },
-  copperVerdigris: { metalness: 0.52, roughness: 0.46, bumpScale: 0.45, normalScale: 0.75 }
+  copperVerdigris: { metalness: 0.52, roughness: 0.46, bumpScale: 0.45, normalScale: 0.75 },
+  craggyRock: { metalness: 0.03, roughness: 0.84, bumpScale: 1.15, normalScale: 1.35 }
 };
 
 const arenaMats = new Map();
@@ -959,7 +982,69 @@ export function getWaterCausticSet() {
   return waterCausticSet;
 }
 
-export function createAnimatedWaterMaterial({ colorHex = "#2d8fa8", opacity = 0.84, repeat = 4 } = {}) {
+export const WIND_TIME_UNIFORM = { value: 0 };
+
+export function applyWindSway(material, { amp = 0.08, freq = 1.85, yBias = 0.15, spatial = 0.55 } = {}) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = WIND_TIME_UNIFORM;
+    shader.vertexShader = `uniform float uWindTime;\n${shader.vertexShader}`.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      vec4 pgWorldPos = modelMatrix * vec4(transformed, 1.0);
+      float pgSwayMask = clamp((transformed.y - (${yBias.toFixed(3)})) * 0.85, 0.0, 1.8);
+      float pgGust = sin(uWindTime * ${freq.toFixed(3)} + pgWorldPos.x * ${spatial.toFixed(3)} + pgWorldPos.z * ${(spatial * 0.82).toFixed(3)});
+      float pgGust2 = cos(uWindTime * ${(freq * 0.73).toFixed(3)} - pgWorldPos.z * ${(spatial * 0.9).toFixed(3)});
+      transformed.x += pgGust * ${amp.toFixed(4)} * pgSwayMask;
+      transformed.z += pgGust2 * ${(amp * 0.65).toFixed(4)} * pgSwayMask;`
+    );
+  };
+  material.customProgramCacheKey = () => `pg_wind_${amp}_${freq}_${yBias}`;
+  return material;
+}
+
+let softParticleTex = null;
+export function getSoftParticleTexture() {
+  if (softParticleTex) return softParticleTex;
+  const c = createCanvas(64, 64);
+  const x = c.getContext("2d");
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.38, "rgba(255,255,255,0.72)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  softParticleTex = new THREE.CanvasTexture(c);
+  softParticleTex.colorSpace = THREE.SRGBColorSpace;
+  return softParticleTex;
+}
+
+let sunbeamGradTex = null;
+function getSunbeamTexture() {
+  if (sunbeamGradTex) return sunbeamGradTex;
+  const c = createCanvas(128, 256);
+  const x = c.getContext("2d");
+  const img = x.createImageData(128, 256);
+  for (let py = 0; py < 256; py += 1) {
+    const ny = py / 255;
+    const vFade = Math.sin(Math.pow(ny, 0.75) * Math.PI);
+    for (let px = 0; px < 128; px += 1) {
+      const nx = (px / 127) * 2 - 1;
+      const hFade = Math.pow(Math.max(0, 1 - nx * nx), 1.85);
+      const a = Math.round(vFade * hFade * 255);
+      const o = (py * 128 + px) * 4;
+      img.data[o] = 255;
+      img.data[o + 1] = 248;
+      img.data[o + 2] = 220;
+      img.data[o + 3] = a;
+    }
+  }
+  x.putImageData(img, 0, 0);
+  sunbeamGradTex = new THREE.CanvasTexture(c);
+  sunbeamGradTex.colorSpace = THREE.SRGBColorSpace;
+  return sunbeamGradTex;
+}
+
+export function createAnimatedWaterMaterial({ colorHex = "#2d8fa8", opacity = 0.84, repeat = 4, foamTint = "#dcf8ff" } = {}) {
   const base = getWaterCausticSet();
   const map = base.map.clone();
   const bumpMap = base.bumpMap.clone();
@@ -967,20 +1052,37 @@ export function createAnimatedWaterMaterial({ colorHex = "#2d8fa8", opacity = 0.
   bumpMap.repeat.set(repeat * 1.4, repeat * 1.4);
   map.needsUpdate = true;
   bumpMap.needsUpdate = true;
-  return new THREE.MeshPhysicalMaterial({
+  const mat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(colorHex),
     map,
     bumpMap,
-    bumpScale: 0.14,
-    roughness: 0.12,
+    bumpScale: 0.16,
+    roughness: 0.11,
     metalness: 0.08,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.12,
-    reflectivity: 0.92,
+    clearcoat: 0.88,
+    clearcoatRoughness: 0.1,
+    reflectivity: 0.94,
     transparent: true,
     opacity,
-    envMapIntensity: 1.5
+    envMapIntensity: 1.55
   });
+  const foamCol = new THREE.Color(foamTint);
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWaterTime = WIND_TIME_UNIFORM;
+    shader.uniforms.uFoamColor = { value: foamCol };
+    shader.fragmentShader = `uniform float uWaterTime;\nuniform vec3 uFoamColor;\n${shader.fragmentShader}`.replace(
+      "#include <map_fragment>",
+      `#include <map_fragment>
+      #ifdef USE_MAP
+        vec2 pgUv2 = vMapUv * 1.37 + vec2(-uWaterTime * 0.035, uWaterTime * 0.028);
+        vec4 pgCaustic2 = texture2D(map, pgUv2);
+        float pgNet = clamp(( sampledDiffuseColor.g + pgCaustic2.g ) * 0.62, 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uFoamColor, pow(pgNet, 3.2) * 0.34);
+      #endif`
+    );
+  };
+  mat.customProgramCacheKey = () => `pg_water_caustic_${foamTint}`;
+  return mat;
 }
 
 /**
@@ -1316,7 +1418,10 @@ export function buildSplineTree({ kind = "oak", seed = 1, height = 5.4, snowCap 
     trunk.receiveShadow = true;
     grp.add(trunk);
 
-    const frondMat = new THREE.MeshStandardMaterial({ color: 0x3f8f3b, roughness: 0.68, side: THREE.DoubleSide });
+    const frondMat = applyWindSway(
+      new THREE.MeshStandardMaterial({ color: 0x3f8f3b, roughness: 0.68, side: THREE.DoubleSide }),
+      { amp: 0.11, freq: 1.9, yBias: 0.1 }
+    );
     const frondShape = new THREE.Shape();
     frondShape.moveTo(0, 0);
     frondShape.quadraticCurveTo(0.42, 0.95, 0.14, 2.25);
@@ -1395,7 +1500,10 @@ export function buildSplineTree({ kind = "oak", seed = 1, height = 5.4, snowCap 
   grp.add(canopy);
 
   if (kind === "pine") {
-    const pineMat = new THREE.MeshStandardMaterial({ color: 0x264e36, roughness: 0.82, bumpMap: getTextureSet("topiaryHedge").bumpMap, bumpScale: 0.65 });
+    const pineMat = applyWindSway(
+      new THREE.MeshStandardMaterial({ color: 0x264e36, roughness: 0.82, bumpMap: getTextureSet("topiaryHedge").bumpMap, bumpScale: 0.65 }),
+      { amp: 0.055, freq: 1.5, yBias: -0.1 }
+    );
     const snowMat = snowCap ? getArenaMaterial("alpineSnow") : null;
     for (let t = 0; t < 4; t += 1) {
       const r = 1.65 - t * 0.32;
@@ -1419,12 +1527,15 @@ export function buildSplineTree({ kind = "oak", seed = 1, height = 5.4, snowCap 
   }
 
   const leafHex = kind === "willow" ? 0x4b7f52 : kind === "buttress" ? 0x34743e : 0x3e8037;
-  const leafMat = new THREE.MeshStandardMaterial({
-    color: leafHex,
-    roughness: 0.76,
-    bumpMap: getTextureSet("topiaryHedge").bumpMap,
-    bumpScale: 0.55
-  });
+  const leafMat = applyWindSway(
+    new THREE.MeshStandardMaterial({
+      color: leafHex,
+      roughness: 0.76,
+      bumpMap: getTextureSet("topiaryHedge").bumpMap,
+      bumpScale: 0.55
+    }),
+    { amp: 0.075, freq: 1.7, yBias: -0.3 }
+  );
   const lobeCount = kind === "buttress" ? 7 : 5;
   for (let i = 0; i < lobeCount; i += 1) {
     const a = (i / lobeCount) * Math.PI * 2 + rng() * 0.4;
@@ -1444,13 +1555,16 @@ export function buildSplineTree({ kind = "oak", seed = 1, height = 5.4, snowCap 
   // Translucent swaying leaf-curtain ribbons for Whispering Willow Manor
   const curtains = [];
   if (kind === "willow") {
-    const curtainMat = new THREE.MeshStandardMaterial({
-      color: 0x6ea86c,
-      roughness: 0.72,
-      transparent: true,
-      opacity: 0.78,
-      side: THREE.DoubleSide
-    });
+    const curtainMat = applyWindSway(
+      new THREE.MeshStandardMaterial({
+        color: 0x6ea86c,
+        roughness: 0.72,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide
+      }),
+      { amp: 0.14, freq: 1.65, yBias: -2.6 }
+    );
     const stripGeo = new THREE.PlaneGeometry(0.45, 2.75, 2, 6);
     stripGeo.translate(0, -1.35, 0);
     for (let i = 0; i < 16; i += 1) {
@@ -1579,11 +1693,14 @@ function buildGiantToadstool({ colorKind = "cyan", scale = 1, seed = 1 } = {}) {
       emissiveIntensity: 0.22,
       roughness: 0.48
     });
+    const capHead = new THREE.Group();
+    capHead.position.set(tiltX, stemH - 0.1 * sc, tiltZ);
+    sub.add(capHead);
+
     const cap = new THREE.Mesh(capGeo, capMat);
-    cap.position.set(tiltX, stemH - 0.1 * sc, tiltZ);
     cap.castShadow = true;
     cap.receiveShadow = true;
-    sub.add(cap);
+    capHead.add(cap);
 
     const gillMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(palette.gill),
@@ -1596,18 +1713,18 @@ function buildGiantToadstool({ colorKind = "cyan", scale = 1, seed = 1 } = {}) {
       new THREE.CylinderGeometry(0.18 * sc, capR * 0.9, 0.18 * sc, 24, 1, true),
       gillMat
     );
-    gillCone.position.set(tiltX, stemH - 0.02 * sc, tiltZ);
-    sub.add(gillCone);
+    gillCone.position.set(0, 0.08 * sc, 0);
+    capHead.add(gillCone);
 
     const finGeo = new THREE.PlaneGeometry(capR * 0.74, 0.16 * sc);
     finGeo.translate(capR * 0.52, 0, 0);
     for (let gIdx = 0; gIdx < 18; gIdx += 1) {
       const fin = new THREE.Mesh(finGeo, gillMat);
-      fin.position.set(tiltX, stemH - 0.02 * sc, tiltZ);
+      fin.position.set(0, 0.08 * sc, 0);
       fin.rotation.y = (gIdx / 18) * Math.PI * 2;
-      sub.add(fin);
+      capHead.add(fin);
     }
-    return { sub, gillMat };
+    return { sub, gillMat, capHead };
   };
 
   const mainLeanX = (rng() - 0.5) * 0.42 * scale;
@@ -1628,7 +1745,7 @@ function buildGiantToadstool({ colorKind = "cyan", scale = 1, seed = 1 } = {}) {
     grp.add(baby.sub);
   }
 
-  return { group: grp, glowMat: main.gillMat };
+  return { group: grp, glowMat: main.gillMat, capHead: main.capHead };
 }
 
 export function buildExteriorHorizon({ groundHex = "#5d824b", ridgeHex = "#48684e", farHex = "#6c879e", waterHex = null, snowPeaks = false } = {}) {
@@ -1684,6 +1801,7 @@ class ArenaBuilder {
     this.weatherFn = null; // (t) => weatherPatch | null
     this.surfaceZones = []; // { minX, maxX, minZ, maxZ, surface }
     this.coverZones = []; // { x, z, r }
+    this.foliageZones = []; // { x, z, r }
     this.animators = [];
     this.instancedBuckets = new Map();
     this.disposables = [];
@@ -1700,6 +1818,11 @@ class ArenaBuilder {
 
   addCover(x, z, r = 2.2) {
     this.coverZones.push({ x, z, r });
+  }
+
+  addFoliageZone(x, z, r = 2.2) {
+    this.foliageZones.push({ x, z, r });
+    this.coverZones.push({ x, z, r: Math.max(r, 2.2) });
   }
 
   addSurfaceZone(cx, cz, hw, hd, surface) {
@@ -1863,6 +1986,7 @@ class ArenaBuilder {
     const sin = Math.abs(Math.sin(rotY));
     this.addCollider(x, z, (w * cos + d * sin) * 0.5 + 0.06, (w * sin + d * cos) * 0.5 + 0.06, h + 0.2);
     this.addCover(x, z, Math.max(w, d) * 0.5 + 1.35);
+    this.foliageZones.push({ x, z, r: Math.min(w, d) * 0.5 + 0.85 });
     return grp;
   }
 
@@ -2186,8 +2310,11 @@ class ArenaBuilder {
     flagShape.lineTo(1.45, 0.22);
     flagShape.lineTo(0, 0.56);
     flagShape.closePath();
-    const flagGeo = this.track(new THREE.ShapeGeometry(flagShape, 6));
-    const flagMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(bannerHex), roughness: 0.72, side: THREE.DoubleSide });
+    const flagGeo = this.track(new THREE.ShapeGeometry(flagShape, 8));
+    const flagMat = applyWindSway(
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(bannerHex), roughness: 0.72, side: THREE.DoubleSide }),
+      { amp: 0.09, freq: 2.8, yBias: -0.2 }
+    );
     const flag = new THREE.Mesh(flagGeo, flagMat);
     flag.position.set(0.05, 3.72, 0);
     flag.castShadow = true;
@@ -2292,11 +2419,11 @@ class ArenaBuilder {
     const rng = makeRng(seed);
     const stemGeo = this.track(new THREE.CylinderGeometry(0.02, 0.035, 0.34, 5).translate(0, 0.17, 0));
     const bloomGeo = this.track(new THREE.DodecahedronGeometry(0.085, 0).translate(0, 0.36, 0));
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x437c34, roughness: 0.82 });
+    const stemMat = applyWindSway(new THREE.MeshStandardMaterial({ color: 0x437c34, roughness: 0.82 }), { amp: 0.04, freq: 2.2, yBias: 0.02 });
     const bloomMats = [
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 }),
-      new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.6 }),
-      new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.6 })
+      applyWindSway(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 }), { amp: 0.04, freq: 2.2, yBias: 0.02 }),
+      applyWindSway(new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.6 }), { amp: 0.04, freq: 2.2, yBias: 0.02 }),
+      applyWindSway(new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.6 }), { amp: 0.04, freq: 2.2, yBias: 0.02 })
     ];
     const m4 = new THREE.Matrix4();
     for (let i = 0; i < count; i += 1) {
@@ -2313,8 +2440,8 @@ class ArenaBuilder {
     const rng = makeRng(seed);
     const stalkGeo = this.track(new THREE.CylinderGeometry(0.022, 0.04, 1.25, 6).translate(0, 0.62, 0));
     const headGeo = this.track(new THREE.CylinderGeometry(0.048, 0.048, 0.26, 7).translate(0, 1.05, 0));
-    const stalkMat = new THREE.MeshStandardMaterial({ color: 0x4f863b, roughness: 0.78 });
-    const headMat = new THREE.MeshStandardMaterial({ color: 0x5c361c, roughness: 0.9 });
+    const stalkMat = applyWindSway(new THREE.MeshStandardMaterial({ color: 0x4f863b, roughness: 0.78 }), { amp: 0.075, freq: 1.95, yBias: 0.05 });
+    const headMat = applyWindSway(new THREE.MeshStandardMaterial({ color: 0x5c361c, roughness: 0.9 }), { amp: 0.075, freq: 1.95, yBias: 0.05 });
     const m4 = new THREE.Matrix4();
     for (let i = 0; i < count; i += 1) {
       const [x, y, z] = posFn(i, rng);
@@ -2431,7 +2558,116 @@ class ArenaBuilder {
     });
   }
 
-  addSpeedFungus(x, z, colorKind = "cyan", scale = 0.82, seed = 1) {
+  addShoreFoamRing(cx, cz, innerR, outerR, y = -0.048) {
+    const foamMat = new THREE.MeshBasicMaterial({
+      color: 0xe6fbff,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(this.track(new THREE.RingGeometry(innerR, outerR, 40).rotateX(-Math.PI / 2)), foamMat);
+    ring.position.set(cx, y, cz);
+    this.group.add(ring);
+    this.animators.push((_dt, t) => {
+      foamMat.opacity = 0.34 + Math.sin(t * 2.1 + cx) * 0.1;
+      ring.scale.setScalar(1 + Math.sin(t * 1.7) * 0.014);
+    });
+  }
+
+  addSunbeams(beams = [], colorHex = "#fff4c8", opacity = 0.095) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: getSunbeamTexture(),
+      color: new THREE.Color(colorHex),
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const planeGeo = this.track(new THREE.PlaneGeometry(3.6, 10.5));
+    for (let i = 0; i < beams.length; i += 1) {
+      const [bx, by, bz, tiltZ = -0.32] = beams[i];
+      const holder = new THREE.Group();
+      holder.position.set(bx, by, bz);
+      holder.rotation.z = tiltZ;
+      holder.rotation.x = 0.14;
+      const pA = new THREE.Mesh(planeGeo, mat);
+      const pB = new THREE.Mesh(planeGeo, mat);
+      pB.rotation.y = Math.PI * 0.5;
+      holder.add(pA, pB);
+      this.group.add(holder);
+    }
+    this.animators.push((_dt, t) => {
+      mat.opacity = opacity * (0.82 + Math.sin(t * 0.85) * 0.18);
+    });
+  }
+
+  addBiomeParticles({ kind = "pollen", count = 76, colorHex = "#fde68a", areaHalf = 21, yMin = 0.35, yMax = 4.6, size = 0.16 } = {}) {
+    const rng = makeRng(kind.length * 977 + count * 13);
+    const positions = new Float32Array(count * 3);
+    const seeds = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      positions[i * 3] = (rng() * 2 - 1) * areaHalf;
+      positions[i * 3 + 1] = yMin + rng() * (yMax - yMin);
+      positions[i * 3 + 2] = (rng() * 2 - 1) * areaHalf;
+      seeds[i * 3] = rng() * Math.PI * 2;
+      seeds[i * 3 + 1] = 0.55 + rng() * 0.85;
+      seeds[i * 3 + 2] = (rng() - 0.5) * 2;
+    }
+    const geo = this.track(new THREE.BufferGeometry());
+    const posAttr = new THREE.BufferAttribute(positions, 3);
+    geo.setAttribute("position", posAttr);
+    const additive = kind === "embers" || kind === "fireflies" || kind === "spores" || kind === "glints";
+    const mat = new THREE.PointsMaterial({
+      map: getSoftParticleTexture(),
+      color: new THREE.Color(colorHex),
+      size,
+      transparent: true,
+      opacity: kind === "snow" ? 0.84 : additive ? 0.88 : 0.62,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      depthWrite: false,
+      sizeAttenuation: true
+    });
+    this.track(mat);
+    const pts = new THREE.Points(geo, mat);
+    this.group.add(pts);
+
+    const spanY = Math.max(0.5, yMax - yMin);
+    const spanXZ = areaHalf * 2;
+    this.animators.push((dt, t) => {
+      const arr = posAttr.array;
+      for (let i = 0; i < count; i += 1) {
+        const i3 = i * 3;
+        const ph = seeds[i3];
+        const sp = seeds[i3 + 1];
+        if (kind === "snow") {
+          arr[i3 + 1] -= dt * (0.75 * sp);
+          arr[i3] += Math.sin(t * 1.2 + ph) * dt * 0.55;
+          arr[i3 + 2] += Math.cos(t * 1.0 + ph) * dt * 0.4;
+          if (arr[i3 + 1] < yMin) arr[i3 + 1] += spanY;
+        } else if (kind === "embers" || kind === "spores") {
+          const rise = kind === "embers" ? 1.15 : 0.48;
+          arr[i3 + 1] += dt * rise * sp;
+          arr[i3] += Math.sin(t * 1.8 + ph) * dt * 0.45;
+          arr[i3 + 2] += Math.cos(t * 1.5 + ph) * dt * 0.45;
+          if (arr[i3 + 1] > yMax) arr[i3 + 1] -= spanY;
+        } else if (kind === "sand") {
+          arr[i3] += dt * 3.2 * sp;
+          arr[i3 + 1] += Math.sin(t * 2.4 + ph) * dt * 0.28;
+          if (arr[i3] > areaHalf) arr[i3] -= spanXZ;
+        } else {
+          // pollen, fireflies, glints
+          arr[i3] += Math.sin(t * 0.9 * sp + ph) * dt * 0.48;
+          arr[i3 + 1] += Math.sin(t * 1.4 * sp + ph * 1.3) * dt * 0.25;
+          arr[i3 + 2] += Math.cos(t * 0.85 * sp + ph) * dt * 0.48;
+        }
+      }
+      posAttr.needsUpdate = true;
+    });
+  }
+
+  addSpeedFungus(x, z, colorKind = "cyan", scale = 0.82, seed = 1, { bouncy = false, jumpVel = 7.8 } = {}) {
     const shroom = buildGiantToadstool({ colorKind, scale, seed });
     shroom.group.position.set(x, 0, z);
     const ringHex = colorKind === "magenta" ? 0xf472b6 : colorKind === "violet" ? 0xa78bfa : 0x22d3ee;
@@ -2445,14 +2681,35 @@ class ArenaBuilder {
     this.addCollider(x, z, 0.34 * scale, 0.34 * scale, 2.2 * scale);
     this.addCover(x, z, 1.8 * scale + 0.6);
 
-    this.animators.push((_dt, t) => {
-      shroom.glowMat.emissiveIntensity = 0.72 + Math.sin(t * 2.4 + seed) * 0.22;
+    let bouncePulse = 0;
+    this.animators.push((dt, t) => {
+      shroom.glowMat.emissiveIntensity = 0.76 + Math.sin(t * 2.4 + seed) * 0.24 + (bouncePulse > 0 ? 0.55 : 0);
       sporeRing.scale.setScalar(1 + Math.sin(t * 3.0 + seed) * 0.06);
+      if (bouncePulse > 0 && shroom.capHead) {
+        bouncePulse = Math.max(0, bouncePulse - dt * 2.6);
+        const w = Math.sin((1 - bouncePulse) * Math.PI * 3.2) * bouncePulse;
+        shroom.capHead.scale.set(1 + w * 0.28, 1 - w * 0.34, 1 + w * 0.28);
+      } else if (shroom.capHead) {
+        shroom.capHead.scale.set(1, 1, 1);
+      }
     });
 
     const boostR = 1.45 * scale + 0.5;
     this.addEffectZone((px, py, pz) => {
-      if (Math.hypot(px - x, pz - z) <= boostR && py < 1.2) {
+      if (Math.hypot(px - x, pz - z) <= boostR && py < 1.35) {
+        if (bouncy) {
+          if (bouncePulse <= 0.15) bouncePulse = 1.0;
+          return {
+            triggerBoost: true,
+            boostMult: 1.48,
+            boostDur: 3.5,
+            triggerHop: true,
+            triggerBounce: true,
+            jumpVel,
+            label: "BOUNCY TOADSTOOL LAUNCH!",
+            kind: "boost"
+          };
+        }
         return { triggerBoost: true, boostMult: 1.48, boostDur: 3.5, label: "SPORE SPEED BOOST!", kind: "boost" };
       }
       return null;
@@ -2711,19 +2968,31 @@ class ArenaBuilder {
       return defaultSurface;
     };
 
+    const isInFoliage = (x, z) => {
+      for (const f of this.foliageZones) {
+        const dx = x - f.x;
+        const dz = z - f.z;
+        if (dx * dx + dz * dz <= f.r * f.r) return true;
+      }
+      return false;
+    };
+
     const sampleEffects = (x, y, z, t) => {
       const out = {
         speedMult: 1,
         pushX: 0,
         pushZ: 0,
-        slippery: false,
+        slippery: 0,
         triggerBurn: false,
         burnDur: 2.0,
         triggerBoost: false,
         boostMult: 1,
         boostDur: 0,
         triggerHop: false,
+        triggerBounce: false,
+        jumpVel: 5.4,
         triggerSlow: false,
+        inFoliage: y < 0.75 && isInFoliage(x, z),
         label: "",
         kind: "",
         fogDensity: mood.fogDensity,
@@ -2751,7 +3020,10 @@ class ArenaBuilder {
         }
         if (p.pushX) out.pushX += p.pushX;
         if (p.pushZ) out.pushZ += p.pushZ;
-        if (p.slippery) out.slippery = true;
+        if (p.slippery) {
+          const sv = typeof p.slippery === "number" ? p.slippery : 0.75;
+          out.slippery = Math.max(out.slippery, sv);
+        }
         if (p.triggerBurn) {
           out.triggerBurn = true;
           out.burnDur = Math.max(out.burnDur, p.burnDur || 2.0);
@@ -2762,6 +3034,8 @@ class ArenaBuilder {
           out.boostDur = Math.max(out.boostDur, p.boostDur || 3.0);
         }
         if (p.triggerHop) out.triggerHop = true;
+        if (p.triggerBounce) out.triggerBounce = true;
+        if (p.jumpVel) out.jumpVel = Math.max(out.jumpVel, p.jumpVel);
         if (p.triggerSlow) out.triggerSlow = true;
         if (p.label) {
           out.label = p.label;
@@ -2827,7 +3101,9 @@ class ArenaBuilder {
       getSurfaceAt,
       sampleEffects,
       isNearCover,
+      isInFoliage,
       update: (dt, t) => {
+        WIND_TIME_UNIFORM.value = t;
         for (const fn of this.animators) fn(dt, t);
       },
       dispose: () => {
@@ -2923,6 +3199,7 @@ function buildCobblestoneSquare(b) {
   b.addSlowPuddle(13.2, -8.5, 2.2, 1.7, { kind: "mud", label: "COBBLE MUD - SLOWED", mult: 0.64 });
   b.addWindGustLane(-19.8, 0, 14, 2.6, 0, { pushSpeed: 2.3, boostMult: 1.38, label: "ALLEY TAILWIND!" });
   b.addWindGustLane(19.8, 0, 14, 2.6, Math.PI, { pushSpeed: 2.3, boostMult: 1.38, label: "ALLEY TAILWIND!" });
+  b.addBiomeParticles({ kind: "pollen", count: 64, colorHex: "#fef08a", yMin: 0.4, yMax: 4.2, size: 0.13 });
 
   return b.buildResult({
     top: "#4682c8",
@@ -2953,10 +3230,10 @@ function buildRiverbankPasture(b) {
     const rcx = Math.sin(vz * 0.14) * 1.4;
     const dist = Math.abs(vx - rcx);
     if (dist < riverHalfW - 0.55) {
-      bp.setY(i, -0.54);
+      bp.setY(i, -0.88);
     } else if (dist < riverHalfW + 0.35) {
       const t = (dist - (riverHalfW - 0.55)) / 0.9;
-      bp.setY(i, -0.54 + t * t * (3 - 2 * t) * 0.54);
+      bp.setY(i, -0.88 + t * t * (3 - 2 * t) * 0.88);
     } else {
       bp.setY(i, 0);
     }
@@ -3004,9 +3281,11 @@ function buildRiverbankPasture(b) {
     return null;
   });
 
+  // Positive offset.y scrolls UV features toward v=0 (+Z South), matching physical pushZ (+2.38 South)!
   b.animators.push((_dt, t) => {
-    waterMat.map.offset.y = (-t * 0.22) % 1;
-    waterMat.bumpMap.offset.x = (t * 0.08) % 1;
+    waterMat.map.offset.y = (t * 0.24) % 1;
+    waterMat.bumpMap.offset.y = (t * 0.18) % 1;
+    waterMat.bumpMap.offset.x = Math.sin(t * 0.6) * 0.04;
   });
 
   // Architectural arched timber bridge over center + unique rotating wooden waterwheel!
@@ -3082,7 +3361,14 @@ function buildRiverbankPasture(b) {
     const x = Math.sin(z * 0.14) * 1.4 + side * (2.65 + rng() * 0.55);
     return [x, -0.08, z];
   });
+  for (const rz of [-15, -7, 7, 15]) {
+    const rx = Math.sin(rz * 0.14) * 1.4;
+    b.addFoliageZone(rx - 3.0, rz, 2.2);
+    b.addFoliageZone(rx + 3.0, rz, 2.2);
+  }
   b.addWildflowerField(90, 277, (x, z) => Math.abs(x - Math.sin(z * 0.14) * 1.4) < 4.2);
+  b.addSunbeams([[-6.5, 4.6, -8, -0.26], [6.5, 4.6, 8, -0.26], [0, 5.0, 0, -0.24]], "#fff6cc", 0.09);
+  b.addBiomeParticles({ kind: "pollen", count: 84, colorHex: "#fef9c3", yMin: 0.35, yMax: 4.5, size: 0.15 });
 
   // Shared Obstacles: 2 Meadow Tailwind Lanes, 2 Spring Vault Pads, 2 Muddy Shoals, 2 Woodland Speed Fungi
   b.addWindGustLane(-14.5, 0, 13, 2.8, 0, { pushSpeed: 2.3, boostMult: 1.42, label: "MEADOW TAILWIND!" });
@@ -3119,23 +3405,21 @@ function buildTwilightAbbey(b) {
   b.group.add(bog);
   b.addSurfaceZone(0, 0, 25, 25, "water");
 
-  // Physical pond depth (-0.42m) + water slowdown (0.55x) + clockwise swirling marsh current when off boardwalks!
+  // Physical pond depth (-0.42m) + static bog water wading slowdown (0.55x, zero current tow!)
   b.addDepthRect(0, 0, 25, 25, -0.42, 0.35);
-  b.addEffectZone((px, py, pz) => {
+  b.addEffectZone((_px, py) => {
     if (py > 0.02) return null; // Dry on stone abbey island & timber boardwalks!
-    const r = Math.max(1.2, Math.hypot(px, pz));
     return {
       speedMult: 0.55,
-      pushX: -(pz / r) * 2.18,
-      pushZ: (px / r) * 2.18,
-      label: "BOG CURRENT - SLOWED",
+      label: "BOG WATER - SLOWED",
       kind: "water"
     };
   });
 
   b.animators.push((_dt, t) => {
-    waterMat.map.offset.x = (t * 0.04) % 1;
-    waterMat.bumpMap.offset.y = (t * 0.05) % 1;
+    waterMat.map.offset.x = Math.sin(t * 0.38) * 0.02;
+    waterMat.map.offset.y = Math.cos(t * 0.32) * 0.02;
+    waterMat.bumpMap.offset.y = Math.sin(t * 0.45) * 0.025;
   });
 
   b.group.add(buildExteriorHorizon({ groundHex: "#1e2e2a", ridgeHex: "#16242c", farHex: "#243048", waterHex: "#162d38" }));
@@ -3234,8 +3518,12 @@ function buildTwilightAbbey(b) {
   b.addSlowPuddle(-8.5, -8.5, 2.2, 2.2, { kind: "mud", label: "QUAGMIRE PEAT - SLOWED", mult: 0.46 });
   b.addSlowPuddle(8.5, 8.5, 2.2, 2.2, { kind: "mud", label: "QUAGMIRE PEAT - SLOWED", mult: 0.46 });
   b.addSlowPuddle(0, 0, 2.1, 2.1, { kind: "mist", label: "ABBEY CHILL MIST - SLOWED", mult: 0.65 });
-  b.addSpeedFungus(-18.5, -18.5, "cyan", 0.78, 31);
-  b.addSpeedFungus(18.5, 18.5, "violet", 0.78, 32);
+  b.addSpeedFungus(-18.5, -18.5, "cyan", 0.82, 31, { bouncy: true, jumpVel: 6.9 });
+  b.addSpeedFungus(18.5, 18.5, "violet", 0.82, 32, { bouncy: true, jumpVel: 6.9 });
+  for (const [fx, fz] of [[-9.5, 5.5], [9.5, -5.5], [-5.5, -9.5], [5.5, 9.5]]) {
+    b.addFoliageZone(fx, fz, 2.2);
+  }
+  b.addBiomeParticles({ kind: "fireflies", count: 72, colorHex: "#d9f99d", yMin: 0.45, yMax: 3.6, size: 0.18 });
 
   // Drifting glowing fireflies
   const ffGeo = b.track(new THREE.SphereGeometry(0.06, 6, 5));
@@ -3316,7 +3604,8 @@ function buildFrontierMonastery(b) {
   b.addPennantPole(-10.5, -17.5, "#dc2626");
   b.addPennantPole(10.5, 17.5, "#dc2626");
 
-  // Scattered ruined rubble clusters
+  // Scattered natural craggy granite boulders (ZERO brick/masonry lines!)
+  const rockMat = getArenaMaterial("craggyRock");
   const rng = makeRng(418);
   for (let i = 0; i < 12; i += 1) {
     const a = (i / 12) * Math.PI * 2 + 0.25;
@@ -3324,7 +3613,7 @@ function buildFrontierMonastery(b) {
     const rx = Math.cos(a) * rad;
     const rz = Math.sin(a) * rad;
     const rGeo = b.track(makeDisplacedBoulderGeo(400 + i, 1.1 + rng() * 0.5, 0.8 + rng() * 0.4, 1.0 + rng() * 0.5, 1));
-    const rock = new THREE.Mesh(rGeo, stoneMat);
+    const rock = new THREE.Mesh(rGeo, rockMat);
     rock.position.set(rx, 0.35, rz);
     rock.castShadow = true;
     rock.receiveShadow = true;
@@ -3351,6 +3640,7 @@ function buildFrontierMonastery(b) {
   b.addSlowPuddle(0, 17.5, 2.2, 1.7, { kind: "mud", label: "DEEP ASH DRIFT - SLOWED", mult: 0.65 });
   b.addSpringVaultPad(-3.8, 0, "RUBBLE SPRING VAULT!");
   b.addSpringVaultPad(3.8, 0, "RUBBLE SPRING VAULT!");
+  b.addBiomeParticles({ kind: "embers", count: 78, colorHex: "#fb923c", yMin: 0.25, yMax: 4.8, size: 0.16 });
 
   return b.buildResult({
     top: "#33222b",
@@ -3454,6 +3744,7 @@ function buildVolcanicJungle(b) {
       if (p.canopy) p.canopy.rotation.z = Math.sin(t * 1.7 + idx) * 0.05;
     });
   });
+  b.addBiomeParticles({ kind: "embers", count: 96, colorHex: "#ff6b1a", yMin: 0.2, yMax: 5.4, size: 0.18 });
 
   return b.buildResult({
     top: "#291822",
@@ -3566,11 +3857,11 @@ function buildCanopyVillage(b) {
   b.addDirectionSignpost(13.5, -11.5, -0.6);
   b.addWildflowerField(80, 614, (x, z) => Math.hypot(x, z) < 5.2);
 
-  // 6 Realistic Glowing Woodland Speed Fungi (1.48x boost for 3.5s!) + 3 Sticky Sap Pools + 2 Spring Vaults + Wind Draft
-  b.addSpeedFungus(-5.2, 5.2, "cyan", 0.85, 61);
-  b.addSpeedFungus(5.5, 4.4, "violet", 0.85, 62);
-  b.addSpeedFungus(-6.5, -13.5, "cyan", 0.82, 63);
-  b.addSpeedFungus(6.5, -13.5, "magenta", 0.82, 64);
+  // 6 Realistic Bouncy & Speed Woodland Fungi (bouncy ones launch players right up onto the 2.3m canopy decks!)
+  b.addSpeedFungus(-5.2, 5.2, "cyan", 0.9, 61, { bouncy: true, jumpVel: 8.4 });
+  b.addSpeedFungus(5.5, 4.4, "violet", 0.9, 62, { bouncy: true, jumpVel: 8.4 });
+  b.addSpeedFungus(-6.5, -10.8, "cyan", 0.88, 63, { bouncy: true, jumpVel: 8.4 });
+  b.addSpeedFungus(6.5, -10.8, "magenta", 0.88, 64, { bouncy: true, jumpVel: 8.4 });
   b.addSpeedFungus(-16.5, 4.5, "violet", 0.78, 65);
   b.addSpeedFungus(16.5, 4.5, "magenta", 0.78, 66);
 
@@ -3580,6 +3871,8 @@ function buildCanopyVillage(b) {
   b.addSpringVaultPad(-15.5, -14.5, "CANOPY SPRING VAULT!");
   b.addSpringVaultPad(15.5, -14.5, "CANOPY SPRING VAULT!");
   b.addWindGustLane(0, -17.5, 14, 2.8, Math.PI / 2, { pushSpeed: 2.3, boostMult: 1.38, label: "FOREST BREEZE BOOST!" });
+  b.addSunbeams([[-5.5, 4.8, -3.5, -0.3], [5.5, 4.8, 4.0, -0.3], [0, 5.2, -9.5, -0.26]], "#fef08a", 0.095);
+  b.addBiomeParticles({ kind: "spores", count: 84, colorHex: "#67e8f9", yMin: 0.3, yMax: 5.2, size: 0.17 });
 
   return b.buildResult({
     top: "#3b7668",
@@ -3685,7 +3978,7 @@ function buildWhitestoneCitadel(b) {
     const sz = mz > 0 ? 12.6 : -12.6;
     b.addEffectZone((px, py, pz) => {
       if (Math.abs(px) <= 2.2 && Math.abs(pz - sz) <= 1.7 && py < 0.4) {
-        return { slippery: true, speedMult: 1.18, label: "POLISHED MARBLE - SLIPPERY!", kind: "ice" };
+        return { slippery: 0.62, speedMult: 1.15, label: "POLISHED MARBLE - SLIPPERY!", kind: "ice" };
       }
       return null;
     });
@@ -3696,6 +3989,8 @@ function buildWhitestoneCitadel(b) {
   b.addSpeedRunePad(0, 19.2, "#facc15", "GARDEN RUNE HASTE!");
   b.addSlowPuddle(-19.5, 0, 1.9, 2.2, { kind: "mud", label: "GARDEN SOIL - SLOWED", mult: 0.64 });
   b.addSlowPuddle(19.5, 0, 1.9, 2.2, { kind: "mud", label: "GARDEN SOIL - SLOWED", mult: 0.64 });
+  b.addSunbeams([[0, 4.8, 0, -0.24], [-8.5, 4.6, -8.5, -0.26], [8.5, 4.6, 8.5, -0.26]], "#fffbeb", 0.075);
+  b.addBiomeParticles({ kind: "pollen", count: 60, colorHex: "#fef3c7", yMin: 0.4, yMax: 4.4, size: 0.12 });
 
   // Calibrated sunlit limestone lighting — crisp shadows & zero whiteout bloom!
   return b.buildResult({
@@ -3731,10 +4026,11 @@ function buildSunstoneOasis(b) {
     const vz = dp.getZ(i);
     const r = Math.hypot(vx, vz);
     if (r < pondR - 0.65) {
-      dp.setY(i, -0.52);
+      // Depress sand mesh well below -0.52 riverbedPebble floor so zero coplanar Z-fighting ever occurs!
+      dp.setY(i, -0.92);
     } else if (r < pondR + 0.35) {
       const u = (r - (pondR - 0.65)) / 1.0;
-      dp.setY(i, -0.52 + u * u * (3 - 2 * u) * 0.52);
+      dp.setY(i, -0.92 + u * u * (3 - 2 * u) * 0.92);
     } else {
       dp.setY(i, 0);
     }
@@ -3751,23 +4047,21 @@ function buildSunstoneOasis(b) {
   curbRim.receiveShadow = true;
   b.group.add(curbRim);
 
-  const poolMat = createAnimatedWaterMaterial({ colorHex: "#1aa6b8", opacity: 0.72, repeat: 3 });
-  const pool = new THREE.Mesh(b.track(new THREE.CircleGeometry(pondR, 32).rotateX(-Math.PI / 2)), poolMat);
+  const poolMat = createAnimatedWaterMaterial({ colorHex: "#1aa6b8", opacity: 0.74, repeat: 3 });
+  const pool = new THREE.Mesh(b.track(new THREE.CircleGeometry(pondR, 40).rotateX(-Math.PI / 2)), poolMat);
   pool.position.set(0, -0.06, 0);
   b.group.add(pool);
+  b.addShoreFoamRing(0, 0, pondR - 0.36, pondR - 0.03, -0.048);
   b.addSurfaceZone(0, 0, pondR, pondR, "water");
 
-  // Physical oasis depth (-0.44m) + slowdown (0.58x) + swirling spring vortex current!
+  // Physical oasis depth (-0.44m) + static pool wading slowdown (0.58x, zero current tow!)
   b.addDepthCircle(0, 0, pondR, -0.44, 0.75);
   b.addEffectZone((px, py, pz) => {
     const d = Math.hypot(px, pz);
     if (d < pondR - 0.1 && py < 0.02) {
-      const safeD = Math.max(0.6, d);
       return {
         speedMult: 0.58,
-        pushX: -(pz / safeD) * 2.25,
-        pushZ: (px / safeD) * 2.25,
-        label: "OASIS VORTEX - SLOWED",
+        label: "OASIS SHALLOWS - SLOWED",
         kind: "water"
       };
     }
@@ -3775,8 +4069,9 @@ function buildSunstoneOasis(b) {
   });
 
   b.animators.push((_dt, t) => {
-    poolMat.map.offset.x = (t * 0.06) % 1;
-    poolMat.map.offset.y = (t * 0.04) % 1;
+    poolMat.map.offset.x = Math.sin(t * 0.42) * 0.02;
+    poolMat.map.offset.y = Math.cos(t * 0.36) * 0.02;
+    poolMat.bumpMap.offset.x = Math.cos(t * 0.52) * 0.025;
   });
 
   // Periodic Sandstorm Weather System: 28s cycle (0..18s calm -> 18..20.5s warning -> 20.5..28s full sandstorm!)
@@ -3907,6 +4202,7 @@ function buildSunstoneOasis(b) {
   b.addSlowPuddle(9.5, 9.5, 2.3, 2.3, { kind: "mud", label: "QUICKSAND - SINKING SLOW!", mult: 0.5 });
   b.addSlowPuddle(-9.5, 9.5, 2.1, 2.1, { kind: "mud", label: "QUICKSAND - SINKING SLOW!", mult: 0.52 });
   b.addSpringVaultPad(9.5, -9.5, "BAZAAR SPRING VAULT!");
+  b.addBiomeParticles({ kind: "sand", count: 80, colorHex: "#fcd34d", yMin: 0.25, yMax: 3.4, size: 0.14 });
 
   // Calibrated desert sun & zero whiteout bloom!
   return b.buildResult({
@@ -4000,7 +4296,7 @@ function buildWillowManor(b) {
     w.group.position.set(wx, 0, wz);
     b.group.add(w.group);
     b.addCollider(wx, wz, 0.52, 0.52, 4);
-    b.addCover(wx, wz, 3.2);
+    b.addFoliageZone(wx, wz, 2.45);
     willows.push(w);
   }
   b.animators.push((_dt, t) => {
@@ -4023,8 +4319,9 @@ function buildWillowManor(b) {
   b.addSlowPuddle(12.5, -4.5, 2.3, 2.0, { kind: "mist", label: "SPECTRAL MIST - CHILLED SLOW", mult: 0.6 });
   b.addSlowPuddle(0, 12.5, 2.2, 1.8, { kind: "mist", label: "SPECTRAL MIST - CHILLED SLOW", mult: 0.6 });
   b.addSlowPuddle(-14.5, 13.5, 2.0, 1.7, { kind: "mud", label: "MANOR BOG MUD - SLOWED", mult: 0.64 });
-  b.addSpeedFungus(14.5, -13.5, "violet", 0.78, 91);
-  b.addSpeedFungus(-18.5, 0, "cyan", 0.76, 92);
+  b.addSpeedFungus(14.5, -13.5, "violet", 0.82, 91, { bouncy: true, jumpVel: 6.9 });
+  b.addSpeedFungus(-18.5, 0, "cyan", 0.8, 92, { bouncy: true, jumpVel: 6.9 });
+  b.addBiomeParticles({ kind: "fireflies", count: 74, colorHex: "#bef264", yMin: 0.4, yMax: 3.8, size: 0.17 });
 
   return b.buildResult({
     top: "#161d38",
@@ -4058,18 +4355,25 @@ function buildFrostfjordHarbor(b) {
   harborIce.receiveShadow = true;
   b.group.add(harborIce);
   b.addSurfaceZone(0, 13.4, 25, 11.8, "ice");
-  b.addEffectZone((px, py, pz) => {
+  b.addEffectZone((_px, py, pz) => {
     if (pz > 1.6 && py < 0.25) {
-      return { slippery: true, speedMult: 1.15, label: "GLACIER ICE - SLIPPERY!", kind: "ice" };
+      return { slippery: 1.0, speedMult: 1.22, label: "GLACIER ICE - VERY SLIPPERY!", kind: "ice" };
     }
     return null;
   });
 
-  // Frosted wooden piers with mooring bollards extending over the frozen harbor
+  // Frosted wooden piers with shore entry ramps + mooring bollards extending over the frozen harbor
   const bollardGeo = b.track(new THREE.CylinderGeometry(0.14, 0.17, 0.58, 10));
   for (const px of [-9.5, 0, 9.5]) {
     b.addBoxProp(3.4, 0.34, 12.6, timber, px, 0.32, 8.0, { collide: false, bevel: 0.03, meters: 1.5 });
     b.addFlatPlatform(px, 8.0, 1.7, 6.3, 0.5, "timber");
+    // Sloped shore-to-pier boarding ramp so players glide smoothly onto the wooden piers
+    const shoreRamp = new THREE.Mesh(b.track(makeBeveledBoxGeo(3.2, 0.16, 1.9, 0.02, 1.2)), lightWood);
+    shoreRamp.position.set(px, 0.24, -0.35);
+    shoreRamp.rotation.x = -Math.atan2(0.48, 1.9);
+    shoreRamp.receiveShadow = true;
+    b.group.add(shoreRamp);
+    b.addRamp(px - 1.6, px + 1.6, -1.3, 0.6, "z", 0.02, 0.5, "timber");
     for (const bz of [4.2, 13.5]) {
       const bol = new THREE.Mesh(bollardGeo, iron);
       bol.position.set(px + 1.35, 0.72, bz);
@@ -4138,10 +4442,32 @@ function buildFrostfjordHarbor(b) {
     shipGrp.add(mast, yard, furledSail);
 
     b.group.add(shipGrp);
-    b.addFlatPlatform(sx, sz, 1.65, 3.9, 0.76, "timber");
-    // Gangplank connecting pier to longship
-    b.addBoxProp(1.6, 0.16, 3.2, lightWood, sx, 0.62, 13.8, { collide: false, bevel: 0.02, meters: 1.2 });
-    b.addFlatPlatform(sx, 13.8, 0.8, 1.6, 0.72, "timber");
+    b.addFlatPlatform(sx, sz, 1.75, 4.1, 0.78, "timber");
+    // Sloped pier-to-ship gangplank (z = 12.6 -> 14.5, y = 0.5 -> 0.78)
+    const pierPlank = new THREE.Mesh(b.track(makeBeveledBoxGeo(1.75, 0.14, 2.5, 0.02, 1.2)), lightWood);
+    pierPlank.position.set(sx, 0.64, 13.55);
+    pierPlank.rotation.x = -Math.atan2(0.28, 2.3);
+    pierPlank.castShadow = true;
+    pierPlank.receiveShadow = true;
+    b.group.add(pierPlank);
+    b.addRamp(sx - 0.88, sx + 0.88, 12.4, 14.6, "z", 0.5, 0.78, "timber");
+
+    // Sloped ice-to-ship side boarding gangplank so skaters on the ice can run straight aboard!
+    const inDir = sx < 0 ? 1 : -1;
+    const icePlank = new THREE.Mesh(b.track(makeBeveledBoxGeo(3.2, 0.14, 1.65, 0.02, 1.2)), lightWood);
+    icePlank.position.set(sx + inDir * 2.85, 0.43, sz);
+    icePlank.rotation.z = inDir * Math.atan2(0.7, 3.0);
+    icePlank.castShadow = true;
+    icePlank.receiveShadow = true;
+    b.group.add(icePlank);
+    if (sx < 0) {
+      b.addRamp(sx + 1.4, sx + 4.3, sz - 0.85, sz + 0.85, "x", 0.78, 0.08, "timber");
+    } else {
+      b.addRamp(sx - 4.3, sx - 1.4, sz - 0.85, sz + 0.85, "x", 0.08, 0.78, "timber");
+    }
+    b.animators.push((_dt, t) => {
+      shipGrp.rotation.z = Math.sin(t * 1.15 + sx) * 0.018;
+    });
   }
 
   // 2 Gabled A-Frame Viking Longhouses with pitched snow roofs, crossed dragon ridgebeams & smoking stone chimneys!
@@ -4232,6 +4558,7 @@ function buildFrostfjordHarbor(b) {
   b.addSlowPuddle(0, -6.8, 2.2, 1.7, { kind: "snow", label: "DEEP SNOWDRIFT - SLOWED", mult: 0.64 });
   b.addSpringVaultPad(-9.5, -1.2, "PIER SPRING LAUNCH!");
   b.addSpringVaultPad(9.5, -1.2, "PIER SPRING LAUNCH!");
+  b.addBiomeParticles({ kind: "snow", count: 112, colorHex: "#f1f5f9", yMin: 0.2, yMax: 6.2, size: 0.17 });
 
   // Calibrated crisp alpine lighting — zero snow whiteout bloom!
   return b.buildResult({
@@ -4408,6 +4735,7 @@ function buildClockworkCourtyard(b) {
   }
   b.addPennantPole(-4.5, -18.5, "#facc15");
   b.addPennantPole(4.5, -18.5, "#0284c7");
+  b.addBiomeParticles({ kind: "glints", count: 68, colorHex: "#fde047", yMin: 0.5, yMax: 5.0, size: 0.14 });
 
   return b.buildResult({
     top: "#4284ce",

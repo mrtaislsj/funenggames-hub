@@ -371,6 +371,25 @@ body {
   color: #fde68a;
 }
 
+.pg-arena-banner {
+  position: fixed;
+  top: max(172px, 23vh);
+  left: 50%;
+  transform: translate(-50%, 0) scale(1);
+  width: min(560px, calc(100vw - 28px));
+  height: auto;
+  pointer-events: none;
+  z-index: 18;
+  opacity: 1;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.55));
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.pg-arena-banner.fade-out {
+  opacity: 0;
+  transform: translate(-50%, -10px) scale(0.96);
+}
+
 .pg-event-ticker {
   position: fixed;
   bottom: max(110px, calc(env(safe-area-inset-bottom) + 96px));

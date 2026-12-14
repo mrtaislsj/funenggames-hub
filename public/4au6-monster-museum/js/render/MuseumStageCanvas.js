@@ -4,6 +4,8 @@
 // parabolic fossil flight, golden dust bursts, glue splats, and VIP donor arrivals.
 // Zero SVGs, zero external images, strictly printable ASCII.
 
+import { pickVisitorQuip } from "../data/showcaseCatalog.js";
+
 export class MuseumStageCanvas {
   constructor(canvas, atlas) {
     this.canvas = canvas;
@@ -19,10 +21,16 @@ export class MuseumStageCanvas {
     this.shakeIntensity = 0;
 
     this.dustMotes = this._initDustMotes(54);
+    this.visitors = this._initVisitors();
     this.particles = [];
     this.floatingBanners = [];
     this.flights = [];
     this.vipWalkers = [];
+    this.cameraFlashes = [];
+    this.banditBlast = null;
+    this.curatorMood = "idle"; // idle | cheer | panic
+    this.curatorMoodTimer = 0;
+    this.quipSeed = 0;
 
     this.stateProvider = null;
 
@@ -88,6 +96,65 @@ export class MuseumStageCanvas {
       });
     }
     return out;
+  }
+
+  _initVisitors() {
+    return [
+      { id: "visitor_0", xFrac: 0.14, dir: 1, speed: 0.032, bobPhase: 0.4, quip: "", quipTimer: 0, jumpTimer: 0 },
+      { id: "visitor_1", xFrac: 0.78, dir: -1, speed: 0.026, bobPhase: 2.1, quip: "", quipTimer: 0, jumpTimer: 0 },
+      { id: "visitor_2", xFrac: 0.31, dir: 1, speed: 0.022, bobPhase: 4.3, quip: "", quipTimer: 0, jumpTimer: 0 }
+    ];
+  }
+
+  triggerVisitorReaction(kind = "gold", withFlash = true) {
+    this.quipSeed += 1;
+    const count = kind === "fever" || kind === "goofy" ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      const v = this.visitors[(this.quipSeed + i) % this.visitors.length];
+      if (!v) continue;
+      v.quip = pickVisitorQuip(kind, this.quipSeed + i * 3);
+      v.quipTimer = 2.4;
+      v.jumpTimer = 0.75;
+      if (withFlash && !this.reducedMotion) {
+        const w = this.cssWidth || 800;
+        const h = this.cssHeight || 300;
+        this.cameraFlashes.push({
+          x: Math.round(v.xFrac * w),
+          y: Math.round(h - 30),
+          life: 0.22,
+          maxLife: 0.22
+        });
+      }
+    }
+  }
+
+  setCuratorMood(mood = "idle", duration = 1.4) {
+    this.curatorMood = mood;
+    this.curatorMoodTimer = duration;
+  }
+
+  triggerBanditFoiled() {
+    const w = this.cssWidth || 800;
+    const h = this.cssHeight || 300;
+    const startX = Math.round(w * 0.67);
+    const startY = Math.round(h * 0.52);
+    this.banditBlast = {
+      x: startX,
+      y: startY,
+      vx: 260,
+      vy: -240,
+      rot: 0,
+      life: 1.1,
+      maxLife: 1.1
+    };
+    this._spawnGoldenDustBurst(startX, startY, 28);
+    this.addFloatingBanner(startX, startY - 34, "BANDIT FOILED!", "#ff6b81");
+  }
+
+  triggerAmberShower() {
+    const w = this.cssWidth || 800;
+    const h = this.cssHeight || 300;
+    this._spawnCoinShower(w * 0.5, h * 0.42, 34);
   }
 
   _spawnGoldenDustBurst(x, y, count = 64) {
@@ -215,7 +282,7 @@ export class MuseumStageCanvas {
       if (opts.correct) {
         this._spawnGoldenDustBurst(target.x, target.y - 12);
         this.addFloatingBanner(target.x, target.y - 46, opts.bannerText || "FOSSIL RESTORED!", "#ffe38f");
-      } else if (opts.isMultiplayer) {
+      } else if (opts.goofyPartId) {
         this._spawnGlueSplat(target.x, target.y - 12);
         this.addFloatingBanner(target.x, target.y - 46, opts.bannerText || "GLUED!", "#ff8fa3");
       } else {
@@ -262,6 +329,42 @@ export class MuseumStageCanvas {
     }
     this.elapsed += dt;
     if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+    if (this.curatorMoodTimer > 0) {
+      this.curatorMoodTimer -= dt;
+      if (this.curatorMoodTimer <= 0) this.curatorMood = "idle";
+    }
+
+    // Wandering museum visitors
+    for (const v of this.visitors) {
+      if (!this.reducedMotion) {
+        v.xFrac += v.dir * v.speed * dt;
+        if (v.xFrac > 0.91) {
+          v.xFrac = 0.91;
+          v.dir = -1;
+        } else if (v.xFrac < 0.09) {
+          v.xFrac = 0.09;
+          v.dir = 1;
+        }
+      }
+      if (v.quipTimer > 0) v.quipTimer = Math.max(0, v.quipTimer - dt);
+      if (v.jumpTimer > 0) v.jumpTimer = Math.max(0, v.jumpTimer - dt);
+    }
+
+    // Camera flashes
+    for (let i = this.cameraFlashes.length - 1; i >= 0; i--) {
+      this.cameraFlashes[i].life -= dt;
+      if (this.cameraFlashes[i].life <= 0) this.cameraFlashes.splice(i, 1);
+    }
+
+    // Bandit blast-off animation
+    if (this.banditBlast) {
+      this.banditBlast.life -= dt;
+      this.banditBlast.x += this.banditBlast.vx * dt;
+      this.banditBlast.y += this.banditBlast.vy * dt;
+      this.banditBlast.vy += 120 * dt;
+      this.banditBlast.rot += 14 * dt;
+      if (this.banditBlast.life <= 0) this.banditBlast = null;
+    }
 
     // Dust motes
     for (const m of this.dustMotes) {
@@ -287,7 +390,7 @@ export class MuseumStageCanvas {
         if (f.correct) {
           this._spawnGoldenDustBurst(f.endX, f.endY);
           this.addFloatingBanner(f.endX, f.endY - 38, f.bannerText || "FOSSIL MOUNTED!", "#ffe38f");
-        } else if (f.isMultiplayer) {
+        } else if (f.goofyPartId) {
           this._spawnGlueSplat(f.endX, f.endY);
           this.addFloatingBanner(f.endX, f.endY - 38, f.bannerText || "GOOFY GLUE SPLAT!", "#ff8fa3");
         } else {
@@ -359,6 +462,9 @@ export class MuseumStageCanvas {
     };
 
     this._renderGalleryBackdrop(ctx, w, h, pal);
+    if (view?.feverActive) {
+      this._renderFeverSpotlights(ctx, w, h);
+    }
 
     if (view?.mode === "multiplayer" && Array.isArray(view.players) && view.players.length > 0) {
       this._renderMultiplayerShowcase(ctx, w, h, view, pal);
@@ -366,10 +472,13 @@ export class MuseumStageCanvas {
       this._renderSoloDiorama(ctx, w, h, view, pal);
     }
 
+    this._renderFieldEventActor(ctx, w, h, view);
     this._renderSunbeamsAndDust(ctx, w, h, pal);
+    this._renderVisitors(ctx, w, h, view);
     this._renderVipWalkers(ctx);
     this._renderFlights(ctx);
     this._renderParticles(ctx);
+    this._renderCameraFlashes(ctx);
     this._renderFloatingBanners(ctx);
 
     ctx.restore();
@@ -478,25 +587,52 @@ export class MuseumStageCanvas {
     ctx.fillStyle = "#2b1c10";
     ctx.fillRect(cx - 43, cy + 40, 86, 10);
 
-    // Draw the multi-layer exhibit!
+    // Draw the multi-layer exhibit (+ any glued Solo goofy parts!)
     const exhibitId = view?.wing?.exhibitId || "clockwork_trex";
     const scale = h > 270 ? 2.4 : 2.0;
     const completed = Boolean(view?.wingCompleted);
+    const goofyParts = Array.isArray(view?.goofyParts) ? view.goofyParts : [];
     this.atlas.drawExhibit(ctx, exhibitId, cx, cy - 6, {
       scale,
       layerStates,
+      goofyParts,
       t: this.elapsed,
       completed
     });
 
-    // Curator Avatar standing proudly next to the pedestal
+    // Curator Avatar standing next to the pedestal with expressive mood reactions
     const avatarSpr = this.atlas.getAvatar(view?.avatarId || "diggs");
-    const avBob = this.reducedMotion ? 0 : Math.round(Math.sin(this.elapsed * 3.2) * 2);
-    const avX = cx - pedW / 2 - 38;
+    let avBob = this.reducedMotion ? 0 : Math.round(Math.sin(this.elapsed * 3.2) * 2);
+    let avShakeX = 0;
+    if (!this.reducedMotion) {
+      if (this.curatorMood === "cheer" || view?.feverActive) {
+        avBob = -Math.abs(Math.round(Math.sin(this.elapsed * 12) * 7));
+      } else if (this.curatorMood === "panic") {
+        avShakeX = Math.round(Math.sin(this.elapsed * 36) * 3);
+      }
+    }
+    const avX = cx - pedW / 2 - 38 + avShakeX;
     const avY = cy + 24 + avBob;
     ctx.fillStyle = "rgba(0,0,0,0.3)";
-    ctx.fillRect(avX + 4, cy + 54, 24, 6);
+    ctx.fillRect(cx - pedW / 2 - 34, cy + 54, 24, 6);
+    if (view?.feverActive) {
+      ctx.fillStyle = "rgba(255, 227, 143, 0.28)";
+      ctx.beginPath();
+      ctx.arc(avX + 16, avY + 16, 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.drawImage(avatarSpr, avX, avY, 32, 32);
+    if (this.curatorMood === "panic") {
+      ctx.fillStyle = "#ff6b81";
+      ctx.font = "bold 11px Courier New, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("?!", avX + 16, avY - 4);
+    } else if (this.curatorMood === "cheer") {
+      ctx.fillStyle = "#ffe38f";
+      ctx.font = "bold 11px Courier New, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("!", avX + 16, avY - 4);
+    }
 
     // Plaque label
     ctx.fillStyle = "#ffe8a3";
@@ -637,6 +773,138 @@ export class MuseumStageCanvas {
     }
   }
 
+  _renderFeverSpotlights(ctx, w, h) {
+    ctx.save();
+    const sweep1 = this.reducedMotion ? 0.35 : 0.5 + Math.sin(this.elapsed * 2.1) * 0.32;
+    const sweep2 = this.reducedMotion ? 0.65 : 0.5 - Math.sin(this.elapsed * 1.7 + 1.1) * 0.32;
+    const cones = [
+      { topX: w * 0.2, botX: w * sweep1, color: "rgba(255, 210, 87, 0.16)" },
+      { topX: w * 0.8, botX: w * sweep2, color: "rgba(94, 242, 255, 0.15)" }
+    ];
+    for (const c of cones) {
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.moveTo(c.topX - 10, 0);
+      ctx.lineTo(c.topX + 10, 0);
+      ctx.lineTo(c.botX + 68, h);
+      ctx.lineTo(c.botX - 68, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Pulsing golden border glow
+    ctx.strokeStyle = "rgba(255, 227, 143, 0.55)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, w - 4, h - 4);
+    ctx.restore();
+  }
+
+  _renderFieldEventActor(ctx, w, h, view) {
+    // Blasting bandit takes priority if recently foiled
+    if (this.banditBlast) {
+      const b = this.banditBlast;
+      const spr = this.atlas.getActor("bandit");
+      ctx.save();
+      ctx.translate(Math.round(b.x), Math.round(b.y));
+      ctx.rotate(b.rot);
+      ctx.drawImage(spr, -16, -16, 32, 32);
+      ctx.restore();
+      return;
+    }
+
+    const ev = view?.activeEvent;
+    if (!ev) return;
+
+    const cx = Math.round(w * 0.5);
+    const cy = Math.round(h * 0.52);
+
+    if (ev.id === "amber_surge") {
+      const spr = this.atlas.getActor("amber_crystal");
+      const bob = this.reducedMotion ? 0 : Math.round(Math.sin(this.elapsed * 4.5) * 5);
+      const ax = cx;
+      const ay = Math.max(32, cy - 68 + bob);
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 210, 87, 0.25)";
+      ctx.beginPath();
+      ctx.arc(ax, ay + 12, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(spr, ax - 14, ay - 2, 28, 28);
+      ctx.restore();
+    } else if (ev.id === "fossil_bandit") {
+      const spr = this.atlas.getActor("bandit");
+      const creep = this.reducedMotion ? 0 : Math.round(Math.sin(this.elapsed * 3.4) * 14);
+      const bx = Math.min(w - 46, cx + 112 + creep);
+      const by = cy + 20 + (this.reducedMotion ? 0 : Math.round(Math.abs(Math.sin(this.elapsed * 7)) * 3));
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.fillRect(bx + 4, cy + 52, 24, 5);
+      ctx.drawImage(spr, bx, by, 32, 32);
+      ctx.fillStyle = "#ff6b81";
+      ctx.font = "bold 9px Courier New, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("BANDIT!", bx + 16, by - 4);
+    } else if (ev.id === "critic_visit") {
+      const spr = this.atlas.getActor("critic");
+      const bob = this.reducedMotion ? 0 : Math.round(Math.sin(this.elapsed * 2.5) * 1.5);
+      const rx = Math.min(w - 46, cx + 118);
+      const ry = cy + 22 + bob;
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.fillRect(rx + 4, cy + 52, 24, 5);
+      ctx.drawImage(spr, rx, ry, 32, 32);
+      ctx.fillStyle = "#e2c4ff";
+      ctx.font = "bold 9px Courier New, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("CRITIC", rx + 16, ry - 4);
+    }
+  }
+
+  _renderVisitors(ctx, w, h, view) {
+    if (view?.mode === "multiplayer" && (view.players || []).length >= 5) {
+      // Keep bottom area uncluttered for 5-6P nameplates
+      return;
+    }
+    const baseY = h - 30;
+    for (const v of this.visitors) {
+      const vx = Math.round(v.xFrac * w);
+      const jump = v.jumpTimer > 0 && !this.reducedMotion
+        ? -Math.abs(Math.round(Math.sin(this.elapsed * 16) * 7))
+        : (this.reducedMotion ? 0 : Math.round(Math.sin(this.elapsed * 5 + v.bobPhase) * 1.2));
+      const vy = baseY + jump;
+      const spr = this.atlas.getActor(v.id);
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.fillRect(vx - 8, h - 7, 16, 4);
+      ctx.drawImage(spr, vx - 12, vy, 24, 24);
+
+      if (v.quipTimer > 0 && v.quip) {
+        ctx.save();
+        ctx.font = "bold 9px Courier New, monospace";
+        const tw = Math.max(46, ctx.measureText(v.quip).width + 12);
+        const bx = Math.max(6, Math.min(w - tw - 6, Math.round(vx - tw / 2)));
+        const by = vy - 18;
+        ctx.fillStyle = "#fff7e0";
+        ctx.fillRect(bx, by, tw, 15);
+        ctx.strokeStyle = "#2b1912";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, tw, 15);
+        ctx.fillStyle = "#1b120e";
+        ctx.textAlign = "center";
+        ctx.fillText(v.quip, bx + tw / 2, by + 11);
+        ctx.restore();
+      }
+    }
+  }
+
+  _renderCameraFlashes(ctx) {
+    for (const fl of this.cameraFlashes) {
+      const alpha = Math.max(0, fl.life / fl.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, 18 * (1.2 - alpha * 0.4), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   _renderVipWalkers(ctx) {
     for (const v of this.vipWalkers) {
       const spr = this.atlas.getDonor(v.donorId);
@@ -651,7 +919,7 @@ export class MuseumStageCanvas {
       const x = f.startX + (f.endX - f.startX) * t;
       const arc = Math.sin(t * Math.PI) * 78;
       const y = f.startY + (f.endY - f.startY) * t - arc;
-      if (f.goofyPartId && !f.correct && f.isMultiplayer) {
+      if (f.goofyPartId && !f.correct) {
         const spr = this.atlas.getGoofyPart(f.goofyPartId);
         ctx.save();
         ctx.translate(x, y);

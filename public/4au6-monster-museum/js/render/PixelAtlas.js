@@ -206,6 +206,7 @@ export class PixelAtlas {
     this.goofySprites = {};
     this.avatarSprites = {};
     this.donorSprites = {};
+    this.actorSprites = {};
     this.exhibitLayers = {};
     this._buildAll();
   }
@@ -217,6 +218,7 @@ export class PixelAtlas {
     this._buildGoofyParts();
     this._buildAvatars();
     this._buildDonors();
+    this._buildActors();
   }
 
   getIcon(key) {
@@ -419,6 +421,104 @@ export class PixelAtlas {
         "....KK..KK......"
       ], pal, 2);
     }
+  }
+
+  _buildActors() {
+    // Baron Von Bone (Rival Fossil Bandit)
+    this.actorSprites.bandit = compileMatrix([
+      "....KKKKKK......",
+      "...KDDDDDDK.....",
+      "..KRRRRRRRRK....",
+      "...KSSSSSSK.....",
+      "..KKKWKKWKKK....",
+      "...KSSSSSSK.....",
+      "..KKDDDDDDKK....",
+      ".KDDWDDDDWDDK...",
+      ".KDRDDDDDDRDK...",
+      ".KSDDDDDDDDSK...",
+      "..K.KDDDDK.K....",
+      "....KK..KK......"
+    ], {
+      K: "#120c10",
+      D: "#2c2233",
+      R: "#d94e67",
+      S: "#f2cfb5",
+      W: "#fff8eb"
+    }, 2);
+
+    // Royal Museum Critic (monocle & clipboard)
+    this.actorSprites.critic = compileMatrix([
+      "....KKKKKK......",
+      "...KPPPPPPK.....",
+      "..KGGGGGGGGK....",
+      "...KSSSSSSK.....",
+      "...KSKSCCSK.....",
+      "...KSSSSSSK.....",
+      "..KKPPPPPPKK....",
+      ".KPPWWPPWWPPK...",
+      ".KPPGGGGGGPPK...",
+      ".KSPPRRRRPPK....",
+      "..K.KPPPPK.K....",
+      "....KK..KK......"
+    ], {
+      K: "#16110f",
+      P: "#4c2666",
+      G: "#ffd257",
+      S: "#f7d4bc",
+      C: "#5ef2ff",
+      W: "#fff8eb",
+      R: "#d94e67"
+    }, 2);
+
+    // Glowing Amber Surge Crystal
+    this.actorSprites.amber_crystal = compileMatrix([
+      "......KK........",
+      ".....KYYK.......",
+      "....KYMMYK......",
+      "...KYMOOYYK.....",
+      "..KYMOOOOYYK....",
+      "..KYOOOOOOYK....",
+      "...KOOYYOOK.....",
+      "....KOOOOOK.....",
+      ".....KOOK.......",
+      "......KK........"
+    ], {
+      K: "#3b1c0a",
+      Y: "#ffe38f",
+      M: "#fff9e0",
+      O: "#ff9e2c"
+    }, 2);
+
+    // 3 Museum Visitors (Schoolkid, Photographer, Tourist)
+    const visitors = [
+      { id: "visitor_0", hat: "#3b82f6", shirt: "#e64c66", trim: "#ffe38f" },
+      { id: "visitor_1", hat: "#2f855a", shirt: "#d4a24c", trim: "#5ef2ff" },
+      { id: "visitor_2", hat: "#805ad5", shirt: "#319795", trim: "#ff9be0" }
+    ];
+    for (const v of visitors) {
+      this.actorSprites[v.id] = compileMatrix([
+        "....KKKKKK......",
+        "...KHHHHHHK.....",
+        "...KSSSSSSK.....",
+        "...KSKSKSKK.....",
+        "...KSSSSSSK.....",
+        "..KKCCCCCCKK....",
+        ".KCCCTTTTCCK....",
+        ".KSKCCCCCCKSK...",
+        "..K.KCCCCK.K....",
+        "....KK..KK......"
+      ], {
+        K: "#16110f",
+        H: v.hat,
+        S: "#f4d0b6",
+        C: v.shirt,
+        T: v.trim
+      }, 2);
+    }
+  }
+
+  getActor(id) {
+    return this.actorSprites[id] || this.actorSprites.visitor_0;
   }
 
   getAvatar(id) {

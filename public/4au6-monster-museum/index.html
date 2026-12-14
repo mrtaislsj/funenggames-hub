@@ -23,6 +23,7 @@
       <div class="hud-stats">
         <span class="hud-pill" id="hud-progress">EXHIBIT 1 / 25</span>
         <span class="hud-pill streak" id="hud-streak">STREAK 0x</span>
+        <span class="hud-pill fever" id="hud-fever">FEVER 0%</span>
         <span class="hud-pill gold">
           <span id="icon-score-coin" class="hud-icon-slot"></span>
           <span id="hud-score">0 PTS</span>
@@ -54,6 +55,7 @@
         <canvas id="museum-canvas"></canvas>
         <div id="stage-banner-strip">
           <span class="wing-tag-pill" id="stage-wing-pill">WING 1: CLOCKWORK CRETACEOUS HALL</span>
+          <span class="event-tag-pill hidden" id="stage-event-pill">SURPRISE EVENT</span>
           <span class="turn-tag-pill hidden" id="stage-turn-pill">CURATOR TURN: PLAYER 1</span>
         </div>
       </section>
@@ -65,6 +67,10 @@
             <div class="scroll-header">
               <span id="scroll-fossil-label">SPECIMEN #1 -- BRASS HIND TALONS</span>
               <span id="scroll-mode-label">X-RAY CURATOR'S LOUPE STANDBY</span>
+            </div>
+            <div id="speed-bonus-bar" aria-label="Optional Speed Excavation Bonus">
+              <div id="speed-bar-track"><div id="speed-bar-fill"></div></div>
+              <span id="speed-bar-label">SPEED BONUS +75</span>
             </div>
             <div id="sentence-tokens"></div>
             <canvas id="loupe-canvas"></canvas>

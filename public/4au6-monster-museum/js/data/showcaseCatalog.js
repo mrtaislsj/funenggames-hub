@@ -126,3 +126,69 @@ export function pickGoofyPart(missIndex = 0, seedOffset = 0) {
   const idx = Math.abs(missIndex + seedOffset) % GOOFY_PARTS.length;
   return GOOFY_PARTS[idx];
 }
+
+export const FIELD_EVENTS = {
+  amber_surge: {
+    id: "amber_surge",
+    title: "GOLDEN AMBER SURGE!",
+    shortTag: "AMBER SURGE +150",
+    bonusPoints: 150,
+    accent: "#ffd257",
+    winText: "AMBER SURGE HARVESTED! +150 PTS!",
+    failText: "AMBER SURGE SLIPPED AWAY!",
+    bannerPrompt: "Rare amber crystal overhead -- restore right for +150 PTS!"
+  },
+  fossil_bandit: {
+    id: "fossil_bandit",
+    title: "RIVAL BANDIT: BARON VON BONE!",
+    shortTag: "STOP THE BANDIT +120",
+    bonusPoints: 120,
+    accent: "#ff6b81",
+    winText: "BANDIT FOILED! BARON BLASTED OFF! +120 PTS!",
+    failText: "THE BANDIT LAUGHS & GLUES A GOOFY PART!",
+    bannerPrompt: "Baron Von Bone is sneaking in! Answer right to blast him away!"
+  },
+  critic_visit: {
+    id: "critic_visit",
+    title: "ROYAL CRITIC INSPECTION!",
+    shortTag: "CRITIC VISIT +150",
+    bonusPoints: 150,
+    accent: "#c58aff",
+    winText: "5-STAR MUSEUM REVIEW! +150 PTS!",
+    failText: "CRITIC: '...BOLD MODERN ART?!'",
+    bannerPrompt: "The Royal Critic is watching! Impress them for a 5-Star Bonus!"
+  }
+};
+
+const EVENT_SCHEDULE = {
+  4: "amber_surge",
+  6: "fossil_bandit",
+  9: "critic_visit",
+  11: "amber_surge",
+  14: "fossil_bandit",
+  16: "critic_visit",
+  18: "amber_surge",
+  21: "fossil_bandit",
+  24: "amber_surge",
+  25: "critic_visit"
+};
+
+export function getFieldEventForQuestion(questionId) {
+  const key = EVENT_SCHEDULE[Number(questionId)];
+  return key ? FIELD_EVENTS[key] : null;
+}
+
+export const VISITOR_QUIPS = {
+  gold: ["WHOA!!", "SO SHINY!", "PURE GOLD!", "GENIUS!", "AMAZING!"],
+  fever: ["FEVER TIME!", "UNSTOPPABLE!", "LEGENDARY!", "ENCORE!!"],
+  goofy: ["QUACK?!", "HAHAHA!", "IS THAT TOAST?!", "SELFIE TIME!", "WHAT IS THAT?!"],
+  bandit_win: ["GOTCHA!", "NICE SHOT!", "BYE BARON!", "HERO CURATOR!"],
+  bandit_fail: ["OH NO!!", "SNEAKY!", "HE GOT AWAY!"],
+  critic_win: ["5 STARS!", "BRAVO!", "MASTERPIECE!"],
+  critic_fail: ["MODERN ART?", "BOLD CHOICE!", "HMMM..."]
+};
+
+export function pickVisitorQuip(kind = "gold", seed = 0) {
+  const list = VISITOR_QUIPS[kind] || VISITOR_QUIPS.gold;
+  return list[Math.abs(seed) % list.length];
+}

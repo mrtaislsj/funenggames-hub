@@ -958,6 +958,139 @@ body.hub-hosted .screen-overlay {
   color: #ffd8f2;
 }
 
+/* ARCADE ENERGY: FEVER METER, SPEED BONUS BAR & FIELD EVENTS */
+.hud-pill.fever {
+  border-color: #7c5826;
+  color: #ffd257;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+body.fever-active .hud-pill.fever {
+  background: linear-gradient(90deg, #5e3b09 0%, #8f560d 100%);
+  border-color: #ffe38f;
+  color: #fff8d6;
+}
+
+body.fever-active #top-hud {
+  border-bottom-color: #ffe38f;
+  box-shadow: 0 3px 0 #120906, 0 0 18px rgba(255, 210, 87, 0.45);
+}
+
+body.fever-active #stage-frame {
+  box-shadow: inset 0 0 0 3px #ffe38f, 0 0 22px rgba(94, 242, 255, 0.35);
+}
+
+.event-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  border: 2px solid #ffd257;
+  background: rgba(36, 18, 12, 0.92);
+  color: #ffe38f;
+  box-shadow: 0 2px 0 #120906;
+}
+
+.event-tag-pill.event-amber_surge {
+  border-color: #ffd257;
+  background: rgba(68, 40, 8, 0.94);
+  color: #fff2b2;
+}
+
+.event-tag-pill.event-fossil_bandit {
+  border-color: #ff6b81;
+  background: rgba(74, 14, 28, 0.94);
+  color: #ffd4dc;
+}
+
+.event-tag-pill.event-critic_visit {
+  border-color: #c58aff;
+  background: rgba(45, 18, 66, 0.94);
+  color: #f0dcff;
+}
+
+#speed-bonus-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+#speed-bar-track {
+  flex: 1;
+  height: 8px;
+  background: rgba(36, 25, 20, 0.2);
+  border: 2px solid #8a7352;
+  overflow: hidden;
+}
+
+#speed-bar-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff9e2c 0%, #ffd257 60%, #5ef2ff 100%);
+  transition: width 0.12s linear;
+}
+
+#speed-bar-fill.tier-swift {
+  background: linear-gradient(90deg, #38c994 0%, #5ef2ff 100%);
+}
+
+#speed-bar-fill.tier-brisk {
+  background: linear-gradient(90deg, #8a7352 0%, #d4a24c 100%);
+}
+
+#speed-bar-fill.tier-steady {
+  background: #8a7c66;
+}
+
+#speed-bar-label {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  font-weight: 900;
+  color: #5c3726;
+  white-space: nowrap;
+}
+
+.placard-bonus-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.bonus-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  font-weight: 900;
+  background: #231812;
+  border: 2px solid #d4a24c;
+  color: #ffe38f;
+}
+
+.bonus-chip.fever {
+  background: #4f2c07;
+  border-color: #ffe38f;
+  color: #fff8d6;
+}
+
+.bonus-chip.event {
+  background: #331947;
+  border-color: #c58aff;
+  color: #f0dcff;
+}
+
+.bonus-chip.speed {
+  background: #10333a;
+  border-color: #5ef2ff;
+  color: #bdf9ff;
+}
+
 @media (max-width: 900px) {
   #workbench-deck {
     grid-template-columns: 1fr;

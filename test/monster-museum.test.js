@@ -2,7 +2,8 @@ import { env, exports } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GAMES_BY_FOLDER, GAMES_CATALOG } from "../lib/catalog.js";
 import { QUESTIONS, QUICK_SHOWCASE_INDICES, WINGS } from "../public/4au6-monster-museum/js/data/questions.js";
-import { computeMultiplayerRewards, computeSoloRewards } from "../public/4au6-monster-museum/js/core/GameState.js";
+import { getFieldEventForQuestion } from "../public/4au6-monster-museum/js/data/showcaseCatalog.js";
+import { GameState, computeMultiplayerRewards, computeSoloRewards, computeSpeedBonus } from "../public/4au6-monster-museum/js/core/GameState.js";
 
 const ORIGIN = "https://funenggames-hub.example.workers.dev";
 
@@ -315,5 +316,65 @@ describe("Monster Museum: Fossil Restorers (4A Unit 6) Hub, Curriculum, Assets &
     expect(advRes.status).toBe(200);
     const advBody = await advRes.json();
     expect(advBody.room.questionIndex).toBe(1);
+  });
+
+  it("supports non-punishing Speed Bonus, Combo Fever 2x, deterministic Field Events, and Solo Goofy Parts with re-excavation cleanup", () => {
+    // Non-punishing Speed Excavation Bonus tiers
+    expect(computeSpeedBonus(2.5).bonusPoints).toBe(75);
+    expect(computeSpeedBonus(7.5).bonusPoints).toBe(45);
+    expect(computeSpeedBonus(12).bonusPoints).toBe(20);
+    expect(computeSpeedBonus(25).bonusPoints).toBe(0);
+    expect(computeSpeedBonus(25).feverGain).toBe(20);
+
+    // Deterministic Field Events across Solo & Multiplayer
+    expect(getFieldEventForQuestion(4)?.id).toBe("amber_surge");
+    expect(getFieldEventForQuestion(6)?.id).toBe("fossil_bandit");
+    expect(getFieldEventForQuestion(9)?.id).toBe("critic_visit");
+    expect(getFieldEventForQuestion(1)).toBeNull();
+
+    // Combo Fever charges on fast answers and activates 2x multiplier
+    const gs = new GameState();
+    gs.startSolo({ preserveOutcomes: false });
+    const q1 = gs.currentQuestion;
+    const r1 = gs.evaluateSelection(q1.answerIndex, 0, 0, { elapsedSec: 3 });
+    expect(r1.speedBonus).toBe(75);
+    expect(gs.feverCharge).toBe(35);
+    expect(gs.isFeverActive).toBe(false);
+
+    gs.advanceDeck();
+    const r2 = gs.evaluateSelection(gs.currentQuestion.answerIndex, 0, 0, { elapsedSec: 3 });
+    expect(gs.feverCharge).toBe(70);
+
+    gs.advanceDeck();
+    const r3 = gs.evaluateSelection(gs.currentQuestion.answerIndex, 0, 0, { elapsedSec: 3 });
+    expect(r3.feverActivated).toBe(true);
+    expect(r3.feverMultiplier).toBe(2);
+    expect(gs.isFeverActive).toBe(true);
+
+    // Q4 is Golden Amber Surge + Fever 2x
+    gs.advanceDeck();
+    const q4 = gs.currentQuestion;
+    expect(q4.id).toBe(4);
+    const r4 = gs.evaluateSelection(q4.answerIndex, 0, 0, { elapsedSec: 4 });
+    expect(r4.event?.id).toBe("amber_surge");
+    expect(r4.eventBonus).toBe(150);
+    expect(r4.feverMultiplier).toBe(2);
+
+    // Solo miss resets Fever and glues a Goofy Part onto Wing 1
+    gs.advanceDeck();
+    const q5 = gs.currentQuestion;
+    const wrongIdx = (q5.answerIndex + 1) % 4;
+    const r5 = gs.evaluateSelection(wrongIdx, 0, 0, { elapsedSec: 8 });
+    expect(r5.isCorrect).toBe(false);
+    expect(r5.goofyPart).toBeTruthy();
+    expect(gs.isFeverActive).toBe(false);
+    expect(gs.feverCharge).toBe(0);
+    expect(gs.getWingGoofyParts(WINGS[0])).toEqual([r5.goofyPart.id]);
+
+    // Re-excavating Q5 and answering correctly removes the Goofy Part
+    gs.startSolo({ preserveOutcomes: true, questionIdFilter: [q5.id] });
+    gs.evaluateSelection(q5.answerIndex, 0, 0, { elapsedSec: 4 });
+    expect(gs.getWingGoofyParts(WINGS[0])).toEqual([]);
+    expect(gs.questionOutcomes[q5.id]).toBe("correct");
   });
 });

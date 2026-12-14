@@ -67,15 +67,15 @@ export class GalleryPanorama {
     const journalHtml = patchedIds.length > 0
       ? `
         <div class="field-journal-box">
-          <div class="journal-title">CURATOR'S FIELD JOURNAL -- ${patchedIds.length} PLASTER PATCHED FOSSIL(S)</div>
-          <p class="journal-sub">Re-excavate patched questions to replace temporary plaster with pure Golden Exhibits!</p>
+          <div class="journal-title">CURATOR'S FIELD JOURNAL -- ${patchedIds.length} GOOFY / PATCHED FOSSIL(S)</div>
+          <p class="journal-sub">Re-excavate missed questions to peel off goofy parts and restore pure Golden Exhibits!</p>
           <div class="journal-items">
             ${patchedIds.map((qid) => {
               const q = QUESTIONS.find((item) => item.id === qid);
               return `<span class="journal-chip">Q${qid}: ${q ? q.ruleTag : ""}</span>`;
             }).join("")}
           </div>
-          <button type="button" id="btn-reexcavate-patched" class="px-btn px-btn-emerald">RE-EXCAVATE PATCHED FOSSILS</button>
+          <button type="button" id="btn-reexcavate-patched" class="px-btn px-btn-emerald">RE-EXCAVATE &amp; RESTORE GOLD</button>
         </div>
       `
       : `
@@ -151,9 +151,11 @@ export class GalleryPanorama {
           return "none";
         });
         const allRestored = layerStates.every((s) => s !== "none");
+        const goofyParts = typeof g.getWingGoofyParts === "function" ? g.getWingGoofyParts(w) : [];
         this.atlas.drawExhibit(ctx, item.exhibitId, 110, 66, {
           scale: 2,
           layerStates,
+          goofyParts,
           t,
           completed: allRestored || now < item.boostUntil
         });

@@ -8,7 +8,7 @@ import { MuseumStageCanvas } from "./render/MuseumStageCanvas.js";
 import { XRayLoupeCanvas } from "./render/XRayLoupeCanvas.js";
 import { GalleryPanorama } from "./render/GalleryPanorama.js";
 import { AudioEngine } from "./audio/AudioEngine.js";
-import { GameState, computeMultiplayerRewards, computeSoloRewards } from "./core/GameState.js";
+import { GameState, SPEED_WINDOW_SEC, computeMultiplayerRewards, computeSoloRewards, computeSpeedBonus } from "./core/GameState.js";
 import { HubAdapter } from "./net/HubAdapter.js";
 import { MultiplayerClient } from "./net/MultiplayerClient.js";
 
@@ -31,6 +31,10 @@ class MonsterMuseumApp {
     this.reducedMotion = false;
     this.dyslexiaFont = false;
     this.awardInFlight = false;
+    this.questionStartMs = 0;
+    this.speedTimerId = null;
+    this.wingCelebRafId = null;
+    this.lastEventAlertedKey = null;
 
     this._cacheDom();
     this._mountHudIcons();
@@ -49,6 +53,7 @@ class MonsterMuseumApp {
       hudWingSub: document.getElementById("hud-wing-sub"),
       hudProgress: document.getElementById("hud-progress"),
       hudStreak: document.getElementById("hud-streak"),
+      hudFever: document.getElementById("hud-fever"),
       hudScore: document.getElementById("hud-score"),
       btnGalleryMap: document.getElementById("btn-gallery-map"),
       btnBgm: document.getElementById("btn-bgm"),
@@ -58,9 +63,12 @@ class MonsterMuseumApp {
       btnDyslexia: document.getElementById("btn-dyslexia"),
       btnMotion: document.getElementById("btn-motion"),
       stageWingPill: document.getElementById("stage-wing-pill"),
+      stageEventPill: document.getElementById("stage-event-pill"),
       stageTurnPill: document.getElementById("stage-turn-pill"),
       scrollFossilLabel: document.getElementById("scroll-fossil-label"),
       scrollModeLabel: document.getElementById("scroll-mode-label"),
+      speedBarFill: document.getElementById("speed-bar-fill"),
+      speedBarLabel: document.getElementById("speed-bar-label"),
       sentenceTokens: document.getElementById("sentence-tokens"),
       studyScroll: document.getElementById("study-scroll"),
       slabsGrid: document.getElementById("slabs-grid"),
@@ -110,6 +118,8 @@ class MonsterMuseumApp {
   _getStageSnapshot() {
     const q = this.state.currentQuestion;
     const wing = this.state.currentWing;
+    const activeEvent = this.state.currentFieldEvent;
+    const feverActive = this.state.isFeverActive;
     if (this.state.mode === "multiplayer" && this.mp.roomState) {
       const activeP = this.mp.mode === "hotseat" ? this.mp.getActiveHotseatPlayer() : null;
       return {
@@ -118,18 +128,24 @@ class MonsterMuseumApp {
         players: this.mp.roomState.players || [],
         myPlayerId: this.mp.mode === "online" ? this.mp.myId : activeP?.id,
         activeTurnPlayerId: activeP?.id || null,
-        avatarId: this.state.avatarId
+        avatarId: this.state.avatarId,
+        activeEvent,
+        feverActive
       };
     }
 
     const layerStates = this.state.getWingLayerStates(wing);
+    const goofyParts = this.state.getWingGoofyParts(wing);
     return {
       mode: "solo",
       wing,
       question: q,
       layerStates,
+      goofyParts,
       wingCompleted: this.state.isWingRestored(wing),
-      avatarId: this.state.avatarId
+      avatarId: this.state.avatarId,
+      activeEvent,
+      feverActive
     };
   }
 
@@ -269,7 +285,7 @@ class MonsterMuseumApp {
           <div class="mode-card solo-card">
             <h3>SINGLE PLAYER: 4 MUSEUM WINGS</h3>
             <p>
-              Restore all 25 grammar fossils across 4 animated 16-bit wings: Clockwork T-Rex, Crystal Trilobite, Samurai Armor, and Amber Plesiosaur!
+              Restore 25 fossils across 4 animated wings! Build Speed Bonuses to ignite Golden Fever 2X, foil Baron Von Bone, and laugh at Goofy Parts on misses!
             </p>
             <button type="button" id="btn-start-solo" class="px-btn px-btn-brass">
               START 4-WING EXPEDITION (25Q)
@@ -485,15 +501,75 @@ class MonsterMuseumApp {
     });
   }
 
+  _syncFeverHud() {
+    const active = this.state.isFeverActive;
+    document.body.classList.toggle("fever-active", active);
+    this.audio.setFeverMode(active);
+    if (this.el.hudFever) {
+      this.el.hudFever.textContent = active
+        ? `FEVER 2X (${this.state.feverTurnsLeft})`
+        : `FEVER ${this.state.feverCharge}%`;
+    }
+  }
+
+  _startSpeedBar() {
+    this._stopSpeedBar();
+    this.questionStartMs = performance.now();
+    const update = () => {
+      if (this.state.phase !== "PLAYING") {
+        this._stopSpeedBar();
+        return;
+      }
+      const elapsedSec = (performance.now() - this.questionStartMs) / 1000;
+      const pct = Math.max(0, Math.min(100, (1 - elapsedSec / SPEED_WINDOW_SEC) * 100));
+      const sp = computeSpeedBonus(elapsedSec);
+      if (this.el.speedBarFill) {
+        this.el.speedBarFill.style.width = `${pct.toFixed(1)}%`;
+        this.el.speedBarFill.className = `tier-${sp.tier}`;
+      }
+      if (this.el.speedBarLabel) {
+        this.el.speedBarLabel.textContent = sp.bonusPoints > 0
+          ? `${sp.label} +${sp.bonusPoints}`
+          : "NO RUSH -- TAKE YOUR TIME";
+      }
+    };
+    update();
+    this.speedTimerId = setInterval(update, 120);
+  }
+
+  _stopSpeedBar() {
+    if (this.speedTimerId) {
+      clearInterval(this.speedTimerId);
+      this.speedTimerId = null;
+    }
+  }
+
   // --- QUESTION & WORKBENCH RENDERING ---
   _renderQuestion() {
     const q = this.state.currentQuestion;
     const wing = this.state.currentWing;
+    const activeEvent = this.state.currentFieldEvent;
 
     this.loupe.clear();
     this.el.hudProgress.textContent = `EXHIBIT ${this.state.deckPos + 1} / ${this.state.totalQuestions}`;
     this.el.hudStreak.textContent = `STREAK ${this.state.streak}x`;
     this.el.hudScore.textContent = `${this.state.score} PTS`;
+    this._syncFeverHud();
+
+    // Update surprise field event pill & alert
+    if (this.el.stageEventPill) {
+      if (activeEvent) {
+        this.el.stageEventPill.textContent = activeEvent.shortTag;
+        this.el.stageEventPill.className = `event-tag-pill event-${activeEvent.id}`;
+        const alertKey = `${this.state.mode}-${this.state.deckPos}-${q.id}`;
+        if (this.lastEventAlertedKey !== alertKey && this.el.titleOverlay.classList.contains("hidden")) {
+          this.lastEventAlertedKey = alertKey;
+          this.audio.eventAlert(activeEvent.id);
+        }
+      } else {
+        this.el.stageEventPill.className = "event-tag-pill hidden";
+      }
+    }
 
     if (this.state.mode === "multiplayer") {
       const activeP = this.mp.mode === "hotseat" ? this.mp.getActiveHotseatPlayer() : null;
@@ -518,7 +594,9 @@ class MonsterMuseumApp {
     }
 
     this.el.scrollFossilLabel.textContent = `SPECIMEN #${q.id} -- ${q.fossilName.toUpperCase()}`;
-    this.el.scrollModeLabel.textContent = "SELECT A CARVED STONE SLAB TO ACTIVATE X-RAY LOUPE";
+    this.el.scrollModeLabel.textContent = activeEvent
+      ? activeEvent.bannerPrompt.toUpperCase()
+      : "SELECT A CARVED STONE SLAB TO ACTIVATE X-RAY LOUPE";
 
     // Render sentence tokens
     this.el.sentenceTokens.innerHTML = q.tokens
@@ -555,6 +633,11 @@ class MonsterMuseumApp {
 
     this.el.workbenchSocketChip.textContent = "EMPTY -- PICK SLAB [A-D]";
     this._renderIdlePlacard(q);
+    if (this.state.phase === "PLAYING" && this.el.titleOverlay.classList.contains("hidden")) {
+      this._startSpeedBar();
+    } else {
+      this._stopSpeedBar();
+    }
   }
 
   _renderIdlePlacard(q) {
@@ -572,6 +655,8 @@ class MonsterMuseumApp {
   // --- OPTION SELECTION -> X-RAY LOUPE & PLACARD REVEAL ---
   _handleSelectSlab(optIdx) {
     if (this.state.phase !== "PLAYING") return;
+    this._stopSpeedBar();
+    const elapsedSec = this.questionStartMs > 0 ? (performance.now() - this.questionStartMs) / 1000 : 99;
     this.audio.ensureBooted();
     this.audio.slabSelect();
 
@@ -584,7 +669,7 @@ class MonsterMuseumApp {
       this.state.streak = activeHotseat.streak || 0;
     }
 
-    const result = this.state.evaluateSelection(optIdx, prevMissCount, missKey.length);
+    const result = this.state.evaluateSelection(optIdx, prevMissCount, missKey.length, { elapsedSec });
     if (!result.isCorrect) {
       this.mpMissCounts[missKey] = prevMissCount + 1;
     }
@@ -592,6 +677,10 @@ class MonsterMuseumApp {
     this.hub.reportAnswer(result.isCorrect);
     this.el.hudStreak.textContent = `STREAK ${this.state.streak}x`;
     this.el.hudScore.textContent = `${this.state.score} PTS`;
+    this._syncFeverHud();
+    if (result.feverActivated) {
+      this.audio.feverStart();
+    }
 
     const q = result.question;
     const chosenText = q.options[optIdx];
@@ -646,15 +735,27 @@ class MonsterMuseumApp {
 
   _renderRevealPlacard(result) {
     const q = result.question;
-    const isMp = this.state.mode === "multiplayer";
     let verdictText = result.isCorrect
       ? `AUTHENTIC FOSSIL MATCH! (+${result.pointsEarned} PTS)`
       : "FRACTURED SPECIMEN -- PLASTER PATCH";
-    if (isMp && !result.isCorrect && result.goofyPart) {
+    if (!result.isCorrect && result.goofyPart) {
       verdictText = `MISSED! GLUED: ${result.goofyPart.name.toUpperCase()}`;
     }
 
-    const goofyBanner = isMp && !result.isCorrect && result.goofyPart
+    const bonusChips = [];
+    if (result.isCorrect && result.speedBonus > 0) {
+      bonusChips.push(`<span class="bonus-chip speed">${result.speedLabel} +${result.speedBonus}</span>`);
+    }
+    if (result.isCorrect && result.feverMultiplier > 1) {
+      bonusChips.push(`<span class="bonus-chip fever">${result.feverActivated ? "GOLDEN FEVER IGNITED! 2X" : "GOLDEN FEVER 2X!"}</span>`);
+    }
+    if (result.event) {
+      const evTxt = result.isCorrect ? result.event.winText : result.event.failText;
+      bonusChips.push(`<span class="bonus-chip event">${this._escapeHtml(evTxt)}</span>`);
+    }
+    const bonusStrip = bonusChips.length > 0 ? `<div class="placard-bonus-strip">${bonusChips.join("")}</div>` : "";
+
+    const goofyBanner = !result.isCorrect && result.goofyPart
       ? `
         <div class="placard-gag">
           <span id="placard-goofy-icon" class="hud-icon-slot"></span>
@@ -678,6 +779,7 @@ class MonsterMuseumApp {
         <span class="placard-verdict ${result.isCorrect ? "ok" : "bad"}">${verdictText}</span>
         <span class="placard-rule-pill">${q.ruleTag}</span>
       </div>
+      ${bonusStrip}
       <div class="placard-body">
         <strong>Answer: ${LETTERS[q.answerIndex]}. ${this._escapeHtml(q.options[q.answerIndex])}</strong><br/>
         ${this._escapeHtml(q.explanation)}
@@ -685,7 +787,7 @@ class MonsterMuseumApp {
       ${goofyBanner}
       ${vipBanner}
       <button type="button" id="btn-mount-exhibit" class="px-btn ${result.isCorrect ? "px-btn-brass" : "px-btn-crimson"} anim-mount-cta">
-        ${result.isCorrect ? "MOUNT EXHIBIT [ENTER]" : (isMp ? "GLUE MISMATCHED PART [ENTER]" : "APPLY PLASTER PATCH [ENTER]")}
+        ${result.isCorrect ? "MOUNT EXHIBIT [ENTER]" : (result.goofyPart ? "GLUE GOOFY PART [ENTER]" : "APPLY PLASTER PATCH [ENTER]")}
       </button>
     `;
 
@@ -728,8 +830,12 @@ class MonsterMuseumApp {
     const targetPlayerId = isMp ? (activeHotseat ? activeHotseat.id : this.mp.myId) : "solo";
 
     const bannerText = result.isCorrect
-      ? (result.donor ? "VIP STREAK MOUNT!" : "FOSSIL RESTORED!")
-      : (isMp && result.goofyPart ? `${result.goofyPart.name.toUpperCase()}!` : "PLASTER PATCHED");
+      ? (result.feverMultiplier > 1
+          ? "GOLDEN FEVER 2X!"
+          : result.donor
+            ? "VIP STREAK MOUNT!"
+            : "FOSSIL RESTORED!")
+      : (result.goofyPart ? `${result.goofyPart.name.toUpperCase()}!` : "PLASTER PATCHED");
 
     this.stage.triggerMountFlight(
       {
@@ -743,14 +849,37 @@ class MonsterMuseumApp {
       async () => {
         if (result.isCorrect) {
           this.audio.mountGolden();
+          this.stage.setCuratorMood("cheer", 1.5);
+          if (result.event?.id === "fossil_bandit") {
+            this.audio.banditFoiled();
+            this.stage.triggerBanditFoiled();
+            this.stage.triggerVisitorReaction("bandit_win", true);
+          } else if (result.event?.id === "amber_surge") {
+            this.stage.triggerAmberShower();
+            this.stage.triggerVisitorReaction("fever", true);
+          } else if (result.event?.id === "critic_visit") {
+            this.stage.triggerVisitorReaction("critic_win", true);
+          } else {
+            this.stage.triggerVisitorReaction(result.feverMultiplier > 1 ? "fever" : "gold", true);
+          }
+          this.audio.cameraShutter();
           if (result.donor) {
             this.audio.vipFanfare();
             this.stage.triggerVipArrival(targetPlayerId, result.donor);
           }
-        } else if (isMp && result.goofyPart) {
+        } else if (result.goofyPart) {
           this.audio.goofySplat(result.goofyPart.sfx);
+          this.stage.setCuratorMood("panic", 1.7);
+          const vKind = result.event?.id === "fossil_bandit"
+            ? "bandit_fail"
+            : result.event?.id === "critic_visit"
+              ? "critic_fail"
+              : "goofy";
+          this.stage.triggerVisitorReaction(vKind, true);
+          this.audio.cameraShutter();
         } else {
           this.audio.mountPlaster();
+          this.stage.setCuratorMood("panic", 1.2);
         }
 
         if (this.mp.mode === "hotseat") {
@@ -840,7 +969,13 @@ class MonsterMuseumApp {
   }
 
   _showWingCelebration(wing) {
+    this._stopSpeedBar();
+    if (this.wingCelebRafId) {
+      cancelAnimationFrame(this.wingCelebRafId);
+      this.wingCelebRafId = null;
+    }
     const states = this.state.getWingLayerStates(wing);
+    const goofyParts = this.state.getWingGoofyParts(wing);
     const goldCount = states.filter((s) => s === "gold").length;
     this.el.finaleOverlay.classList.remove("hidden");
     this.el.finaleOverlay.innerHTML = `
@@ -849,7 +984,7 @@ class MonsterMuseumApp {
         <h2 class="modal-title">${wing.exhibitName.toUpperCase()} AWAKENED!</h2>
         <canvas id="wing-celeb-canvas" width="260" height="150" style="margin:12px auto; border:3px solid #d4a24c; image-rendering:pixelated;"></canvas>
         <p style="font-size:14px; color:#f2e4c7; margin-bottom:14px;">
-          ${goldCount} / ${wing.questionIds.length} pristine golden fossils restored in <strong>${wing.title}</strong>!
+          ${goldCount} / ${wing.questionIds.length} pristine golden fossils restored in <strong>${wing.title}</strong>!${goofyParts.length > 0 ? ` (${goofyParts.length} goofy part${goofyParts.length > 1 ? "s" : ""} attached!)` : ""}
         </p>
         <button type="button" id="btn-enter-next-wing" class="px-btn px-btn-brass" style="width:100%;">
           ENTER NEXT MUSEUM WING >>
@@ -858,25 +993,46 @@ class MonsterMuseumApp {
     `;
     const c = document.getElementById("wing-celeb-canvas");
     const ctx = c.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = wing.palette.wallMid;
-    ctx.fillRect(0, 0, 260, 150);
-    ctx.fillStyle = wing.palette.velvet;
-    ctx.fillRect(0, 114, 260, 36);
-    this.atlas.drawExhibit(ctx, wing.exhibitId, 130, 78, {
-      scale: 2.3,
-      layerStates: states,
-      t: 0.4,
-      completed: true
-    });
+    const renderFrame = (now) => {
+      if (this.el.finaleOverlay.classList.contains("hidden")) {
+        this.wingCelebRafId = null;
+        return;
+      }
+      const t = this.reducedMotion ? 0.4 : now / 1000;
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = wing.palette.wallMid;
+      ctx.fillRect(0, 0, 260, 150);
+      ctx.fillStyle = wing.palette.velvet;
+      ctx.fillRect(0, 114, 260, 36);
+      ctx.fillStyle = wing.palette.trim;
+      ctx.fillRect(0, 112, 260, 3);
+      this.atlas.drawExhibit(ctx, wing.exhibitId, 130, 78, {
+        scale: 2.3,
+        layerStates: states,
+        goofyParts,
+        t,
+        completed: true
+      });
+      if (!this.reducedMotion) {
+        this.wingCelebRafId = requestAnimationFrame(renderFrame);
+      }
+    };
+    this.wingCelebRafId = requestAnimationFrame(renderFrame);
 
     document.getElementById("btn-enter-next-wing")?.addEventListener("click", () => {
+      if (this.wingCelebRafId) {
+        cancelAnimationFrame(this.wingCelebRafId);
+        this.wingCelebRafId = null;
+      }
       this.el.finaleOverlay.classList.add("hidden");
       this._renderQuestion();
     });
   }
 
   async _showSoloFinale() {
+    this._stopSpeedBar();
+    this.audio.setFeverMode(false);
+    document.body.classList.remove("fever-active");
     const rewards = computeSoloRewards({
       correctCount: this.state.correctCount,
       totalCount: this.state.totalQuestions,
@@ -940,6 +1096,9 @@ class MonsterMuseumApp {
   }
 
   async _showMultiplayerPodium(room) {
+    this._stopSpeedBar();
+    this.audio.setFeverMode(false);
+    document.body.classList.remove("fever-active");
     this.audio.wingComplete();
     const players = (room?.players || []).slice().sort((a, b) => (b.score || 0) - (a.score || 0));
     const myId = this.mp.mode === "online" ? this.mp.myId : players[0]?.id;

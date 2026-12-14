@@ -45,16 +45,46 @@
   animation: slabPop 0.22s ease-out both;
 }
 
+@keyframes feverPulse {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(255, 227, 143, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(94, 242, 255, 0.85);
+  }
+}
+
+@keyframes eventBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+body.fever-active .hud-pill.fever {
+  animation: feverPulse 0.9s ease-in-out infinite;
+}
+
+.event-tag-pill:not(.hidden) {
+  animation: eventBounce 1.1s ease-in-out infinite;
+}
+
 html[data-motion="reduced"] .anim-placard,
 html[data-motion="reduced"] .anim-mount-cta,
-html[data-motion="reduced"] .anim-slab-selected {
+html[data-motion="reduced"] .anim-slab-selected,
+html[data-motion="reduced"] body.fever-active .hud-pill.fever,
+html[data-motion="reduced"] .event-tag-pill:not(.hidden) {
   animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .anim-placard,
   .anim-mount-cta,
-  .anim-slab-selected {
+  .anim-slab-selected,
+  body.fever-active .hud-pill.fever,
+  .event-tag-pill:not(.hidden) {
     animation: none !important;
   }
 }

@@ -16,7 +16,8 @@ import {
   renderPodiumCanvas,
   renderWordCloudCanvas
 } from "./live-canvas.js?v=5";
-import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=5";
+import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=6";
+import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=4";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const BRAINSTORM_GROUPS = ["", "Group A", "Group B", "Group C", "Group D"];
@@ -303,6 +304,24 @@ export function createLiveHostController({
       }
     }
 
+    if (state.mode !== "room") {
+      const repBtn = document.createElement("button");
+      repBtn.type = "button";
+      repBtn.className = `live-btn ${state.mode === "reports" ? "live-btn-primary" : ""}`;
+      repBtn.textContent = state.mode === "reports" ? "Back to Launcher" : "Reports & CSV";
+      repBtn.addEventListener("click", () => {
+        if (state.mode === "reports") {
+          state.mode = "launcher";
+          loadSetsAndRender();
+        } else {
+          stopRoomPolling();
+          state.mode = "reports";
+          renderReportsView();
+        }
+      });
+      headerActionsEl.appendChild(repBtn);
+    }
+
     const hubBtn = document.createElement("a");
     hubBtn.href = "/";
     hubBtn.className = "live-btn";
@@ -333,6 +352,18 @@ export function createLiveHostController({
     if (state.mode === "launcher") {
       renderLauncher();
     }
+  }
+
+  function renderReportsView() {
+    emitSceneState("lobby");
+    renderHeaderControls();
+    container.innerHTML = "";
+    const box = document.createElement("div");
+    box.style.width = "100%";
+    box.style.maxWidth = "1280px";
+    box.style.margin = "0 auto";
+    container.appendChild(box);
+    mountLiveReportsDashboard(box, { onNotify: notify });
   }
 
   function renderLauncher() {

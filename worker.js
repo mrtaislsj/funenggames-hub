@@ -109,6 +109,7 @@ import {
   submitMpProgress
 } from "./lib/mp.js";
 import { createReviewDeckFromMissed, getMpReports } from "./lib/mp-reports.js";
+import { getLiveReports } from "./lib/live-reports.js";
 import {
   addPokemonToPohMenagerie,
   getPohDirectory,
@@ -1870,6 +1871,18 @@ async function handleMpReports(request, env, url) {
   return jsonResponse(r.body, r.status);
 }
 
+async function handleLiveReports(request, env, url) {
+  if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const r = await getLiveReports(env.DB, user, {
+    classFilter: url.searchParams.get("class") || "",
+    setId: url.searchParams.get("setId") || url.searchParams.get("set_id") || "",
+    pin: url.searchParams.get("pin") || ""
+  });
+  return jsonResponse(r.body, r.status);
+}
+
 async function handleMpReviewDeck(request, env, url) {
   if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
   const { user, errorResponse } = await requireAdminUser(request, env, url);
@@ -2885,6 +2898,7 @@ const API_ROUTES = {
   "/api/live/state": handleLiveState,
   "/api/live/answer": handleLiveAnswer,
   "/api/live/vote": handleLiveVote,
+  "/api/live/reports": handleLiveReports,
   "/api/greenhouse/weather": handleGreenhouseWeather,
   "/api/greenhouse/state": handleGreenhouseState,
   "/api/greenhouse/plant": makeGreenhouseMutation(plantGreenhouseSeed),

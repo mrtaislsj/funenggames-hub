@@ -2,7 +2,7 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import { LIVE_THEME_LIST, LiveVisualTokens, mountInteractivePinCanvas } from "./live-canvas.js?v=5";
-import { mountMpPublisherPanel } from "../mp/mp-reports.js?v=3";
+import { mountMpPublisherPanel } from "../mp/mp-reports.js?v=4";
 
 export const ITEM_TYPE_CATALOG = Object.freeze([
   { id: "quiz", group: "Test Knowledge (Scored)", label: "1. Multiple-Choice Quiz (2-6)" },

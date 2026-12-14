@@ -5,7 +5,7 @@ import { createMpAudioController } from "./mp-audio.js";
 import { mountMpPodiumCanvas } from "./mp-canvas.js";
 import { createMpArenaController } from "./mp-arenas.js";
 import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
-import { mountMpPublisherPanel, mountMpReportsDashboard } from "./mp-reports.js?v=3";
+import { mountMpPublisherPanel, mountMpReportsDashboard } from "./mp-reports.js?v=4";
 import { mpSprites } from "./mp-sprites.js";
 import { createMpHubGameWrapper } from "./mp-wrapper.js";
 

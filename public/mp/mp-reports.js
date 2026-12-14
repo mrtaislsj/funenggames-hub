@@ -468,15 +468,107 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
   return { reload: loadData };
 }
 
-export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
+function buildPerformanceReportCsv(report, mode) {
+  const isLive = mode === "live";
+  const lines = [];
+  const pushRow = (cells) => lines.push(cells.map(escapeCsvCell).join(","));
+
+  // 1. Class-Level Overall Summary
+  pushRow(["=== SECTION 1: CLASS SUMMARY ==="]);
+  pushRow(
+    isLive
+      ? ["Class", "Rooms Played", "Students", "Total Answers", "Scored Answers", "Correct", "Accuracy (%)", "Avg Points"]
+      : ["Class", "Rooms Played", "Students", "Answered", "Correct", "Accuracy (%)", "Avg Time (s)", "Coins Awarded", "Bonds Awarded"]
+  );
+  for (const c of report.class_summary || []) {
+    pushRow(
+      isLive
+        ? [c.class_name, c.rooms_played, c.students_count, c.answered_count, c.scored_answered_count, c.correct_count, c.accuracy_pct, c.avg_points]
+        : [c.class_name, c.rooms_played, c.students_count, c.answered_count, c.correct_count, c.accuracy_pct, c.avg_response_sec, c.coins_awarded, c.bonds_awarded]
+    );
+  }
+  lines.push("");
+
+  // 2. Class Performance in Each Question
+  pushRow(["=== SECTION 2: CLASS PERFORMANCE BY QUESTION ==="]);
+  pushRow(
+    isLive
+      ? ["Class", "Deck", "Q#", "Type", "Question", "Correct Answer", "Attempts", "Correct", "Accuracy (%)"]
+      : ["Class", "Deck", "Q#", "Type", "Question", "Correct Answer", "Attempts", "Correct", "Accuracy (%)", "Avg Time (s)"]
+  );
+  for (const ci of report.class_items || []) {
+    const accCell = ci.accuracy_pct === null || ci.accuracy_pct === undefined ? "N/A (Unscored)" : ci.accuracy_pct;
+    pushRow(
+      isLive
+        ? [ci.class_name, ci.set_title, `Q${ci.question_number ?? ci.item_index + 1}`, ci.item_type, ci.prompt, ci.correct_display, ci.attempts, ci.correct_count, accCell]
+        : [ci.class_name, ci.set_title, `Q${ci.question_number ?? ci.item_index + 1}`, ci.item_type, ci.prompt, ci.correct_display, ci.attempts, ci.correct_count, accCell, ci.avg_response_sec]
+    );
+  }
+  lines.push("");
+
+  // 3. Individual Student Overall Summary
+  pushRow(["=== SECTION 3: INDIVIDUAL STUDENT SUMMARY ==="]);
+  pushRow(
+    isLive
+      ? ["Class", "Class No.", "Student Name", "Login ID", "Rooms Played", "Total Answers", "Scored Answers", "Correct", "Accuracy (%)", "Total Points", "Best Streak", "Mastery"]
+      : ["Class", "Class No.", "Student Name", "Login ID", "Rooms Played", "Answered", "Correct", "Accuracy (%)", "Best Streak", "Avg Time (s)", "Coins", "Bonds", "Mastery"]
+  );
+  const sortedStudents = (report.students || []).slice().sort(
+    (a, b) =>
+      String(a.class_name || "").localeCompare(String(b.class_name || "")) ||
+      (Number(a.class_number) || 0) - (Number(b.class_number) || 0) ||
+      String(a.display_name || "").localeCompare(String(b.display_name || ""))
+  );
+  for (const s of sortedStudents) {
+    pushRow(
+      isLive
+        ? [s.class_name, s.class_number || "", s.display_name, s.login_id, s.rooms_played, s.answered_count, s.scored_answered_count, s.correct_count, s.accuracy_pct, s.total_points, s.best_streak, s.mastery_label]
+        : [s.class_name, s.class_number || "", s.display_name, s.login_id, s.rooms_played, s.answered_count, s.correct_count, s.accuracy_pct, s.best_streak, s.avg_response_sec, s.coins_awarded, s.bonds_awarded, s.mastery_label]
+    );
+  }
+  lines.push("");
+
+  // 4. Individual Student Performance in Each Question
+  pushRow(["=== SECTION 4: INDIVIDUAL STUDENT PERFORMANCE BY QUESTION ==="]);
+  pushRow(
+    isLive
+      ? ["Class", "Class No.", "Student Name", "Login ID", "Room PIN", "Deck", "Q#", "Type", "Question", "Student Answer", "Correct Answer", "Result", "Points"]
+      : ["Class", "Class No.", "Student Name", "Login ID", "Room PIN", "Deck", "Q#", "Type", "Question", "Student Answer", "Correct Answer", "Result", "Points", "Response Time (s)"]
+  );
+  for (const s of sortedStudents) {
+    const logs = (s.answers_log || []).slice().sort(
+      (a, b) => (Number(a.set_id) || 0) - (Number(b.set_id) || 0) || (Number(a.item_index) || 0) - (Number(b.item_index) || 0) || (Number(a.answered_ms) || 0) - (Number(b.answered_ms) || 0)
+    );
+    for (const a of logs) {
+      const resultLabel = a.is_correct === null ? "Recorded (Unscored)" : a.is_correct ? "Correct" : "Wrong";
+      const qLabel = `Q${a.question_number ?? (Number(a.item_index) || 0) + 1}`;
+      pushRow(
+        isLive
+          ? [s.class_name, s.class_number || "", s.display_name, s.login_id, a.pin, a.set_title || "", qLabel, a.item_type || "", a.prompt, a.answer_text, a.correct_display || "", resultLabel, a.points_awarded ?? 0]
+          : [s.class_name, s.class_number || "", s.display_name, s.login_id, a.pin, a.set_title || "", qLabel, a.item_type || "", a.prompt, a.answer_text, a.correct_display || "", resultLabel, a.points_awarded ?? 0, a.response_sec ?? 0]
+      );
+    }
+  }
+
+  return "\uFEFF" + lines.join("\r\n");
+}
+
+export function mountLiveReportsDashboard(container, opts = {}) {
+  return mountMpReportsDashboard(container, { ...opts, initialMode: "live" });
+}
+
+export function mountMpReportsDashboard(container, { onNotify = null, initialMode = "mp" } = {}) {
   const notify = (msg) => {
     if (typeof onNotify === "function") onNotify(msg);
   };
 
   let state = {
+    mode: initialMode === "live" ? "live" : "mp", // "mp" | "live"
     loading: true,
+    loadError: "",
     classFilter: "",
     configId: "",
+    setId: "",
     pin: "",
     report: null,
     expandedStudent: null
@@ -484,21 +576,28 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
 
   async function loadReports() {
     state.loading = true;
+    state.loadError = "";
     render();
     try {
       const qs = new URLSearchParams();
       if (state.classFilter) qs.set("class", state.classFilter);
-      if (state.configId) qs.set("configId", state.configId);
+      if (state.mode === "mp" && state.configId) qs.set("configId", state.configId);
+      if (state.mode === "live" && state.setId) qs.set("setId", state.setId);
       if (state.pin) qs.set("pin", state.pin);
-      const res = await fetch(`/api/mp/reports?${qs.toString()}`, { credentials: "same-origin", cache: "no-store" });
-      const data = await res.json();
-      if (data?.ok) {
+      const endpoint = state.mode === "live" ? "/api/live/reports" : "/api/mp/reports";
+      const res = await fetch(`${endpoint}?${qs.toString()}`, { credentials: "same-origin", cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok) {
         state.report = data;
       } else {
-        notify(data?.error || "Could not load reports.");
+        state.report = null;
+        state.loadError = data?.error || `Could not load reports (HTTP ${res.status}).`;
+        notify(state.loadError);
       }
     } catch {
-      notify("Network error loading reports.");
+      state.report = null;
+      state.loadError = "Network error loading reports.";
+      notify(state.loadError);
     } finally {
       state.loading = false;
       render();
@@ -506,6 +605,7 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
   }
 
   async function generateReviewDeck() {
+    if (state.mode !== "mp") return;
     try {
       const res = await fetch("/api/mp/reports/review-deck", {
         method: "POST",
@@ -530,45 +630,18 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
 
   function exportCsv() {
     const r = state.report;
-    if (!r) return;
-    const lines = [];
-    lines.push(["SECTION", "Class/Type", "Name/Prompt", "Answered/Attempts", "Correct", "Accuracy%", "BestStreak/TopWrong", "AvgTime(s)", "Coins", "Bonds", "Mastery"].map(escapeCsvCell).join(","));
-    for (const s of r.students || []) {
-      lines.push([
-        "STUDENT",
-        s.class_name,
-        s.display_name,
-        s.answered_count,
-        s.correct_count,
-        s.accuracy_pct,
-        s.best_streak,
-        s.avg_response_sec,
-        s.coins_awarded,
-        s.bonds_awarded,
-        s.mastery_label
-      ].map(escapeCsvCell).join(","));
+    if (!r) {
+      notify("No report data loaded to export.");
+      return;
     }
-    for (const it of r.items || []) {
-      const wrongSummary = (it.common_wrong_answers || []).map((w) => `${w.text} (${w.count})`).join("; ");
-      lines.push([
-        "ITEM",
-        it.item_type,
-        it.prompt,
-        it.attempts,
-        it.correct_count,
-        it.accuracy_pct,
-        wrongSummary,
-        it.avg_response_sec,
-        "",
-        "",
-        it.below_70 ? "Needs Review (<70%)" : "OK"
-      ].map(escapeCsvCell).join(","));
-    }
-    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const csvText = buildPerformanceReportCsv(r, state.mode);
+    const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `mp-report-${state.classFilter || "all"}-${new Date().toISOString().slice(0, 10)}.csv`;
+    const prefix = state.mode === "live" ? "live-report" : "mp-report";
+    const scope = state.pin ? `pin-${state.pin}` : state.classFilter || "all";
+    a.download = `${prefix}-${scope}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -581,6 +654,41 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
     wrap.style.display = "flex";
     wrap.style.flexDirection = "column";
     wrap.style.gap = "14px";
+
+    // Mode Switcher Bar (LIVE Mode A vs Multiplayer Mode B)
+    const modeBar = document.createElement("div");
+    modeBar.style.display = "flex";
+    modeBar.style.alignItems = "center";
+    modeBar.style.justifyContent = "space-between";
+    modeBar.style.flexWrap = "wrap";
+    modeBar.style.gap = "8px";
+
+    const modeTabs = document.createElement("div");
+    modeTabs.style.display = "flex";
+    modeTabs.style.gap = "8px";
+    modeTabs.style.flexWrap = "wrap";
+
+    [
+      { id: "mp", label: "Multiplayer (Mode B) Reports" },
+      { id: "live", label: "LIVE (Mode A) Reports" }
+    ].forEach((tab) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `mp-btn ${state.mode === tab.id ? "mp-btn-primary" : ""}`;
+      btn.textContent = tab.label;
+      btn.addEventListener("click", () => {
+        if (state.mode === tab.id) return;
+        state.mode = tab.id;
+        state.configId = "";
+        state.setId = "";
+        state.pin = "";
+        state.expandedStudent = null;
+        loadReports();
+      });
+      modeTabs.appendChild(btn);
+    });
+    modeBar.appendChild(modeTabs);
+    wrap.appendChild(modeBar);
 
     // Filter Bar
     const filterBar = document.createElement("div");
@@ -607,24 +715,70 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
       state.classFilter = clsSel.value;
       loadReports();
     });
+    filterBar.appendChild(clsSel);
 
-    const cfgSel = document.createElement("select");
-    cfgSel.className = "mp-select";
-    const anyCfg = document.createElement("option");
-    anyCfg.value = "";
-    anyCfg.textContent = "All Opened Configs";
-    cfgSel.appendChild(anyCfg);
-    (state.report?.available_configs || []).forEach((c) => {
-      const o = document.createElement("option");
-      o.value = String(c.id);
-      o.textContent = `${c.title} (${c.class_filter || "All"})`;
-      o.selected = String(state.configId) === String(c.id);
-      cfgSel.appendChild(o);
-    });
-    cfgSel.addEventListener("change", () => {
-      state.configId = cfgSel.value;
-      loadReports();
-    });
+    if (state.mode === "mp") {
+      const cfgSel = document.createElement("select");
+      cfgSel.className = "mp-select";
+      const anyCfg = document.createElement("option");
+      anyCfg.value = "";
+      anyCfg.textContent = "All Opened MP Games";
+      cfgSel.appendChild(anyCfg);
+      (state.report?.available_configs || []).forEach((c) => {
+        const o = document.createElement("option");
+        o.value = String(c.id);
+        o.textContent = `${c.title} (${c.class_filter || "All"})`;
+        o.selected = String(state.configId) === String(c.id);
+        cfgSel.appendChild(o);
+      });
+      cfgSel.addEventListener("change", () => {
+        state.configId = cfgSel.value;
+        loadReports();
+      });
+      filterBar.appendChild(cfgSel);
+    } else {
+      const setSel = document.createElement("select");
+      setSel.className = "mp-select";
+      const anySet = document.createElement("option");
+      anySet.value = "";
+      anySet.textContent = "All LIVE Decks";
+      setSel.appendChild(anySet);
+      (state.report?.available_sets || []).forEach((s) => {
+        const o = document.createElement("option");
+        o.value = String(s.id);
+        o.textContent = `${s.title} (${s.item_count} items)`;
+        o.selected = String(state.setId) === String(s.id);
+        setSel.appendChild(o);
+      });
+      setSel.addEventListener("change", () => {
+        state.setId = setSel.value;
+        loadReports();
+      });
+      filterBar.appendChild(setSel);
+    }
+
+    const recentRooms = state.report?.recent_rooms || [];
+    if (recentRooms.length > 0) {
+      const roomSel = document.createElement("select");
+      roomSel.className = "mp-select";
+      const anyPin = document.createElement("option");
+      anyPin.value = "";
+      anyPin.textContent = "All Rooms (Recent)";
+      roomSel.appendChild(anyPin);
+      recentRooms.slice(0, 25).forEach((rm) => {
+        const o = document.createElement("option");
+        o.value = rm.pin;
+        const dt = rm.created_ms ? new Date(rm.created_ms).toISOString().slice(5, 10) : "";
+        o.textContent = `PIN ${rm.pin} — ${rm.title || rm.game_id || "Room"}${dt ? ` (${dt})` : ""}`;
+        o.selected = state.pin === rm.pin;
+        roomSel.appendChild(o);
+      });
+      roomSel.addEventListener("change", () => {
+        state.pin = roomSel.value;
+        loadReports();
+      });
+      filterBar.appendChild(roomSel);
+    }
 
     const pinInput = document.createElement("input");
     pinInput.type = "text";
@@ -632,7 +786,7 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
     pinInput.placeholder = "Room PIN...";
     pinInput.value = state.pin;
     pinInput.className = "mp-input";
-    pinInput.style.width = "110px";
+    pinInput.style.width = "108px";
     pinInput.addEventListener("change", () => {
       state.pin = pinInput.value.trim().toUpperCase();
       loadReports();
@@ -641,38 +795,58 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
     const refBtn = document.createElement("button");
     refBtn.type = "button";
     refBtn.className = "mp-btn mp-btn-primary";
-    refBtn.textContent = "Refresh Reports";
+    refBtn.textContent = "Refresh";
     refBtn.addEventListener("click", loadReports);
 
     const csvBtn = document.createElement("button");
     csvBtn.type = "button";
     csvBtn.className = "mp-btn mp-btn-green";
+    csvBtn.disabled = !state.report;
     csvBtn.appendChild(createMpPixelIconCanvas("csv", 1));
-    csvBtn.appendChild(document.createTextNode("Export CSV Report"));
+    csvBtn.appendChild(document.createTextNode(state.mode === "live" ? "Download LIVE Report (CSV)" : "Download MP Report (CSV)"));
     csvBtn.addEventListener("click", exportCsv);
 
-    filterBar.append(clsSel, cfgSel, pinInput, refBtn, csvBtn);
+    filterBar.append(pinInput, refBtn, csvBtn);
     wrap.appendChild(filterBar);
+
+    if (state.loadError) {
+      const errBox = document.createElement("div");
+      errBox.className = "mp-panel";
+      errBox.style.borderColor = "rgba(248, 113, 113, 0.55)";
+      errBox.style.color = "#fecaca";
+      errBox.textContent = `Load error: ${state.loadError}`;
+      wrap.appendChild(errBox);
+    }
 
     if (state.loading || !state.report) {
       const p = document.createElement("div");
       p.className = "mp-panel";
-      p.textContent = state.loading ? "Crunching student & item analytics..." : "No report data yet.";
+      p.textContent = state.loading ? "Crunching class, student & question analytics..." : "No report data yet.";
       wrap.appendChild(p);
       container.appendChild(wrap);
       return;
     }
 
+    const isLive = state.mode === "live";
     const ov = state.report.overview || {};
     const kpiGrid = document.createElement("div");
     kpiGrid.className = "mp-kpi-grid";
-    [
-      { label: "Rooms Played", val: ov.total_rooms ?? 0 },
-      { label: "Students", val: ov.participating_students ?? 0 },
-      { label: "Avg Accuracy", val: `${ov.avg_accuracy_pct ?? 0}%` },
-      { label: "Median Speed", val: `${ov.median_response_sec ?? 0}s` },
-      { label: "Deck Completion", val: `${ov.deck_completion_pct ?? 0}%` }
-    ].forEach((k) => {
+    const kpiList = isLive
+      ? [
+          { label: "LIVE Sessions", val: ov.total_rooms ?? 0 },
+          { label: "Students", val: ov.participating_students ?? 0 },
+          { label: "Total Answers", val: ov.total_answers ?? 0 },
+          { label: "Avg Accuracy", val: `${ov.avg_accuracy_pct ?? 0}%` },
+          { label: "Deck Completion", val: `${ov.deck_completion_pct ?? 0}%` }
+        ]
+      : [
+          { label: "Rooms Played", val: ov.total_rooms ?? 0 },
+          { label: "Students", val: ov.participating_students ?? 0 },
+          { label: "Avg Accuracy", val: `${ov.avg_accuracy_pct ?? 0}%` },
+          { label: "Median Speed", val: `${ov.median_response_sec ?? 0}s` },
+          { label: "Deck Completion", val: `${ov.deck_completion_pct ?? 0}%` }
+        ];
+    kpiList.forEach((k) => {
       const c = document.createElement("div");
       c.className = "mp-kpi-card";
       c.innerHTML = `<div class='mp-kpi-label'>${escapeHtml(k.label)}</div><div class='mp-kpi-val'>${escapeHtml(String(k.val))}</div>`;
@@ -680,21 +854,69 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
     });
     wrap.appendChild(kpiGrid);
 
+    // Class Performance Summary Table
+    const classRows = state.report.class_summary || [];
+    const clsPanel = document.createElement("div");
+    clsPanel.className = "mp-panel";
+    clsPanel.innerHTML = "<h4 style='margin:0 0 10px;font-family:Orbitron,sans-serif;'>CLASS PERFORMANCE SUMMARY</h4>";
+    const clsWrap = document.createElement("div");
+    clsWrap.className = "mp-table-wrap";
+    const clsTable = document.createElement("table");
+    clsTable.className = "mp-table";
+    clsTable.innerHTML = isLive
+      ? "<thead><tr><th>Class</th><th>Rooms</th><th>Students</th><th>Correct / Scored</th><th>Total Answers</th><th>Class Accuracy</th><th>Avg Points</th></tr></thead>"
+      : "<thead><tr><th>Class</th><th>Rooms</th><th>Students</th><th>Correct / Ans</th><th>Class Accuracy</th><th>Avg Time</th><th>Coins & Bonds</th></tr></thead>";
+    const clsBody = document.createElement("tbody");
+    if (classRows.length === 0) {
+      clsBody.innerHTML = "<tr><td colspan='7' style='text-align:center;color:#94a3b8;'>No class data recorded for this filter.</td></tr>";
+    } else {
+      classRows.forEach((c) => {
+        const tr = document.createElement("tr");
+        const badgeCls = c.accuracy_pct < 60 ? "mp-badge-support" : c.accuracy_pct < 85 ? "mp-badge-developing" : "mp-badge-mastery";
+        tr.innerHTML = isLive
+          ? `
+            <td><strong>${escapeHtml(c.class_name)}</strong></td>
+            <td>${c.rooms_played}</td>
+            <td>${c.students_count}</td>
+            <td>${c.correct_count} / ${c.scored_answered_count}</td>
+            <td>${c.answered_count}</td>
+            <td><span class='mp-badge ${badgeCls}'>${c.accuracy_pct}%</span></td>
+            <td>${c.avg_points}</td>
+          `
+          : `
+            <td><strong>${escapeHtml(c.class_name)}</strong></td>
+            <td>${c.rooms_played}</td>
+            <td>${c.students_count}</td>
+            <td>${c.correct_count} / ${c.answered_count}</td>
+            <td><span class='mp-badge ${badgeCls}'>${c.accuracy_pct}%</span></td>
+            <td>${c.avg_response_sec}s</td>
+            <td>+${c.coins_awarded}c / +${c.bonds_awarded}b</td>
+          `;
+        clsBody.appendChild(tr);
+      });
+    }
+    clsTable.appendChild(clsBody);
+    clsWrap.appendChild(clsTable);
+    clsPanel.appendChild(clsWrap);
+    wrap.appendChild(clsPanel);
+
     // Per-Student Performance Table
     const stuPanel = document.createElement("div");
     stuPanel.className = "mp-panel";
-    stuPanel.innerHTML = "<h4 style='margin:0 0 10px;font-family:Orbitron,sans-serif;'>PER-STUDENT PERFORMANCE (CLICK ROW FOR ANSWER LOG)</h4>";
+    stuPanel.innerHTML = "<h4 style='margin:0 0 10px;font-family:Orbitron,sans-serif;'>PER-STUDENT PERFORMANCE (CLICK ROW FOR PER-QUESTION LOG)</h4>";
     const stuWrap = document.createElement("div");
     stuWrap.className = "mp-table-wrap";
     const stuTable = document.createElement("table");
     stuTable.className = "mp-table";
-    stuTable.innerHTML =
-      "<thead><tr><th>Student</th><th>Class</th><th>Correct / Ans</th><th>Accuracy</th><th>Best Streak</th><th>Avg Time</th><th>Coins & Bonds</th><th>Mastery</th></tr></thead>";
+    stuTable.innerHTML = isLive
+      ? "<thead><tr><th>Student</th><th>Class</th><th>Correct / Scored</th><th>Accuracy</th><th>Best Streak</th><th>Total Points</th><th>Mastery</th></tr></thead>"
+      : "<thead><tr><th>Student</th><th>Class</th><th>Correct / Ans</th><th>Accuracy</th><th>Best Streak</th><th>Avg Time</th><th>Coins & Bonds</th><th>Mastery</th></tr></thead>";
     const stuBody = document.createElement("tbody");
 
     const students = state.report.students || [];
+    const stuColSpan = isLive ? 7 : 8;
     if (students.length === 0) {
-      stuBody.innerHTML = "<tr><td colspan='8' style='text-align:center;color:#94a3b8;'>No student answers recorded for this filter.</td></tr>";
+      stuBody.innerHTML = `<tr><td colspan='${stuColSpan}' style='text-align:center;color:#94a3b8;'>No student answers recorded for this filter.</td></tr>`;
     } else {
       students.forEach((s) => {
         const tr = document.createElement("tr");
@@ -705,17 +927,28 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
             : s.mastery_tier === "developing"
               ? "mp-badge-developing"
               : "mp-badge-mastery";
+        const noLabel = s.class_number ? ` #${s.class_number}` : "";
 
-        tr.innerHTML = `
-          <td><strong>${escapeHtml(s.display_name)}</strong></td>
-          <td>${escapeHtml(s.class_name)}</td>
-          <td>${s.correct_count} / ${s.answered_count}</td>
-          <td><strong>${s.accuracy_pct}%</strong></td>
-          <td>${s.best_streak}</td>
-          <td>${s.avg_response_sec}s</td>
-          <td>+${s.coins_awarded}c / +${s.bonds_awarded}b</td>
-          <td><span class='mp-badge ${badgeCls}'>${escapeHtml(s.mastery_label)}</span></td>
-        `;
+        tr.innerHTML = isLive
+          ? `
+            <td><strong>${escapeHtml(s.display_name)}</strong><span style='color:#94a3b8;font-size:11.5px;'>${escapeHtml(noLabel)}</span></td>
+            <td>${escapeHtml(s.class_name)}</td>
+            <td>${s.correct_count} / ${s.scored_answered_count} <span style='color:#94a3b8;font-size:11.5px;'>(${s.answered_count} total)</span></td>
+            <td><strong>${s.accuracy_pct}%</strong></td>
+            <td>${s.best_streak}</td>
+            <td>${s.total_points}</td>
+            <td><span class='mp-badge ${badgeCls}'>${escapeHtml(s.mastery_label)}</span></td>
+          `
+          : `
+            <td><strong>${escapeHtml(s.display_name)}</strong><span style='color:#94a3b8;font-size:11.5px;'>${escapeHtml(noLabel)}</span></td>
+            <td>${escapeHtml(s.class_name)}</td>
+            <td>${s.correct_count} / ${s.answered_count}</td>
+            <td><strong>${s.accuracy_pct}%</strong></td>
+            <td>${s.best_streak}</td>
+            <td>${s.avg_response_sec}s</td>
+            <td>+${s.coins_awarded}c / +${s.bonds_awarded}b</td>
+            <td><span class='mp-badge ${badgeCls}'>${escapeHtml(s.mastery_label)}</span></td>
+          `;
         tr.addEventListener("click", () => {
           state.expandedStudent = state.expandedStudent === s.login_id ? null : s.login_id;
           render();
@@ -725,15 +958,19 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
         if (state.expandedStudent === s.login_id) {
           const logTr = document.createElement("tr");
           const td = document.createElement("td");
-          td.colSpan = 8;
+          td.colSpan = stuColSpan;
           td.style.background = "rgba(5, 10, 24, 0.9)";
-          const logItems = (s.answers_log || []).map((a) =>
-            `<div style='padding:4px 0;border-bottom:1px solid rgba(148,163,184,0.15);'>
-              <span style='color:${a.is_correct ? "#4ade80" : "#f87171"};font-weight:900;'>[${a.is_correct ? "OK" : "WRONG"}]</span>
-              <strong>${escapeHtml(a.prompt)}</strong> — Answered: <em>${escapeHtml(a.answer_text)}</em> (${a.response_sec}s)
-              ${a.is_correct ? "" : `| Correct: <span style='color:#86efac;'>${escapeHtml(a.correct_display)}</span>`}
-            </div>`
-          ).join("");
+          const logItems = (s.answers_log || []).map((a) => {
+            const statusColor = a.is_correct === null ? "#38bdf8" : a.is_correct ? "#4ade80" : "#f87171";
+            const statusText = a.is_correct === null ? "RECORDED" : a.is_correct ? "OK" : "WRONG";
+            const qNum = a.question_number ?? (Number(a.item_index) || 0) + 1;
+            const timePart = !isLive && a.response_sec !== undefined ? ` (${a.response_sec}s)` : "";
+            return `<div style='padding:4px 0;border-bottom:1px solid rgba(148,163,184,0.15);'>
+              <span style='color:${statusColor};font-weight:900;'>[${statusText}]</span>
+              <strong>Q${qNum}: ${escapeHtml(a.prompt)}</strong> — Answered: <em>${escapeHtml(a.answer_text)}</em>${timePart}
+              ${a.is_correct === false && a.correct_display ? `| Correct: <span style='color:#86efac;'>${escapeHtml(a.correct_display)}</span>` : ""}
+            </div>`;
+          }).join("");
           td.innerHTML = logItems || "No individual item logs.";
           logTr.appendChild(td);
           stuBody.appendChild(logTr);
@@ -745,7 +982,14 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
     stuPanel.appendChild(stuWrap);
     wrap.appendChild(stuPanel);
 
-    // Question-by-Question Item Analysis (Sorted Weakest-First)
+    // Question-by-Question Item Analysis (Sorted Weakest-First + Per-Class Breakdown)
+    const classItemsByKey = new Map();
+    for (const ci of state.report.class_items || []) {
+      const k = `${ci.set_id}:${ci.item_index}`;
+      if (!classItemsByKey.has(k)) classItemsByKey.set(k, []);
+      classItemsByKey.get(k).push(ci);
+    }
+
     const itemPanel = document.createElement("div");
     itemPanel.className = "mp-panel";
     const itemHead = document.createElement("div");
@@ -757,38 +1001,74 @@ export function mountMpReportsDashboard(container, { onNotify = null } = {}) {
     itemHead.style.marginBottom = "10px";
     const ih4 = document.createElement("h4");
     ih4.style.margin = "0";
-    ih4.style.fontFamily = "Orbitron, sans-serif";
-    ih4.textContent = "QUESTION-BY-QUESTION ANALYSIS (SORTED WEAKEST-FIRST)";
-    const revBtn = document.createElement("button");
-    revBtn.type = "button";
-    revBtn.className = "mp-btn mp-btn-gold";
-    revBtn.textContent = "Create Review Deck from Missed Questions (<70%)";
-    revBtn.addEventListener("click", generateReviewDeck);
-    itemHead.append(ih4, revBtn);
+    ih4.style.fontFamily = "Orbitron,sans-serif";
+    ih4.textContent = "QUESTION-BY-QUESTION ANALYSIS (OVERALL & BY CLASS)";
+    itemHead.appendChild(ih4);
+    if (!isLive) {
+      const revBtn = document.createElement("button");
+      revBtn.type = "button";
+      revBtn.className = "mp-btn mp-btn-gold";
+      revBtn.textContent = "Create Review Deck from Missed Questions (<70%)";
+      revBtn.addEventListener("click", generateReviewDeck);
+      itemHead.appendChild(revBtn);
+    }
 
     const itemWrap = document.createElement("div");
     itemWrap.className = "mp-table-wrap";
     const itemTable = document.createElement("table");
     itemTable.className = "mp-table";
-    itemTable.innerHTML =
-      "<thead><tr><th>Question</th><th>Type</th><th>Class Accuracy</th><th>Avg Time</th><th>Most Common Wrong Answers</th></tr></thead>";
+    itemTable.innerHTML = isLive
+      ? "<thead><tr><th>Question</th><th>Type</th><th>Overall Accuracy</th><th>By Class</th><th>Most Common Wrong Answers</th></tr></thead>"
+      : "<thead><tr><th>Question</th><th>Type</th><th>Overall Accuracy</th><th>By Class</th><th>Avg Time</th><th>Most Common Wrong Answers</th></tr></thead>";
     const itemBody = document.createElement("tbody");
 
     const items = state.report.items || [];
+    const itemColSpan = isLive ? 5 : 6;
     if (items.length === 0) {
-      itemBody.innerHTML = "<tr><td colspan='5' style='text-align:center;color:#94a3b8;'>No item attempts yet.</td></tr>";
+      itemBody.innerHTML = `<tr><td colspan='${itemColSpan}' style='text-align:center;color:#94a3b8;'>No item attempts yet.</td></tr>`;
     } else {
       items.forEach((it) => {
         const tr = document.createElement("tr");
         const wrongTxt = (it.common_wrong_answers || []).map((w) => `${w.text} (${w.count})`).join(" | ") || "-";
-        const badgeCls = it.below_70 ? "mp-badge-support" : it.accuracy_pct < 85 ? "mp-badge-developing" : "mp-badge-mastery";
-        tr.innerHTML = `
-          <td><strong>${escapeHtml(it.prompt)}</strong><div style='font-size:11.5px;color:#86efac;'>Ans: ${escapeHtml(it.correct_display)}</div></td>
-          <td>${escapeHtml(it.item_type)}</td>
-          <td><span class='mp-badge ${badgeCls}'>${it.accuracy_pct}% (${it.correct_count}/${it.attempts})</span></td>
-          <td>${it.avg_response_sec}s</td>
-          <td style='color:#fca5a5;'>${escapeHtml(wrongTxt)}</td>
-        `;
+        const isUnscored = it.accuracy_pct === null || it.accuracy_pct === undefined;
+        const badgeCls = isUnscored
+          ? "mp-badge-developing"
+          : it.below_70
+            ? "mp-badge-support"
+            : it.accuracy_pct < 85
+              ? "mp-badge-developing"
+              : "mp-badge-mastery";
+        const accLabel = isUnscored ? `Unscored (${it.attempts})` : `${it.accuracy_pct}% (${it.correct_count}/${it.attempts})`;
+        const perClassList = classItemsByKey.get(`${it.set_id}:${it.item_index}`) || [];
+        const perClassHtml = perClassList.length > 0
+          ? perClassList
+              .map((ci) => {
+                const cAcc = ci.accuracy_pct === null || ci.accuracy_pct === undefined
+                  ? `${ci.attempts} ans`
+                  : `${ci.accuracy_pct}% (${ci.correct_count}/${ci.attempts})`;
+                return `<span style='display:inline-block;margin:2px 4px 2px 0;padding:2px 6px;border-radius:6px;background:rgba(30,41,59,0.85);border:1px solid rgba(148,163,184,0.28);font-size:11.5px;'><strong>${escapeHtml(ci.class_name)}</strong>: ${escapeHtml(cAcc)}</span>`;
+              })
+              .join("")
+          : "-";
+        const qNum = it.question_number ?? (Number(it.item_index) || 0) + 1;
+        const ansSub = it.correct_display ? `<div style='font-size:11.5px;color:#86efac;'>Ans: ${escapeHtml(it.correct_display)}</div>` : "";
+
+        tr.innerHTML = isLive
+          ? `
+            <td><strong>Q${qNum}: ${escapeHtml(it.prompt)}</strong>${ansSub}</td>
+            <td>${escapeHtml(it.item_type)}</td>
+            <td><span class='mp-badge ${badgeCls}'>${escapeHtml(accLabel)}</span></td>
+            <td>${perClassHtml}</td>
+            <td style='color:#fca5a5;'>${escapeHtml(wrongTxt)}</td>
+          `
+          : `
+            <td><strong>Q${qNum}: ${escapeHtml(it.prompt)}</strong>${ansSub}</td>
+            <td>${escapeHtml(it.item_type)}</td>
+            <td><span class='mp-badge ${badgeCls}'>${escapeHtml(accLabel)}</span></td>
+            <td>${perClassHtml}</td>
+            <td>${it.avg_response_sec}s</td>
+            <td style='color:#fca5a5;'>${escapeHtml(wrongTxt)}</td>
+          `;
         itemBody.appendChild(tr);
       });
     }

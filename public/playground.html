@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0e1722" />
+    <title>Class Playground</title>
+    <link rel="stylesheet" href="/playground/playground.css?v=1" />
+    <script src="/session-guard.js?v=2"></script>
+    <script src="/live/live-watchdog.js?v=2" defer></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="pgCanvas" aria-label="Class Playground 3D World"></canvas>
+
+    <div id="pgHud">
+      <header class="pg-top">
+        <a class="pg-back" href="/"><span class="pg-chev" aria-hidden="true"></span>Back to Hub</a>
+        <div class="pg-title-group">
+          <canvas id="pgEmblemIcon" width="64" height="64"></canvas>
+          <div>
+            <div class="pg-title">Class Playground <span id="pgClassBadge" class="pg-class-badge"></span></div>
+            <div id="pgSubtitle" class="pg-subtitle">Rooftop Courtyard Lobby</div>
+          </div>
+        </div>
+        <div class="pg-top-right">
+          <div class="pg-counter" title="Coins">
+            <canvas id="pgCoinIcon" width="64" height="64"></canvas>
+            <span id="pgCoinsVal">0</span>
+          </div>
+          <select id="pgClassSelect" class="pg-select" aria-label="Class" hidden></select>
+          <button id="pgPartyToggleBtn" class="pg-btn pg-btn-gold" type="button">Party &amp; Invites</button>
+          <button id="pgMuteBtn" class="pg-icon-btn" type="button" aria-label="Toggle sound">
+            <canvas id="pgMuteIcon" width="64" height="64"></canvas>
+          </button>
+        </div>
+      </header>
+
+      <div id="pgMatchBar" class="pg-match-bar" hidden>
+        <div class="pg-match-pill">
+          <span id="pgModeBadge" class="pg-mode-badge">TAG</span>
+          <span id="pgRoleBadge" class="pg-role-badge">RUNNER</span>
+        </div>
+        <div class="pg-timer-wrap">
+          <span id="pgTimerText" class="pg-timer-text">1:00</span>
+          <div class="pg-timer-track"><div id="pgTimerFill" class="pg-timer-fill"></div></div>
+        </div>
+        <div id="pgScoreStrip" class="pg-score-strip">Score: 0</div>
+        <button id="pgExitPreviewBtn" class="pg-btn pg-btn-small" type="button" hidden>Exit Preview</button>
+      </div>
+
+      <div id="pgRuleBanner" class="pg-rule-banner" hidden></div>
+      <div id="pgEventTicker" class="pg-event-ticker" aria-live="polite"></div>
+      <div id="pgInviteToasts" class="pg-invite-toasts" aria-live="polite"></div>
+
+      <div id="pgRadarWrap" class="pg-radar-wrap" hidden>
+        <canvas id="pgRadarCanvas" width="144" height="144" aria-label="Arena radar"></canvas>
+      </div>
+
+      <div id="pgBlindfold" class="pg-blindfold" hidden>
+        <div class="pg-blindfold-card">
+          <div class="pg-blindfold-title">HIDE PHASE — EYES COVERED</div>
+          <div class="pg-blindfold-sub">Hiders are scattering across the arena. Seek starts in <span id="pgBlindfoldSec">15</span>s!</div>
+        </div>
+      </div>
+
+      <div id="pgJoystick" class="pg-joystick" aria-hidden="true"><div class="pg-knob"></div></div>
+
+      <div class="pg-actions" id="pgActions">
+        <button id="pgSprintBtn" class="pg-action-btn" type="button" aria-label="Sprint">
+          <canvas id="pgSprintIcon" width="64" height="64"></canvas>
+          <span>Sprint</span>
+        </button>
+        <button id="pgCrouchBtn" class="pg-action-btn" type="button" aria-label="Crouch Blend">
+          <canvas id="pgCrouchIcon" width="64" height="64"></canvas>
+          <span>Crouch</span>
+        </button>
+        <button id="pgPulseBtn" class="pg-action-btn" type="button" aria-label="Lantern Pulse" hidden>
+          <canvas id="pgPulseIcon" width="64" height="64"></canvas>
+          <span id="pgPulseLabel">Pulse</span>
+        </button>
+      </div>
+
+      <aside id="pgPartyDrawer" class="pg-drawer" hidden></aside>
+
+      <div id="pgPodiumModal" class="pg-modal" hidden>
+        <div id="pgPodiumCard" class="pg-modal-card"></div>
+      </div>
+    </div>
+
+    <div id="pgFallback" class="pg-fallback" hidden></div>
+    <div id="pgLoading" class="pg-loading">
+      <div class="pg-loader" aria-hidden="true"></div>
+      <div>Opening the Rooftop Courtyard...</div>
+    </div>
+
+    <script type="module" src="/playground/pg-main.js?v=1"></script>
+  </body>
+</html>

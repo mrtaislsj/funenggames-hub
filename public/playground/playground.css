@@ -563,7 +563,8 @@ body {
 }
 
 .pg-input,
-.pg-drawer select {
+.pg-drawer select,
+.pg-guide-card select {
   width: 100%;
   padding: 8px 10px;
   border-radius: 9px;
@@ -616,6 +617,108 @@ body {
 .pg-status-chip.wait {
   background: rgba(148, 163, 184, 0.18);
   color: #cbd5e1;
+}
+
+/* Courtyard Party Guide Helper Prompt & Assistant Modal */
+.pg-guide-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 6px);
+  transform: translateX(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(10, 22, 34, 0.92);
+  border: 1.5px solid #38bdf8;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+  color: #e0f2fe;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  max-width: calc(100vw - 220px);
+}
+
+.pg-guide-prompt:hover {
+  border-color: #fde68a;
+  background: rgba(16, 34, 52, 0.96);
+}
+
+.pg-guide-prompt[hidden] {
+  display: none;
+}
+
+.pg-guide-prompt canvas {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.pg-guide-card {
+  width: min(500px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  border-color: #38bdf8;
+}
+
+.pg-guide-speech {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(14, 116, 144, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.pg-guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.pg-guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  font-size: 12px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.pg-guide-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  color: #082f49;
+  font-size: 11.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pg-guide-rule-preview {
+  margin-top: 7px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fef3c7;
+  font-size: 11.5px;
+  font-weight: 700;
 }
 
 /* Post-Match Podium Modal */
@@ -733,5 +836,10 @@ body {
   .pg-action-btn {
     width: 64px;
     height: 64px;
+  }
+  .pg-guide-prompt {
+    bottom: calc(max(22px, env(safe-area-inset-bottom)) + 82px);
+    max-width: calc(100vw - 24px);
+    font-size: 11.5px;
   }
 }

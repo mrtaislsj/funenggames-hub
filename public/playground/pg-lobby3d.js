@@ -80,6 +80,7 @@ const ROLE_BORDER = {
   tagger: "#38bdf8",
   frozen: "#67e8f9",
   crown: "#facc15",
+  guide: "#38bdf8",
   default: "#d4a94c"
 };
 
@@ -393,16 +394,16 @@ function createGoldenCrownMesh() {
   return grp;
 }
 
-export function buildExplorerAvatar({ loginId = "player", label = "Explorer · 1", isSelf = false } = {}) {
+export function buildExplorerAvatar({ loginId = "player", label = "", isSelf = false, isGuide = false } = {}) {
   const G = figGeos();
   const hSeed = hashString(loginId);
   const group = new THREE.Group();
   group.add(makeContactShadow(1.0));
 
-  const bodyHex = isSelf ? "#1d6f5c" : VEST_PALETTE[hSeed % VEST_PALETTE.length];
-  const vestMat = figMat(bodyHex, { roughness: 0.7, grain: "fabric" });
-  const shirtMat = figMat("#f4ecdc", { roughness: 0.76, grain: "fabric" });
-  const accentMat = figMat("#d4a94c", { metalness: 0.8, roughness: 0.28 });
+  const bodyHex = isGuide ? "#0e7490" : isSelf ? "#1d6f5c" : VEST_PALETTE[hSeed % VEST_PALETTE.length];
+  const vestMat = figMat(bodyHex, { roughness: 0.68, grain: "fabric" });
+  const shirtMat = figMat(isGuide ? "#fef9c3" : "#f4ecdc", { roughness: 0.76, grain: "fabric" });
+  const accentMat = figMat(isGuide ? "#facc15" : "#d4a94c", { metalness: 0.82, roughness: 0.26 });
   const skinMat = figMat("#f4cca8", { roughness: 0.56 });
   const noseMat = figMat("#eab790", { roughness: 0.54 });
   const pantsMat = figMat("#36414a", { roughness: 0.78, grain: "fabric" });
@@ -640,7 +641,25 @@ export function buildExplorerAvatar({ loginId = "player", label = "Explorer · 1
   crownFx.visible = false;
   group.add(crownFx);
 
-  const nameplate = makeNameplateSprite(label, ROLE_BORDER.default);
+  let guideRing = null;
+  if (isGuide) {
+    const ringGeo = new THREE.RingGeometry(0.52, 0.66, 36).rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide
+    });
+    guideRing = new THREE.Mesh(ringGeo, ringMat);
+    guideRing.position.y = 0.03;
+    group.add(guideRing);
+  }
+
+  const nameplate = makeNameplateSprite(label, isGuide ? ROLE_BORDER.guide : ROLE_BORDER.default);
+  if (!label) {
+    nameplate.material.opacity = 0;
+    nameplate.visible = false;
+  }
   group.add(nameplate);
 
   return {
@@ -658,6 +677,7 @@ export function buildExplorerAvatar({ loginId = "player", label = "Explorer · 1
     iceFx,
     thawRing,
     crownFx,
+    guideRing,
     nameplate,
     lean: 0,
     crouchBlend: 0,
@@ -697,9 +717,17 @@ function updateExplorerAvatar(fig, state, dt, t) {
 
   const idleArmSway = moving ? 0 : Math.sin(t * 1.35 + ph) * 0.045;
   fig.armL.shoulder.rotation.x += ((-stride * 0.75 + idleArmSway) - fig.armL.shoulder.rotation.x) * lerp;
-  fig.armR.shoulder.rotation.x += ((stride * 0.75 - idleArmSway) - fig.armR.shoulder.rotation.x) * lerp;
   fig.armL.elbow.rotation.x += (-0.22 - Math.max(0, -stride) * 0.35 - fig.armL.elbow.rotation.x) * lerp;
-  fig.armR.elbow.rotation.x += (-0.22 - Math.max(0, stride) * 0.35 - fig.armR.elbow.rotation.x) * lerp;
+  if (state.waving && !moving) {
+    const waveOsc = Math.sin(t * 6.8) * 0.28;
+    fig.armR.shoulder.rotation.x += (-2.35 - fig.armR.shoulder.rotation.x) * Math.min(1, dt * 10);
+    fig.armR.shoulder.rotation.z += (-0.34 + waveOsc * 0.45 - fig.armR.shoulder.rotation.z) * Math.min(1, dt * 12);
+    fig.armR.elbow.rotation.x += (-0.42 - fig.armR.elbow.rotation.x) * Math.min(1, dt * 10);
+  } else {
+    fig.armR.shoulder.rotation.x += ((stride * 0.75 - idleArmSway) - fig.armR.shoulder.rotation.x) * lerp;
+    fig.armR.shoulder.rotation.z += (0 - fig.armR.shoulder.rotation.z) * lerp;
+    fig.armR.elbow.rotation.x += (-0.22 - Math.max(0, stride) * 0.35 - fig.armR.elbow.rotation.x) * lerp;
+  }
 
   const bob = moving ? Math.abs(Math.sin(w)) * 0.055 * amp : breath * 0.008;
   fig.pelvis.position.y = 0.56 + bob - fig.crouchBlend * 0.18;
@@ -756,14 +784,19 @@ function updateExplorerAvatar(fig, state, dt, t) {
     : hasCrown
       ? ROLE_BORDER.crown
       : ROLE_BORDER[roleState] || ROLE_BORDER.default;
-  if (fig.nameplate.userData.label !== state.label || fig.nameplate.userData.border !== desiredBorder) {
-    drawCharacterPill(fig.nameplate.userData.canvas, state.label, desiredBorder);
+  const nextLabel = String(state.label || "");
+  if (nextLabel && (fig.nameplate.userData.label !== nextLabel || fig.nameplate.userData.border !== desiredBorder)) {
+    drawCharacterPill(fig.nameplate.userData.canvas, nextLabel, desiredBorder);
     fig.nameplate.material.map.needsUpdate = true;
-    fig.nameplate.userData.label = state.label;
+    fig.nameplate.userData.label = nextLabel;
     fig.nameplate.userData.border = desiredBorder;
   }
+  if (fig.guideRing) {
+    fig.guideRing.scale.setScalar(1 + Math.sin(t * 2.8) * 0.07);
+    fig.guideRing.material.opacity = 0.56 + Math.sin(t * 2.8) * 0.2;
+  }
   fig.nameplate.position.y = 2.02 - fig.crouchBlend * 0.25;
-  const targetOpacity = state.hideNameplate ? 0 : 1;
+  const targetOpacity = state.hideNameplate || !nextLabel ? 0 : 1;
   fig.nameplate.material.opacity += (targetOpacity - fig.nameplate.material.opacity) * Math.min(1, dt * 8);
   fig.nameplate.visible = fig.nameplate.material.opacity > 0.03;
 }
@@ -886,6 +919,8 @@ function buildCourtyardLobbyScene() {
   const fountain = buildTieredFountain({ stoneMat: limestone, radius: 2.5 });
   grp.add(fountain.group);
   colliders.push({ minX: -2.55, maxX: 2.55, minZ: -2.55, maxZ: 2.55 });
+  // Courtyard Party Guide Helper standing post collider
+  colliders.push({ minX: -3.32, maxX: -2.48, minZ: 3.68, maxZ: 4.52 });
   animators.push((dt, t) => {
     fountain.update(dt, t);
     harborWaterMat.map.offset.x = (t * 0.02) % 1;
@@ -1002,11 +1037,14 @@ function buildCourtyardLobbyScene() {
 /* Playground 3D World Orchestrator                                          */
 /* ========================================================================= */
 
+const COURTYARD_GUIDE_POS = { x: -2.9, y: 0, z: 4.1, defaultYaw: 0.68 };
+
 export class PlaygroundWorld3D {
-  constructor({ canvas, audio = null, onFootstep = null } = {}) {
+  constructor({ canvas, audio = null, onFootstep = null, onGuideInteract = null } = {}) {
     this.canvas = canvas;
     this.audio = audio;
     this.onFootstep = onFootstep || (() => {});
+    this.onGuideInteract = onGuideInteract || (() => {});
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     if (!this.renderer.getContext()) throw new Error("WebGL unavailable");
@@ -1084,8 +1122,8 @@ export class PlaygroundWorld3D {
     this.camLook = new THREE.Vector3(0, 1.1, 6);
 
     this.selfPlayer = {
-      loginId: "self",
-      label: "Explorer · 1",
+      loginId: "",
+      label: "",
       x: 0,
       y: 0,
       z: 7,
@@ -1101,9 +1139,19 @@ export class PlaygroundWorld3D {
       hasCrown: false,
       stepDist: 0
     };
-    this.selfAvatar = buildExplorerAvatar({ loginId: "self", label: "Explorer · 1", isSelf: true });
+    this.selfAvatar = buildExplorerAvatar({ loginId: "self", label: "", isSelf: true });
     this.selfAvatar.group.position.set(0, 0, 7);
     this.scene.add(this.selfAvatar.group);
+
+    this.guideYaw = COURTYARD_GUIDE_POS.defaultYaw;
+    this.guideAvatar = buildExplorerAvatar({
+      loginId: "party_guide_helper",
+      label: "Party Guide \u00b7 Helper",
+      isGuide: true
+    });
+    this.guideAvatar.group.position.set(COURTYARD_GUIDE_POS.x, COURTYARD_GUIDE_POS.y, COURTYARD_GUIDE_POS.z);
+    this.guideAvatar.group.rotation.y = this.guideYaw;
+    this.scene.add(this.guideAvatar.group);
 
     this.remoteAvatars = new Map();
     this.pulseRings = [];
@@ -1206,21 +1254,31 @@ export class PlaygroundWorld3D {
   }
 
   enterCourtyardLobby() {
+    if (this.guideAvatar) this.guideAvatar.group.visible = true;
     this._swapWorld(buildCourtyardLobbyScene(), { x: 0, y: 0, z: 7, yaw: Math.PI });
   }
 
   enterArena(arenaId, spawn = { x: 0, y: 0, z: 12, yaw: Math.PI }) {
+    if (this.guideAvatar) this.guideAvatar.group.visible = false;
     this._swapWorld(buildArenaScene(arenaId), spawn);
   }
 
   setSelfIdentity(loginId, label) {
+    if (!loginId) return;
     if (this.selfPlayer.loginId !== loginId) {
       this.scene.remove(this.selfAvatar.group);
       this.selfAvatar = buildExplorerAvatar({ loginId, label, isSelf: true });
+      this.selfAvatar.group.position.set(this.selfPlayer.x, this.selfPlayer.y, this.selfPlayer.z);
+      this.selfAvatar.group.rotation.y = this.selfPlayer.yaw;
       this.scene.add(this.selfAvatar.group);
     }
     this.selfPlayer.loginId = loginId;
     this.selfPlayer.label = label;
+  }
+
+  isNearGuide(maxDist = 3.8) {
+    if (!this.guideAvatar || !this.guideAvatar.group.visible) return false;
+    return Math.hypot(this.selfPlayer.x - COURTYARD_GUIDE_POS.x, this.selfPlayer.z - COURTYARD_GUIDE_POS.z) <= maxDist;
   }
 
   setSelfState(patch = {}) {
@@ -1312,6 +1370,9 @@ export class PlaygroundWorld3D {
       this.keys.add(k);
       if (k === "shift") this.sprinting = true;
       if (k === "c" || k === "control") this.crouching = true;
+      if (k === "e" && !e.repeat && this.isNearGuide(4.0)) {
+        this.onGuideInteract();
+      }
     };
     this._onKeyUp = (e) => {
       const k = e.key.toLowerCase();
@@ -1323,10 +1384,14 @@ export class PlaygroundWorld3D {
     window.addEventListener("keyup", this._onKeyUp);
 
     let dragId = null;
+    let startX = 0;
+    let startY = 0;
     let lastX = 0;
     let lastY = 0;
     this.canvas.addEventListener("pointerdown", (e) => {
       dragId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
       lastX = e.clientX;
       lastY = e.clientY;
     });
@@ -1340,11 +1405,32 @@ export class PlaygroundWorld3D {
       this.camPitch = clamp(this.camPitch + dy * 0.0045, 0.16, 0.92);
     });
     window.addEventListener("pointerup", (e) => {
-      if (dragId === e.pointerId) dragId = null;
+      if (dragId !== e.pointerId) return;
+      dragId = null;
+      if (
+        e.target === this.canvas &&
+        Math.hypot(e.clientX - startX, e.clientY - startY) < 9 &&
+        this._hitTestGuideScreen(e.clientX, e.clientY)
+      ) {
+        this.onGuideInteract();
+      }
     });
     this.canvas.addEventListener("wheel", (e) => {
       this.camDist = clamp(this.camDist + e.deltaY * 0.004, 4.5, 13.5);
     }, { passive: true });
+  }
+
+  _hitTestGuideScreen(clientX, clientY) {
+    if (!this.guideAvatar || !this.guideAvatar.group.visible) return false;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    const pMid = new THREE.Vector3(COURTYARD_GUIDE_POS.x, 1.08, COURTYARD_GUIDE_POS.z).project(this.camera);
+    if (pMid.z < -1 || pMid.z > 1) return false;
+    const sx = rect.left + (pMid.x * 0.5 + 0.5) * rect.width;
+    const sy = rect.top + (-pMid.y * 0.5 + 0.5) * rect.height;
+    const camDist = this.camera.position.distanceTo(this.guideAvatar.group.position);
+    const scale = clamp(8.5 / Math.max(2.5, camDist), 0.55, 1.8);
+    return Math.abs(clientX - sx) <= 62 * scale && Math.abs(clientY - sy) <= 96 * scale;
   }
 
   _resize() {
@@ -1463,7 +1549,30 @@ export class PlaygroundWorld3D {
     this.selfAvatar.group.rotation.y = sp.yaw;
     updateExplorerAvatar(this.selfAvatar, { ...sp, turnRate, hideNameplate: false }, dt, this.clock);
 
-    // 2. Remote avatars & active world animations
+    // 2. Courtyard Party Guide Helper NPC, remote avatars & active world animations
+    if (this.guideAvatar && this.guideAvatar.group.visible) {
+      const gdx = sp.x - COURTYARD_GUIDE_POS.x;
+      const gdz = sp.z - COURTYARD_GUIDE_POS.z;
+      const gDist = Math.hypot(gdx, gdz);
+      const targetGuideYaw = gDist < 8.5 ? Math.atan2(gdx, gdz) : COURTYARD_GUIDE_POS.defaultYaw;
+      let gDiff = (targetGuideYaw - this.guideYaw) % (Math.PI * 2);
+      if (gDiff > Math.PI) gDiff -= Math.PI * 2;
+      if (gDiff < -Math.PI) gDiff += Math.PI * 2;
+      this.guideYaw += gDiff * Math.min(1, dt * 6);
+      this.guideAvatar.group.rotation.y = this.guideYaw;
+      updateExplorerAvatar(
+        this.guideAvatar,
+        {
+          label: "Party Guide \u00b7 Helper",
+          roleState: "guide",
+          speed: 0,
+          waving: gDist <= 4.2,
+          hideNameplate: false
+        },
+        dt,
+        this.clock
+      );
+    }
     for (const entry of this.remoteAvatars.values()) {
       if (entry.state) updateExplorerAvatar(entry.av, entry.state, dt, this.clock);
     }

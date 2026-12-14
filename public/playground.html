@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#0e1722" />
     <title>Class Playground</title>
-    <link rel="stylesheet" href="/playground/playground.css?v=1" />
+    <link rel="stylesheet" href="/playground/playground.css?v=2" />
     <script src="/session-guard.js?v=2"></script>
     <script src="/live/live-watchdog.js?v=2" defer></script>
     <script type="importmap">
@@ -90,6 +90,15 @@
 
       <aside id="pgPartyDrawer" class="pg-drawer" hidden></aside>
 
+      <button id="pgGuidePrompt" class="pg-guide-prompt" type="button" hidden>
+        <canvas id="pgGuidePromptIcon" width="64" height="64"></canvas>
+        <span>Talk to Party Guide (Tap or E) &mdash; Help Hosting a Party</span>
+      </button>
+
+      <div id="pgGuideModal" class="pg-modal" hidden>
+        <div id="pgGuideCard" class="pg-modal-card pg-guide-card"></div>
+      </div>
+
       <div id="pgPodiumModal" class="pg-modal" hidden>
         <div id="pgPodiumCard" class="pg-modal-card"></div>
       </div>
@@ -101,6 +110,6 @@
       <div>Opening the Rooftop Courtyard...</div>
     </div>
 
-    <script type="module" src="/playground/pg-main.js?v=1"></script>
+    <script type="module" src="/playground/pg-main.js?v=2"></script>
   </body>
 </html>

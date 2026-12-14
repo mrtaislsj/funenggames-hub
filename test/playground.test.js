@@ -337,6 +337,28 @@ describe("Class Playground D1, isolate tick sync & compliance", () => {
     expect(m3.fin1.body.coinsAwarded).toBe(0);
   });
 
+  it("auto-migrates legacy party_code D1 tables without 500 error and returns self identity on lobby-ping", async () => {
+    for (const t of ["pg_invites", "pg_party_members", "pg_parties"]) {
+      await env.DB.prepare(`DROP TABLE IF EXISTS ${t}`).run();
+    }
+    await env.DB.prepare("CREATE TABLE pg_parties (party_code TEXT PRIMARY KEY, class_name TEXT NOT NULL, host_login_id TEXT NOT NULL, mode_key TEXT NOT NULL, arena_key TEXT NOT NULL, status TEXT NOT NULL, created_ms INTEGER NOT NULL)").run();
+    await env.DB.prepare("CREATE TABLE pg_party_members (party_code TEXT NOT NULL, login_id TEXT NOT NULL, display_name TEXT NOT NULL, is_ready INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (party_code, login_id))").run();
+    await env.DB.prepare("CREATE TABLE pg_invites (id INTEGER PRIMARY KEY AUTOINCREMENT, party_code TEXT NOT NULL, class_name TEXT NOT NULL, from_login_id TEXT NOT NULL, from_name TEXT NOT NULL, to_login_id TEXT NOT NULL, status TEXT NOT NULL, created_ms INTEGER NOT NULL)").run();
+    resetPlaygroundRuntimeForTests();
+
+    const admin = await loginAs("teacher1", "adminpass");
+    const lobbyRes = await get("/api/playground/lobby", admin);
+    expect(lobbyRes.status).toBe(200);
+    const lobbyJson = await lobbyRes.json();
+    expect(lobbyJson.ok).toBe(true);
+    expect(lobbyJson.self.label).toBe("Mr Tai \u00b7 Staff");
+
+    const pingRes = await post("/api/playground/lobby-ping", admin, { x: 1.5, y: 0, z: 4, yaw: 0.5, speed: 3 });
+    expect(pingRes.status).toBe(200);
+    const pingJson = await pingRes.json();
+    expect(pingJson.self).toEqual({ loginId: "teacher1", label: "Mr Tai \u00b7 Staff" });
+  });
+
   it("contains zero inline vector tags, zero Unicode emojis, and zero forbidden external game references across all Playground files", async () => {
     const cookie = await loginAs("slsj23002", "20160512");
     const paths = [

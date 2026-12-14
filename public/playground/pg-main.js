@@ -243,6 +243,35 @@ function drawSeedIcon(canvas) {
   x.restore();
 }
 
+function drawGuideCompassIcon(canvas) {
+  if (!canvas) return;
+  const x = prep(canvas);
+  x.fillStyle = "rgba(14, 116, 144, 0.45)";
+  x.beginPath();
+  x.arc(32, 32, 25, 0, Math.PI * 2);
+  x.fill();
+  x.lineWidth = 3.5;
+  x.strokeStyle = "#38bdf8";
+  x.stroke();
+  x.fillStyle = "#facc15";
+  x.beginPath();
+  x.moveTo(32, 11);
+  x.lineTo(39, 28);
+  x.lineTo(53, 32);
+  x.lineTo(39, 36);
+  x.lineTo(32, 53);
+  x.lineTo(25, 36);
+  x.lineTo(11, 32);
+  x.lineTo(25, 28);
+  x.closePath();
+  x.fill();
+  x.fillStyle = "#082f49";
+  x.beginPath();
+  x.arc(32, 32, 5, 0, Math.PI * 2);
+  x.fill();
+  x.restore();
+}
+
 function paintRadar(canvas, self, peers, matchState) {
   const ctx = canvas.getContext("2d");
   const W = canvas.width;
@@ -340,6 +369,7 @@ const state = {
   match: null,
   inMatch: false,
   drawerOpen: false,
+  guideOpen: false,
   draftMode: "tag",
   draftArena: "cobblestone_square",
   draftMax: 8,
@@ -437,15 +467,23 @@ function renderPartyDrawer() {
   drawer.appendChild(
     h("div", { class: "pg-drawer-head" }, [
       h("div", { class: "pg-drawer-title", text: party ? `Party Room (${party.members.length}/${party.maxPlayers})` : "Class Playground Party" }),
-      h("button", {
-        type: "button",
-        class: "pg-btn pg-btn-small",
-        text: "Close",
-        onclick: () => {
-          state.drawerOpen = false;
-          renderPartyDrawer();
-        }
-      })
+      h("div", { style: { display: "flex", gap: "6px" } }, [
+        h("button", {
+          type: "button",
+          class: "pg-btn pg-btn-cyan pg-btn-small",
+          text: "Guide",
+          onclick: openGuideModal
+        }),
+        h("button", {
+          type: "button",
+          class: "pg-btn pg-btn-small",
+          text: "Close",
+          onclick: () => {
+            state.drawerOpen = false;
+            renderPartyDrawer();
+          }
+        })
+      ])
     ])
   );
 
@@ -709,16 +747,315 @@ function renderPartyDrawer() {
   );
 }
 
+function openGuideModal() {
+  if (state.inMatch) return;
+  audio.unlock();
+  state.guideOpen = true;
+  state.drawerOpen = false;
+  renderPartyDrawer();
+  renderGuideModal();
+}
+
+function closeGuideModal() {
+  state.guideOpen = false;
+  const modal = $("pgGuideModal");
+  if (modal) modal.hidden = true;
+}
+
+function renderGuideModal() {
+  const modal = $("pgGuideModal");
+  const card = $("pgGuideCard");
+  if (!modal || !card) return;
+  modal.hidden = !state.guideOpen || state.inMatch;
+  if (modal.hidden) return;
+
+  const lobby = state.lobby;
+  const party = state.currentParty;
+  const selfName = lobby?.self?.displayName || "Explorer";
+  const clsName = lobby?.className || state.selectedClass || "Your Class";
+  const isHost = party && lobby?.self && party.hostLoginId.toLowerCase() === lobby.self.loginId.toLowerCase();
+
+  card.innerHTML = "";
+  const iconCvs = h("canvas", { width: "64", height: "64" });
+  drawGuideCompassIcon(iconCvs);
+
+  card.appendChild(
+    h("div", { class: "pg-podium-head", style: { justifyContent: "space-between" } }, [
+      h("div", { style: { display: "flex", alignItems: "center", gap: "12px" } }, [
+        iconCvs,
+        h("div", {}, [
+          h("div", { style: { fontSize: "17px", fontWeight: "900", color: "#e0f2fe" }, text: "Party Guide \u00b7 Helper" }),
+          h("div", { style: { fontSize: "12px", fontWeight: "700", color: "#7dd3fc" }, text: `Courtyard Hosting Assistant (${clsName})` })
+        ])
+      ]),
+      h("button", {
+        type: "button",
+        class: "pg-btn pg-btn-small",
+        text: "Close",
+        onclick: closeGuideModal
+      })
+    ])
+  );
+
+  if (!lobby) {
+    card.appendChild(
+      h("div", { class: "pg-guide-speech", text: "Connecting to your class courtyard roster... Try again in a moment!" })
+    );
+    card.appendChild(
+      h("button", {
+        type: "button",
+        class: "pg-btn pg-btn-cyan",
+        text: "Retry Connection",
+        onclick: () => { void refreshLobby(); }
+      })
+    );
+    return;
+  }
+
+  if (!party) {
+    card.appendChild(
+      h("div", {
+        class: "pg-guide-speech",
+        text: `Welcome, ${selfName}! I can help you host a party game for Class ${clsName}. Pick a game mode below and I will open your room so classmates can join!`
+      })
+    );
+
+    card.appendChild(
+      h("div", { class: "pg-guide-steps" }, [
+        h("div", { class: "pg-guide-step" }, [
+          h("span", { class: "pg-guide-num", text: "1" }),
+          h("div", {}, [
+            h("strong", { style: { color: "#f8fafc" }, text: "Pick a Game Mode & Arena: " }),
+            "Choose Classic Tag, Hide-and-Seek, Zombie Run, Lantern Freeze Tag, Crown Keep-Away, or Random."
+          ])
+        ]),
+        h("div", { class: "pg-guide-step" }, [
+          h("span", { class: "pg-guide-num", text: "2" }),
+          h("div", {}, [
+            h("strong", { style: { color: "#f8fafc" }, text: "Invite Classmates or Share Code: " }),
+            "Tap Invite next to classmates in your class, or tell friends your 4-letter Party Code."
+          ])
+        ]),
+        h("div", { class: "pg-guide-step" }, [
+          h("span", { class: "pg-guide-num", text: "3" }),
+          h("div", {}, [
+            h("strong", { style: { color: "#f8fafc" }, text: "Start with 2 to 8 Ready Players: " }),
+            "Once at least 2 players are Ready, press Start Match (earn Coins + 30% Greenhouse Seed drop, up to 3/day)."
+          ])
+        ])
+      ])
+    );
+
+    const rulePreview = h("div", {
+      class: "pg-guide-rule-preview",
+      text: PLAYGROUND_MODE_BY_ID[state.draftMode]?.shortRule || "Randomly picks one of the 5 courtyard party modes when the match starts!"
+    });
+
+    const modeSel = h("select", {
+      onchange: (e) => {
+        state.draftMode = e.target.value;
+        rulePreview.textContent = PLAYGROUND_MODE_BY_ID[state.draftMode]?.shortRule || "Randomly picks one of the 5 courtyard party modes when the match starts!";
+      }
+    }, [
+      h("option", { value: "random", text: "Random Mode", selected: state.draftMode === "random" }),
+      ...PLAYGROUND_MODES.map((m) => h("option", { value: m.id, text: m.name, selected: state.draftMode === m.id }))
+    ]);
+
+    const arenaSel = h("select", {
+      onchange: (e) => { state.draftArena = e.target.value; }
+    }, [
+      h("option", { value: "random", text: "Random Arena", selected: state.draftArena === "random" }),
+      ...PLAYGROUND_ARENAS.map((a) => h("option", { value: a.id, text: a.name, selected: state.draftArena === a.id }))
+    ]);
+
+    card.appendChild(
+      h("div", { class: "pg-section", style: { marginTop: "4px" } }, [
+        h("div", { class: "pg-section-label", text: `Quick-Host a Class ${clsName} Party` }),
+        h("div", { class: "pg-form-grid" }, [modeSel, arenaSel]),
+        rulePreview,
+        h("div", { style: { display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" } }, [
+          h("button", {
+            type: "button",
+            class: "pg-btn pg-btn-gold",
+            style: { flex: "1 1 200px" },
+            text: "Host Party & Invite Classmates",
+            onclick: async (ev) => {
+              ev.currentTarget.disabled = true;
+              try {
+                const res = await createParty({
+                  className: state.selectedClass,
+                  mode: state.draftMode,
+                  arenaId: state.draftArena,
+                  maxPlayers: state.draftMax
+                });
+                state.currentParty = res.party;
+                closeGuideModal();
+                state.drawerOpen = true;
+                showTicker(`Party ${res.party.code} ready! Invite classmates or share your code.`);
+                await refreshLobby();
+              } catch (err) {
+                ev.currentTarget.disabled = false;
+                showTicker(err.message);
+              }
+            }
+          }),
+          h("button", {
+            type: "button",
+            class: "pg-btn pg-btn-cyan",
+            text: "Join with 4-Letter Code",
+            onclick: () => {
+              closeGuideModal();
+              state.drawerOpen = true;
+              renderPartyDrawer();
+            }
+          })
+        ])
+      ])
+    );
+
+    if ((lobby.openParties || []).length > 0) {
+      card.appendChild(
+        h("div", { class: "pg-section" }, [
+          h("div", { class: "pg-section-label", text: `Open Parties in Class ${clsName}` }),
+          h("div", { class: "pg-list" }, lobby.openParties.map((op) =>
+            h("div", { class: "pg-row" }, [
+              h("span", { text: `Code ${op.code} | ${PLAYGROUND_MODE_BY_ID[op.mode]?.name || "Random"} (${op.memberCount}/${op.maxPlayers})` }),
+              h("button", {
+                type: "button",
+                class: "pg-btn pg-btn-small pg-btn-gold",
+                text: "Join",
+                onclick: async () => {
+                  try {
+                    const res = await joinParty({ partyId: op.partyId });
+                    state.currentParty = res.party;
+                    closeGuideModal();
+                    state.drawerOpen = true;
+                    await refreshLobby();
+                  } catch (err) {
+                    showTicker(err.message);
+                  }
+                }
+              })
+            ])
+          ))
+        ])
+      );
+    }
+    return;
+  }
+
+  // Student is already inside a party (Host or Guest)
+  const me = party.members.find((m) => m.loginId.toLowerCase() === lobby.self.loginId.toLowerCase());
+  const readyCount = party.members.filter((m) => m.ready).length;
+  const canStart = isHost && party.members.length >= PG_MIN_PLAYERS && readyCount >= PG_MIN_PLAYERS;
+
+  const speechText = isHost
+    ? canStart
+      ? `Great job, ${selfName}! ${readyCount} classmates are Ready in Party ${party.code}. Press Start Match Now to jump into the arena!`
+      : `Your Party Code is ${party.code} (${party.members.length}/${party.maxPlayers} joined). Invite at least 1 classmate below or ask friends to enter Code ${party.code}!`
+    : `You are in Party ${party.code} (${readyCount}/${party.members.length} Ready). Stay marked Ready so the host can launch the match!`;
+
+  card.appendChild(h("div", { class: "pg-guide-speech", text: speechText }));
+
+  card.appendChild(
+    h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "10px" } }, [
+      h("span", { class: "pg-code-badge", text: `CODE ${party.code}` }),
+      h("span", {
+        style: { fontSize: "12px", fontWeight: "800", color: "#fde68a" },
+        text: `${PLAYGROUND_MODE_BY_ID[party.mode]?.name || "Random Mode"} | ${PLAYGROUND_ARENA_BY_ID[party.arenaId]?.name || "Random Arena"}`
+      })
+    ])
+  );
+
+  const memberIds = new Set(party.members.map((m) => m.loginId.toLowerCase()));
+  const invitable = (lobby.classmates || [])
+    .filter((c) => !memberIds.has(c.loginId.toLowerCase()))
+    .sort((a, b) => Number(b.onlineInLobby) - Number(a.onlineInLobby));
+
+  if (invitable.length > 0) {
+    card.appendChild(
+      h("div", { class: "pg-section", style: { marginTop: "4px" } }, [
+        h("div", { class: "pg-section-label", text: `Quick-Invite Classmates (${clsName})` }),
+        h("div", { class: "pg-list" }, invitable.slice(0, 6).map((c) =>
+          h("div", { class: "pg-row" }, [
+            h("span", { text: `${c.label}${c.onlineInLobby ? " [In Courtyard]" : ""}` }),
+            h("button", {
+              type: "button",
+              class: "pg-btn pg-btn-small pg-btn-cyan",
+              text: "Invite",
+              onclick: async (ev) => {
+                ev.currentTarget.disabled = true;
+                ev.currentTarget.textContent = "Sent";
+                try {
+                  await sendInvite(party.partyId, c.loginId);
+                } catch (err) {
+                  showTicker(err.message);
+                }
+              }
+            })
+          ])
+        ))
+      ])
+    );
+  }
+
+  card.appendChild(
+    h("div", { style: { display: "flex", gap: "8px", marginTop: "12px", flexWrap: "wrap" } }, [
+      isHost
+        ? h("button", {
+            type: "button",
+            class: "pg-btn pg-btn-gold",
+            disabled: !canStart,
+            text: canStart ? "Start Match Now" : `Waiting for ${PG_MIN_PLAYERS}+ Ready`,
+            onclick: async () => {
+              try {
+                const res = await startMatch({ partyId: party.partyId });
+                closeGuideModal();
+                enterMatchState(res.match);
+              } catch (err) {
+                showTicker(err.message);
+              }
+            }
+          })
+        : h("button", {
+            type: "button",
+            class: "pg-btn pg-btn-gold",
+            text: me?.ready ? "Ready (Tap to Unready)" : "Ready Up",
+            onclick: async () => {
+              const res = await updatePartyReady({ partyId: party.partyId, ready: !me?.ready }).catch((err) => showTicker(err.message));
+              if (res?.party) {
+                state.currentParty = res.party;
+                renderGuideModal();
+              }
+            }
+          }),
+      h("button", {
+        type: "button",
+        class: "pg-btn pg-btn-cyan",
+        text: "Open Full Party Panel",
+        onclick: () => {
+          closeGuideModal();
+          state.drawerOpen = true;
+          renderPartyDrawer();
+        }
+      })
+    ])
+  );
+}
+
 function enterMatchState(match) {
   if (!match) return;
   state.match = match;
   state.inMatch = true;
   state.drawerOpen = false;
+  state.guideOpen = false;
   state.seenEvents.clear();
   state.lastCountdownSec = -1;
   state.finishedClaimedPartyId = "";
   peerInterp.clear();
   $("pgPodiumModal").hidden = true;
+  if ($("pgGuideModal")) $("pgGuideModal").hidden = true;
+  if ($("pgGuidePrompt")) $("pgGuidePrompt").hidden = true;
 
   const selfId = state.lobby?.self?.loginId?.toLowerCase();
   const me = (match.players || []).find((p) => p.loginId.toLowerCase() === selfId) || { x: 0, y: 0, z: 12, yaw: Math.PI };
@@ -874,9 +1211,10 @@ async function refreshLobby() {
       return;
     }
 
-    peerInterp.ingest(data.peers || [], data.self?.loginId);
+    peerInterp.ingest(data.peers || [], data.self?.loginId || world3d?.selfPlayer?.loginId);
     renderInviteToasts(data.invites || []);
     renderPartyDrawer();
+    renderGuideModal();
   } catch (err) {
     showTicker(err.message);
   }
@@ -977,13 +1315,15 @@ async function boot() {
   drawSprintIcon($("pgSprintIcon"));
   drawCrouchIcon($("pgCrouchIcon"));
   drawPulseIcon($("pgPulseIcon"), 0);
+  drawGuideCompassIcon($("pgGuidePromptIcon"));
   updateMuteButton();
 
   try {
     world3d = new PlaygroundWorld3D({
       canvas: $("pgCanvas"),
       audio,
-      onFootstep: (surf, sprinting) => audio.playFootstep(surf, sprinting)
+      onFootstep: (surf, sprinting) => audio.playFootstep(surf, sprinting),
+      onGuideInteract: () => openGuideModal()
     });
   } catch (err) {
     $("pgLoading").hidden = true;
@@ -1001,7 +1341,16 @@ async function boot() {
   $("pgPartyToggleBtn")?.addEventListener("click", () => {
     audio.unlock();
     state.drawerOpen = !state.drawerOpen;
+    if (state.drawerOpen) closeGuideModal();
     renderPartyDrawer();
+  });
+
+  $("pgGuidePrompt")?.addEventListener("click", () => {
+    openGuideModal();
+  });
+
+  $("pgGuideModal")?.addEventListener("click", (e) => {
+    if (e.target === $("pgGuideModal")) closeGuideModal();
   });
 
   $("pgClassSelect")?.addEventListener("change", (e) => {
@@ -1040,6 +1389,10 @@ async function boot() {
 
     if (state.inMatch && state.match) {
       paintRadar($("pgRadarCanvas"), world3d.selfPlayer, Array.from(peersMap.values()), state.match);
+    }
+    const promptEl = $("pgGuidePrompt");
+    if (promptEl) {
+      promptEl.hidden = state.inMatch || state.guideOpen || state.drawerOpen || !world3d.isNearGuide(3.8);
     }
   };
   requestAnimationFrame(hudLoop);
@@ -1170,7 +1523,11 @@ async function boot() {
           speed: sp.speed,
           crouching: sp.crouching
         });
-        peerInterp.ingest(ping.peers || [], state.lobby?.self?.loginId);
+        if (!world3d.selfPlayer.loginId && ping.self?.loginId) {
+          world3d.setSelfIdentity(ping.self.loginId, ping.self.label);
+        }
+        const knownSelfId = state.lobby?.self?.loginId || ping.self?.loginId || world3d.selfPlayer.loginId;
+        peerInterp.ingest(ping.peers || [], knownSelfId);
       } catch (_) {}
     }
     if (lobbyTickCount % 25 === 0) {

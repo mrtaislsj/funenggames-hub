@@ -22,6 +22,7 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
 
   let state = {
     loading: true,
+    loadError: "",
     configs: [],
     sets: [],
     arenaGames: [],
@@ -39,6 +40,7 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
 
   async function loadData() {
     state.loading = true;
+    state.loadError = "";
     render();
     try {
       const res = await fetch("/api/mp/config", { credentials: "same-origin", cache: "no-store" });
@@ -58,10 +60,12 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
           state.gameId = curList[0].id;
         }
       } else {
-        notify(data?.error || `Could not load Multiplayer configs (HTTP ${res.status}).`);
+        state.loadError = data?.error || `Could not load Multiplayer configs (HTTP ${res.status}).`;
+        notify(state.loadError);
       }
     } catch {
-      notify("Failed to load Multiplayer Mode B configurations.");
+      state.loadError = "Failed to load Multiplayer Mode B configurations (network error).";
+      notify(state.loadError);
     } finally {
       state.loading = false;
       render();
@@ -187,6 +191,19 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
       return;
     }
 
+    if (state.loadError) {
+      const errBanner = document.createElement("div");
+      errBanner.style.padding = "10px 14px";
+      errBanner.style.borderRadius = "10px";
+      errBanner.style.border = "1px solid rgba(248, 113, 113, 0.55)";
+      errBanner.style.background = "rgba(127, 29, 29, 0.45)";
+      errBanner.style.color = "#fecaca";
+      errBanner.style.fontSize = "13px";
+      errBanner.style.fontWeight = "800";
+      errBanner.textContent = `Load error: ${state.loadError}`;
+      wrap.appendChild(errBanner);
+    }
+
     // Config Builder Card
     const form = document.createElement("div");
     form.className = "mp-panel";
@@ -228,7 +245,7 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
     trackSel.style.marginBottom = "6px";
     [
       { id: "arena", label: "Track 2: 5 Dedicated Question-First Arenas" },
-      { id: "hub_game", label: "Track 1: Existing Unlocked Hub Game" }
+      { id: "hub_game", label: "Track 1: All Hub Games (Unlocked & Solo-Locked)" }
     ].forEach((tr) => {
       const o = document.createElement("option");
       o.value = tr.id;

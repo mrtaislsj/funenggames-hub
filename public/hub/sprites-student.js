@@ -2,15 +2,20 @@
 // Native 96x128 pixel-art canvas renderer using organic cel-shaded anatomy +
 // crisp pixel-quantization & colored 1px sprite-outline post-processing (PS1 / DS / MapleStory style).
 import {
+  drawAuraLayer,
   drawCapeBackLayer,
   drawCustomLegsLayer,
   drawCustomShoesLayer,
   drawCustomTorsoDetails,
   drawEyewearLayer,
+  drawFacewearLayer,
   drawGlovesLayer,
+  drawHandheldLayer,
   drawHeadwearLayer,
   drawNeckLayer,
   drawRingFX,
+  drawShoulderBuddyLayer,
+  drawWaistLayer,
   getCustomTorsoPalette
 } from "./sprites-wardrobe-layers.js";
 import { parseEquippedPokemonId } from "../safari/safari-roster.js";
@@ -76,20 +81,20 @@ function getWorkBuffer() {
 }
 
 /**
- * Snaps anti-aliased alpha to crisp 32-bit pixel edges and draws a clean
- * colored 1px pixel-art silhouette outline (deep indigo-plum #1b1530).
+ * Snaps anti-aliased alpha to crisp 32-bit pixel edges (6-bit RGB quantization)
+ * and draws selective tinted 1px sprite outlines (sel-out) based on adjacent colors.
  */
-function quantizeAndOutline(workCtx, outR = 26, outG = 20, outB = 48) {
+function quantizeAndOutline(workCtx) {
   const img = workCtx.getImageData(0, 0, SPRITE_W, SPRITE_H);
   const data = img.data;
   const mask = new Uint8Array(SPRITE_W * SPRITE_H);
 
-  // 1. Snap alpha & apply subtle 32-bit color quantization for crisp sprite shading
+  // 1. Snap alpha & apply 6-bit color quantization for smooth cel-shading
   for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
-    if (data[i + 3] >= 115) {
-      data[i] = data[i] & 0xf8;
-      data[i + 1] = data[i + 1] & 0xf8;
-      data[i + 2] = data[i + 2] & 0xf8;
+    if (data[i + 3] >= 110) {
+      data[i] = data[i] & 0xfc;
+      data[i + 1] = data[i + 1] & 0xfc;
+      data[i + 2] = data[i + 2] & 0xfc;
       data[i + 3] = 255;
       mask[p] = 1;
     } else {
@@ -97,22 +102,33 @@ function quantizeAndOutline(workCtx, outR = 26, outG = 20, outB = 48) {
     }
   }
 
-  // 2. 4-connected colored 1px outline around opaque silhouette
+  // 2. 4-connected selective tinted 1px outline (sel-out) around opaque silhouette
   for (let y = 1; y < SPRITE_H - 1; y += 1) {
     const row = y * SPRITE_W;
     for (let x = 1; x < SPRITE_W - 1; x += 1) {
       const idx = row + x;
       if (mask[idx] === 1) continue;
-      if (
-        mask[idx - 1] === 1 ||
-        mask[idx + 1] === 1 ||
-        mask[idx - SPRITE_W] === 1 ||
-        mask[idx + SPRITE_W] === 1
-      ) {
+      let sumR = 0;
+      let sumG = 0;
+      let sumB = 0;
+      let count = 0;
+      for (const nIdx of [idx - 1, idx + 1, idx - SPRITE_W, idx + SPRITE_W]) {
+        if (mask[nIdx] === 1) {
+          const no = nIdx * 4;
+          sumR += data[no];
+          sumG += data[no + 1];
+          sumB += data[no + 2];
+          count += 1;
+        }
+      }
+      if (count > 0) {
+        const avgR = sumR / count;
+        const avgG = sumG / count;
+        const avgB = sumB / count;
         const o = idx * 4;
-        data[o] = outR;
-        data[o + 1] = outG;
-        data[o + 2] = outB;
+        data[o] = Math.min(255, Math.round(avgR * 0.26 + 14));
+        data[o + 1] = Math.min(255, Math.round(avgG * 0.22 + 10));
+        data[o + 2] = Math.min(255, Math.round(avgB * 0.34 + 26));
         data[o + 3] = 255;
       }
     }
@@ -613,6 +629,57 @@ function drawBackHair(ctx, { hair, gender, headY, tick }) {
     ctx.quadraticCurveTo(24, headY + 14, 21, headY + 34);
     ctx.closePath();
     ctx.fill();
+    return;
+  }
+
+  // Data-driven Back Hair for the 18 Medieval, Magic & Modern hairstyles
+  const backHairMap = {
+    hair_wolf_cut: { top: "#8b5cf6", bot: "#312e81", len: 64 },
+    hair_pageboy_squire: { top: "#78350f", bot: "#451a03", len: 54 },
+    hair_noble_waves: { top: "#b45309", bot: "#7c2d12", len: 74 },
+    hair_bard_feather: { top: "#92400e", bot: "#451a03", len: 66 },
+    hair_shieldmaiden: { top: "#facc15", bot: "#ca8a04", len: 72 },
+    hair_braids_crown: { top: "#eab308", bot: "#a16207", len: 60 },
+    hair_knight_slick: { top: "#e2e8f0", bot: "#94a3b8", len: 56 },
+    hair_elven_silver: { top: "#f8fafc", bot: "#94a3b8", len: 80 },
+    hair_king_crimson: { top: "#dc2626", bot: "#7f1d1d", len: 70 },
+    hair_apprentice_tuft: { top: "#1e3a8a", bot: "#0f172a", len: 55 },
+    hair_witch_curls: { top: "#9333ea", bot: "#4c1d95", len: 74 },
+    hair_druid_vines: { top: "#16a34a", bot: "#14532d", len: 74 },
+    hair_frost_crystal: { top: "#7dd3fc", bot: "#0284c7", len: 76 },
+    hair_alchemist_bob: { top: "#ea580c", bot: "#9a3412", len: 62 },
+    hair_flame_gradient: { top: "#fde047", bot: "#dc2626", len: 76 },
+    hair_archmage_long: { top: "#ffffff", bot: "#c4b5fd", len: 82 },
+    hair_aurora_veil: { top: "#34d399", bot: "#6d28d9", len: 78 },
+    hair_twin_drills: { top: "#f472b6", bot: "#be185d", len: 76 }
+  };
+
+  const bh = backHairMap[hair];
+  if (bh) {
+    const hg = ctx.createLinearGradient(48, headY + 14, 48, headY + bh.len);
+    hg.addColorStop(0, bh.top);
+    hg.addColorStop(1, bh.bot);
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.moveTo(22, headY + 34);
+    ctx.quadraticCurveTo(17, headY + 56, 26 + sway, headY + bh.len);
+    ctx.lineTo(70 + sway, headY + bh.len);
+    ctx.quadraticCurveTo(79, headY + 56, 74, headY + 34);
+    ctx.quadraticCurveTo(72, headY + 14, 48, headY + 14);
+    ctx.quadraticCurveTo(24, headY + 14, 22, headY + 34);
+    ctx.closePath();
+    ctx.fill();
+    if (hair === "hair_twin_drills") {
+      for (const dir of [-1, 1]) {
+        const dx = 48 + dir * 28 + sway * 0.6;
+        ctx.fillStyle = bh.top;
+        ctx.beginPath();
+        ctx.ellipse(dx, headY + 46, 6, 16, dir * 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(dx - 3, headY + 31, 6, 3);
+      }
+    }
   }
 }
 
@@ -739,6 +806,20 @@ function drawLegsAndShoes(ctx, { outfit, gender, bodyY, isJumping }) {
     legBase = "#ffd7bc"; legShd = "#dfa182"; sockMain = "#f3e8ff"; shoeMain = "#9333ea"; shoeAccent = "#22d3ee";
   } else if (outfit === "outfit_mage_robes") {
     legBase = "#581c87"; legShd = "#3b0764"; sockMain = "#fde047"; shoeMain = "#4c1d95"; shoeAccent = "#fde047";
+  } else if (outfit === "outfit_capybara_onesie") {
+    legBase = "#b45309"; legShd = "#78350f"; sockMain = "#fef3c7"; shoeMain = "#78350f"; shoeAccent = "#fde047";
+  } else if (outfit === "outfit_starlight_knight" || outfit === "outfit_templar_knight") {
+    legBase = "#cbd5e1"; legShd = "#64748b"; sockMain = "#1d4ed8"; shoeMain = "#94a3b8"; shoeAccent = "#fde047";
+  } else if (outfit === "outfit_medieval_bard" || outfit === "outfit_sherwood_archer" || outfit === "outfit_druid_grove") {
+    legBase = "#3f6212"; legShd = "#1a2e05"; sockMain = "#78350f"; shoeMain = "#451a03"; shoeAccent = "#4ade80";
+  } else if (outfit === "outfit_court_jester" || outfit === "outfit_medieval_monarch" || outfit === "outfit_pyro_battlemage") {
+    legBase = "#dc2626"; legShd = "#7f1d1d"; sockMain = "#fde047"; shoeMain = "#7f1d1d"; shoeAccent = "#fde047";
+  } else if (outfit === "outfit_alchemy_scholar") {
+    legBase = "#1e293b"; legShd = "#0f172a"; sockMain = "#2dd4bf"; shoeMain = "#78350f"; shoeAccent = "#4ade80";
+  } else if (outfit === "outfit_frost_enchantress") {
+    legBase = "#38bdf8"; legShd = "#0369a1"; sockMain = "#e0f2fe"; shoeMain = "#0284c7"; shoeAccent = "#ffffff";
+  } else if (outfit === "outfit_astral_oracle") {
+    legBase = "#312e81"; legShd = "#1e1b4b"; sockMain = "#fde047"; shoeMain = "#1e1b4b"; shoeAccent = "#fde047";
   } else {
     sockStripe = isBoy ? "#38bdf8" : "#ff2a85";
   }
@@ -943,6 +1024,42 @@ function drawOutfitAndArms(ctx, { outfit, torso, gender, bodyY, isJumping, isWav
   } else if (outfit === "outfit_mage_robes") {
     topHi = "#7e22ce"; topBase = "#581c87"; topShd = "#3b0764";
     botBase = "#4c1d95"; botShd = "#2e1065"; botHi = "#fde047";
+  } else if (outfit === "outfit_capybara_onesie") {
+    topHi = "#d97706"; topBase = "#b45309"; topShd = "#78350f";
+    botBase = "#92400e"; botShd = "#78350f"; botHi = "#fef3c7";
+  } else if (outfit === "outfit_starlight_knight") {
+    topHi = "#38bdf8"; topBase = "#1d4ed8"; topShd = "#1e3a8a";
+    botBase = "#1e40af"; botShd = "#172554"; botHi = "#fde047";
+  } else if (outfit === "outfit_medieval_bard") {
+    topHi = "#4ade80"; topBase = "#15803d"; topShd = "#14532d";
+    botBase = "#78350f"; botShd = "#451a03"; botHi = "#fde047";
+  } else if (outfit === "outfit_sherwood_archer") {
+    topHi = "#22c55e"; topBase = "#166534"; topShd = "#14532d";
+    botBase = "#78350f"; botShd = "#451a03"; botHi = "#a16207";
+  } else if (outfit === "outfit_court_jester") {
+    topHi = "#ef4444"; topBase = "#dc2626"; topShd = "#7f1d1d";
+    botBase = "#eab308"; botShd = "#a16207"; botHi = "#fde047";
+  } else if (outfit === "outfit_templar_knight") {
+    topHi = "#f8fafc"; topBase = "#cbd5e1"; topShd = "#64748b";
+    botBase = "#991b1b"; botShd = "#450a0a"; botHi = "#fde047";
+  } else if (outfit === "outfit_medieval_monarch") {
+    topHi = "#ef4444"; topBase = "#b91c1c"; topShd = "#7f1d1d";
+    botBase = "#6b21a8"; botShd = "#3b0764"; botHi = "#fde047";
+  } else if (outfit === "outfit_alchemy_scholar") {
+    topHi = "#2dd4bf"; topBase = "#0f766e"; topShd = "#134e4a";
+    botBase = "#1e293b"; botShd = "#0f172a"; botHi = "#4ade80";
+  } else if (outfit === "outfit_druid_grove") {
+    topHi = "#4ade80"; topBase = "#15803d"; topShd = "#14532d";
+    botBase = "#166534"; botShd = "#052e16"; botHi = "#bef264";
+  } else if (outfit === "outfit_frost_enchantress") {
+    topHi = "#7dd3fc"; topBase = "#0284c7"; topShd = "#0c4a6e";
+    botBase = "#0369a1"; botShd = "#082f49"; botHi = "#e0f2fe";
+  } else if (outfit === "outfit_pyro_battlemage") {
+    topHi = "#475569"; topBase = "#1e293b"; topShd = "#0f172a";
+    botBase = "#991b1b"; botShd = "#450a0a"; botHi = "#f97316";
+  } else if (outfit === "outfit_astral_oracle") {
+    topHi = "#4338ca"; topBase = "#312e81"; topShd = "#1e1b4b";
+    botBase = "#1e1b4b"; botShd = "#0f172a"; botHi = "#fde047";
   }
 
   // Apply custom user-chosen Colour Palette to the equipped outfit!
@@ -1460,10 +1577,39 @@ function drawOutfitAndArms(ctx, { outfit, torso, gender, bodyY, isJumping, isWav
     ctx.fillRect(36, bodyY + 68, 24, 3);
     ctx.fillStyle = "#f472b6";
     ctx.fillRect(45, bodyY + 62, 6, 14);
-  } else if (outfit === "outfit_knight") {
-    ctx.fillStyle = "#fbbf24";
+  } else if (outfit === "outfit_knight" || outfit === "outfit_templar_knight" || outfit === "outfit_starlight_knight") {
+    ctx.fillStyle = outfit === "outfit_templar_knight" ? "#dc2626" : "#fbbf24";
     ctx.fillRect(46, bodyY + 60, 4, 20);
     ctx.fillRect(40, bodyY + 66, 16, 4);
+  } else if (outfit === "outfit_capybara_onesie") {
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.ellipse(48, bodyY + 73, 9, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(48, bodyY + 62, 3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (outfit === "outfit_medieval_bard" || outfit === "outfit_sherwood_archer") {
+    ctx.fillStyle = "#fef3c7";
+    ctx.fillRect(45, bodyY + 58, 6, 12);
+    ctx.fillStyle = "#78350f";
+    ctx.fillRect(34, bodyY + 76, 28, 4);
+    ctx.fillStyle = "#fde047";
+    ctx.fillRect(46, bodyY + 76, 4, 4);
+  } else if (outfit === "outfit_court_jester") {
+    ctx.fillStyle = "#fde047";
+    ctx.fillRect(34, bodyY + 58, 14, 13);
+    ctx.fillRect(48, bodyY + 71, 14, 13);
+  } else if (outfit === "outfit_medieval_monarch" || outfit === "outfit_astral_oracle") {
+    ctx.fillStyle = "#fde047";
+    ctx.fillRect(46, bodyY + 58, 4, 26);
+    ctx.fillRect(34, bodyY + 77, 28, 4);
+    drawSparkle(ctx, 48, bodyY + 65, "#38bdf8", 3);
+  } else if (outfit === "outfit_alchemy_scholar" || outfit === "outfit_druid_grove" || outfit === "outfit_frost_enchantress" || outfit === "outfit_pyro_battlemage") {
+    ctx.fillStyle = outfit === "outfit_pyro_battlemage" ? "#f97316" : outfit === "outfit_frost_enchantress" ? "#e0f2fe" : "#bef264";
+    ctx.fillRect(46, bodyY + 59, 4, 22);
+    ctx.fillRect(36, bodyY + 75, 24, 3);
   }
 
   if (isCustomMix) {
@@ -1477,7 +1623,12 @@ function drawOutfitAndArms(ctx, { outfit, torso, gender, bodyY, isJumping, isWav
   }
 
   // ---- LOWER UNIFORM (PLEATED SKIRT OR TAILORED SHORTS) ----
-  const isSkirt = !isBoy && (outfit === "outfit_uniform" || outfit === "outfit_cat_sweater" || outfit === "outfit_royal" || outfit === "outfit_kimono" || outfit === "outfit_idol_pop" || outfit === "outfit_mage_robes");
+  const isSkirt = !isBoy && (
+    outfit === "outfit_uniform" || outfit === "outfit_cat_sweater" || outfit === "outfit_royal" ||
+    outfit === "outfit_kimono" || outfit === "outfit_idol_pop" || outfit === "outfit_mage_robes" ||
+    outfit === "outfit_medieval_monarch" || outfit === "outfit_frost_enchantress" || outfit === "outfit_astral_oracle" ||
+    outfit === "outfit_druid_grove"
+  );
   const bg = ctx.createLinearGradient(30, bodyY + 82, 66, bodyY + 98);
   bg.addColorStop(0, botHi);
   bg.addColorStop(0.4, botBase);
@@ -1526,18 +1677,21 @@ function drawOutfitAndArms(ctx, { outfit, torso, gender, bodyY, isJumping, isWav
 function drawHeadAndFace(ctx, { gender, headY, blinkStage, isJumping, isWaving }) {
   const isBoy = gender === "boy";
 
-  // Shaded neck
+  // Shaded neck with deeper chin-to-neck occlusion shadow
   ctx.fillStyle = "#dfa182";
   ctx.fillRect(43, headY + 51, 10, 9);
-  ctx.fillStyle = "#c98566";
-  ctx.fillRect(43, headY + 51, 10, 4);
+  ctx.fillStyle = "#b87356";
+  ctx.fillRect(43, headY + 51, 10, 5);
 
-  // Cute ears
+  // Cute ears with warm inner-ear shadow
   ctx.fillStyle = "#f4b898";
   ctx.beginPath();
   ctx.ellipse(27, headY + 39, 3.5, 5.5, -0.15, 0, Math.PI * 2);
   ctx.ellipse(69, headY + 39, 3.5, 5.5, 0.15, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = "#dc9274";
+  ctx.fillRect(26, headY + 38, 2, 3);
+  ctx.fillRect(68, headY + 38, 2, 3);
 
   // Sculpted 32-bit anime head with gentle jawline taper
   const fg = ctx.createRadialGradient(45, headY + 30, 5, 48, headY + 38, 25);
@@ -1554,12 +1708,21 @@ function drawHeadAndFace(ctx, { gender, headY, blinkStage, isJumping, isWaving }
   ctx.closePath();
   ctx.fill();
 
-  // Rosy 32-bit cheeks
+  // Soft cast hairline shadow under bangs
+  ctx.fillStyle = "rgba(195, 120, 90, 0.26)";
+  ctx.beginPath();
+  ctx.ellipse(48, headY + 30, 17, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rosy 32-bit cheeks + subtle cheek shine dot
   ctx.fillStyle = "rgba(255, 110, 150, 0.42)";
   ctx.beginPath();
   ctx.ellipse(34, headY + 44, 4.5, 2.3, 0, 0, Math.PI * 2);
   ctx.ellipse(62, headY + 44, 4.5, 2.3, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.fillRect(32, headY + 43, 1, 1);
+  ctx.fillRect(60, headY + 43, 1, 1);
 
   // Expressive 32-Bit Eyes!
   const irisTop = isBoy ? "#1d4ed8" : "#9333ea";
@@ -1583,11 +1746,13 @@ function drawHeadAndFace(ctx, { gender, headY, blinkStage, isJumping, isWaving }
       ctx.stroke();
     } else {
       const eyeH = blinkStage === 1 ? 3 : 5.6;
-      // White sclera
+      // White sclera + subtle upper-lid shadow
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.ellipse(ex, headY + 38.5, 4.8, eyeH, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = "rgba(28, 18, 52, 0.18)";
+      ctx.fillRect(ex - 4, headY + 34, 8, 2);
 
       // Gradient iris
       const ig = ctx.createLinearGradient(ex, headY + 34, ex, headY + 43);
@@ -1598,6 +1763,10 @@ function drawHeadAndFace(ctx, { gender, headY, blinkStage, isJumping, isWaving }
       ctx.beginPath();
       ctx.ellipse(ex, headY + 39, 3.6, Math.max(2, eyeH - 0.8), 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Vibrant lower-iris bounce crescent
+      ctx.fillStyle = irisBot;
+      ctx.fillRect(ex - 2, headY + 41, 4, 1.5);
 
       // Dark center pupil
       ctx.fillStyle = "#0b0818";
@@ -1610,12 +1779,14 @@ function drawHeadAndFace(ctx, { gender, headY, blinkStage, isJumping, isWaving }
       ctx.fillRect(ex - 2, headY + 35, 2.5, 2.5);
       ctx.fillRect(ex + 1, headY + 40, 1.5, 1.5);
 
-      // Thick curved upper eyelash arch
+      // Thick curved upper eyelash arch + outer lash accent
       ctx.strokeStyle = "#1a122e";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(ex, headY + 39, 5, Math.PI * 1.12, Math.PI * 1.88);
       ctx.stroke();
+      ctx.fillStyle = "#1a122e";
+      ctx.fillRect(ex < 48 ? ex - 5.5 : ex + 4, headY + 35, 2, 1.5);
     }
 
     // Subtle eyebrows
@@ -1912,6 +2083,67 @@ function drawFrontHair(ctx, { hair, gender, headY, tick }) {
     ctx.closePath();
     ctx.fill();
     drawGlossBand("rgba(255,255,255,0.75)");
+    return;
+  }
+
+  // Data-driven Front Hair for the 18 Medieval, Magic & Modern hairstyles
+  const frontHairMap = {
+    hair_wolf_cut: { top: "#a78bfa", bot: "#312e81", hi: "#ddd6fe", spiky: true },
+    hair_pageboy_squire: { top: "#92400e", bot: "#451a03", hi: "#d97706" },
+    hair_noble_waves: { top: "#d97706", bot: "#7c2d12", hi: "#fcd34d" },
+    hair_bard_feather: { top: "#b45309", bot: "#451a03", hi: "#f59e0b", clip: "#ef4444" },
+    hair_shieldmaiden: { top: "#fde047", bot: "#ca8a04", hi: "#ffffff" },
+    hair_braids_crown: { top: "#facc15", bot: "#a16207", hi: "#fef9c3", crownBraid: true },
+    hair_knight_slick: { top: "#f1f5f9", bot: "#94a3b8", hi: "#ffffff" },
+    hair_elven_silver: { top: "#ffffff", bot: "#94a3b8", hi: "#e0f2fe" },
+    hair_king_crimson: { top: "#ef4444", bot: "#7f1d1d", hi: "#fca5a5" },
+    hair_apprentice_tuft: { top: "#2563eb", bot: "#0f172a", hi: "#60a5fa", spiky: true },
+    hair_witch_curls: { top: "#a855f7", bot: "#4c1d95", hi: "#e9d5ff" },
+    hair_druid_vines: { top: "#22c55e", bot: "#14532d", hi: "#86efac", clip: "#fde047" },
+    hair_frost_crystal: { top: "#bae6fd", bot: "#0284c7", hi: "#ffffff" },
+    hair_alchemist_bob: { top: "#f97316", bot: "#9a3412", hi: "#fed7aa", clip: "#22d3ee" },
+    hair_flame_gradient: { top: "#fef08a", bot: "#dc2626", hi: "#ffffff", spiky: true },
+    hair_archmage_long: { top: "#ffffff", bot: "#c4b5fd", hi: "#ffffff" },
+    hair_aurora_veil: { top: "#6ee7b7", bot: "#7c3aed", hi: "#e0f2fe" },
+    hair_twin_drills: { top: "#f9a8d4", bot: "#be185d", hi: "#ffffff" }
+  };
+
+  const fh = frontHairMap[hair];
+  if (fh) {
+    const hg = ctx.createLinearGradient(48, headY + 10, 48, headY + 38);
+    hg.addColorStop(0, fh.top);
+    hg.addColorStop(1, fh.bot);
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.moveTo(24, headY + 38);
+    if (fh.spiky) {
+      ctx.lineTo(22, headY + 18);
+      ctx.lineTo(35, headY + 12);
+      ctx.lineTo(48, headY + 6);
+      ctx.lineTo(61, headY + 12);
+      ctx.lineTo(74, headY + 18);
+      ctx.lineTo(72, headY + 38);
+    } else {
+      ctx.bezierCurveTo(23, headY + 11, 73, headY + 11, 72, headY + 38);
+    }
+    ctx.lineTo(64, headY + 29);
+    ctx.lineTo(55, headY + 36);
+    ctx.lineTo(48, headY + 27);
+    ctx.lineTo(41, headY + 36);
+    ctx.lineTo(32, headY + 29);
+    ctx.closePath();
+    ctx.fill();
+    drawGlossBand(fh.hi);
+    if (fh.crownBraid) {
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(48, headY + 31, 20, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
+    if (fh.clip) {
+      drawSparkle(ctx, 61, headY + 23, fh.clip, 3);
+    }
   }
 }
 
@@ -2158,12 +2390,17 @@ export function drawStudentFrame(ctx, opts = {}) {
     torso = "torso_tee_arcade",
     legs = "legs_uniform_shorts",
     shoes = "shoes_school_classic",
+    waist = "waist_none",
     outfit = "outfit_uniform",
     gloves = "gloves_none",
     neck = "neck_none",
     eyewear = "eye_none",
+    facewear = "face_none",
     rings = "ring_none",
     accessory = "cape_none",
+    handheld = "hand_none",
+    shoulder = "shoulder_none",
+    aura = "aura_none",
     wardrobeStyles = {},
     hasEmperorCrown = false,
     tick = 0,
@@ -2212,9 +2449,19 @@ export function drawStudentFrame(ctx, opts = {}) {
   const capeStyle = wardrobeStyles?.cape || wardrobeStyles?.accessory || {};
   const fullOutfitStyle = wardrobeStyles?.full_outfit || wardrobeStyles?.outfit || {};
   const torsoStyle = wardrobeStyles?.torso || wardrobeStyles?.outfit || {};
-  const hideHairForHelm = head === "head_astronaut_helmet" || head === "head_knight_helm" || head === "head_cyber_helm";
+  const hideHairForHelm =
+    head === "head_astronaut_helmet" ||
+    head === "head_knight_helm" ||
+    head === "head_crusader_helm" ||
+    head === "head_cyber_helm";
 
-  // Render character layers onto offscreen work canvas, then run 32-bit pixel quantization + outline pass!
+  // Pre-outline ground magic circles / soft aura glow behind character
+  ctx.save();
+  ctx.translate(0, SPRITE_TOP_PAD);
+  drawAuraLayer(ctx, { aura, bodyY, tick, isJumping, style: wardrobeStyles?.aura, phase: "back" });
+  ctx.restore();
+
+  // Render character layers onto offscreen work canvas, then run 32-bit pixel quantization + sel-out outline pass!
   const { canvas: workCanvas, ctx: wctx } = getWorkBuffer();
   wctx.clearRect(0, 0, SPRITE_W, SPRITE_H);
   wctx.save();
@@ -2242,35 +2489,41 @@ export function drawStudentFrame(ctx, opts = {}) {
     outfitStyle: fullOutfitStyle,
     torsoStyle
   });
+  drawWaistLayer(wctx, { waist, bodyY, isJumping, tick, style: wardrobeStyles?.waist });
   drawGlovesLayer(wctx, { gloves, bodyY, isJumping, isWaving, tick, style: wardrobeStyles?.gloves });
   drawNeckLayer(wctx, { neck, bodyY, tick, style: wardrobeStyles?.neck });
+  drawHandheldLayer(wctx, { handheld, bodyY, isJumping, isWaving, tick, style: wardrobeStyles?.handheld });
+  drawShoulderBuddyLayer(wctx, { shoulder, bodyY, isJumping, tick, style: wardrobeStyles?.shoulder });
   drawHeadAndFace(wctx, { gender, headY, blinkStage, isJumping, isWaving });
   if (!hideHairForHelm) {
     drawFrontHair(wctx, { hair, gender, headY, tick });
   }
+  drawFacewearLayer(wctx, { facewear, headY, tick, style: wardrobeStyles?.facewear });
   drawEyewearLayer(wctx, { eyewear, headY, tick, style: wardrobeStyles?.eyewear });
   drawHeadwearLayer(wctx, { head, headY, tick, style: wardrobeStyles?.head });
   drawFrontAccessories(wctx, { accessory, hasEmperorCrown, headY, bodyY, tick, accStyle: capeStyle });
   wctx.restore();
 
-  quantizeAndOutline(wctx, 26, 18, 48);
+  quantizeAndOutline(wctx);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(workCanvas, 0, 0);
 
-  // Post-outline luminous 32-bit FX (Rings, sparkles, music notes, galaxy stars!)
+  // Post-outline luminous 32-bit FX (Auras, Rings, sparkles, music notes, galaxy stars!)
   ctx.save();
   ctx.translate(0, SPRITE_TOP_PAD);
+  drawAuraLayer(ctx, { aura, bodyY, tick, isJumping, style: wardrobeStyles?.aura, phase: "front" });
   drawRingFX(ctx, { rings, bodyY, tick, isJumping });
-  if (hair === "hair_galaxy") {
+  if (hair === "hair_galaxy" || hair === "hair_archmage_long" || hair === "hair_aurora_veil") {
     if (tick % 10 < 5) drawSparkle(ctx, 36, headY + 21, "#fef08a", 2);
     if (tick % 12 < 6) drawSparkle(ctx, 59, headY + 24, "#67e8f9", 2);
   }
-  if (hair === "hair_golden") {
+  if (hair === "hair_golden" || hair === "hair_flame_gradient") {
+    const sc = hair === "hair_flame_gradient" ? "#f97316" : "#00f0ff";
     if (tick % 6 < 3) {
       drawSparkle(ctx, 22, headY + 14, "#fef08a", 3);
-      drawSparkle(ctx, 74, headY + 22, "#00f0ff", 2);
+      drawSparkle(ctx, 74, headY + 22, sc, 2);
     } else {
-      drawSparkle(ctx, 26, headY + 28, "#00f0ff", 2);
+      drawSparkle(ctx, 26, headY + 28, sc, 2);
       drawSparkle(ctx, 72, headY + 10, "#fef08a", 3);
     }
   }
@@ -2326,12 +2579,17 @@ export function createAnimatedStudentCanvas(options = {}) {
     torso: options.torso || "torso_tee_arcade",
     legs: options.legs || "legs_uniform_shorts",
     shoes: options.shoes || "shoes_school_classic",
+    waist: options.waist || "waist_none",
     outfit: options.outfit || "outfit_uniform",
     gloves: options.gloves || "gloves_none",
     neck: options.neck || "neck_none",
     eyewear: options.eyewear || "eye_none",
+    facewear: options.facewear || "face_none",
     rings: options.rings || "ring_none",
     accessory: options.accessory || "cape_none",
+    handheld: options.handheld || "hand_none",
+    shoulder: options.shoulder || "shoulder_none",
+    aura: options.aura || "aura_none",
     wardrobeStyles: options.wardrobeStyles || {},
     hasEmperorCrown: Boolean(options.hasEmperorCrown),
     drawShadow: options.drawShadow !== false,
@@ -2408,12 +2666,17 @@ export function renderMiniAvatar(gender = "girl", hasCrown = false, look = {}) {
     torso: look.torso || look.equipped_torso || "torso_tee_arcade",
     legs: look.legs || look.equipped_legs || "legs_uniform_shorts",
     shoes: look.shoes || look.equipped_shoes || "shoes_school_classic",
+    waist: look.waist || look.equipped_waist || "waist_none",
     outfit: look.outfit || look.equipped_outfit || "outfit_uniform",
     gloves: look.gloves || look.equipped_gloves || "gloves_none",
     neck: look.neck || look.equipped_neck || "neck_none",
     eyewear: look.eyewear || look.equipped_eyewear || "eye_none",
+    facewear: look.facewear || look.equipped_facewear || "face_none",
     rings: look.rings || look.equipped_rings || "ring_none",
     accessory: look.accessory || look.equipped_accessory || "cape_none",
+    handheld: look.handheld || look.equipped_handheld || "hand_none",
+    shoulder: look.shoulder || look.equipped_shoulder || "shoulder_none",
+    aura: look.aura || look.equipped_aura || "aura_none",
     wardrobeStyles: look.wardrobe_styles || {},
     hasEmperorCrown: hasCrown,
     tick: 4,
@@ -2473,34 +2736,44 @@ export function renderWardrobePreview(item, baseLook = {}) {
   drawStudentFrame(ctx, {
     gender: baseLook.gender || "girl",
     hair: slot === "hair" ? item.id : (baseLook.hair || "hair_classic"),
-    head: slot === "head" ? item.id : (slot === "hair" || slot === "eyewear" ? "head_none" : (baseLook.head || "head_none")),
+    head: slot === "head" ? item.id : (slot === "hair" || slot === "eyewear" || slot === "facewear" ? "head_none" : (baseLook.head || "head_none")),
     torso: slot === "torso" ? item.id : (baseLook.torso || "torso_tee_arcade"),
     legs: slot === "legs" ? item.id : (baseLook.legs || "legs_uniform_shorts"),
     shoes: slot === "shoes" ? item.id : (baseLook.shoes || "shoes_school_classic"),
+    waist: slot === "waist" ? item.id : (baseLook.waist || "waist_none"),
     outfit: slot === "full_outfit" || slot === "outfit" ? item.id : (isCustomPart ? "outfit_custom" : (baseLook.outfit || "outfit_uniform")),
     gloves: slot === "gloves" ? item.id : (slot === "rings" ? "gloves_none" : (baseLook.gloves || "gloves_none")),
     neck: slot === "neck" ? item.id : (baseLook.neck || "neck_none"),
     eyewear: slot === "eyewear" ? item.id : (baseLook.eyewear || "eye_none"),
+    facewear: slot === "facewear" ? item.id : (baseLook.facewear || "face_none"),
     rings: slot === "rings" ? item.id : (baseLook.rings || "ring_none"),
     accessory: slot === "cape" || slot === "accessory" ? item.id : (baseLook.accessory || "cape_none"),
+    handheld: slot === "handheld" ? item.id : (baseLook.handheld || "hand_none"),
+    shoulder: slot === "shoulder" ? item.id : (baseLook.shoulder || "shoulder_none"),
+    aura: slot === "aura" ? item.id : (baseLook.aura || "aura_none"),
     wardrobeStyles: baseLook.wardrobeStyles || {},
     hasEmperorCrown: false,
     tick: 6,
-    drawShadow: slot === "full_outfit" || slot === "outfit"
+    drawShadow: slot === "full_outfit" || slot === "outfit" || slot === "aura"
   });
 
-  // Zoomed zone-focused crop so EVERY small item (shoes, rings, gloves, eyewear, neck, hats) is bold & clear!
+  // Zoomed zone-focused crop so EVERY small item (shoes, rings, gloves, eyewear, facewear, waist, handheld, shoulder, aura) is bold & clear!
   const crops = {
     hair: [14, 0, 68, 68],
     head: [12, 0, 72, 72],
     eyewear: [18, 12, 60, 58],
+    facewear: [18, 16, 60, 56],
     neck: [20, 40, 56, 56],
     torso: [12, 40, 72, 72],
+    waist: [16, 56, 64, 56],
     legs: [16, 68, 64, 60],
     shoes: [16, 78, 64, 50],
     gloves: [8, 48, 56, 56],
     rings: [4, 52, 54, 54],
-    cape: [2, 24, 92, 92]
+    cape: [2, 24, 92, 92],
+    handheld: [2, 34, 68, 68],
+    shoulder: [26, 20, 66, 64],
+    aura: [0, 16, 96, 104]
   };
   const crop = crops[slot];
   if (!crop) {
@@ -2528,12 +2801,17 @@ export function renderStudentModel(gender = "girl", hasCrown = false, look = {})
     torso: look.torso || look.equipped_torso || "torso_tee_arcade",
     legs: look.legs || look.equipped_legs || "legs_uniform_shorts",
     shoes: look.shoes || look.equipped_shoes || "shoes_school_classic",
+    waist: look.waist || look.equipped_waist || "waist_none",
     outfit: look.outfit || look.equipped_outfit || "outfit_uniform",
     gloves: look.gloves || look.equipped_gloves || "gloves_none",
     neck: look.neck || look.equipped_neck || "neck_none",
     eyewear: look.eyewear || look.equipped_eyewear || "eye_none",
+    facewear: look.facewear || look.equipped_facewear || "face_none",
     rings: look.rings || look.equipped_rings || "ring_none",
     accessory: look.accessory || look.equipped_accessory || "cape_none",
+    handheld: look.handheld || look.equipped_handheld || "hand_none",
+    shoulder: look.shoulder || look.equipped_shoulder || "shoulder_none",
+    aura: look.aura || look.equipped_aura || "aura_none",
     wardrobeStyles: look.wardrobe_styles || {},
     hasEmperorCrown: hasCrown,
     tick: 4

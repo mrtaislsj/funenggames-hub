@@ -138,6 +138,12 @@ export function createPlaygroundAudio() {
     } else if (surface === "water") {
       noise(0.14, 0.075 * v, "bandpass", 1800 * jitter, 1.8, 0, 620);
       tone(520 * jitter, 0.08, "sine", 0.045 * v, 0.01, 280);
+    } else if (surface === "ice") {
+      noise(0.085, 0.055 * v, "highpass", 3400 * jitter, 1.9, 0, 2200);
+      tone(1480 * jitter, 0.045, "sine", 0.025 * v, 0, 1920);
+    } else if (surface === "mud") {
+      noise(0.12, 0.06 * v, "lowpass", 620 * jitter, 1.5, 0, 260);
+      tone(140 * jitter, 0.07, "sine", 0.04 * v, 0, 82);
     } else {
       // cobblestone / stone default
       tone(195 * jitter, 0.038, "triangle", 0.055 * v, 0, 115);
@@ -210,6 +216,31 @@ export function createPlaygroundAudio() {
     }
   }
 
+  function playBurnSizzle() {
+    noise(0.38, 0.11, "bandpass", 2400, 1.2, 0, 780);
+    noise(0.28, 0.08, "highpass", 3600, 1.4, 0.04, 1600);
+    tone(210, 0.24, "sawtooth", 0.08, 0, 88);
+  }
+
+  function playSpeedBoost() {
+    [523.25, 659.25, 880, 1174.66].forEach((f, i) => tone(f, 0.14, "sine", 0.08, i * 0.035, f * 1.08));
+    noise(0.18, 0.04, "bandpass", 1400, 1.6, 0, 3200);
+  }
+
+  function playSpringHop() {
+    tone(240, 0.24, "triangle", 0.11, 0, 760);
+    tone(380, 0.22, "sine", 0.08, 0.04, 980);
+  }
+
+  function playSandstormGust() {
+    noise(0.75, 0.065, "bandpass", 640, 0.85, 0, 1180);
+  }
+
+  function playSlowSquish() {
+    noise(0.16, 0.06, "lowpass", 540, 1.6, 0, 220);
+    tone(165, 0.12, "sine", 0.05, 0, 92);
+  }
+
   return {
     isMuted: () => muted,
     setMuted,
@@ -227,6 +258,11 @@ export function createPlaygroundAudio() {
     playCrownDrop,
     playInviteChime,
     playCountdownTick,
-    playVictoryFanfare
+    playVictoryFanfare,
+    playBurnSizzle,
+    playSpeedBoost,
+    playSpringHop,
+    playSandstormGust,
+    playSlowSquish
   };
 }

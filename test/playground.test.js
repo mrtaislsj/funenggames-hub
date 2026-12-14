@@ -47,10 +47,11 @@ async function get(path, cookie) {
 }
 
 describe("Class Playground catalog & pure rules", () => {
-  it("defines 5 party game modes, 12 unique arenas, and minimal coin rewards", () => {
+  it("defines 5 party game modes, 11 unique arenas, and minimal coin rewards", () => {
     expect(PLAYGROUND_MODES).toHaveLength(5);
-    expect(PLAYGROUND_ARENAS).toHaveLength(12);
-    expect(new Set(PLAYGROUND_ARENAS.map((a) => a.id)).size).toBe(12);
+    expect(PLAYGROUND_ARENAS).toHaveLength(11);
+    expect(new Set(PLAYGROUND_ARENAS.map((a) => a.id)).size).toBe(11);
+    expect(PLAYGROUND_ARENAS.some((a) => a.id === "starlight_glade")).toBe(false);
     expect(PG_COIN_REWARDS).toEqual({ first: 3, podium: 2, complete: 1 });
     expect(PG_DAILY_REWARD_CAP).toBe(3);
   });

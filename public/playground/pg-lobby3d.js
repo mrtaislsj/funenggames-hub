@@ -15,6 +15,7 @@ import {
   PG_IT_SPEED_MULT,
   PG_SPRINT_SPEED,
   PLAYGROUND_ARENAS,
+  PLAYGROUND_ARENA_BY_ID,
   formatPlaygroundLabel
 } from "./pg-modes.js";
 import {
@@ -641,6 +642,29 @@ export function buildExplorerAvatar({ loginId = "player", label = "", isSelf = f
   crownFx.visible = false;
   group.add(crownFx);
 
+  // 5. Lava Burn-Stun Scorch Ring & Ember Sparks + Speed-Boost Spore Ring
+  const burnFx = new THREE.Group();
+  const burnMat = new THREE.MeshStandardMaterial({ color: 0xff6b00, emissive: 0xff3d00, emissiveIntensity: 1.85, roughness: 0.3 });
+  const burnRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.58, 24).rotateX(-Math.PI / 2), burnMat);
+  burnRing.position.y = 0.06;
+  burnFx.add(burnRing);
+  const burnSparkGeo = new THREE.OctahedronGeometry(0.06, 0);
+  for (let i = 0; i < 4; i += 1) {
+    const sp = new THREE.Mesh(burnSparkGeo, burnMat);
+    sp.position.set(Math.cos((i / 4) * Math.PI * 2) * 0.36, 0.45 + (i % 2) * 0.25, Math.sin((i / 4) * Math.PI * 2) * 0.36);
+    burnFx.add(sp);
+  }
+  burnFx.visible = false;
+  group.add(burnFx);
+
+  const boostFx = new THREE.Mesh(
+    new THREE.RingGeometry(0.48, 0.64, 28).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+  );
+  boostFx.position.y = 0.05;
+  boostFx.visible = false;
+  group.add(boostFx);
+
   let guideRing = null;
   if (isGuide) {
     const ringGeo = new THREE.RingGeometry(0.52, 0.66, 36).rotateX(-Math.PI / 2);
@@ -677,6 +701,8 @@ export function buildExplorerAvatar({ loginId = "player", label = "", isSelf = f
     iceFx,
     thawRing,
     crownFx,
+    burnFx,
+    boostFx,
     guideRing,
     nameplate,
     lean: 0,
@@ -688,11 +714,12 @@ export function buildExplorerAvatar({ loginId = "player", label = "", isSelf = f
 
 function updateExplorerAvatar(fig, state, dt, t) {
   const speed01 = clamp((state.speed || 0) / PG_SPRINT_SPEED, 0, 1.25);
-  const moving = speed01 > 0.04 && !state.frozen;
-  const crouching = Boolean(state.crouching) && !state.frozen;
+  const immob = Boolean(state.frozen || state.burnt);
+  const moving = speed01 > 0.04 && !immob;
+  const crouching = Boolean(state.crouching) && !immob;
   fig.crouchBlend += ((crouching ? 1 : 0) - fig.crouchBlend) * Math.min(1, dt * 10);
 
-  if (!state.frozen) {
+  if (!immob) {
     fig.walk += dt * (moving ? 5.6 + speed01 * 6.4 : 1.5);
   }
   const w = fig.walk;
@@ -778,6 +805,20 @@ function updateExplorerAvatar(fig, state, dt, t) {
     fig.crownFx.position.y = 1.7 + Math.sin(t * 3.0) * 0.05;
   }
 
+  if (fig.burnFx) {
+    fig.burnFx.visible = Boolean(state.burnt);
+    if (fig.burnFx.visible) {
+      fig.burnFx.rotation.y = t * 5.2;
+      fig.pelvis.position.x += Math.sin(t * 38) * 0.015;
+    }
+  }
+  if (fig.boostFx) {
+    fig.boostFx.visible = Boolean(state.boosted) && !state.burnt && !isFrozen;
+    if (fig.boostFx.visible) {
+      fig.boostFx.scale.setScalar(1 + Math.sin(t * 8.0) * 0.1);
+    }
+  }
+
   // Update nameplate pill color & Hide-and-Seek camouflage fade
   const desiredBorder = isFrozen
     ? ROLE_BORDER.frozen
@@ -833,34 +874,92 @@ void main() {
 function makeArenaPortalTexture(arenaMeta) {
   const c = makeCanvas(256, 256);
   const x = c.getContext("2d");
-  const g = x.createRadialGradient(128, 128, 12, 128, 128, 124);
-  g.addColorStop(0, arenaMeta.accentHex);
-  g.addColorStop(0.55, arenaMeta.fogHex);
-  g.addColorStop(1, "rgba(12,18,28,0.15)");
+  const g = x.createRadialGradient(128, 128, 10, 128, 128, 124);
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(0.22, arenaMeta.accentHex);
+  g.addColorStop(0.68, arenaMeta.fogHex);
+  g.addColorStop(1, "rgba(12,18,28,0.08)");
   x.fillStyle = g;
   x.fillRect(0, 0, 256, 256);
 
-  // Subtle holographic concentric rings & title
-  x.strokeStyle = "rgba(255,255,255,0.6)";
-  x.lineWidth = 3;
-  x.beginPath();
-  x.arc(128, 128, 92, 0, Math.PI * 2);
-  x.stroke();
-  x.strokeStyle = arenaMeta.accentHex;
-  x.lineWidth = 2;
-  x.beginPath();
-  x.arc(128, 128, 74, 0, Math.PI * 2);
-  x.stroke();
-
-  fitFont(x, arenaMeta.name, 190, 22, 800);
-  x.fillStyle = "#ffffff";
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillText(arenaMeta.name, 128, 128);
+  // Pure swirling luminous vortex rings (NO placename text inside the portal disc!)
+  for (const [rad, lw, col] of [
+    [104, 2.5, "rgba(255,255,255,0.45)"],
+    [84, 3.2, arenaMeta.accentHex],
+    [60, 2.2, "rgba(255,255,255,0.65)"],
+    [36, 2.0, arenaMeta.accentHex]
+  ]) {
+    x.strokeStyle = col;
+    x.lineWidth = lw;
+    x.beginPath();
+    x.arc(128, 128, rad, 0, Math.PI * 2);
+    x.stroke();
+  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function buildArchSignboard(title, accentHex = "#f59e0b") {
+  const grp = new THREE.Group();
+  const darkWood = getArenaMaterial("nordicTimber");
+  const brass = getArenaMaterial("brass");
+
+  // Carved timber signboard beam + brass trim + twin mounting posts sitting atop the stone archway
+  const board = new THREE.Mesh(applyWorldBoxUVs(new THREE.BoxGeometry(3.36, 0.72, 0.18), 1.4), darkWood);
+  board.castShadow = true;
+  grp.add(board);
+
+  const trimTop = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.07, 0.22), brass);
+  trimTop.position.y = 0.37;
+  const trimBot = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.07, 0.22), brass);
+  trimBot.position.y = -0.37;
+  grp.add(trimTop, trimBot);
+
+  for (const sx of [-1.2, 1.2]) {
+    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.42, 8), brass);
+    mount.position.set(sx, -0.52, 0);
+    grp.add(mount);
+  }
+
+  const c = makeCanvas(512, 112);
+  const ctx = c.getContext("2d");
+  rr(ctx, 6, 6, 500, 100, 18);
+  const bg = ctx.createLinearGradient(0, 6, 0, 106);
+  bg.addColorStop(0, "#162436");
+  bg.addColorStop(1, "#0b131e");
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = accentHex;
+  ctx.stroke();
+  rr(ctx, 13, 13, 486, 86, 13);
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = "rgba(253, 230, 138, 0.45)";
+  ctx.stroke();
+
+  fitFont(ctx, title, 452, 36, 900);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.fillText(title, 256, 59);
+  ctx.fillStyle = "#fffbeb";
+  ctx.fillText(title, 256, 56);
+
+  const signTex = new THREE.CanvasTexture(c);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  signTex.anisotropy = 4;
+  const faceMat = new THREE.MeshBasicMaterial({ map: signTex, transparent: true });
+  const faceGeo = new THREE.PlaneGeometry(3.26, 0.66);
+
+  const front = new THREE.Mesh(faceGeo, faceMat);
+  front.position.z = 0.096;
+  const back = new THREE.Mesh(faceGeo, faceMat);
+  back.position.z = -0.096;
+  back.rotation.y = Math.PI;
+  grp.add(front, back);
+  return grp;
 }
 
 function buildCourtyardLobbyScene() {
@@ -927,31 +1026,40 @@ function buildCourtyardLobbyScene() {
     harborWaterMat.bumpMap.offset.y = (t * 0.03) % 1;
   });
 
-  // Sculpted stone portal archways displaying live holographic arena previews
+  // Sculpted stone portal archways with overhead carved arena signboards!
   const portalMatList = [];
+  const portalDiscs = [];
+  const pickPortalArena = (id, fallbackIdx) => PLAYGROUND_ARENA_BY_ID[id] || PLAYGROUND_ARENAS[fallbackIdx % PLAYGROUND_ARENAS.length];
   const portalSpecs = [
-    [-9.5, -14.5, 0, PLAYGROUND_ARENAS[0]],
-    [0, -14.5, 0, PLAYGROUND_ARENAS[5]],
-    [9.5, -14.5, 0, PLAYGROUND_ARENAS[9]],
-    [-14.5, -5.5, Math.PI / 2, PLAYGROUND_ARENAS[7]],
-    [14.5, -5.5, -Math.PI / 2, PLAYGROUND_ARENAS[10]],
-    [-14.5, 5.5, Math.PI / 2, PLAYGROUND_ARENAS[11]]
+    [-9.5, -14.5, 0, pickPortalArena("cobblestone_square", 0)],
+    [0, -14.5, 0, pickPortalArena("canopy_village", 5)],
+    [9.5, -14.5, 0, pickPortalArena("volcanic_jungle", 4)],
+    [-14.5, -5.5, Math.PI / 2, pickPortalArena("whitestone_citadel", 6)],
+    [14.5, -5.5, -Math.PI / 2, pickPortalArena("frostfjord_harbor", 9)],
+    [-14.5, 5.5, Math.PI / 2, pickPortalArena("clockwork_courtyard", 10)]
   ];
   portalSpecs.forEach(([px, pz, ry, arenaMeta], idx) => {
-    const arch = buildStoneArchway({ width: 4.0, height: 3.7, depth: 0.85, stoneMat: limestone });
+    const arch = buildStoneArchway({ width: 4.1, height: 3.75, depth: 0.9, stoneMat: limestone, lanterns: true });
     arch.position.set(px, 0, pz);
     arch.rotation.y = ry;
     const pTex = makeArenaPortalTexture(arenaMeta);
     const pMat = new THREE.MeshBasicMaterial({
       map: pTex,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.84,
       side: THREE.DoubleSide
     });
     portalMatList.push({ mat: pMat, ph: idx });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.12, 24), pMat);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.12, 28), pMat);
     disc.position.set(0, 1.85, 0);
+    portalDiscs.push(disc);
     arch.add(disc);
+
+    // Overhead carved signboard mounted on top of the stone archway
+    const sign = buildArchSignboard(arenaMeta.name, arenaMeta.accentHex);
+    sign.position.set(0, 4.22, 0);
+    arch.add(sign);
+
     grp.add(arch);
     if (ry === 0) {
       colliders.push({ minX: px - 2.0, maxX: px + 2.0, minZ: pz - 0.5, maxZ: pz + 0.5 });
@@ -978,8 +1086,9 @@ function buildCourtyardLobbyScene() {
     trees.push(tr);
   }
   animators.push((_dt, t) => {
-    portalMatList.forEach((p) => {
-      p.mat.opacity = 0.76 + Math.sin(t * 2.2 + p.ph) * 0.14;
+    portalMatList.forEach((p, idx) => {
+      p.mat.opacity = 0.74 + Math.sin(t * 2.2 + p.ph) * 0.14;
+      if (portalDiscs[idx]) portalDiscs[idx].rotation.z = t * 0.45 * (idx % 2 === 0 ? 1 : -1);
     });
     trees.forEach((tr, idx) => {
       if (tr.canopy) tr.canopy.rotation.z = Math.sin(t * 1.3 + idx) * 0.03;
@@ -988,15 +1097,18 @@ function buildCourtyardLobbyScene() {
 
   const mood = {
     top: "#3b7ec9",
-    horizon: "#cbe4f8",
+    horizon: "#c6dff4",
     bottom: "#617266",
-    fog: "#cce0ee",
+    fog: "#c8dce9",
     fogDensity: 0.0075,
     sunCol: "#fff3d4",
-    sunI: 2.3,
+    sunI: 1.72,
     hemiTop: "#d8eeff",
     hemiBot: "#786c58",
-    hemiI: 0.94
+    hemiI: 0.78,
+    exposure: 0.92,
+    bloomStrength: 0.22,
+    bloomThreshold: 1.18
   };
 
   const resolveMovement = (prev, next, radius = 0.38) => {
@@ -1052,14 +1164,14 @@ export class PlaygroundWorld3D {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.93;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xcce0ee, 0.0075);
     this.camera = new THREE.PerspectiveCamera(54, 1, 0.1, 320);
 
-    // Half-resolution selective UnrealBloomPass with automatic fallback
+    // Half-resolution selective UnrealBloomPass calibrated so ONLY true emissives bloom (never sunlit white stone/snow!)
     this.composer = null;
     this.bloomPass = null;
     try {
@@ -1069,9 +1181,9 @@ export class PlaygroundWorld3D {
       composer.addPass(new RenderPass(this.scene, this.camera));
       const bloom = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, Math.floor(initW / 2)), Math.max(1, Math.floor(initH / 2))),
-        0.55,
-        0.65,
-        0.84
+        0.26,
+        0.42,
+        1.16
       );
       composer.addPass(bloom);
       composer.addPass(new OutputPass());
@@ -1129,16 +1241,27 @@ export class PlaygroundWorld3D {
       z: 7,
       vx: 0,
       vz: 0,
+      vy: 0,
+      hopOffset: 0,
       yaw: Math.PI,
       speed: 0,
       sprinting: false,
       crouching: false,
       roleState: "runner",
       frozen: false,
+      burnt: false,
+      boosted: false,
+      burnStunUntil: 0,
+      burnImmunityUntil: 0,
+      boostUntil: 0,
+      boostMult: 1,
+      boostLabel: "",
       thawProgress: 0,
       hasCrown: false,
       stepDist: 0
     };
+    this.activeEffectHud = { label: "", kind: "" };
+    this.pendingEffectSfx = "";
     this.selfAvatar = buildExplorerAvatar({ loginId: "self", label: "", isSelf: true });
     this.selfAvatar.group.position.set(0, 0, 7);
     this.scene.add(this.selfAvatar.group);
@@ -1231,6 +1354,11 @@ export class PlaygroundWorld3D {
     this.hemi.color.set(m.hemiTop);
     this.hemi.groundColor.set(m.hemiBot);
     this.hemi.intensity = m.hemiI;
+    this.renderer.toneMappingExposure = m.exposure ?? 0.93;
+    if (this.bloomPass) {
+      this.bloomPass.strength = m.bloomStrength ?? 0.26;
+      this.bloomPass.threshold = m.bloomThreshold ?? 1.16;
+    }
   }
 
   _swapWorld(worldObj, spawn = { x: 0, y: 0, z: 7, yaw: Math.PI }) {
@@ -1247,10 +1375,30 @@ export class PlaygroundWorld3D {
     this.selfPlayer.yaw = spawn.yaw ?? Math.PI;
     this.selfPlayer.vx = 0;
     this.selfPlayer.vz = 0;
+    this.selfPlayer.vy = 0;
+    this.selfPlayer.hopOffset = 0;
+    this.selfPlayer.burnStunUntil = 0;
+    this.selfPlayer.burnImmunityUntil = 0;
+    this.selfPlayer.boostUntil = 0;
+    this.selfPlayer.boostMult = 1;
+    this.selfPlayer.burnt = false;
+    this.selfPlayer.boosted = false;
     this.selfPlayer.speed = 0;
+    this.activeEffectHud = { label: "", kind: "" };
+    this.pendingEffectSfx = "";
     this.selfAvatar.group.position.set(this.selfPlayer.x, this.selfPlayer.y, this.selfPlayer.z);
     this.selfAvatar.group.rotation.y = this.selfPlayer.yaw;
     this.worldCrown.visible = false;
+  }
+
+  getActiveEffectState() {
+    return this.activeEffectHud;
+  }
+
+  consumeEffectSfx() {
+    const ev = this.pendingEffectSfx;
+    this.pendingEffectSfx = "";
+    return ev;
   }
 
   enterCourtyardLobby() {
@@ -1490,7 +1638,62 @@ export class PlaygroundWorld3D {
     }
 
     const sp = this.selfPlayer;
-    const lockedMove = Boolean(sp.frozen || sp.blindfolded);
+    const fx = this.activeWorld?.sampleEffects ? this.activeWorld.sampleEffects(sp.x, sp.y, sp.z, this.clock) : null;
+
+    // Smooth dynamic weather fog blending (e.g. Sunstone Oasis Sandstorms)
+    if (fx && fx.fogDensity !== undefined) {
+      this.scene.fog.density += (fx.fogDensity - this.scene.fog.density) * Math.min(1, dt * 2.4);
+      if (fx.fogHex) {
+        this._tmpFogCol = this._tmpFogCol || new THREE.Color();
+        this._tmpFogCol.set(fx.fogHex);
+        this.scene.fog.color.lerp(this._tmpFogCol, Math.min(1, dt * 2.4));
+        this.scene.background = this.scene.fog.color;
+      }
+    }
+
+    // Trigger burn-stun (lava / cinder hazard) with post-burn recovery immunity
+    if (fx?.triggerBurn && !sp.frozen && this.clock >= sp.burnImmunityUntil) {
+      const dur = fx.burnDur || 2.0;
+      sp.burnStunUntil = this.clock + dur;
+      sp.burnImmunityUntil = sp.burnStunUntil + 2.2;
+      sp.vx = 0;
+      sp.vz = 0;
+      this.pendingEffectSfx = "burn";
+    }
+
+    // Trigger speed boost / spring vault hop
+    if (fx?.triggerBoost && !sp.frozen && this.clock >= sp.burnStunUntil) {
+      if (this.clock >= sp.boostUntil - 0.35) {
+        this.pendingEffectSfx = fx.triggerHop ? "hop" : "boost";
+      }
+      sp.boostUntil = Math.max(sp.boostUntil, this.clock + (fx.boostDur || 3.0));
+      sp.boostMult = Math.max(this.clock < sp.boostUntil ? sp.boostMult : 1, fx.boostMult || 1.45);
+      sp.boostLabel = fx.label || "SPEED BOOST!";
+    }
+    if (fx?.triggerHop && sp.hopOffset <= 0.05 && !sp.frozen && this.clock >= sp.burnStunUntil) {
+      sp.vy = 5.4;
+      this.pendingEffectSfx = "hop";
+    }
+    if (fx?.triggerSlow && !this._wasInSlow) {
+      if (!this.pendingEffectSfx) this.pendingEffectSfx = "slow";
+    }
+    this._wasInSlow = Boolean(fx?.triggerSlow);
+
+    sp.burnt = this.clock < sp.burnStunUntil;
+    sp.boosted = !sp.burnt && this.clock < sp.boostUntil;
+
+    if (sp.burnt) {
+      const rem = Math.max(0.1, sp.burnStunUntil - this.clock).toFixed(1);
+      this.activeEffectHud = { label: `BURNT - STATIC (${rem}s)`, kind: "burn" };
+    } else if (sp.boosted) {
+      this.activeEffectHud = { label: sp.boostLabel || "SPEED BOOST!", kind: "boost" };
+    } else if (fx?.label) {
+      this.activeEffectHud = { label: fx.label, kind: fx.kind || "water" };
+    } else {
+      this.activeEffectHud = { label: "", kind: "" };
+    }
+
+    const lockedMove = Boolean(sp.frozen || sp.blindfolded || sp.burnt);
     if (lockedMove) {
       ix = 0;
       iz = 0;
@@ -1503,6 +1706,8 @@ export class PlaygroundWorld3D {
     }
     if (sp.hasCrown) moveSpeed *= PG_CROWN_SPEED_MULT;
     if (this.crouching) moveSpeed *= PG_CROUCH_SPEED_MULT;
+    if (fx?.speedMult) moveSpeed *= fx.speedMult;
+    if (sp.boosted) moveSpeed *= sp.boostMult;
 
     const sinY = Math.sin(this.camYaw);
     const cosY = Math.cos(this.camYaw);
@@ -1510,42 +1715,67 @@ export class PlaygroundWorld3D {
     const wz = -ix * sinY + iz * cosY;
 
     let turnRate = 0;
+    const desVx = len > 0.05 && !lockedMove ? wx * moveSpeed : 0;
+    const desVz = len > 0.05 && !lockedMove ? wz * moveSpeed : 0;
+
+    if (fx?.slippery && !lockedMove) {
+      // Slippery Glacier Ice & Polished Marble skating inertia!
+      const traction = len > 0.05 ? 2.5 : 1.3;
+      sp.vx += (desVx - sp.vx) * Math.min(1, dt * traction);
+      sp.vz += (desVz - sp.vz) * Math.min(1, dt * traction);
+    } else {
+      sp.vx = desVx;
+      sp.vz = desVz;
+    }
+
     if (len > 0.05 && !lockedMove) {
-      sp.vx = wx * moveSpeed;
-      sp.vz = wz * moveSpeed;
-      sp.speed = Math.hypot(sp.vx, sp.vz);
       const targetYaw = Math.atan2(wx, wz);
       let diff = (targetYaw - sp.yaw) % (Math.PI * 2);
       if (diff > Math.PI) diff -= Math.PI * 2;
       if (diff < -Math.PI) diff += Math.PI * 2;
       turnRate = diff * 10;
-      sp.yaw += diff * Math.min(1, dt * 14);
-    } else {
-      sp.vx = 0;
-      sp.vz = 0;
-      sp.speed = 0;
+      sp.yaw += diff * Math.min(1, dt * (fx?.slippery ? 9 : 14));
     }
+
+    const pushVx = lockedMove ? 0 : (fx?.pushX || 0);
+    const pushVz = lockedMove ? 0 : (fx?.pushZ || 0);
+    const totVx = sp.vx + pushVx;
+    const totVz = sp.vz + pushVz;
+    sp.speed = Math.hypot(sp.vx, sp.vz);
     sp.sprinting = sprintNow;
     sp.crouching = this.crouching && !lockedMove;
 
-    if (this.activeWorld && sp.speed > 0.05) {
-      const next = this.activeWorld.resolveMovement(sp, { x: sp.x + sp.vx * dt, y: sp.y, z: sp.z + sp.vz * dt }, 0.38);
+    // Vertical spring-hop arc integration
+    if (sp.hopOffset > 0 || sp.vy !== 0) {
+      sp.hopOffset += sp.vy * dt;
+      sp.vy -= 14.5 * dt;
+      if (sp.hopOffset <= 0) {
+        sp.hopOffset = 0;
+        sp.vy = 0;
+      }
+    }
+
+    const moveMag = Math.hypot(totVx, totVz);
+    if (this.activeWorld && moveMag > 0.03) {
+      const next = this.activeWorld.resolveMovement(sp, { x: sp.x + totVx * dt, y: sp.y, z: sp.z + totVz * dt }, 0.38);
       sp.x = next.x;
       sp.z = next.z;
       sp.y += (next.y - sp.y) * Math.min(1, dt * 15);
-      sp.stepDist += sp.speed * dt;
-      const stepStride = sprintNow ? 1.42 : 1.18;
-      if (sp.stepDist >= stepStride) {
-        sp.stepDist = 0;
-        const surf = this.activeWorld.getSurfaceAt(sp.x, sp.z, sp.y);
-        this.onFootstep(surf, sprintNow);
+      if (sp.speed > 0.15 && sp.hopOffset < 0.08) {
+        sp.stepDist += sp.speed * dt;
+        const stepStride = sprintNow ? 1.42 : 1.18;
+        if (sp.stepDist >= stepStride) {
+          sp.stepDist = 0;
+          const surf = this.activeWorld.getSurfaceAt(sp.x, sp.z, sp.y);
+          this.onFootstep(surf, sprintNow);
+        }
       }
     } else if (this.activeWorld) {
       const ground = this.activeWorld.getGroundY ? this.activeWorld.getGroundY(sp.x, sp.z, sp.y) : 0;
       sp.y += (ground - sp.y) * Math.min(1, dt * 12);
     }
 
-    this.selfAvatar.group.position.set(sp.x, sp.y, sp.z);
+    this.selfAvatar.group.position.set(sp.x, sp.y + sp.hopOffset, sp.z);
     this.selfAvatar.group.rotation.y = sp.yaw;
     updateExplorerAvatar(this.selfAvatar, { ...sp, turnRate, hideNameplate: false }, dt, this.clock);
 

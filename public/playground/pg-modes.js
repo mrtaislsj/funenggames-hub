@@ -199,7 +199,7 @@ export const PLAYGROUND_ARENAS = [
   {
     id: "willow_manor",
     name: "Whispering Willow Manor",
-    subtitle: "Swaying willow curtains, iron garden gates, and warm manor windows",
+    subtitle: "Swaying willow curtains, lantern dash shrines, and spectral mist gardens",
     surface: "grass",
     accentHex: "#a7f3d0",
     fogHex: "#253342",
@@ -208,46 +208,35 @@ export const PLAYGROUND_ARENAS = [
     crownSpawn: { x: 0, y: 0.95, z: 0 }
   },
   {
-    id: "starlight_glade",
-    name: "Starlight Mushroom Glade",
-    subtitle: "Bioluminescent giant toadstools, crystal footbridges, and spore motes",
-    surface: "grass",
-    accentHex: "#22d3ee",
-    fogHex: "#171738",
-    boundsHalf: PG_ARENA_HALF,
-    spawns: makeRingSpawns(13.5),
-    crownSpawn: { x: 0, y: 0.95, z: 0 }
-  },
-  {
     id: "frostfjord_harbor",
     name: "Frostfjord Timber Harbor",
-    subtitle: "Snow-draped pines, frosted piers, moored longships, and shoreline fires",
+    subtitle: "Viking longhouses, dragon longships, and slippery fractured glacier ice",
     surface: "snow",
-    accentHex: "#bae6fd",
-    fogHex: "#cad8e8",
+    accentHex: "#7dd3fc",
+    fogHex: "#b8cadc",
     boundsHalf: PG_ARENA_HALF,
     spawns: [
-      { x: -14, y: 0, z: -10, yaw: 0.5 },
-      { x: 14, y: 0, z: -10, yaw: -0.5 },
+      { x: -14, y: 0, z: -9, yaw: 0.5 },
+      { x: 14, y: 0, z: -9, yaw: -0.5 },
       { x: -12, y: 0, z: -2, yaw: 1.2 },
       { x: 12, y: 0, z: -2, yaw: -1.2 },
-      { x: -15, y: 0, z: 4, yaw: 1.5 },
-      { x: 15, y: 0, z: 4, yaw: -1.5 },
-      { x: -7, y: 0, z: -14, yaw: 0.2 },
-      { x: 7, y: 0, z: -14, yaw: -0.2 }
+      { x: -15, y: 0, z: 5, yaw: 1.5 },
+      { x: 15, y: 0, z: 5, yaw: -1.5 },
+      { x: -6.5, y: 0, z: -13, yaw: 0.2 },
+      { x: 6.5, y: 0, z: -13, yaw: -0.2 }
     ],
-    crownSpawn: { x: 0, y: 1.5, z: 4 }
+    crownSpawn: { x: 0, y: 1.45, z: 2.0 }
   },
   {
     id: "clockwork_courtyard",
     name: "Clockwork Castle Courtyard",
-    subtitle: "Animated brass clocktower, twin stone bridges, and riverside hedges",
+    subtitle: "Spinning brass floor gears, deep stone canal, and twin balustrade bridges",
     surface: "cobblestone",
     accentHex: "#facc15",
-    fogHex: "#d6e2ee",
+    fogHex: "#cbd9e6",
     boundsHalf: PG_ARENA_HALF,
     spawns: makeRingSpawns(14),
-    crownSpawn: { x: 0, y: 0.95, z: 0 }
+    crownSpawn: { x: 0, y: 0.95, z: 5.5 }
   }
 ];
 

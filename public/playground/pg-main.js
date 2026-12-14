@@ -378,11 +378,73 @@ const state = {
   lastCountdownSec: -1,
   lastHeartbeatMs: 0,
   wasSprinting: false,
+  wasInStorm: false,
   finishedClaimedPartyId: "",
-  joinCode: ""
+  joinCode: "",
+  lastDrawerSig: "",
+  lastGuideSig: "",
+  lastInvitesSig: "",
+  pendingDrawerRender: false,
+  pendingGuideRender: false
 };
 
 let world3d = null;
+
+function computeLobbyDataSig() {
+  const lobby = state.lobby;
+  if (!lobby) return "no-lobby";
+  const p = state.currentParty;
+  const partySig = p
+    ? [
+        p.partyId,
+        p.code,
+        p.hostLoginId,
+        p.mode,
+        p.arenaId,
+        p.maxPlayers,
+        p.status,
+        (p.members || []).map((m) => `${m.loginId}:${m.ready ? 1 : 0}:${m.isHost ? 1 : 0}`).join(",")
+      ].join("~")
+    : "no-party";
+  const openSig = (lobby.openParties || [])
+    .map((op) => `${op.partyId}:${op.code}:${op.mode}:${op.memberCount}:${op.maxPlayers}`)
+    .join(",");
+  const matesSig = (lobby.classmates || [])
+    .map((c) => `${c.loginId}:${c.onlineInLobby ? 1 : 0}`)
+    .join(",");
+  return `${lobby.className}|${lobby.canSoloPreview ? 1 : 0}|${lobby.self?.loginId || ""}|${partySig}|${openSig}|${matesSig}`;
+}
+
+function isFormControlBusy(container) {
+  if (!container || container.hidden) return false;
+  if (performance.now() < (container._selectHoldUntil || 0)) return true;
+  const ae = document.activeElement;
+  if (!ae || !container.contains(ae)) return false;
+  const tag = ae.tagName;
+  return tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA";
+}
+
+function bindFormControlGuard(container, onFlush) {
+  if (!container || container._formGuardBound) return;
+  container._formGuardBound = true;
+  const holdSelect = (e) => {
+    const t = e.target;
+    if (t && t.tagName === "SELECT") {
+      container._selectHoldUntil = performance.now() + 15000;
+    }
+  };
+  const releaseAndFlush = () => {
+    container._selectHoldUntil = 0;
+    setTimeout(() => {
+      if (!isFormControlBusy(container)) onFlush();
+    }, 60);
+  };
+  container.addEventListener("pointerdown", holdSelect, true);
+  container.addEventListener("mousedown", holdSelect, true);
+  container.addEventListener("keydown", holdSelect, true);
+  container.addEventListener("change", releaseAndFlush, true);
+  container.addEventListener("focusout", releaseAndFlush, true);
+}
 
 function showTicker(msg) {
   const host = $("pgEventTicker");
@@ -403,9 +465,12 @@ function updateMuteButton() {
   drawSpeakerIcon($("pgMuteIcon"), audio.isMuted());
 }
 
-function renderInviteToasts(invites) {
+function renderInviteToasts(invites, { force = false } = {}) {
   const host = $("pgInviteToasts");
   if (!host) return;
+  const sig = (invites || []).map((i) => `${i.id}:${i.code}:${i.mode}:${i.arenaId}`).join("|");
+  if (!force && sig === state.lastInvitesSig) return;
+  state.lastInvitesSig = sig;
   host.innerHTML = "";
   for (const inv of invites || []) {
     if (!state.seenInvites.has(inv.id)) {
@@ -453,11 +518,33 @@ function renderInviteToasts(invites) {
   }
 }
 
-function renderPartyDrawer() {
+function renderPartyDrawer({ force = false } = {}) {
   const drawer = $("pgPartyDrawer");
   if (!drawer) return;
-  drawer.hidden = !state.drawerOpen || state.inMatch;
-  if (drawer.hidden || !state.lobby) return;
+  bindFormControlGuard(drawer, () => {
+    if (state.pendingDrawerRender) {
+      state.pendingDrawerRender = false;
+      renderPartyDrawer({ force: true });
+    }
+  });
+  const shouldShow = state.drawerOpen && !state.inMatch;
+  drawer.hidden = !shouldShow;
+  if (!shouldShow || !state.lobby) {
+    state.lastDrawerSig = "";
+    state.pendingDrawerRender = false;
+    return;
+  }
+
+  const sig = `${shouldShow ? 1 : 0}|${computeLobbyDataSig()}`;
+  if (!force) {
+    if (sig === state.lastDrawerSig) return;
+    if (isFormControlBusy(drawer)) {
+      state.pendingDrawerRender = true;
+      return;
+    }
+  }
+  state.lastDrawerSig = sig;
+  state.pendingDrawerRender = false;
 
   const lobby = state.lobby;
   const party = state.currentParty;
@@ -480,7 +567,7 @@ function renderPartyDrawer() {
           text: "Close",
           onclick: () => {
             state.drawerOpen = false;
-            renderPartyDrawer();
+            renderPartyDrawer({ force: true });
           }
         })
       ])
@@ -652,7 +739,7 @@ function renderPartyDrawer() {
     const mSel = h("select", {
       onchange: async (e) => {
         const res = await updatePartyReady({ partyId: party.partyId, mode: e.target.value }).catch((err) => showTicker(err.message));
-        if (res?.party) { state.currentParty = res.party; renderPartyDrawer(); }
+        if (res?.party) { state.currentParty = res.party; renderPartyDrawer({ force: true }); }
       }
     }, [
       h("option", { value: "random", text: "Random Mode", selected: party.mode === "random" }),
@@ -661,7 +748,7 @@ function renderPartyDrawer() {
     const aSel = h("select", {
       onchange: async (e) => {
         const res = await updatePartyReady({ partyId: party.partyId, arenaId: e.target.value }).catch((err) => showTicker(err.message));
-        if (res?.party) { state.currentParty = res.party; renderPartyDrawer(); }
+        if (res?.party) { state.currentParty = res.party; renderPartyDrawer({ force: true }); }
       }
     }, [
       h("option", { value: "random", text: "Random Arena", selected: party.arenaId === "random" }),
@@ -687,7 +774,7 @@ function renderPartyDrawer() {
         text: me?.ready ? "Unready" : "Ready Up",
         onclick: async () => {
           const res = await updatePartyReady({ partyId: party.partyId, ready: !me?.ready }).catch((err) => showTicker(err.message));
-          if (res?.party) { state.currentParty = res.party; renderPartyDrawer(); }
+          if (res?.party) { state.currentParty = res.party; renderPartyDrawer({ force: true }); }
         }
       }),
       isHost && h("button", {
@@ -752,22 +839,46 @@ function openGuideModal() {
   audio.unlock();
   state.guideOpen = true;
   state.drawerOpen = false;
-  renderPartyDrawer();
-  renderGuideModal();
+  renderPartyDrawer({ force: true });
+  renderGuideModal({ force: true });
 }
 
 function closeGuideModal() {
   state.guideOpen = false;
+  state.lastGuideSig = "";
+  state.pendingGuideRender = false;
   const modal = $("pgGuideModal");
   if (modal) modal.hidden = true;
 }
 
-function renderGuideModal() {
+function renderGuideModal({ force = false } = {}) {
   const modal = $("pgGuideModal");
   const card = $("pgGuideCard");
   if (!modal || !card) return;
-  modal.hidden = !state.guideOpen || state.inMatch;
-  if (modal.hidden) return;
+  bindFormControlGuard(card, () => {
+    if (state.pendingGuideRender) {
+      state.pendingGuideRender = false;
+      renderGuideModal({ force: true });
+    }
+  });
+  const shouldShow = state.guideOpen && !state.inMatch;
+  modal.hidden = !shouldShow;
+  if (!shouldShow) {
+    state.lastGuideSig = "";
+    state.pendingGuideRender = false;
+    return;
+  }
+
+  const sig = `${shouldShow ? 1 : 0}|${computeLobbyDataSig()}`;
+  if (!force) {
+    if (sig === state.lastGuideSig) return;
+    if (isFormControlBusy(card)) {
+      state.pendingGuideRender = true;
+      return;
+    }
+  }
+  state.lastGuideSig = sig;
+  state.pendingGuideRender = false;
 
   const lobby = state.lobby;
   const party = state.currentParty;
@@ -906,7 +1017,7 @@ function renderGuideModal() {
             onclick: () => {
               closeGuideModal();
               state.drawerOpen = true;
-              renderPartyDrawer();
+              renderPartyDrawer({ force: true });
             }
           })
         ])
@@ -1025,7 +1136,7 @@ function renderGuideModal() {
               const res = await updatePartyReady({ partyId: party.partyId, ready: !me?.ready }).catch((err) => showTicker(err.message));
               if (res?.party) {
                 state.currentParty = res.party;
-                renderGuideModal();
+                renderGuideModal({ force: true });
               }
             }
           }),
@@ -1036,7 +1147,7 @@ function renderGuideModal() {
         onclick: () => {
           closeGuideModal();
           state.drawerOpen = true;
-          renderPartyDrawer();
+          renderPartyDrawer({ force: true });
         }
       })
     ])
@@ -1075,24 +1186,26 @@ function enterMatchState(match) {
   $("pgRuleBanner").hidden = false;
   $("pgRuleBanner").textContent = modeMeta ? modeMeta.shortRule : "";
   $("pgExitPreviewBtn").hidden = !match.isPreview;
-  renderPartyDrawer();
+  renderPartyDrawer({ force: true });
 }
 
 function returnToLobby() {
   state.inMatch = false;
   state.match = null;
   state.currentParty = null;
+  state.wasInStorm = false;
   peerInterp.clear();
   $("pgMatchBar").hidden = true;
   $("pgRadarWrap").hidden = true;
   $("pgRuleBanner").hidden = true;
+  if ($("pgEffectPill")) $("pgEffectPill").hidden = true;
   $("pgBlindfold").hidden = true;
   $("pgPulseBtn").hidden = true;
   $("pgPodiumModal").hidden = true;
   $("pgSubtitle").textContent = "Rooftop Courtyard Lobby";
   world3d.setSelfState({ roleState: "runner", frozen: false, blindfolded: false, hasCrown: false });
   world3d.enterCourtyardLobby();
-  void refreshLobby();
+  void refreshLobby({ force: true });
 }
 
 async function handleMatchFinished(match) {
@@ -1173,7 +1286,7 @@ async function handleMatchFinished(match) {
   $("pgPodiumModal").hidden = false;
 }
 
-async function refreshLobby() {
+async function refreshLobby({ force = true } = {}) {
   if (state.inMatch) return;
   try {
     const data = await fetchLobby(state.selectedClass);
@@ -1197,10 +1310,12 @@ async function refreshLobby() {
     if (sel) {
       const classes = data.availableClasses || [];
       sel.hidden = classes.length <= 1;
-      if (sel.options.length !== classes.length) {
+      const clsSig = classes.join(",");
+      if (sel._clsSig !== clsSig) {
+        sel._clsSig = clsSig;
         sel.innerHTML = "";
         classes.forEach((c) => sel.appendChild(h("option", { value: c, text: c, selected: c === data.className })));
-      } else {
+      } else if (document.activeElement !== sel) {
         sel.value = data.className;
       }
     }
@@ -1212,9 +1327,9 @@ async function refreshLobby() {
     }
 
     peerInterp.ingest(data.peers || [], data.self?.loginId || world3d?.selfPlayer?.loginId);
-    renderInviteToasts(data.invites || []);
-    renderPartyDrawer();
-    renderGuideModal();
+    renderInviteToasts(data.invites || [], { force });
+    renderPartyDrawer({ force });
+    renderGuideModal({ force });
   } catch (err) {
     showTicker(err.message);
   }
@@ -1342,7 +1457,7 @@ async function boot() {
     audio.unlock();
     state.drawerOpen = !state.drawerOpen;
     if (state.drawerOpen) closeGuideModal();
-    renderPartyDrawer();
+    renderPartyDrawer({ force: true });
   });
 
   $("pgGuidePrompt")?.addEventListener("click", () => {
@@ -1386,6 +1501,30 @@ async function boot() {
       audio.playSprintWhoosh();
     }
     state.wasSprinting = world3d.selfPlayer.sprinting;
+
+    const eff = world3d.getActiveEffectState();
+    const effEl = $("pgEffectPill");
+    if (effEl) {
+      if (eff && eff.label) {
+        effEl.hidden = false;
+        if (effEl.textContent !== eff.label) effEl.textContent = eff.label;
+        const nextCls = eff.kind ? `pg-effect-pill ${eff.kind}` : "pg-effect-pill";
+        if (effEl.className !== nextCls) effEl.className = nextCls;
+      } else if (!effEl.hidden) {
+        effEl.hidden = true;
+      }
+    }
+    const inStorm = Boolean(eff && eff.kind === "storm");
+    if (inStorm && !state.wasInStorm) {
+      audio.playSandstormGust();
+    }
+    state.wasInStorm = inStorm;
+
+    const fxSfx = world3d.consumeEffectSfx();
+    if (fxSfx === "burn") audio.playBurnSizzle();
+    else if (fxSfx === "hop") audio.playSpringHop();
+    else if (fxSfx === "boost") audio.playSpeedBoost();
+    else if (fxSfx === "slow") audio.playSlowSquish();
 
     if (state.inMatch && state.match) {
       paintRadar($("pgRadarCanvas"), world3d.selfPlayer, Array.from(peersMap.values()), state.match);
@@ -1531,7 +1670,7 @@ async function boot() {
       } catch (_) {}
     }
     if (lobbyTickCount % 25 === 0) {
-      void refreshLobby();
+      void refreshLobby({ force: false });
     }
   }, 100);
 }

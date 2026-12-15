@@ -1,0 +1,137 @@
+/* chrono-fx.css - Stamp Slam Shake, Urgency Pulse, Combo Auras & Cut-In Slash */
+
+/* Patience Urgency States */
+body[data-urgency="hurried"] #patienceBarFill {
+  background: linear-gradient(90deg, #ff9f2e 0%, #ffe17d 100%);
+}
+
+body[data-urgency="critical"] #patienceBarFill {
+  background: linear-gradient(90deg, #ff3358 0%, #ff8552 100%);
+}
+
+body[data-urgency="critical"] #hudPatienceMeter {
+  border-color: var(--paradox-crimson);
+  animation: criticalPulse 0.65s infinite alternate;
+}
+
+@keyframes criticalPulse {
+  from {
+    box-shadow: 0 0 0 rgba(255, 77, 109, 0);
+  }
+  to {
+    box-shadow: 0 0 14px rgba(255, 77, 109, 0.7);
+  }
+}
+
+/* Combo Tier Aura States */
+.combo-pill[data-combo="2"],
+.combo-pill[data-combo="3"] {
+  border-color: var(--brass-gold);
+  color: var(--brass-bright);
+  box-shadow: 0 0 10px rgba(244, 197, 83, 0.35);
+}
+
+.combo-pill[data-combo="4"],
+.combo-pill[data-combo="5"] {
+  border-color: var(--cleared-emerald);
+  color: #b5ffe1;
+  background: linear-gradient(180deg, #10382a 0%, #091f17 100%);
+  box-shadow: 0 0 15px rgba(46, 229, 157, 0.55);
+}
+
+/* Brass Stamp Impact Shake */
+.stamp-slam-shake {
+  animation: stampSlam 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes stampSlam {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(0, 5px); }
+  50% { transform: translate(-3px, -2px); }
+  75% { transform: translate(2px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+
+.paradox-glitch-shake {
+  animation: paradoxShake 0.34s ease-out;
+}
+
+@keyframes paradoxShake {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-6px, 1px); }
+  40% { transform: translate(6px, -2px); }
+  60% { transform: translate(-4px, 2px); }
+  80% { transform: translate(3px, -1px); }
+  100% { transform: translate(0, 0); }
+}
+
+/* Slash Cut-In Banner */
+.cutin-banner {
+  position: fixed;
+  left: 50%;
+  top: 84px;
+  transform: translate(-50%, -18px) scale(0.96);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50;
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+.cutin-banner.active {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.cutin-slash-plate {
+  padding: 10px 26px;
+  border: 2px solid var(--brass-bright);
+  background: linear-gradient(90deg, rgba(16, 48, 37, 0.97) 0%, rgba(28, 42, 18, 0.97) 100%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(46, 229, 157, 0.4);
+  text-align: center;
+}
+
+.cutin-banner[data-theme="crimson"] .cutin-slash-plate {
+  border-color: var(--paradox-crimson);
+  background: linear-gradient(90deg, rgba(58, 12, 24, 0.97) 0%, rgba(34, 10, 22, 0.97) 100%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75), 0 0 20px rgba(255, 77, 109, 0.45);
+}
+
+.cutin-headline {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--brass-bright);
+}
+
+.cutin-banner[data-theme="crimson"] .cutin-headline {
+  color: #ff99ac;
+}
+
+.cutin-sub {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--cleared-emerald);
+  letter-spacing: 0.08em;
+}
+
+.cutin-banner[data-theme="crimson"] .cutin-sub {
+  color: #ffd0d9;
+}
+
+/* Pneumatic Toast */
+.concierge-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 55;
+  padding: 10px 16px;
+  background: #101a33;
+  border: 2px solid var(--brass-gold);
+  color: var(--brass-bright);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-panel);
+}

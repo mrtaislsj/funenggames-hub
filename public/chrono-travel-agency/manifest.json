@@ -1,0 +1,9 @@
+{
+  "name": "P.3 Exam 2 Tenses - Chrono-Travel Agency",
+  "short_name": "ChronoAgency",
+  "description": "32-Bit Time-Travel Customer Service Sim for Primary 3 English Grammar: Tenses & Recipe Steps.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090d18",
+  "theme_color": "#f4c553"
+}

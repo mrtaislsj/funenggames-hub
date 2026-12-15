@@ -1,0 +1,105 @@
+/* chrono-tokens.css - 32-Bit Art Deco Temporal Terminal Design Tokens */
+
+:root {
+  --bg-obsidian: #070b15;
+  --bg-terminal: #0d1426;
+  --bg-panel: rgba(14, 21, 39, 0.92);
+  --bg-panel-elevated: rgba(20, 30, 56, 0.96);
+  --bg-card-inner: #111b33;
+  --bg-ticket-cream: #f5ebd4;
+
+  --brass-bright: #ffe17d;
+  --brass-gold: #f4c553;
+  --brass-deep: #b88224;
+  --brass-dark: #5c3d0c;
+
+  --chronon-cyan: #3de8ff;
+  --chronon-teal: #18b8d6;
+  --cleared-emerald: #2ee59d;
+  --cleared-deep: #0f7a52;
+  --paradox-crimson: #ff4d6d;
+  --paradox-deep: #85182e;
+  --urgency-amber: #ff9f2e;
+
+  --text-primary: #f6f3e8;
+  --text-secondary: #b9c5df;
+  --text-muted: #7e8fb3;
+  --text-brass: #ffd970;
+
+  --border-brass: #c79434;
+  --border-brass-subtle: rgba(244, 197, 83, 0.34);
+  --border-cyan-subtle: rgba(61, 232, 255, 0.32);
+
+  --shadow-panel:
+    0 0 0 2px #261b09,
+    0 0 0 4px rgba(244, 197, 83, 0.28),
+    0 16px 38px rgba(0, 0, 0, 0.65);
+
+  --shadow-btn-brass:
+    inset 0 2px 0 rgba(255, 238, 173, 0.45),
+    inset 0 -3px 0 rgba(70, 44, 8, 0.8),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+
+  --font-display: "Trebuchet MS", "Segoe UI", Tahoma, sans-serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Courier New", Consolas, monospace;
+
+  --ui-scale: 1;
+  --radius-deco: 4px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg-obsidian);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: calc(16px * var(--ui-scale));
+  line-height: 1.45;
+  overflow-x: hidden;
+}
+
+canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#chronoBgCanvas,
+#vfxOverlayCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+#chronoBgCanvas {
+  z-index: 0;
+}
+
+#vfxOverlayCanvas {
+  z-index: 40;
+}
+
+.app-shell {
+  position: relative;
+  z-index: 5;
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: 12px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

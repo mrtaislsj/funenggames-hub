@@ -1,0 +1,51 @@
+/* accessibility.css - Hyperlegible Reader+, High Contrast & Reduced Motion */
+
+body.hyperlegible {
+  letter-spacing: 0.025em;
+  word-spacing: 0.08em;
+}
+
+body.hyperlegible .itinerary-sentence {
+  font-size: 1.24rem;
+  line-height: 1.72;
+}
+
+body.hyperlegible .explanation-body {
+  font-size: 1.02rem;
+  line-height: 1.65;
+}
+
+body.high-contrast {
+  --bg-obsidian: #000000;
+  --bg-panel: #050811;
+  --bg-card-inner: #080d1a;
+  --text-primary: #ffffff;
+  --text-secondary: #eef3ff;
+  --brass-bright: #ffea00;
+  --brass-gold: #ffd000;
+  --cleared-emerald: #00ff9d;
+  --paradox-crimson: #ff3355;
+}
+
+body.high-contrast .chrono-card,
+body.high-contrast .top-telemetry-bar,
+body.high-contrast .option-stamp-btn {
+  border-width: 3px;
+}
+
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.motion-override) *,
+  body:not(.motion-override) *::before,
+  body:not(.motion-override) *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

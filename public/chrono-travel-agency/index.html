@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>P.3 Exam 2 Tenses - Chrono-Travel Agency</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/chrono-tokens.css" />
+  <link rel="stylesheet" href="./css/chrono-layout.css" />
+  <link rel="stylesheet" href="./css/chrono-fx.css" />
+  <link rel="stylesheet" href="./css/accessibility.css" />
+</head>
+<body data-urgency="calm" data-combo-tier="0">
+  <!-- 32-Bit Multi-Canvas Visual Stack (Strictly Zero Render Vector Markup, Zero Pictographs) -->
+  <canvas id="chronoBgCanvas" aria-hidden="true"></canvas>
+  <canvas id="vfxOverlayCanvas" aria-hidden="true"></canvas>
+
+  <div id="appShell" class="app-shell">
+    <!-- Top Art Deco Chrono-Terminal Telemetry Bar -->
+    <header class="top-telemetry-bar">
+      <div class="brand-cluster">
+        <canvas id="brandCrestCanvas" width="48" height="48" class="pixel-icon crest-canvas" aria-hidden="true"></canvas>
+        <div>
+          <h1 class="brand-title">CHRONO-TRAVEL AGENCY</h1>
+          <div class="brand-sub">P.3 EXAM 2 TENSES // 32-BIT TEMPORAL CONCIERGE</div>
+        </div>
+      </div>
+
+      <div class="telemetry-cluster">
+        <div id="hudPatienceMeter" class="hud-meter" title="Active Client Patience Remaining">
+          <span id="iconSlotPatience" class="icon-slot"></span>
+          <span class="meter-label">PATIENCE</span>
+          <div class="meter-track"><div id="patienceBarFill" class="meter-fill"></div></div>
+          <span id="hudPatienceText" class="meter-val">20.0S</span>
+        </div>
+
+        <div id="hudComboPill" class="hud-pill combo-pill" data-combo="0" title="Consecutive Cleared Boarding Passes">
+          <span id="iconSlotCombo" class="icon-slot"></span>
+          <span id="hudComboText">TIP COMBO: 1X</span>
+        </div>
+
+        <div class="hud-pill tips-pill" title="Daily Shift Tips Earned">
+          <span id="iconSlotTips" class="icon-slot"></span>
+          <span id="hudTipsText">TIPS: 0G</span>
+        </div>
+
+        <span id="hudQueuePill" class="hud-pill">LOBBY</span>
+
+        <span id="hudRankText" class="hud-pill rank-pill">TRAINEE CLERK</span>
+
+        <span class="hud-pill coins-pill" title="Total Hub Coins Synced">
+          <span id="iconSlotCoin" class="icon-slot"></span>
+          <span id="hudCoinsText">0 COINS</span>
+        </span>
+      </div>
+
+      <div class="header-controls">
+        <button type="button" id="btnLobbyNav" class="chrono-btn mini-btn">LOBBY</button>
+        <a href="/" class="chrono-btn mini-btn hub-link-btn">HUB</a>
+        <button type="button" id="btnFontDown" class="chrono-btn mini-btn" title="Smaller Text">A-</button>
+        <button type="button" id="btnFontUp" class="chrono-btn mini-btn" title="Larger Text">A+</button>
+        <button type="button" id="btnHyperlegible" class="chrono-btn mini-btn" aria-pressed="false">READER+</button>
+        <button type="button" id="btnHighContrast" class="chrono-btn mini-btn" aria-pressed="false">HI-CON</button>
+        <button type="button" id="btnReducedMotion" class="chrono-btn mini-btn" aria-pressed="false">MOTION</button>
+        <button type="button" id="btnAudioMute" class="chrono-btn mini-btn" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- View 1: Grand Departure Hall Shift Briefing -->
+    <main id="viewLobby"></main>
+
+    <!-- View 2: Live 32-Bit Service Desk & Itinerary Proofreading Console -->
+    <main id="viewCounter" class="counter-grid hidden">
+      <section class="chrono-card stage-card" aria-label="Interactive 32-Bit Temporal Service Counter">
+        <div class="stage-header-strip">
+          <span id="stageDeskLabel">DESK 01 // MORNING EXPRESS TERMINAL</span>
+          <span id="stageScoreLabel">SCORE: 0 PTS</span>
+        </div>
+        <div class="stage-canvas-frame" id="stageCanvasFrame">
+          <canvas id="deskStageCanvas" width="780" height="380"></canvas>
+        </div>
+        <div class="stage-hint-bar">
+          <span>STAMP BOARDING PASS BY SELECTING THE RIGHT ITINERARY PHRASING</span>
+          <span>SHORTCUTS: [A-D] OR [1-4] // [ENTER] NEXT</span>
+        </div>
+      </section>
+
+      <section id="itineraryMount" class="chrono-card console-card" aria-label="Traveler Itinerary Proofreading Console"></section>
+    </main>
+
+    <!-- View 3: End-of-Shift Debrief & Hub Coin Sync -->
+    <main id="viewDebrief" class="hidden" data-hub-explicit="1"></main>
+  </div>
+
+  <!-- Brass Stamp Slash Cut-In Banner -->
+  <div id="cutInBanner" class="cutin-banner" data-theme="gold" aria-live="polite">
+    <div class="cutin-slash-plate">
+      <div id="cutInHeadline" class="cutin-headline">BOARDING PASS CLEARED // TIMELINE STABLE</div>
+      <div id="cutInSub" class="cutin-sub">DAILY TIP COMBO +1</div>
+    </div>
+  </div>
+
+  <!-- Concierge Pneumatic Dispatch Toast -->
+  <div id="conciergeToast" class="concierge-toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

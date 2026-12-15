@@ -696,6 +696,9 @@ describe("Class Pinboard D1 Endpoints, 50-Coin Penalty, Mystery Reveal, Moderati
       env.DB.prepare("CREATE TABLE padlet_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, board_id INTEGER NOT NULL, author_login_id TEXT NOT NULL, author_display_name TEXT NOT NULL, body_text TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'approved', created_ms INTEGER NOT NULL)"),
       env.DB.prepare("CREATE TABLE padlet_templates (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, prompt_text TEXT NOT NULL DEFAULT '', theme_id TEXT NOT NULL DEFAULT 'corkboard', layout_type TEXT NOT NULL DEFAULT 'wall', columns_json TEXT NOT NULL DEFAULT '[]', starters_json TEXT NOT NULL DEFAULT '[]', vocab_json TEXT NOT NULL DEFAULT '[]', settings_json TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL, created_ms INTEGER NOT NULL)"),
       env.DB.prepare(
+        "CREATE TABLE pinboard_sessions (class_name TEXT PRIMARY KEY, is_active INTEGER NOT NULL DEFAULT 0, theme_id TEXT NOT NULL DEFAULT 'cork', allow_student_posts INTEGER NOT NULL DEFAULT 1, spotlight_post_id INTEGER NOT NULL DEFAULT 0, started_by TEXT NOT NULL DEFAULT '', updated_ms INTEGER NOT NULL DEFAULT 0)"
+      ),
+      env.DB.prepare(
         "INSERT INTO padlet_boards (class_name, title, prompt_text, theme_id, layout_type, require_post_approval, created_by, created_ms, updated_ms) VALUES ('4A', 'Legacy Production Wall', 'Legacy prompt', 'corkboard', 'wall', 0, 'teacher1', 1700000000000, 1700000000000)"
       )
     ]);

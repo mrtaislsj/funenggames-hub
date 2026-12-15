@@ -1,0 +1,8 @@
+{
+  "name": "Abyssal Salvage — Deep-Sea Expedition Reading RPG",
+  "short_name": "Abyssal Salvage",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#030712",
+  "theme_color": "#b45309"
+}

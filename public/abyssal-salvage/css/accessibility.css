@@ -1,0 +1,37 @@
+/* accessibility.css - Reader+ Dyslexia Spacing, High Contrast & Reduced Motion Modes */
+/* Strict Zero-SVG, Zero-Emoji stylesheet */
+
+body.a11y-hyperlegible .log-paragraph,
+body.a11y-hyperlegible .deck-question-prompt,
+body.a11y-hyperlegible .brass-option-btn {
+  letter-spacing: 0.035em;
+  word-spacing: 0.12em;
+  line-height: 1.95;
+}
+
+body.a11y-high-contrast {
+  --abyss-panel: #000814;
+  --abyss-panel-hi: #000814;
+  --ink-primary: #ffffff;
+  --ink-secondary: #f8fafc;
+  --brass-mid: #fbbf24;
+}
+
+body.a11y-high-contrast .log-paragraph-card,
+body.a11y-high-contrast .brass-option-btn.unlocked {
+  background: #000000;
+  border-width: 2px;
+}
+
+body.a11y-high-contrast .log-sentence.evidence-locked {
+  background: #0369a1;
+  border-bottom: 3px solid #fef08a;
+}
+
+body.a11y-reduced-motion *,
+body.a11y-reduced-motion *::before,
+body.a11y-reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

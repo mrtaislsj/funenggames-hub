@@ -1,0 +1,271 @@
+/* sonar-fx.css - 2-Second Sonar Interference Static, Brass Clasp Rattle, Theatrical Slash Cut-Ins & Modals */
+/* Strict Zero-SVG, Zero-Emoji stylesheet */
+
+/* 2.0-Second Sonar Interference Static Overlay Across the Log */
+.sonar-static-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(15, 23, 42, 0.88) 0px,
+      rgba(15, 23, 42, 0.88) 3px,
+      rgba(56, 189, 248, 0.24) 4px,
+      rgba(225, 29, 72, 0.26) 6px
+    );
+  backdrop-filter: blur(3px);
+  animation: staticJitter 0.11s steps(2) infinite;
+}
+
+.static-scanline-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 12px;
+  background: linear-gradient(90deg, transparent, rgba(103, 232, 249, 0.75), rgba(244, 63, 94, 0.75), transparent);
+  animation: sonarSweepDown 0.65s linear infinite;
+}
+
+.static-alert-box {
+  position: relative;
+  max-width: 410px;
+  padding: 18px 22px;
+  border-radius: 12px;
+  background: rgba(7, 11, 24, 0.96);
+  border: 2px solid var(--alert-crimson);
+  box-shadow: 0 0 34px rgba(225, 29, 72, 0.52);
+  text-align: center;
+}
+
+.static-alert-tag {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--alert-rose);
+}
+
+.static-countdown {
+  font-family: var(--font-mono);
+  font-size: 2.35rem;
+  font-weight: 900;
+  color: #ffffff;
+  margin: 6px 0;
+  text-shadow: -2px 0 #e11d48, 2px 0 #22d3ee;
+}
+
+.static-sub-note {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+@keyframes staticJitter {
+  0% {
+    background-position: 0 0;
+  }
+  50% {
+    background-position: 0 5px;
+  }
+  100% {
+    background-position: 0 -4px;
+  }
+}
+
+@keyframes sonarSweepDown {
+  0% {
+    top: 0%;
+  }
+  100% {
+    top: 96%;
+  }
+}
+
+/* Wrong Sentence Flash & Re-Read Evidence Pulse */
+.log-sentence.wrong-flash {
+  background: rgba(225, 29, 72, 0.45) !important;
+  color: #ffffff;
+}
+
+.log-sentence.reread-pulse {
+  animation: evidencePulse 0.6s ease 3;
+}
+
+@keyframes evidencePulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 rgba(34, 211, 238, 0);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(103, 232, 249, 0.95);
+    background: rgba(34, 211, 238, 0.45);
+  }
+}
+
+/* Mechanical Brass Clasp Rattle on Locked Click */
+.clasp-rattle {
+  animation: brassRattle 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes brassRattle {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+/* Full-Width Theatrical Arcade Slash Cut-In Banner */
+.cutin-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 46%;
+  z-index: 75;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-50%) scaleY(0.2);
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cutin-banner.active {
+  opacity: 1;
+  transform: translateY(-50%) scaleY(1);
+}
+
+.cutin-slash-plate {
+  padding: 14px 24px;
+  text-align: center;
+  background: linear-gradient(90deg, rgba(3, 7, 18, 0.85), rgba(8, 35, 62, 0.97), rgba(3, 7, 18, 0.85));
+  border-top: 2.5px solid var(--biolum-cyan);
+  border-bottom: 2.5px solid var(--biolum-cyan);
+  box-shadow: 0 0 38px rgba(34, 211, 238, 0.5);
+}
+
+.cutin-banner[data-theme="gold"] .cutin-slash-plate {
+  background: linear-gradient(90deg, rgba(3, 7, 18, 0.85), rgba(92, 42, 10, 0.97), rgba(3, 7, 18, 0.85));
+  border-color: var(--brass-specular);
+  box-shadow: 0 0 42px rgba(251, 191, 36, 0.55);
+}
+
+.cutin-banner[data-theme="danger"] .cutin-slash-plate {
+  background: linear-gradient(90deg, rgba(3, 7, 18, 0.85), rgba(88, 12, 32, 0.97), rgba(3, 7, 18, 0.85));
+  border-color: var(--alert-crimson);
+  box-shadow: 0 0 42px rgba(225, 29, 72, 0.58);
+}
+
+.cutin-headline {
+  font-family: var(--font-mono);
+  font-size: 1.42rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+}
+
+.cutin-sub {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--brass-specular);
+  margin-top: 3px;
+}
+
+/* Captain Hydrophone Comms Toast */
+.comms-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 70;
+  max-width: 420px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: rgba(6, 16, 32, 0.96);
+  border: 2px solid var(--biolum-cyan);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
+}
+
+.comms-toast[data-tone="warn"] {
+  border-color: var(--brass-gold);
+}
+
+.comms-toast[data-tone="danger"] {
+  border-color: var(--alert-crimson);
+}
+
+.comms-toast[data-tone="success"] {
+  border-color: var(--biolum-emerald);
+}
+
+.comms-toast-title {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--brass-specular);
+  margin-bottom: 4px;
+}
+
+.comms-toast-body {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+/* Emergency Surface Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-card {
+  max-width: 490px;
+  width: 100%;
+  padding: 22px;
+  border-color: var(--alert-crimson);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-heading {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1.06rem;
+  color: var(--alert-rose);
+}
+
+.modal-body-text {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

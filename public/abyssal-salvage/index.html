@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Abyssal Salvage — 32-Bit Deep-Sea Expedition Reading RPG</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/abyssal-tokens.css" />
+  <link rel="stylesheet" href="./css/dive-layout.css" />
+  <link rel="stylesheet" href="./css/sonar-fx.css" />
+  <link rel="stylesheet" href="./css/accessibility.css" />
+</head>
+<body data-alert="normal">
+  <!-- 4-Canvas 60fps 32-Bit HD-2D Visual Stack (ZERO SVG, ZERO EMOJI) -->
+  <canvas id="envParallaxCanvas" aria-hidden="true"></canvas>
+  <canvas id="logicThreadCanvas" aria-hidden="true"></canvas>
+  <canvas id="vfxOverlayCanvas" aria-hidden="true"></canvas>
+
+  <div id="appShell" class="app-shell">
+    <!-- Top Bathysphere Brass Telemetry Bridge -->
+    <header class="top-bridge-bar">
+      <div class="brand-cluster">
+        <canvas id="brandCrestCanvas" width="44" height="44" class="pixel-icon crest-canvas" aria-hidden="true"></canvas>
+        <div>
+          <h1 class="brand-title">ABYSSAL SALVAGE</h1>
+          <div class="brand-sub">32-BIT DEEP-SEA EXPEDITION CLOSE-READING RPG</div>
+        </div>
+      </div>
+
+      <div class="telemetry-gauges">
+        <div class="reserve-meter o2-meter" title="Oxygen Reserve">
+          <span id="iconSlotO2" class="meter-icon-slot"></span>
+          <span class="meter-code">O2</span>
+          <div class="meter-track"><div id="o2BarFill" class="meter-fill o2-fill"></div></div>
+          <span id="o2PctText" class="meter-val">100%</span>
+        </div>
+
+        <div class="reserve-meter bat-meter" title="Battery Reserve">
+          <span id="iconSlotBat" class="meter-icon-slot"></span>
+          <span class="meter-code">BAT</span>
+          <div class="meter-track"><div id="batBarFill" class="meter-fill bat-fill"></div></div>
+          <span id="batPctText" class="meter-val">100%</span>
+        </div>
+
+        <span id="hudDepthPill" class="bridge-pill depth-pill">DRYDOCK BAY</span>
+        <span id="hudRankPill" class="bridge-pill">RANK: DECKHAND</span>
+        <span id="hudStreakPill" class="bridge-pill">STREAK: 0X</span>
+        <span class="bridge-pill credits-pill">
+          <span id="iconSlotCredits" class="meter-icon-slot"></span>
+          <span id="hudCreditsText">0 CR</span>
+        </span>
+      </div>
+
+      <div class="bridge-controls">
+        <button type="button" id="btnDrydockNav" class="abyssal-btn mini-btn">DRYDOCK</button>
+        <button type="button" id="btnFontDown" class="abyssal-btn mini-btn" title="Smaller Log Text">A-</button>
+        <button type="button" id="btnFontUp" class="abyssal-btn mini-btn" title="Larger Log Text">A+</button>
+        <button type="button" id="btnHyperlegible" class="abyssal-btn mini-btn" aria-pressed="false">READER+</button>
+        <button type="button" id="btnHighContrast" class="abyssal-btn mini-btn" aria-pressed="false">HI-CON</button>
+        <button type="button" id="btnReducedMotion" class="abyssal-btn mini-btn" aria-pressed="false">MOTION</button>
+        <button type="button" id="btnAudioMute" class="abyssal-btn mini-btn" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- View 1: Underwater Drydock Gantry & Submersible Upgrade Bay -->
+    <main id="viewDrydock" class="drydock-view"></main>
+
+    <!-- View 2: Split-Pane Bathysphere Dive Viewport -->
+    <main id="viewDive" class="dive-viewport hidden">
+      <!-- Left Pane: Waterproof Expedition Log Reader -->
+      <section class="brass-panel log-reader-pane" aria-label="Expedition Log Archive">
+        <div class="log-pane-topbar">
+          <span class="log-pane-badge">WATERPROOF CAPSULE LOG</span>
+          <span id="logHeaderMeta" class="log-pane-meta"></span>
+        </div>
+
+        <div id="logScrollBody" class="log-scroll-body"></div>
+
+        <!-- 2-Second Sonar Interference Static Lockout Overlay -->
+        <div id="sonarStaticOverlay" class="sonar-static-overlay hidden" role="alert">
+          <div class="static-scanline-sweep"></div>
+          <div class="static-alert-box">
+            <div class="static-alert-tag">HYDROPHONE INTERFERENCE // LOG STATIC</div>
+            <div id="sonarStaticTimer" class="static-countdown">2.0S</div>
+            <div class="static-sub-note">
+              Irrelevant line tapped — Oxygen &amp; Battery drained. Wait for sonar recalibration!
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Pane: Massive Panoramic 32-Bit Bathysphere Stage + Sonar Scope + Brass Depth-Gauge Lock Deck -->
+      <section class="telemetry-command-pane" aria-label="Bathysphere Observation Deck and Brass Depth Locks">
+        <div class="brass-panel observation-stage-card">
+          <div class="porthole-stage-grid">
+            <div class="panoramic-viewport-frame">
+              <canvas id="bathysphereCanvas" width="620" height="240"></canvas>
+            </div>
+            <div class="sonar-scope-frame">
+              <canvas id="sonarScopeCanvas" width="176" height="176"></canvas>
+              <div class="sonar-scope-caption">HYDROPHONE RADAR</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="depthLockDeckCard" class="brass-panel depth-deck-card"></div>
+        <div id="subToolBarCard" class="brass-panel sub-toolbar-card"></div>
+      </section>
+    </main>
+
+    <!-- View 3: Post-Dive Salvage Audit Dossier -->
+    <main id="viewAudit" class="audit-view hidden" data-hub-explicit="1"></main>
+  </div>
+
+  <!-- Full-Width Theatrical Arcade Slash Cut-In Banner -->
+  <div id="cutInBanner" class="cutin-banner" data-theme="cyan" aria-live="polite">
+    <div class="cutin-slash-plate">
+      <div class="cutin-headline">SONAR EVIDENCE LOCKED!</div>
+      <div class="cutin-sub">BRASS DEPTH-GAUGE CLASPS RETRACTED</div>
+    </div>
+  </div>
+
+  <!-- Captain Hydrophone Comms Toast -->
+  <div id="commsToast" class="comms-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Emergency Ballast Surface Checkpoint Modal -->
+  <div id="emergencySurfaceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="brass-panel modal-card">
+      <h2 class="modal-heading">EMERGENCY BALLAST BLOW // OXYGEN AT 0%</h2>
+      <p class="modal-body-text">
+        Trench pressure depleted your Oxygen tanks! Pressurize spare ballast cylinders to resume right at your current depth stage, or surface to Drydock to install upgrades.
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="btnRetryDepth" class="abyssal-btn launch-cta">REFILL O2 TANKS &amp; RESUME CURRENT DEPTH</button>
+        <button type="button" id="btnSurfaceDrydock" class="abyssal-btn">RETURN TO DRYDOCK</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

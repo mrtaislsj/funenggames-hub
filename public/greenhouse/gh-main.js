@@ -619,8 +619,8 @@ function renderState(s) {
 
 function renderWeather(wx) {
   const w = wx || {};
-  const temp = Number.isFinite(Number(w.tempC)) ? Math.round(Number(w.tempC)) : "--";
-  const hum = Number.isFinite(Number(w.humidityPct)) ? Math.round(Number(w.humidityPct)) : "--";
+  const temp = w.tempC != null && Number.isFinite(Number(w.tempC)) ? Math.round(Number(w.tempC)) : "--";
+  const hum = w.humidityPct != null && Number.isFinite(Number(w.humidityPct)) ? Math.round(Number(w.humidityPct)) : "--";
   const label = w.conditionLabel || "Weather";
   $("ghWeatherText").textContent = `HK ${temp}${DEG}C ${MID} ${hum}% RH ${MID} ${label}`;
   drawWeatherEmblem($("ghWeatherIcon"), w.condition || "sunny", w.timeOfDay || "day");
@@ -1181,6 +1181,7 @@ function onPick(info) {
 /* ========================================================================= */
 
 function buildHud() {
+  drawWeatherEmblem($("ghWeatherIcon"), "partly_cloudy", "day");
   drawPollenIcon($("ghPollenIcon"));
   drawCoinIcon($("ghCoinsIcon"));
   // Hotbar
@@ -1372,6 +1373,12 @@ async function boot() {
   if (st) {
     renderState(st);
     rollEvent("enter");
+  } else {
+    const wxRes = await api("/api/greenhouse/weather", { quiet: true });
+    if (wxRes && wxRes.weather) {
+      renderWeather(wxRes.weather);
+      if (app.world) app.world.applyWeather(wxRes.weather);
+    }
   }
 
   // 4. Timers

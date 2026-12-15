@@ -945,5 +945,18 @@ describe("Class Pinboard D1 Endpoints, 50-Coin Penalty, Mystery Reveal, Moderati
     ).json();
     expect(quizRes.ok).toBe(true);
     expect(quizRes.set.items.length).toBeGreaterThanOrEqual(3);
+
+    // 10. Admin-only permanent Delete Board (students get 403; admin gets 200 and board + dependents are removed)
+    const studentDel = await apiSend("DELETE", `/api/pinboard/boards/${dupRes.board.id}`, alice, {});
+    expect(studentDel.status).toBe(403);
+
+    const adminDel = await apiSend("DELETE", `/api/pinboard/boards/${dupRes.board.id}`, teacher, {});
+    expect(adminDel.status).toBe(200);
+    const adminDelData = await adminDel.json();
+    expect(adminDelData.ok).toBe(true);
+    expect(adminDelData.deletedId).toBe(dupRes.board.id);
+
+    const afterDelGet = await apiGet(`/api/pinboard/board?boardId=${dupRes.board.id}`, teacher);
+    expect(afterDelGet.status).toBe(404);
   });
 });

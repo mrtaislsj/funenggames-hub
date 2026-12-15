@@ -2562,6 +2562,50 @@ async function toggleArchiveCurrentBoard() {
   await refreshBoardsList();
 }
 
+async function deleteCurrentBoard() {
+  if (!state.isAdmin || !state.boardId || !state.board) {
+    showToast("Load a board first before deleting.");
+    return;
+  }
+  const boardTitle = state.board.title || "this board";
+  const boardClass = state.board.class_name || "";
+  const okConfirm = window.confirm(
+    `Permanently delete "${boardTitle}" (${boardClass}) and all of its notes, reactions, and comments? This cannot be undone.`
+  );
+  if (!okConfirm) return;
+
+  const delId = state.boardId;
+  const { ok, data } = await apiJson(`/api/pinboard/boards/${delId}`, {
+    method: "DELETE"
+  });
+  if (!ok) {
+    showToast(data?.error || "Could not delete board.");
+    return;
+  }
+
+  audio.playDeleteDust();
+  stopBoardPostAudio();
+  document.getElementById("pbInspectorDrawer").hidden = true;
+  state.inspectedPostId = 0;
+  showToast(`Deleted board "${boardTitle}" (${boardClass}).`);
+
+  const boards = await refreshBoardsList();
+  await refreshActiveSessionsForAdmin();
+  if (boards.length > 0) {
+    await loadBoardSnapshot(boards[0].id, { sync: true });
+  } else {
+    state.boardId = 0;
+    state.board = null;
+    state.posts = [];
+    state.pendingPosts = [];
+    state.pendingComments = [];
+    updateBoardHeaderUi(Array.from(state.selectedClasses)[0] || "4A");
+    updateClassroomSubbarUi();
+    renderModerationQueue();
+    stage.syncBoardData({ board: { theme_id: state.selectedThemeId, layout_type: "wall" }, posts: [], isAdmin: state.isAdmin });
+  }
+}
+
 function exportHighDpiPngPoster() {
   if (!state.board) {
     showToast("Load a board before exporting a PNG poster.");
@@ -3392,6 +3436,9 @@ function wireHudEvents() {
   });
   document.getElementById("pbArchiveBoardBtn")?.addEventListener("click", () => {
     void toggleArchiveCurrentBoard();
+  });
+  document.getElementById("pbDeleteBoardBtn")?.addEventListener("click", () => {
+    void deleteCurrentBoard();
   });
   document.getElementById("pbExportPngBtn")?.addEventListener("click", () => {
     exportHighDpiPngPoster();

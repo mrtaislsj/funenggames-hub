@@ -160,6 +160,7 @@ import {
   createPadletBoards,
   createPadletComment,
   createPadletPost,
+  deletePadletBoard,
   duplicatePinboardBoard,
   endPinboardSession,
   exportPinboardToQuizDeck,
@@ -2285,11 +2286,25 @@ async function handlePadletBoards(request, env, url) {
 }
 
 async function handlePadletBoardPatch(request, env, url, boardId) {
-  if (request.method !== "PATCH") {
-    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "PATCH" });
+  if (request.method !== "PATCH" && request.method !== "DELETE") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "PATCH, DELETE" });
   }
   const { user, errorResponse } = await requireAdminUser(request, env, url);
   if (errorResponse) return errorResponse;
+
+  if (request.method === "DELETE") {
+    const result = await deletePadletBoard(env.DB, user, boardId);
+    if (result.body?.ok) {
+      await purgeSharedEdgeCache(padletBoardCachePath(boardId));
+      const cls = String(result.body.className || "").trim().toUpperCase();
+      if (cls) {
+        await purgeSharedEdgeCache(pinboardActiveCachePath(cls));
+        await purgeSharedEdgeCache(liveActiveCachePath(cls));
+      }
+    }
+    return jsonResponse(result.body, result.status);
+  }
+
   const body = (await parseJsonBody(request)) || {};
   const result = await updatePadletBoard(env.DB, user, boardId, body);
   if (result.body?.ok) {

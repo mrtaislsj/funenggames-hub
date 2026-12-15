@@ -160,7 +160,9 @@ import {
   createPadletBoards,
   createPadletComment,
   createPadletPost,
+  endPinboardSession,
   fetchKidSafeImages,
+  getActivePinboardSessionSnapshot,
   getHallOfFameSnapshot,
   getSharedPadletBoardSnapshot,
   hasClaimedPadletMinigame,
@@ -170,8 +172,12 @@ import {
   personalizeHallOfFamePayload,
   personalizePadletBoardPayload,
   saveOrLaunchPadletTemplate,
+  setPinboardSpotlight,
+  startPinboardSession,
   togglePadletLike,
+  togglePadletReaction,
   updatePadletBoard,
+  updatePadletPostLayout,
   validateKidSafeImageQuery
 } from "./lib/padlet.js";
 import {
@@ -221,6 +227,7 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/greenhouse/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/playground/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/padlet/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/pinboard/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/inbox/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/live/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/mp/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
@@ -1519,6 +1526,10 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       const pgRedirect = await getPlaygroundPageRedirect(env, url, session.sub);
       if (pgRedirect) return pgRedirect;
     }
+    if (!targetGame && isPinboardPagePath(url.pathname) && isPageNavigation(request, url.pathname)) {
+      const pbRedirect = await getPinboardPageRedirect(env, url, session.sub);
+      if (pbRedirect) return pbRedirect;
+    }
     if (targetGame) {
       const userRow = await env.DB.prepare("SELECT role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
         .bind(session.sub)
@@ -1591,6 +1602,19 @@ async function serveProtectedOrPublicAsset(request, env, url) {
                 headers: { Location: liveUrl.toString(), "Cache-Control": "no-store" }
               });
             }
+            const pbSnap = await withSharedEdgeCache(
+              pinboardActiveCachePath(studentCls),
+              2,
+              () => getActivePinboardSessionSnapshot(env.DB, studentCls)
+            );
+            if (pbSnap?.active && pbSnap?.session?.board_id) {
+              const pbUrl = new URL("/pinboard", url.origin);
+              pbUrl.searchParams.set("boardId", String(pbSnap.session.board_id));
+              return new Response(null, {
+                status: 302,
+                headers: { Location: pbUrl.toString(), "Cache-Control": "no-store" }
+              });
+            }
           }
         }
       } catch {
@@ -1599,7 +1623,11 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     }
   }
 
-  const assetResponse = await env.ASSETS.fetch(request);
+  const assetFetchRequest =
+    isPinboardPagePath(url.pathname) && url.pathname !== "/pinboard.html"
+      ? new Request(new URL(`/pinboard.html${url.search}`, url.origin).toString(), request)
+      : request;
+  const assetResponse = await env.ASSETS.fetch(assetFetchRequest);
   const headers = new Headers(assetResponse.headers);
   applySecurityHeaders(headers, url.protocol === "https:");
   const contentType = headers.get("Content-Type") || "";
@@ -1613,6 +1641,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname !== "/mp" &&
     !isGreenhousePagePath(url.pathname) &&
     !isPlaygroundPagePath(url.pathname) &&
+    !isPinboardPagePath(url.pathname) &&
     assetResponse.status === 200 &&
     request.method === "GET" &&
     contentType.includes("text/html");
@@ -1629,6 +1658,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname.startsWith("/greenhouse/") ||
     url.pathname.startsWith("/playground/") ||
     url.pathname.startsWith("/padlet/") ||
+    url.pathname.startsWith("/pinboard/") ||
     url.pathname.startsWith("/inbox/") ||
     url.pathname.startsWith("/live/") ||
     url.pathname.startsWith("/mp/") ||
@@ -2421,6 +2451,118 @@ async function handlePadletImageSearch(request, env, url) {
   return jsonResponse(data, 200);
 }
 
+function pinboardActiveCachePath(classKey) {
+  return `/shared/pinboard/active?class=${encodeURIComponent(String(classKey || "ALL").trim().toUpperCase())}`;
+}
+
+async function purgeAllPinboardActiveEdgeCaches() {
+  const keys = ["STAFF", "ALL", ...LIVE_ADMIN_CLASSES];
+  await Promise.all(keys.map((k) => purgeSharedEdgeCache(pinboardActiveCachePath(k))));
+}
+
+async function handlePinboardSessionStart(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await startPinboardSession(env.DB, user, body);
+  if (result.body?.ok) {
+    const tasks = [purgeAllPinboardActiveEdgeCaches(), purgeAllLiveActiveEdgeCaches()];
+    for (const b of result.body.boards || []) {
+      if (b?.id) tasks.push(purgeSharedEdgeCache(padletBoardCachePath(b.id)));
+    }
+    await Promise.all(tasks);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardSessionEnd(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await endPinboardSession(env.DB, user, body);
+  if (result.body?.ok) {
+    const tasks = [purgeAllPinboardActiveEdgeCaches(), purgeAllLiveActiveEdgeCaches()];
+    for (const bid of result.body.endedBoardIds || []) {
+      if (bid) tasks.push(purgeSharedEdgeCache(padletBoardCachePath(bid)));
+    }
+    await Promise.all(tasks);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardSessionActive(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const staff = isStaffUser(user);
+  const reqClass = (url.searchParams.get("class") || "").trim().toUpperCase();
+  const effectiveClass = staff
+    ? (LIVE_ADMIN_CLASSES.includes(reqClass) ? reqClass : "STAFF")
+    : String(user.class || "").trim().toUpperCase() || "ALL";
+  const snap = await withSharedEdgeCache(pinboardActiveCachePath(effectiveClass), 2, () =>
+    getActivePinboardSessionSnapshot(env.DB, effectiveClass)
+  );
+  return jsonResponse({ ok: true, ...snap, role: staff ? "admin" : "student", user_class: String(user.class || "").trim().toUpperCase() }, 200);
+}
+
+async function handlePinboardSpotlight(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await setPinboardSpotlight(env.DB, user, body);
+  if (result.body?.ok) {
+    await Promise.all([
+      purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId)),
+      purgeAllPinboardActiveEdgeCaches(),
+      purgeAllLiveActiveEdgeCaches()
+    ]);
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardReact(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await togglePadletReaction(env.DB, user, body);
+  if (result.body?.ok && result.body.boardId) {
+    await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardNoteLayout(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await updatePadletPostLayout(env.DB, user, body);
+  if (result.body?.ok && result.body.boardId) {
+    await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+  }
+  return jsonResponse(result.body, result.status);
+}
+
 /* =========================================================
    TEACHER-STUDENT MESSAGING & 80S TELEX READER HANDLERS
    ========================================================= */
@@ -2600,13 +2742,19 @@ async function handleLiveActive(request, env, url) {
     ? (LIVE_ADMIN_CLASSES.includes(reqClass) ? reqClass : "STAFF")
     : String(user.class || "").trim().toUpperCase() || "ALL";
 
-  const snapshot = await withSharedEdgeCache(liveActiveCachePath(effectiveClass), 2, () =>
-    getActiveLiveRoomSnapshot(env.DB, effectiveClass)
-  );
+  const [snapshot, pinboardSnap] = await Promise.all([
+    withSharedEdgeCache(liveActiveCachePath(effectiveClass), 2, () =>
+      getActiveLiveRoomSnapshot(env.DB, effectiveClass)
+    ),
+    withSharedEdgeCache(pinboardActiveCachePath(effectiveClass), 2, () =>
+      getActivePinboardSessionSnapshot(env.DB, effectiveClass)
+    ).catch(() => ({ active: false, session: null, sessions: [] }))
+  ]);
 
   return jsonResponse(
     {
       ...snapshot,
+      pinboard_session: pinboardSnap || { active: false, session: null, sessions: [] },
       authenticated: true,
       role: staff ? "admin" : "student",
       user_class: String(user.class || "").trim().toUpperCase(),
@@ -2763,6 +2911,10 @@ function isPlaygroundPagePath(pathname) {
   return pathname === "/playground.html" || pathname === "/playground";
 }
 
+function isPinboardPagePath(pathname) {
+  return pathname === "/pinboard.html" || pathname === "/pinboard" || pathname === "/pinboard/";
+}
+
 async function getClassPageRedirect(env, url, loginId, featureId) {
   const userRow = await env.DB.prepare("SELECT login_id, role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
     .bind(loginId)
@@ -2784,6 +2936,16 @@ async function getClassPageRedirect(env, url, loginId, featureId) {
         liveUrl.searchParams.set("pin", liveSnap.room.pin);
         return new Response(null, { status: 302, headers: { Location: liveUrl.toString(), "Cache-Control": "no-store" } });
       }
+      if (featureId !== "padlet") {
+        const pbSnap = await withSharedEdgeCache(pinboardActiveCachePath(studentCls), 2, () =>
+          getActivePinboardSessionSnapshot(env.DB, studentCls)
+        );
+        if (pbSnap?.active && pbSnap?.session?.board_id) {
+          const pbUrl = new URL("/pinboard", url.origin);
+          pbUrl.searchParams.set("boardId", String(pbSnap.session.board_id));
+          return new Response(null, { status: 302, headers: { Location: pbUrl.toString(), "Cache-Control": "no-store" } });
+        }
+      }
     }
   } catch {
     // Ignore transient lookups; the client-side live watchdog still guards the page
@@ -2797,6 +2959,10 @@ async function getGreenhousePageRedirect(env, url, loginId) {
 
 async function getPlaygroundPageRedirect(env, url, loginId) {
   return getClassPageRedirect(env, url, loginId, "playground");
+}
+
+async function getPinboardPageRedirect(env, url, loginId) {
+  return getClassPageRedirect(env, url, loginId, "padlet");
 }
 
 // 10-minute edge cache: every classroom iPad shares one HKO fetch and zero D1 reads.
@@ -2983,6 +3149,12 @@ const API_ROUTES = {
   "/api/padlet/comment": handlePadletComment,
   "/api/padlet/minigame-claim": handlePadletMinigameClaim,
   "/api/padlet/image-search": handlePadletImageSearch,
+  "/api/pinboard/session/start": handlePinboardSessionStart,
+  "/api/pinboard/session/end": handlePinboardSessionEnd,
+  "/api/pinboard/session/active": handlePinboardSessionActive,
+  "/api/pinboard/session/spotlight": handlePinboardSpotlight,
+  "/api/pinboard/react": handlePinboardReact,
+  "/api/pinboard/note-layout": handlePinboardNoteLayout,
   "/api/messages": handleMessages,
   "/api/messages/thread": handleMessageThread,
   "/api/messages/reply": handleMessageReply,

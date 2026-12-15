@@ -958,7 +958,7 @@ export function createPadletController({
     // Kid-Safe Picture Attachment Row
     const imgSection = document.createElement("div");
     imgSection.className = "padlet-row-inline";
-    const pickImgBtn = makeIconButton("image_frame", "Add Kid-Safe Picture", "padlet-btn padlet-btn-ghost", () => {
+    const pickImgBtn = makeIconButton("image_frame", "Add Picture", "padlet-btn padlet-btn-ghost", () => {
       ui._onImagePicked = (picked) => {
         selectedImage = picked;
         paintImgPreview();
@@ -1648,16 +1648,20 @@ export function createPadletController({
       card.appendChild(strip);
     }
 
-    // Author Header Row (e.g. 4A No. 12 + Name)
+    // Author Header Row ([display name] · [class number] or Mr Tai · Staff)
     const authorRow = document.createElement("div");
     authorRow.className = "padlet-card-author-row";
     const leftAuthor = document.createElement("div");
-    const numSpan = document.createElement("span");
-    numSpan.className = "padlet-author-num";
-    numSpan.textContent = formatClassNumberBadge(post.author_class, post.author_class_number);
     const nameSpan = document.createElement("span");
-    nameSpan.textContent = post.author_display_name || "Classmate";
-    leftAuthor.append(numSpan, nameSpan);
+    const nVal = Number(post.author_class_number);
+    nameSpan.textContent =
+      post.author_tag ||
+      (String(post.author_role || "").toLowerCase() === "admin"
+        ? `${post.author_display_name || "Mr Tai"} \u00b7 Staff`
+        : Number.isInteger(nVal) && nVal > 0
+          ? `${post.author_display_name || "Student"} \u00b7 ${nVal}`
+          : post.author_display_name || "Student");
+    leftAuthor.append(nameSpan);
     authorRow.appendChild(leftAuthor);
 
     if (isHofView && post.board_title) {

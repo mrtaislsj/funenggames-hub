@@ -1,5 +1,5 @@
-// Site-Wide Live Session Watchdog, Force-Redirect Banner & Hub Status Broadcaster
-// Included across index.html (Hub/Safari/DEFEND!/Pinboard), telex.html, live.html & all standalone games.
+// Site-Wide Live & Pinboard Session Watchdog, Force-Redirect Banner & Hub Status Broadcaster
+// Included across index.html (Hub), pinboard.html, greenhouse.html, telex.html, live.html & standalone games.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 (function () {
@@ -80,6 +80,118 @@
       }
     }
     return cvs;
+  }
+
+  function drawProceduralPinboardCanvas() {
+    var cvs = document.createElement("canvas");
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var size = 64;
+    cvs.width = size * dpr;
+    cvs.height = size * dpr;
+    cvs.style.width = size + "px";
+    cvs.style.height = size + "px";
+    var ctx = cvs.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    // Cork & oak frame
+    ctx.fillStyle = "#7c4a1e";
+    ctx.beginPath();
+    ctx.roundRect(6, 8, 52, 48, 8);
+    ctx.fill();
+    ctx.fillStyle = "#b87a3d";
+    ctx.beginPath();
+    ctx.roundRect(10, 12, 44, 40, 5);
+    ctx.fill();
+
+    // Canary sticky note
+    ctx.save();
+    ctx.translate(32, 33);
+    ctx.rotate(-0.08);
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.fillRect(-13, -11, 28, 26);
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(-14, -13, 28, 26);
+    ctx.fillStyle = "#ca8a04";
+    ctx.fillRect(-9, -4, 18, 2.2);
+    ctx.fillRect(-9, 2, 13, 2.2);
+    ctx.restore();
+
+    // 3D Ruby Push-Pin
+    var grad = ctx.createRadialGradient(30, 17, 1, 32, 19, 7);
+    grad.addColorStop(0, "#fecaca");
+    grad.addColorStop(0.4, "#ef4444");
+    grad.addColorStop(1, "#991b1b");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(32, 19, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    return cvs;
+  }
+
+  function showPinboardRedirectBannerAndGo(boardId, boardTitle) {
+    if (redirecting) return;
+    redirecting = true;
+
+    if (document.pointerLockElement && typeof document.exitPointerLock === "function") {
+      try {
+        document.exitPointerLock();
+      } catch (_) {}
+    }
+
+    var overlay = document.createElement("div");
+    overlay.id = "liveForceRedirectBanner";
+    overlay.setAttribute("role", "alert");
+    overlay.style.position = "fixed";
+    overlay.style.inset = "0";
+    overlay.style.zIndex = "2147483646";
+    overlay.style.background = "radial-gradient(circle at center, #1e293b 0%, #050816 100%)";
+    overlay.style.border = "6px solid #f59e0b";
+    overlay.style.display = "flex";
+    overlay.style.flexDirection = "column";
+    overlay.style.alignItems = "center";
+    overlay.style.justifyContent = "center";
+    overlay.style.gap = "16px";
+    overlay.style.padding = "24px";
+    overlay.style.textAlign = "center";
+    overlay.style.color = "#ffffff";
+    overlay.style.fontFamily = "'Press Start 2P', 'Orbitron', Consolas, monospace";
+
+    overlay.appendChild(drawProceduralPinboardCanvas());
+
+    var title = document.createElement("div");
+    title.style.fontSize = "clamp(15px, 2.5vw, 22px)";
+    title.style.fontWeight = "900";
+    title.style.lineHeight = "1.65";
+    title.style.color = "#fde68a";
+    title.style.maxWidth = "760px";
+    title.textContent = "TEACHER STARTED CLASS PINBOARD — OPENING PINBOARD...";
+    overlay.appendChild(title);
+
+    var sub = document.createElement("div");
+    sub.style.fontSize = "13px";
+    sub.style.fontWeight = "800";
+    sub.style.color = "#bae6fd";
+    sub.style.fontFamily = "system-ui, -apple-system, sans-serif";
+    sub.textContent = boardTitle ? String(boardTitle) : "Collaborative Class Pinboard";
+    overlay.appendChild(sub);
+
+    if (document.body) {
+      document.body.appendChild(overlay);
+    }
+
+    var targetUrl = "/pinboard?boardId=" + encodeURIComponent(String(boardId));
+    setTimeout(function () {
+      window.location.href = targetUrl;
+    }, 280);
+  }
+
+  function isAlreadyOnPinboard(boardId) {
+    var path = window.location.pathname || "";
+    if (path !== "/pinboard" && path !== "/pinboard.html" && path !== "/pinboard/") return false;
+    var curId = new URLSearchParams(window.location.search).get("boardId") || "";
+    if (!curId) return true;
+    return curId.trim() === String(boardId).trim();
   }
 
   function showForceRedirectBannerAndGo(pin, roomTitle) {
@@ -174,6 +286,11 @@
       window.__liveActiveState = data;
       window.dispatchEvent(new CustomEvent("live:status", { detail: data }));
       window.dispatchEvent(new CustomEvent("mp:status", { detail: data.mp_open || { open: false, count: 0, titles: [] } }));
+      window.dispatchEvent(
+        new CustomEvent("pinboard:status", {
+          detail: data.pinboard_session || { active: false, session: null }
+        })
+      );
 
       if (!data.authenticated) return;
 
@@ -187,6 +304,14 @@
         }
         if (!isAlreadyInRoom(data.room.pin)) {
           showForceRedirectBannerAndGo(data.room.pin, data.room.title || "");
+        }
+        return;
+      }
+
+      var pb = data.pinboard_session;
+      if (data.role === "student" && pb && pb.active && pb.session && pb.session.board_id) {
+        if (!isAlreadyOnPinboard(pb.session.board_id)) {
+          showPinboardRedirectBannerAndGo(pb.session.board_id, pb.session.board_title || "");
         }
       }
     } catch (_) {

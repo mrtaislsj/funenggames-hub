@@ -7,6 +7,9 @@ import {
   PRIMARY_SAFE_ALLOWLIST
 } from "../public/padlet/padlet-profanity.js";
 import { NOTE_STYLE_ITEMS } from "../lib/catalog.js";
+import { PINBOARD_THEME_CATALOG } from "../public/pinboard/pb-themes.js";
+import { NOTE_FORMAT_CATALOG, REACTION_STAMPS } from "../public/pinboard/pb-notes.js";
+import { MAX_POOLED_PARTICLES } from "../public/pinboard/pb-vfx.js";
 
 const ORIGIN = "https://funenggames-hub.example.workers.dev";
 
@@ -54,7 +57,15 @@ describe("Class Pinboard: Zero-Emoji / Zero-SVG Audit & Trilingual Profanity Eng
       "/padlet/padlet-minigame.js",
       "/padlet/padlet-export.js",
       "/padlet/padlet-profanity.js",
-      "/padlet/padlet.css"
+      "/padlet/padlet.css",
+      "/pinboard/pb-main.js",
+      "/pinboard/pb-stage.js",
+      "/pinboard/pb-vfx.js",
+      "/pinboard/pb-notes.js",
+      "/pinboard/pb-themes.js",
+      "/pinboard/pb-audio.js",
+      "/pinboard/pinboard.css",
+      "/live/live-watchdog.js"
     ];
     for (const p of assetPaths) {
       const res = await exports.default.fetch(new Request(`${ORIGIN}${p}`));
@@ -63,6 +74,8 @@ describe("Class Pinboard: Zero-Emoji / Zero-SVG Audit & Trilingual Profanity Eng
       expect(src.length).toBeGreaterThan(100);
       expect(containsUnicodeEmoji(src), `Emoji found in ${p}`).toBe(false);
       expect(/<\s*svg\b/i.test(src), `<svg> found in ${p}`).toBe(false);
+      expect(/data:image\/svg/i.test(src), `SVG data URI found in ${p}`).toBe(false);
+      expect(src.includes("Add Kid-Safe Picture"), `Legacy button label found in ${p}`).toBe(false);
     }
   });
 
@@ -193,8 +206,11 @@ describe("Class Pinboard D1 Endpoints, 50-Coin Penalty, Mystery Reveal, Moderati
         "padlet_boards",
         "padlet_posts",
         "padlet_likes",
+        "padlet_reactions",
         "padlet_comments",
-        "padlet_templates"
+        "padlet_templates",
+        "pinboard_sessions",
+        "live_rooms"
       ].map((t) => env.DB.prepare(`DROP TABLE IF EXISTS ${t}`))
     );
     await env.DB.prepare("DELETE FROM users").run();
@@ -205,6 +221,8 @@ describe("Class Pinboard D1 Endpoints, 50-Coin Penalty, Mystery Reveal, Moderati
        ('slsj23005', '20160809', 'Derek', 'Derek Lam', '4A', 20, 'student', 100),
        ('slsj23006', '20160910', 'Emma', 'Emma Ho', '4A', 22, 'student', 100),
        ('slsj23003', '20160601', 'Bob', 'Bob Lee', '3A', 5, 'student', 150),
+       ('ts1', '20160101', 'Test Hidden One', 'Test Hidden One', '4D', 1, 'student', 180),
+       ('ts2', '20160102', 'Test Hidden Two', 'Test Hidden Two', '4D', 2, 'student', 180),
        ('teacher1', 'adminpass', 'Mr Tai', 'Michael Tai', '4A', 0, 'admin', 500)`
     ).run();
   });
@@ -438,5 +456,181 @@ describe("Class Pinboard D1 Endpoints, 50-Coin Penalty, Mystery Reveal, Moderati
     ).json();
     expect(launchTpl.ok).toBe(true);
     expect(launchTpl.boards.length).toBe(7);
+  });
+
+  it("serves standalone /pinboard cleanly, enforces Add Picture label, 14 themes, 12 note styles, 600+ pool, 4D isolation & forced redirects", async () => {
+    // 1. Verify catalog requirements (14 themes: 7 static + 7 animated, 12 note styles, 600+ particle pool)
+    expect(PINBOARD_THEME_CATALOG.length).toBe(14);
+    expect(PINBOARD_THEME_CATALOG.filter((t) => t.category === "static").length).toBe(7);
+    expect(PINBOARD_THEME_CATALOG.filter((t) => t.category === "animated").length).toBe(7);
+    expect(NOTE_FORMAT_CATALOG.length).toBe(12);
+    expect(REACTION_STAMPS.map((r) => r.id)).toEqual(["star", "applause", "lightbulb", "heart"]);
+    expect(MAX_POOLED_PARTICLES).toBeGreaterThanOrEqual(600);
+
+    // 2. Unauthenticated GET /pinboard redirects to login
+    const unauthRes = await apiGet("/pinboard", "");
+    expect(unauthRes.status).toBe(302);
+    expect(unauthRes.headers.get("Location")).toContain("next=%2Fpinboard");
+
+    const teacher = await loginAs("teacher1", "adminpass");
+    const alice = await loginAs("slsj23002", "20160512"); // 4A, class_number 12
+    const bob = await loginAs("slsj23003", "20160601"); // 3A, class_number 5
+    const ts1 = await loginAs("ts1", "20160101"); // 4D, class_number 1
+
+    // 3. Authenticated GET /pinboard and /pinboard.html serve HTML with zero SVGs, zero emojis, and exact "Add Picture" label
+    for (const route of ["/pinboard", "/pinboard.html"]) {
+      const pageRes = await apiGet(route, alice);
+      expect(pageRes.status).toBe(200);
+      const html = await pageRes.text();
+      expect(containsUnicodeEmoji(html)).toBe(false);
+      expect(/<\s*svg\b/i.test(html)).toBe(false);
+      expect(html).toContain("<span>Add Picture</span>");
+      expect(html).not.toContain("Add Kid-Safe Picture");
+    }
+
+    // 4. Teacher starts Class Pinboard session for 4A with animated theme anim_sakura
+    const startRes = await (
+      await apiSend("POST", "/api/pinboard/session/start", teacher, {
+        classes: ["4A"],
+        title: "4A Kyoto Poetry Wall",
+        promptText: "Describe spring in Hong Kong!",
+        themeId: "anim_sakura",
+        requirePostApproval: false
+      })
+    ).json();
+    expect(startRes.ok).toBe(true);
+    const board4AId = startRes.board.id;
+
+    // 4A student polling /api/live/active sees pinboard_session.active === true; 3A & 4D do not
+    const aliceWatch = await (await apiGet("/api/live/active", alice)).json();
+    expect(aliceWatch.pinboard_session.active).toBe(true);
+    expect(aliceWatch.pinboard_session.session.board_id).toBe(board4AId);
+    expect(aliceWatch.pinboard_session.session.theme_id).toBe("anim_sakura");
+
+    const bobWatch = await (await apiGet("/api/live/active", bob)).json();
+    expect(bobWatch.pinboard_session.active).toBe(false);
+
+    // Navigating to /greenhouse.html as 4A student during active Pinboard session force-redirects to /pinboard
+    const ghRedirect = await apiGet("/greenhouse.html", alice);
+    expect(ghRedirect.status).toBe(302);
+    expect(ghRedirect.headers.get("Location")).toContain(`/pinboard?boardId=${board4AId}`);
+
+    // Admin is exempt from forced redirects
+    const adminGh = await apiGet("/greenhouse.html", teacher);
+    expect(adminGh.status).toBe(200);
+
+    // 5. Author format ([display name] · [class number] without "No.", and "Mr Tai · Staff") + Add Picture Polaroid default
+    const tinyJpegDataUrl = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
+    const alicePicPost = await (
+      await apiSend("POST", "/api/padlet/post", alice, {
+        boardId: board4AId,
+        bodyText: "Victoria Harbour looks wonderful at sunset!",
+        imageUrl: tinyJpegDataUrl,
+        posX: 120,
+        posY: -80
+      })
+    ).json();
+    expect(alicePicPost.ok).toBe(true);
+    expect(alicePicPost.post.note_format).toBe("polaroid_frame");
+    expect(alicePicPost.post.author_tag).toBe("Alice \u00b7 12");
+    expect(alicePicPost.post.author_tag.includes("No.")).toBe(false);
+
+    // SVG data URIs are strictly stripped
+    const teacherPost = await (
+      await apiSend("POST", "/api/padlet/post", teacher, {
+        boardId: board4AId,
+        bodyText: "Remember to use rich adjectives!",
+        noteFormat: "ribbon_banner",
+        imageUrl: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="
+      })
+    ).json();
+    expect(teacherPost.ok).toBe(true);
+    expect(teacherPost.post.image_url).toBe("");
+    expect(teacherPost.post.author_tag).toBe("Mr Tai \u00b7 Staff");
+
+    // 6. Stamp reactions, Spotlight & Note drag layout persistence
+    const reactRes = await (
+      await apiSend("POST", "/api/pinboard/react", alice, {
+        postId: alicePicPost.post.id,
+        reactionType: "star"
+      })
+    ).json();
+    expect(reactRes.ok).toBe(true);
+    expect(reactRes.reactions.star).toBe(1);
+
+    const spotRes = await (
+      await apiSend("POST", "/api/pinboard/session/spotlight", teacher, {
+        boardId: board4AId,
+        postId: alicePicPost.post.id,
+        themeId: "anim_starlight"
+      })
+    ).json();
+    expect(spotRes.ok).toBe(true);
+    expect(spotRes.spotlightPostId).toBe(alicePicPost.post.id);
+    expect(spotRes.themeId).toBe("anim_starlight");
+
+    const moveRes = await (
+      await apiSend("POST", "/api/pinboard/note-layout", alice, {
+        postId: alicePicPost.post.id,
+        posX: 245,
+        posY: 110
+      })
+    ).json();
+    expect(moveRes.ok).toBe(true);
+
+    // End 4A Pinboard session -> releases class redirect lock
+    const end4A = await (
+      await apiSend("POST", "/api/pinboard/session/end", teacher, { classes: ["4A"] })
+    ).json();
+    expect(end4A.ok).toBe(true);
+    const aliceAfterEnd = await (await apiGet("/api/live/active", alice)).json();
+    expect(aliceAfterEnd.pinboard_session.active).toBe(false);
+
+    // 7. Strict Hidden Class 4D Isolation (ts1, ts2 & admin ONLY)
+    const start4D = await (
+      await apiSend("POST", "/api/pinboard/session/start", teacher, {
+        classes: ["4D"],
+        title: "4D Isolated Sandbox Board",
+        themeId: "anim_aurora_night",
+        requirePostApproval: false
+      })
+    ).json();
+    expect(start4D.ok).toBe(true);
+    const board4DId = start4D.board.id;
+
+    const ts1Watch = await (await apiGet("/api/live/active", ts1)).json();
+    expect(ts1Watch.pinboard_session.active).toBe(true);
+    expect(ts1Watch.pinboard_session.session.board_id).toBe(board4DId);
+
+    const aliceDuring4D = await (await apiGet("/api/live/active", alice)).json();
+    expect(aliceDuring4D.pinboard_session.active).toBe(false);
+
+    // 4A student cannot view or post to 4D board
+    const aliceRead4D = await apiGet(`/api/padlet/board?boardId=${board4DId}`, alice);
+    expect(aliceRead4D.status).toBe(403);
+
+    // 4D student posts & gets Hall of Fame -> visible to ts1 and admin, hidden from 4A
+    const ts1Post = await (
+      await apiSend("POST", "/api/padlet/post", ts1, {
+        boardId: board4DId,
+        bodyText: "Aurora borealis over the snowy pine forest."
+      })
+    ).json();
+    expect(ts1Post.ok).toBe(true);
+    expect(ts1Post.post.author_tag).toBe("Test Hidden One \u00b7 1");
+
+    await apiSend("POST", "/api/padlet/moderate", teacher, {
+      action: "hall_of_fame",
+      postId: ts1Post.post.id
+    });
+
+    const aliceHof = await (await apiGet("/api/padlet/hall-of-fame", alice)).json();
+    expect(aliceHof.posts.some((p) => p.author_class === "4D")).toBe(false);
+
+    const ts1Hof = await (await apiGet("/api/padlet/hall-of-fame", ts1)).json();
+    expect(ts1Hof.posts.some((p) => p.id === ts1Post.post.id)).toBe(true);
+
+    const adminHof = await (await apiGet("/api/padlet/hall-of-fame", teacher)).json();
+    expect(adminHof.posts.some((p) => p.id === ts1Post.post.id)).toBe(true);
   });
 });

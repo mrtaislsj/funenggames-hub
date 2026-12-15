@@ -5337,6 +5337,25 @@ function openSkylineGreenhouse() {
   window.location.href = "/greenhouse.html";
 }
 
+function openClassPinboard(targetClass = "") {
+  closeActivityZoneMenu();
+  closeClassZoneMenu();
+  if (isLockedByActiveLiveSession()) {
+    audio.play("error");
+    showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
+    navigateToLiveStage();
+    return;
+  }
+  if (!isAdminUser() && state.classLocks?.features?.padlet) {
+    audio.play("error");
+    showBanner("Class Pinboard is currently locked for your class by your teacher.");
+    return;
+  }
+  audio.play("portal");
+  const qs = targetClass && isAdminUser() ? `?class=${encodeURIComponent(targetClass)}` : "";
+  window.location.href = `/pinboard${qs}`;
+}
+
 function openClassPlayground() {
   closeActivityZoneMenu();
   if (isLockedByActiveLiveSession()) {
@@ -5398,6 +5417,10 @@ function switchView(view, opts = {}) {
   if (!isAdminUser() && lockableViews[view] && state.classLocks?.features?.[view]) {
     audio.play("error");
     showBanner(`${lockableViews[view]} is currently locked for your class by your teacher.`);
+    return;
+  }
+  if (view === "padlet") {
+    openClassPinboard(opts?.className || "");
     return;
   }
   const prevView = state.activeView;
@@ -5776,6 +5799,11 @@ document.getElementById("mainNav").addEventListener("click", (e) => {
     openClassPlayground();
     return;
   }
+  if (e.target.closest("#padletNavBtn")) {
+    e.stopPropagation();
+    openClassPinboard();
+    return;
+  }
   const toggleBtn = e.target.closest("#activityZoneBtn");
   if (toggleBtn) {
     e.stopPropagation();
@@ -5821,9 +5849,8 @@ document.getElementById("shopGoProfileBtn")?.addEventListener("click", () => {
 });
 
 document.getElementById("adminOpenPadletBtn")?.addEventListener("click", () => {
-  audio.play("click");
   const targetCls = state.adminClassFilter && state.adminClassFilter !== "All" ? state.adminClassFilter : "4A";
-  switchView("padlet", { className: targetCls });
+  openClassPinboard(targetCls);
 });
 
 document.getElementById("classmatesFilterBar").addEventListener("click", (e) => {

@@ -86,7 +86,16 @@ describe("Monster Museum: Fossil Restorers (4A Unit 6) Hub, Curriculum, Assets &
       subject: "English",
       track: "Grammar & Tenses"
     });
-    expect(GAMES_CATALOG[0].folder).toBe("4au6-monster-museum");
+    expect(GAMES_CATALOG.slice(0, 8).map((g) => g.folder)).toEqual([
+      "4aexam2proofreading",
+      "4aexam2tenses",
+      "p4exam2qwords",
+      "code-blue-xenomed",
+      "cross-exam-chronicles",
+      "4au6-monster-museum",
+      "p4-dictation-5",
+      "4au5"
+    ]);
 
     const cookie4A = await loginAs("slsj23002", "20160512");
     const cookie3A = await loginAs("slsj23003", "20160601");

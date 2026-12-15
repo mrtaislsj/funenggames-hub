@@ -860,13 +860,98 @@ uniform vec3 uHorizon;
 uniform vec3 uBottom;
 uniform vec3 uSunDir;
 uniform vec3 uSunCol;
+uniform float uTime;
+uniform float uCloudOpacity;
+uniform float uStars;
+uniform float uAurora;
 varying vec3 vDir;
+
+float pgHash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float pgNoise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = pgHash21(i);
+  float b = pgHash21(i + vec2(1.0, 0.0));
+  float c = pgHash21(i + vec2(0.0, 1.0));
+  float d = pgHash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float pgFbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.52;
+  mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+  for (int i = 0; i < 4; i++) {
+    v += a * pgNoise2(p);
+    p = rot * p * 2.03 + vec2(11.7, 5.3);
+    a *= 0.5;
+  }
+  return v;
+}
+
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
-  vec3 col = h > 0.0 ? mix(uHorizon, uTop, pow(h, 0.55)) : mix(uHorizon, uBottom, pow(-h, 0.35));
-  float sd = max(dot(d, normalize(uSunDir)), 0.0);
-  col += uSunCol * (pow(sd, 650.0) * 5.0 + pow(sd, 9.0) * 0.26);
+  vec3 sDir = normalize(uSunDir);
+  vec3 col = h > 0.0
+    ? mix(uHorizon, uTop, pow(h, 0.54))
+    : mix(uHorizon, uBottom, pow(-h, 0.36));
+
+  // Warm atmospheric Mie scatter & crisp solar/lunar disc
+  float sd = max(dot(d, sDir), 0.0);
+  float horizonGlow = exp(-abs(h) * 5.2) * pow(max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), normalize(vec3(sDir.x, 0.0, sDir.z) + 1e-4)), 0.0), 3.0);
+  col += uSunCol * (pow(sd, 780.0) * 5.4 + pow(sd, 34.0) * 0.42 + pow(sd, 6.0) * 0.2 + horizonGlow * 0.14);
+
+  if (h > 0.01) {
+    // Twinkling procedural night starfield (visible on twilight / nocturnal maps)
+    if (uStars > 0.01) {
+      vec2 starUv = d.xz / (h + 0.38) * 34.0;
+      vec2 cell = floor(starUv);
+      vec2 f = fract(starUv) - 0.5;
+      float rnd = pgHash21(cell);
+      if (rnd > 0.915) {
+        vec2 jitter = vec2(pgHash21(cell + 7.1), pgHash21(cell + 19.3)) - 0.5;
+        float dist = length(f - jitter * 0.55);
+        float twinkle = 0.62 + 0.38 * sin(uTime * (2.2 + rnd * 4.5) + rnd * 40.0);
+        float spark = smoothstep(0.11, 0.01, dist) * twinkle * smoothstep(0.03, 0.28, h);
+        vec3 starTint = mix(vec3(0.82, 0.9, 1.0), vec3(1.0, 0.95, 0.84), fract(rnd * 31.7));
+        col += starTint * spark * uStars * 1.45;
+      }
+    }
+
+    // Shimmering Northern Lights curtains (Frostfjord Harbor & polar twilight)
+    if (uAurora > 0.01) {
+      vec2 aUv = d.xz / (h + 0.26);
+      float wave = sin(aUv.x * 2.1 + uTime * 0.22 + pgNoise2(aUv * 1.4 + uTime * 0.05) * 3.4);
+      float fold = pgFbm(vec2(aUv.x * 1.85 + uTime * 0.07, aUv.y * 0.9 - uTime * 0.04));
+      float ribbon = smoothstep(0.18, 0.86, 0.5 + 0.5 * wave) * smoothstep(0.36, 0.78, fold);
+      float vBand = smoothstep(0.06, 0.32, h) * smoothstep(0.88, 0.38, h);
+      vec3 aurCol = mix(vec3(0.14, 0.92, 0.64), vec3(0.32, 0.68, 1.0), fold);
+      aurCol = mix(aurCol, vec3(0.68, 0.42, 0.96), smoothstep(0.55, 0.85, h));
+      col += aurCol * ribbon * vBand * uAurora * 0.72;
+    }
+
+    // Drifting sun-lit cumulus & cirrus clouds
+    if (uCloudOpacity > 0.01) {
+      vec2 cUv = d.xz / (h + 0.24) * 1.15;
+      float c1 = pgFbm(cUv + vec2(uTime * 0.016, uTime * 0.008));
+      float c2 = pgFbm(cUv * 2.15 - vec2(uTime * 0.022, -uTime * 0.011));
+      float density = smoothstep(0.47, 0.82, c1 * 0.72 + c2 * 0.34);
+      float hFade = smoothstep(0.03, 0.24, h) * smoothstep(0.98, 0.45, h * 0.72);
+      float cloudAlpha = density * hFade * uCloudOpacity;
+      float sunLit = smoothstep(0.35, 0.88, c2) * (0.45 + 0.55 * pow(sd, 2.0));
+      vec3 cloudBase = mix(mix(uTop, uHorizon, 0.68), vec3(0.96, 0.97, 1.0), 0.35);
+      vec3 cloudLit = mix(cloudBase, uSunCol * 1.08, 0.35 + sunLit * 0.5);
+      col = mix(col, cloudLit, clamp(cloudAlpha, 0.0, 0.85));
+    }
+  }
+
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -1552,7 +1637,11 @@ export class PlaygroundWorld3D {
       uHorizon: { value: new THREE.Color("#cbe4f8") },
       uBottom: { value: new THREE.Color("#617266") },
       uSunDir: { value: this.sunDir.clone() },
-      uSunCol: { value: new THREE.Color("#fff3d4") }
+      uSunCol: { value: new THREE.Color("#fff3d4") },
+      uTime: { value: 0 },
+      uCloudOpacity: { value: 0.38 },
+      uStars: { value: 0.0 },
+      uAurora: { value: 0.0 }
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.skyUniforms,
@@ -1572,6 +1661,9 @@ export class PlaygroundWorld3D {
     this.skyUniforms.uHorizon.value.set(m.horizon);
     this.skyUniforms.uBottom.value.set(m.bottom);
     this.skyUniforms.uSunCol.value.set(m.sunCol);
+    this.skyUniforms.uCloudOpacity.value = m.cloudOpacity ?? 0.42;
+    this.skyUniforms.uStars.value = m.stars ?? 0.0;
+    this.skyUniforms.uAurora.value = m.aurora ?? 0.0;
     this.scene.fog.color.set(m.fog);
     this.scene.fog.density = m.fogDensity;
     this.scene.background = this.scene.fog.color;
@@ -1890,6 +1982,7 @@ export class PlaygroundWorld3D {
 
   _step(dt) {
     this.clock += dt;
+    if (this.skyUniforms) this.skyUniforms.uTime.value = this.clock;
 
     // 1. Player movement input
     let ix = this.joy.x;

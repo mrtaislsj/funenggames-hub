@@ -17,256 +17,256 @@
   G.QUESTION_SET_TITLE = "Grammar Proofreading Trials (30 Questions)";
 
   G.QUESTIONS = [
-    // ==================== WAVE 1 (Easy · Plurals & Quantifiers) ====================
+    // ==================== WAVE 1 (Easy · Part 1: Q1–5) ====================
     {
       id: 1,
       difficulty: 1,
-      sentence: "May I have two [[loaf]] of bread, please?",
-      choices: ["loafs", "loaves", "bars", "slices"],
-      answer: "B",
-      explanation: "Nouns ending in -f change to -ves in the plural form (two loaves of bread)."
+      sentence: "May I have a slice of [[pizzas]] and a glass of water, please?",
+      choices: ["pizza", "pizzaz", "pizza's", "pizzeria"],
+      answer: "A",
+      explanation: "'Pizza' is uncountable after 'a slice of' and does not take -s."
     },
     {
       id: 2,
       difficulty: 1,
-      sentence: "The monkeys at the zoo are eating three [[bunch]] of bananas.",
-      choices: ["bunchs", "bunches", "packets", "jars"],
+      sentence: "I would like a [[bowl]] of orange juice, please.",
+      choices: ["plate", "glass", "slice", "loaf"],
       answer: "B",
-      explanation: "Nouns ending in -ch take -es in the plural form (three bunches of bananas)."
+      explanation: "Liquids like orange juice are served in a 'glass' (not a 'bowl')."
     },
     {
       id: 3,
       difficulty: 1,
-      sentence: "I am thirsty. I would like a [[bar]] of orange juice, please.",
-      choices: ["loaf", "bunch", "carton", "slice"],
+      sentence: "[[Where]] is the new zookeeper? He is feeding the animals.",
+      choices: ["What", "Which", "Who", "When"],
       answer: "C",
-      explanation: "Orange juice comes in a carton, can, or glass, not a bar."
+      explanation: "Use 'Who' when asking about a person."
     },
     {
       id: 4,
       difficulty: 1,
-      sentence: "Mum bought four [[packet]] of biscuits from the supermarket.",
-      choices: ["packets", "packetes", "tins", "loaves"],
-      answer: "A",
-      explanation: "Counting 'four' requires the plural noun packets."
+      sentence: "[[When]] do you live? I live in Kowloon Tong.",
+      choices: ["Who", "Why", "Which", "Where"],
+      answer: "D",
+      explanation: "Use 'Where' when asking about a place."
     },
     {
       id: 5,
       difficulty: 1,
-      sentence: "Grandma: How much [[are]] a jar of peanut butter?  Mandy: It’s fifteen dollars sixty.",
-      choices: ["is", "were", "am", "be"],
+      sentence: "[[Which]] are you late for school? Because I missed the bus.",
+      choices: ["Why", "Where", "Who", "What"],
       answer: "A",
-      explanation: "The subject is singular (a jar), so we ask 'How much is...?'."
+      explanation: "Use 'Why' when asking for a reason ('Because...')."
     },
 
-    // ==================== WAVE 2 (Easy-Med · Quantifiers & Comparatives) ====================
+    // ==================== WAVE 2 (Easy · Part 1: Q6–10) ====================
     {
       id: 6,
       difficulty: 2,
-      sentence: "Please pass me a [[tin]] of strawberry jam so I can put it on my toast.",
-      choices: ["bar", "jar", "bunch", "carton"],
+      sentence: "I [[go]] camping with my classmates yesterday.",
+      choices: ["goes", "went", "going", "gone"],
       answer: "B",
-      explanation: "Jam comes in a jar (a jar of jam), whereas tins are used for items like peanuts or tuna fish."
+      explanation: "'Yesterday' requires the irregular past tense 'went'."
     },
     {
       id: 7,
       difficulty: 2,
-      sentence: "An elephant is [[more bigger]] than a rabbit.",
-      choices: ["biger", "bigger", "most bigger", "the biggest"],
-      answer: "B",
-      explanation: "Never put 'more' before a 1-syllable comparative adjective (bigger, not 'more bigger')."
+      sentence: "We [[danceed]] and chatted around the campfire last night.",
+      choices: ["dance", "dances", "danced", "dancing"],
+      answer: "C",
+      explanation: "For verbs ending in -e, add only -d (dance → danced)."
     },
     {
       id: 8,
       difficulty: 2,
-      sentence: "I think the strawberry cake is [[deliciouser]] than the mango cake.",
-      choices: ["more delicious", "most delicious", "deliciousest", "more deliciouser"],
-      answer: "A",
-      explanation: "'Delicious' is a 3-syllable adjective, so its comparative form is 'more delicious' (never 'deliciouser')."
+      sentence: "There [[were]] a big birthday cake at Sam's party yesterday.",
+      choices: ["are", "has", "have", "was"],
+      answer: "D",
+      explanation: "Use 'There was' with a singular noun ('a big birthday cake')."
     },
     {
       id: 9,
       difficulty: 2,
-      sentence: "Ben makes everyone laugh. He is [[more funny]] than his brother.",
-      choices: ["funnyer", "funnier", "the funniest", "most funny"],
-      answer: "B",
-      explanation: "'Funny' is a 2-syllable adjective ending in -y, so change -y to -i and add -er (funnier)."
+      sentence: "Look! Sam can [[paints]] very beautiful pictures.",
+      choices: ["paint", "painted", "painting", "to paint"],
+      answer: "A",
+      explanation: "Always use the base form of the verb after 'can'."
     },
     {
       id: 10,
       difficulty: 2,
-      sentence: "This doll costs $500! It is [[the expensivest]] toy in the shop.",
-      choices: ["more expensive", "expensiver", "the most expensive", "most expensive"],
-      answer: "C",
-      explanation: "'Expensive' has 3 syllables, so the superlative form is 'the most expensive'."
+      sentence: "When Jenny was three, she couldn't get dressed by [[himself]].",
+      choices: ["itself", "herself", "myself", "yourself"],
+      answer: "B",
+      explanation: "Matches the singular female subject 'she'."
     },
 
-    // ==================== WAVE 3 (Medium · Irregulars & Wh-Questions) ====================
+    // ==================== WAVE 3 (Medium · Part 2: Q11–15) ====================
     {
       id: 11,
       difficulty: 3,
-      sentence: "Monkey got B and Tiger got B- in the exam. Monkey’s result is [[gooder]] than Tiger’s.",
-      choices: ["best", "better", "more good", "the best"],
-      answer: "B",
-      explanation: "'Good' is an irregular adjective; its comparative form is 'better'."
+      sentence: "We bought two [[jar]] of jam from the supermarket.",
+      choices: ["jams", "jared", "jars", "jar's"],
+      answer: "C",
+      explanation: "With 'two', pluralize the container noun 'jar' to 'jars'."
     },
     {
       id: 12,
       difficulty: 3,
-      sentence: "Cherry Cafe is No. 1 in Hong Kong. It is [[the better]] cafe in town.",
-      choices: ["good", "better", "the best", "the most good"],
-      answer: "C",
-      explanation: "Being No. 1 among all cafes in Hong Kong requires the superlative form 'the best'."
+      sentence: "There are two [[bunch]] of bananas on the kitchen table.",
+      choices: ["bunchs", "bunching", "bunched", "bunches"],
+      answer: "D",
+      explanation: "Nouns ending in -ch add -es in the plural ('bunches')."
     },
     {
       id: 13,
       difficulty: 3,
-      sentence: "Sea Hotel has two sad faces and Happy Hotel has one sad face. Sea Hotel is [[worst]] than Happy Hotel.",
-      choices: ["bad", "badder", "worse", "the worst"],
-      answer: "C",
-      explanation: "Comparing two hotels with the irregular adjective 'bad' requires 'worse' (not 'worst')."
+      sentence: "Lion's exam result is [[badder]] than Panda's result.",
+      choices: ["worse", "worst", "bad", "more bad"],
+      answer: "A",
+      explanation: "The irregular comparative form of 'bad' is 'worse'."
     },
     {
       id: 14,
       difficulty: 3,
-      sentence: "Robo broke all the plates in the kitchen. He is [[the baddest]] helper!",
-      choices: ["worse", "the worse", "the worst", "bad"],
-      answer: "C",
-      explanation: "'Bad' is an irregular adjective; its superlative form is 'the worst' (never 'the baddest')."
+      sentence: "Rabbit has the [[goodest]] result in Class 4B this term.",
+      choices: ["better", "best", "good", "most good"],
+      answer: "B",
+      explanation: "The irregular superlative form of 'good' is 'best'."
     },
     {
       id: 15,
       difficulty: 3,
-      sentence: "A: [[Where]] is that lady?  B: She is my aunt.",
-      choices: ["What", "When", "Who", "Which"],
+      sentence: "This burger is much more [[deliciouser]] than the burgers at McGrill.",
+      choices: ["most delicious", "deliciousest", "delicious", "deliciously"],
       answer: "C",
-      explanation: "Use 'Who' to ask about a person (my aunt)."
+      explanation: "Use 'more delicious' (never 'more + -er') for long adjectives."
     },
 
-    // ==================== WAVE 4 (Med-Hard · Wh-Questions & Polite Requests) ====================
+    // ==================== WAVE 4 (Medium · Part 2: Q16–20) ====================
     {
       id: 16,
       difficulty: 4,
-      sentence: "A: [[What]] are you crying?  B: Because I can’t find my mother.",
-      choices: ["Why", "Where", "When", "Who"],
-      answer: "A",
-      explanation: "Use 'Why' to ask for a reason, which is answered with 'Because...'."
+      sentence: "I [[tryed]] rock climbing at the holiday camp last week.",
+      choices: ["try", "tries", "trying", "tried"],
+      answer: "D",
+      explanation: "Change -y to -ied after a consonant (try → tried)."
     },
     {
       id: 17,
       difficulty: 4,
-      sentence: "A: [[Where]] is Father’s Day?  B: It’s next Sunday.",
-      choices: ["Who", "Why", "When", "Which"],
-      answer: "C",
-      explanation: "Use 'When' to ask about a date or time (next Sunday)."
+      sentence: "Peter and Bob [[chated]] happily around the fire last night.",
+      choices: ["chatted", "chat", "chats", "chatting"],
+      answer: "A",
+      explanation: "Double the final 't' after a short vowel before adding -ed."
     },
     {
       id: 18,
       difficulty: 4,
-      sentence: "Which would you like, orange juice [[and]] blackcurrant juice?",
-      choices: ["but", "or", "so", "because"],
+      sentence: "No, I didn't [[went]] to the cinema last night.",
+      choices: ["goes", "go", "going", "gone"],
       answer: "B",
-      explanation: "Use 'or' (not 'and') when offering a choice in a 'Which' question."
+      explanation: "Always use the base form of the verb after 'didn't'."
     },
     {
       id: 19,
       difficulty: 4,
-      sentence: "Waiter: What would you like?  Bob: [[I’d liked]] soup noodles, please.",
-      choices: ["I liked", "I’m like", "I’d like", "I like"],
+      sentence: "She could not [[packed]] her school bag when she was six years old.",
+      choices: ["packs", "packing", "pack", "to pack"],
       answer: "C",
-      explanation: "Use 'I’d like' (short for 'I would like') when ordering food politely."
+      explanation: "Always use the base form of the verb after 'could not'."
     },
     {
       id: 20,
       difficulty: 4,
-      sentence: "Waiter: What [[do]] you like?  Sue: I’d like prawn salad, please.",
-      choices: ["are", "did", "would", "can"],
-      answer: "C",
-      explanation: "The polite question matching 'I’d like...' is 'What would you like?'."
+      sentence: "The children cooked the whole dinner by [[themself]].",
+      choices: ["ourselves", "yourselves", "himself", "themselves"],
+      answer: "D",
+      explanation: "Matches the plural subject 'The children'."
     },
 
-    // ==================== WAVE 5 (Hard · Which, Past Spelling & There Was) ====================
+    // ==================== WAVE 5 (Hard · Part 3: Q21–25) ====================
     {
       id: 21,
       difficulty: 5,
-      sentence: "[[What]] tie is better, the white one or the green one?",
-      choices: ["Which", "Who", "Where", "Why"],
+      sentence: "The boys ate two packets of potato [[chip]] after school.",
+      choices: ["chips", "chipped", "chipping", "chip's"],
       answer: "A",
-      explanation: "Use 'Which' when asking someone to choose between two specific options (the white one or the green one)."
+      explanation: "'Potato chips' is a plural countable noun in 'two packets of potato chips'."
     },
     {
       id: 22,
       difficulty: 5,
-      sentence: "Ben [[droped]] his wallet on the street an hour ago.",
-      choices: ["drops", "dropped", "dropping", "was drop"],
+      sentence: "[[What]] tie do you think is better, the white one or the green one?",
+      choices: ["Who", "Which", "Where", "Why"],
       answer: "B",
-      explanation: "'Drop' ends in a short vowel + single consonant (o + p), so double the p before adding -ed (dropped)."
+      explanation: "Use 'Which' when choosing between specific options ('the white one or the green one')."
     },
     {
       id: 23,
       difficulty: 5,
-      sentence: "The baby [[cryed]] loudly last night because she was hungry.",
-      choices: ["cries", "cried", "crying", "is crying"],
-      answer: "B",
-      explanation: "'Cry' ends in a consonant + -y, so change -y to -i before adding -ed (cried)."
+      sentence: "Rainbow Cafe is good, but Sunshine Cafe is even [[best]].",
+      choices: ["good", "gooder", "better", "well"],
+      answer: "C",
+      explanation: "Comparing two cafes takes the comparative form 'better' (often paired with 'even')."
     },
     {
       id: 24,
       difficulty: 5,
-      sentence: "Peter [[goed]] camping with his classmates last week.",
-      choices: ["goes", "going", "went", "was go"],
-      answer: "C",
-      explanation: "'Go' is an irregular verb; its simple past form is 'went'."
+      sentence: "The bathroom on Uncle John's farm is even [[large]] than our whole flat!",
+      choices: ["largest", "more large", "largely", "larger"],
+      answer: "D",
+      explanation: "'Than' requires the comparative form 'larger'."
     },
     {
       id: 25,
       difficulty: 5,
-      sentence: "There [[had]] an airport on the island thirty years ago.",
-      choices: ["have", "has", "was", "were"],
-      answer: "C",
-      explanation: "Use 'There was' (not 'There had') to say a singular thing existed in the past."
+      sentence: "In 2009, there [[had]] not any spaceships in Hong Kong.",
+      choices: ["were", "was", "have", "are"],
+      answer: "A",
+      explanation: "Use 'There were not' (not 'There had not') for plural things in the past."
     },
 
-    // ==================== WAVE 6 (Master · Past Questions & Negatives) ====================
+    // ==================== WAVE 6 (Hard · Part 3: Q26–30) ====================
     {
       id: 26,
       difficulty: 6,
-      sentence: "There [[wasn’t]] any tall buildings in this village sixty years ago.",
-      choices: ["isn’t", "aren’t", "weren’t", "didn’t"],
-      answer: "C",
-      explanation: "'Any tall buildings' is plural in the past ('sixty years ago'), so use 'There weren’t'."
+      sentence: "Yesterday Dad took us to Water World and he [[feed]] a shark by himself.",
+      choices: ["feeds", "fed", "feeding", "feeded"],
+      answer: "B",
+      explanation: "Both actions happened yesterday, so use the irregular past tense 'fed'."
     },
     {
       id: 27,
       difficulty: 6,
-      sentence: "A: Did you [[went]] to the cinema last night?  B: Yes, I did.",
-      choices: ["go", "goes", "going", "gone"],
-      answer: "A",
-      explanation: "Never change the main verb into the past tense after 'Did'; keep it in the base form (go)."
+      sentence: "When Grandma was young, nobody in her class [[play]] hopscotch.",
+      choices: ["plays", "playing", "played", "is playing"],
+      answer: "C",
+      explanation: "'When Grandma was young' sets the sentence in the simple past tense ('played')."
     },
     {
       id: 28,
       difficulty: 6,
-      sentence: "I didn’t [[bought]] a doll yesterday. I bought a robot instead.",
-      choices: ["buys", "buy", "buying", "was buy"],
-      answer: "B",
-      explanation: "Never change the main verb into the past tense after 'didn’t'; keep it in the base form (buy)."
+      sentence: "Eric and Lily could climb the stairs when they [[was]] five.",
+      choices: ["is", "are", "am", "were"],
+      answer: "D",
+      explanation: "Use the plural past verb 'were' with 'they'."
     },
     {
       id: 29,
       difficulty: 6,
-      sentence: "A: [[Was]] you at home last night?  B: No, I wasn’t.",
-      choices: ["Are", "Did", "Were", "Do"],
-      answer: "C",
-      explanation: "The pronoun 'you' always pairs with 'Were' (not 'Was') in past questions without an action verb."
+      sentence: "Yesterday Dad took [[we]] to Water World to see the dolphins.",
+      choices: ["us", "our", "ourselves", "ours"],
+      answer: "A",
+      explanation: "After the action verb 'took', use the object pronoun 'us'."
     },
     {
       id: 30,
       difficulty: 6,
-      sentence: "Last month, Teddy [[go]] to Beijing and climbed the Great Wall.",
-      choices: ["goes", "going", "went", "is going"],
-      answer: "C",
-      explanation: "'Last month' indicates a completed past action, requiring the simple past form 'went'."
+      sentence: "Mum ate a whole jumbo ice cream by herself, but I could not finish one by [[yourself]].",
+      choices: ["herself", "myself", "ourselves", "himself"],
+      answer: "B",
+      explanation: "The clause's subject is 'I', so the matching reflexive pronoun is 'myself'."
     }
   ];
 })(typeof window !== "undefined" ? window : globalThis);

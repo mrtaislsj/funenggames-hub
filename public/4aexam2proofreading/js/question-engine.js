@@ -66,7 +66,16 @@
     parts.forEach((seg) => {
       if (!seg) return;
       const isErrBlock = seg.startsWith("[[") && seg.endsWith("]]");
-      const content = isErrBlock ? seg.slice(2, -2) : seg;
+      let content = isErrBlock ? seg.slice(2, -2) : seg;
+      // Attach punctuation immediately following [[...]] (no leading space) to the previous token
+      if (!isErrBlock && tokens.length > 0 && !/^\s/.test(content)) {
+        const leadAttach = content.match(/^([,.?!:;"”'’)\]]+)([\s\S]*)$/);
+        if (leadAttach) {
+          tokens[tokens.length - 1].trailPunct += leadAttach[1];
+          tokens[tokens.length - 1].text += leadAttach[1];
+          content = leadAttach[2];
+        }
+      }
       // Split on whitespace, preserving double-space dialogue break cue
       const rawWords = content.trim().split(/\s+/).filter(Boolean);
       rawWords.forEach((w) => {

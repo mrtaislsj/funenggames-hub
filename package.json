@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "predeploy": "node scripts/update-changelog.mjs",
     "deploy": "wrangler deploy",
     "test": "vitest run",
     "cf-typegen": "wrangler types",

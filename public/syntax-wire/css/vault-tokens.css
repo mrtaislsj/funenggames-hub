@@ -1,0 +1,63 @@
+/* vault-tokens.css - 32-Bit Espionage Bomb-Defusal Design Tokens */
+
+:root {
+  --font-scale: 1;
+  --font-ui: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --bg-deep: #050811;
+  --panel-bg: rgba(11, 18, 32, 0.9);
+  --panel-elevated: rgba(17, 27, 46, 0.95);
+  --panel-border: #334155;
+  --panel-border-bright: #64748b;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --wire-a: #ef4444;
+  --wire-a-soft: rgba(239, 68, 68, 0.16);
+  --wire-b: #38bdf8;
+  --wire-b-soft: rgba(56, 189, 248, 0.16);
+  --wire-c: #f59e0b;
+  --wire-c-soft: rgba(245, 158, 11, 0.16);
+  --wire-d: #10b981;
+  --wire-d-soft: rgba(16, 185, 129, 0.16);
+
+  --accent-cyan: #38bdf8;
+  --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
+  --accent-crimson: #ef4444;
+  --accent-gold: #fde047;
+
+  --shadow-chassis: 0 16px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: calc(16px * var(--font-scale));
+  line-height: 1.45;
+  overflow-x: hidden;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.pixel-icon {
+  display: inline-block;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}

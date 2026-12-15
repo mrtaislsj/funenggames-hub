@@ -20,6 +20,7 @@ import {
   getTextureSet,
   makeBeveledBoxGeo,
   makeDisplacedBoulderGeo,
+  makeSmoothFoliageGeo,
   makeTaperedCurveTrunkGeo
 } from "./pg-arenas3d.js";
 
@@ -228,12 +229,13 @@ export function buildUpgradedSplineTree({ kind = "oak", seed = 1, height = 5.4, 
   trunk.receiveShadow = true;
   grp.add(trunk);
 
-  // Flared root buttresses + mossy shelf bracket fungi on mature trunks
-  const rootCount = kind === "buttress" ? 6 : 4;
+  // Flared root buttresses (compact on potted/ornamental trees so roots never poke out of planters!)
+  const isCompact = height < 3.8 && kind !== "buttress";
+  const rootCount = kind === "buttress" ? 6 : isCompact ? 0 : 4;
   for (let i = 0; i < rootCount; i += 1) {
     const a = (i / rootCount) * Math.PI * 2 + rng() * 0.28;
-    const rootSpan = kind === "buttress" ? 1.95 : 0.78;
-    const rootH = kind === "buttress" ? 1.9 : 0.7;
+    const rootSpan = kind === "buttress" ? 1.95 : 0.72;
+    const rootH = kind === "buttress" ? 1.9 : 0.68;
     const rMesh = new THREE.Mesh(
       makeTaperedCurveTrunkGeo(
         [
@@ -379,39 +381,42 @@ export function buildUpgradedSplineTree({ kind = "oak", seed = 1, height = 5.4, 
     return { group: grp, canopy };
   }
 
-  // 3-tone dappled foliage palette for lush natural depth (shadow core, mid leaf, sunlit crown)
+  // Smooth, leafy PBR-textured canopy puffs with harmonious natural shading (zero flat-shaded polygon facets!)
+  const hedgeSet = getTextureSet("topiaryHedge");
   const palettes = {
-    oak: [0x2a6128, 0x3e8437, 0x5aa444],
-    buttress: [0x21572c, 0x34783f, 0x529c53],
-    willow: [0x386641, 0x528858, 0x74ad70]
+    oak: [0xc5e3b8, 0xd9f2cb, 0xecfce0],
+    buttress: [0xb4dbb0, 0xcbe8c3, 0xe1f7d8],
+    willow: [0xc4e0c2, 0xd7edd4, 0xeaf7e6]
   };
   const pal = palettes[kind] || palettes.oak;
   const leafMats = pal.map((hex) =>
     applyWindSway(
       new THREE.MeshStandardMaterial({
         color: hex,
-        roughness: 0.74,
-        bumpMap: getTextureSet("topiaryHedge").bumpMap,
-        bumpScale: 0.58
+        map: hedgeSet.map,
+        normalMap: hedgeSet.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: hedgeSet.roughnessMap,
+        roughness: 0.78
       }),
-      { amp: 0.078, freq: 1.72, yBias: -0.3 }
+      { amp: 0.075, freq: 1.72, yBias: -0.3 }
     )
   );
 
-  const lobeCount = kind === "buttress" ? 10 : 7;
+  const lobeCount = kind === "buttress" ? 9 : 7;
   for (let i = 0; i < lobeCount; i += 1) {
-    const a = (i / Math.max(1, lobeCount - 1)) * Math.PI * 2 + rng() * 0.35;
+    const a = ((i - 1) / Math.max(1, lobeCount - 1)) * Math.PI * 2 + rng() * 0.28;
     const isTop = i === 0;
-    const isUpper = i % 3 === 0;
-    const rad = isTop ? 1.52 : (kind === "buttress" ? 1.18 : 1.02) + rng() * 0.38;
-    const lobeGeo = makeDisplacedBoulderGeo(seed * 17 + i, rad, rad * 0.74, rad, 2);
-    const matIdx = isTop ? 2 : isUpper ? 2 : i % 2 === 0 ? 1 : 0;
+    const isUpper = i % 2 === 1;
+    const rad = isTop ? (kind === "buttress" ? 1.72 : 1.48) : (kind === "buttress" ? 1.24 : 1.04) + rng() * 0.24;
+    const lobeGeo = makeSmoothFoliageGeo(seed * 17 + i, rad, rad * 0.76, rad, 22, 15);
+    const matIdx = isTop ? 2 : isUpper ? 1 : 0;
     const lobe = new THREE.Mesh(lobeGeo, leafMats[matIdx]);
     if (!isTop) {
-      const spread = kind === "buttress" ? 1.32 : 1.02;
-      lobe.position.set(Math.cos(a) * spread, (isUpper ? 0.42 : -0.12) + (rng() - 0.5) * 0.38, Math.sin(a) * spread);
+      const spread = (kind === "buttress" ? 1.18 : 0.84) * (isUpper ? 0.88 : 1.0);
+      lobe.position.set(Math.cos(a) * spread, (isUpper ? 0.34 : 0.04) + (rng() - 0.5) * 0.22, Math.sin(a) * spread);
     } else {
-      lobe.position.y = 0.74;
+      lobe.position.y = 0.56;
     }
     lobe.castShadow = true;
     lobe.receiveShadow = true;
@@ -1092,7 +1097,7 @@ export function buildMarketFlowerCart(builder, x, z, rotY = 0) {
   const bloomColors = [0xf43f5e, 0xfacc15, 0xa855f7, 0xfb923c, 0x38bdf8];
   const bloomGeo = builder.track(new THREE.DodecahedronGeometry(0.11, 0));
   for (let bx = -0.68; bx <= 0.68; bx += 0.68) {
-    const mound = new THREE.Mesh(builder.track(makeDisplacedBoulderGeo(Math.round((bx + 2) * 31), 0.34, 0.24, 0.52, 1)), foliage);
+    const mound = new THREE.Mesh(builder.track(makeSmoothFoliageGeo(Math.round((bx + 2) * 31), 0.36, 0.25, 0.54, 14, 10)), foliage);
     mound.position.set(bx, 0.88, 0);
     grp.add(mound);
     for (let k = 0; k < 5; k += 1) {

@@ -1,0 +1,9 @@
+{
+  "name": "Syntax Wire: Bomb Defusal",
+  "short_name": "Syntax Wire",
+  "description": "32-Bit Espionage Bomb Defusal - Primary 3 English Prepositions",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#050811",
+  "theme_color": "#10b981"
+}

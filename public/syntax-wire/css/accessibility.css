@@ -1,0 +1,35 @@
+/* accessibility.css - Hyperlegible Reader+, High-Contrast & Reduced-Motion Modes */
+
+body.mode-hyperlegible {
+  --font-ui: "Atkinson Hyperlegible", Verdana, Tahoma, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+body.mode-hyperlegible .sentence-vault-box,
+body.mode-hyperlegible .explain-body-text {
+  line-height: 1.7;
+}
+
+body.mode-high-contrast {
+  --bg-deep: #000000;
+  --panel-bg: #050505;
+  --panel-border: #ffffff;
+  --text-primary: #ffffff;
+  --text-secondary: #e2e8f0;
+}
+
+body.mode-high-contrast .vault-card,
+body.mode-high-contrast .top-telemetry-bar,
+body.mode-high-contrast .wire-terminal-btn,
+body.mode-high-contrast .sentence-vault-box {
+  border-color: #ffffff;
+  background: #000000;
+}
+
+body.mode-reduced-motion *,
+body.mode-reduced-motion *::before,
+body.mode-reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}

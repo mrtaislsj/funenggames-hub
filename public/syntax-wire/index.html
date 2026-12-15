@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Syntax Wire: Bomb Defusal - 32-Bit Espionage P.3 Prepositions</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/vault-tokens.css" />
+  <link rel="stylesheet" href="./css/vault-layout.css" />
+  <link rel="stylesheet" href="./css/vault-fx.css" />
+  <link rel="stylesheet" href="./css/accessibility.css" />
+</head>
+<body data-alert="normal">
+  <!-- 32-Bit Multi-Canvas Visual Stack (ZERO SVG, ZERO EMOJI) -->
+  <canvas id="vaultBgCanvas" aria-hidden="true"></canvas>
+  <canvas id="vfxOverlayCanvas" aria-hidden="true"></canvas>
+
+  <div id="appShell" class="app-shell">
+    <!-- Top Espionage Vault Telemetry HUD -->
+    <header class="top-telemetry-bar">
+      <div class="brand-cluster">
+        <canvas id="brandCrestCanvas" width="44" height="44" class="pixel-icon crest-canvas" aria-hidden="true"></canvas>
+        <div>
+          <h1 class="brand-title">SYNTAX WIRE: BOMB DEFUSAL</h1>
+          <div class="brand-sub">32-BIT ESPIONAGE THRILLER // P.3 PREPOSITIONS</div>
+        </div>
+      </div>
+
+      <div class="telemetry-cluster">
+        <div class="hud-meter" title="Detonator Countdown Remaining">
+          <span id="iconSlotClock"></span>
+          <span>TIMER</span>
+          <div class="meter-track"><div id="clockBarFill" class="meter-fill"></div></div>
+          <span id="hudClockText">180.0S</span>
+        </div>
+
+        <div id="hudHazardPill" class="hud-pill hazard-pill" data-mult="1" title="Clock Drain Multiplier">
+          <span id="iconSlotHazard"></span>
+          <span id="hudHazardText">SPEED: 1X</span>
+        </div>
+
+        <span id="hudNodePill" class="hud-pill">BRIEFING</span>
+
+        <span class="hud-pill" title="Consecutive Safe Wire Snips">
+          <span id="iconSlotStreak"></span>
+          <span id="hudStreakText">STREAK: 0X</span>
+        </span>
+
+        <span id="hudRankText" class="hud-pill">CADET CUTTER</span>
+
+        <span class="hud-pill coins-pill" title="Total Hub Coins Synced">
+          <span id="iconSlotCoin"></span>
+          <span id="hudCoinsText">0 COINS</span>
+        </span>
+      </div>
+
+      <div class="header-controls">
+        <button type="button" id="btnBriefingNav" class="vault-btn mini-btn">DOSSIER</button>
+        <a href="/" class="vault-btn mini-btn hub-link-btn">HUB</a>
+        <button type="button" id="btnFontDown" class="vault-btn mini-btn" title="Smaller Text">A-</button>
+        <button type="button" id="btnFontUp" class="vault-btn mini-btn" title="Larger Text">A+</button>
+        <button type="button" id="btnHyperlegible" class="vault-btn mini-btn" aria-pressed="false">READER+</button>
+        <button type="button" id="btnHighContrast" class="vault-btn mini-btn" aria-pressed="false">HI-CON</button>
+        <button type="button" id="btnReducedMotion" class="vault-btn mini-btn" aria-pressed="false">MOTION</button>
+        <button type="button" id="btnAudioMute" class="vault-btn mini-btn" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- View 1: Espionage Vault Mission Briefing -->
+    <main id="viewBriefing"></main>
+
+    <!-- View 2: Live Interactive 32-Bit PCB & Override Console -->
+    <main id="viewDefusal" class="defusal-grid hidden">
+      <section class="vault-card pcb-stage-card" aria-label="Interactive 32-Bit Bomb Circuit Board">
+        <div class="pcb-header-strip">
+          <span id="pcbSectorLabel">SEC-01 // VAULT ANTECHAMBER</span>
+          <span id="pcbScoreLabel">SCORE: 0 PTS</span>
+        </div>
+        <div class="pcb-canvas-frame">
+          <canvas id="circuitBoardCanvas" width="780" height="350"></canvas>
+        </div>
+        <div class="pcb-hint-bar">
+          <span>DIRECT SNIP: CLICK ANY COLORED WIRE ON THE CIRCUIT BOARD</span>
+          <span>SHORTCUTS: [A-D] OR [1-4]</span>
+        </div>
+      </section>
+
+      <section id="consoleMount" class="vault-card console-card" aria-label="Encrypted Security Override Sentence"></section>
+    </main>
+
+    <!-- View 3: Post-Mission Debrief & Hub Coin Award -->
+    <main id="viewDebrief" class="hidden" data-hub-explicit="1"></main>
+  </div>
+
+  <!-- Espionage Slash Cut-In Banner -->
+  <div id="cutInBanner" class="cutin-banner" data-theme="emerald" aria-live="polite">
+    <div class="cutin-slash-plate">
+      <div class="cutin-headline">SAFE WIRE SNIPPED // CIRCUIT STABILIZED</div>
+      <div class="cutin-sub">OVERRIDE CONFIRMED</div>
+    </div>
+  </div>
+
+  <!-- Operative Radio Toast -->
+  <div id="operativeToast" class="operative-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Emergency Coolant Reboot Modal (Timer = 0.0s) -->
+  <div id="overtimeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="vault-card modal-card">
+      <h2 class="modal-heading">COUNTDOWN ZERO // BLAST-DOOR CONTAINMENT!</h2>
+      <p class="modal-body-text">
+        The vault detonator hit 0.0S! Deploy an Emergency Cryo-Coolant Reboot to inject +45.0S onto the clock, reset drain speed to 1X, and continue defusing from your current circuit.
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="btnDeployReboot" class="vault-btn primary-cta">DEPLOY CRYO-REBOOT (+45S // 1X SPEED)</button>
+        <button type="button" id="btnAbortToDossier" class="vault-btn">ABORT TO DOSSIER</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

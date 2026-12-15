@@ -1,0 +1,136 @@
+/* vault-fx.css - Klaxon Alert Vignettes, Espionage Slash Cut-In Banner, Toast & Reboot Modal */
+
+body[data-alert="critical"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  box-shadow: inset 0 0 90px rgba(239, 68, 68, 0.28);
+  animation: klaxonPulse 0.85s ease-in-out infinite alternate;
+}
+
+@keyframes klaxonPulse {
+  from { opacity: 0.35; }
+  to { opacity: 0.95; }
+}
+
+/* Theatrical Espionage Slash Cut-In Banner */
+.cutin-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 16%;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-12px) scale(0.98);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  display: flex;
+  justify-content: center;
+}
+
+.cutin-banner.active {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.cutin-slash-plate {
+  min-width: min(640px, 92vw);
+  padding: 12px 26px;
+  background: linear-gradient(90deg, rgba(6, 78, 59, 0.96), rgba(15, 23, 42, 0.96));
+  border-top: 2px solid #34d399;
+  border-bottom: 2px solid #34d399;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.72);
+  text-align: center;
+}
+
+.cutin-banner[data-theme="danger"] .cutin-slash-plate {
+  background: linear-gradient(90deg, rgba(127, 29, 29, 0.96), rgba(15, 23, 42, 0.96));
+  border-color: #f87171;
+}
+
+.cutin-banner[data-theme="gold"] .cutin-slash-plate {
+  background: linear-gradient(90deg, rgba(120, 53, 15, 0.96), rgba(15, 23, 42, 0.96));
+  border-color: #fde047;
+}
+
+.cutin-headline {
+  font-family: var(--font-mono);
+  font-size: 1.08rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.cutin-sub {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: #cbd5e1;
+}
+
+/* Operative Radio Toast */
+.operative-toast {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 55;
+  max-width: 380px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1.5px solid var(--accent-cyan);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: #f8fafc;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+}
+
+.operative-toast[data-tone="danger"] {
+  border-color: var(--accent-crimson);
+  color: #fecaca;
+}
+
+.operative-toast[data-tone="success"] {
+  border-color: var(--accent-emerald);
+  color: #a7f3d0;
+}
+
+/* Overtime Coolant Reboot Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(2, 6, 23, 0.84);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  max-width: 500px;
+  width: 100%;
+  border-color: var(--accent-crimson);
+}
+
+.modal-heading {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  color: #fca5a5;
+}
+
+.modal-body-text {
+  margin: 0 0 16px;
+  color: #cbd5e1;
+  font-size: 0.94rem;
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

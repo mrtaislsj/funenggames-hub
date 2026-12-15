@@ -15,21 +15,55 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$REPO_ROOT" || exit 0
 
 NODE_BIN="$(command -v node 2>/dev/null || true)"
-if [ -z "$NODE_BIN" ] && [ -x "/c/Program Files/nodejs/node.exe" ]; then
-  NODE_BIN="/c/Program Files/nodejs/node.exe"
-elif [ -z "$NODE_BIN" ] && [ -x "/opt/homebrew/bin/node" ]; then
-  NODE_BIN="/opt/homebrew/bin/node"
-elif [ -z "$NODE_BIN" ] && [ -x "/usr/local/bin/node" ]; then
-  NODE_BIN="/usr/local/bin/node"
-fi
-
 if [ -z "$NODE_BIN" ]; then
-  echo "update-changelog: node executable not found; skipping changelog update." >&2
-  exit 0
+  for candidate in \
+    "/c/Program Files/nodejs/node.exe" \
+    "/opt/homebrew/bin/node" \
+    "/usr/local/bin/node" \
+    "/usr/bin/node" \
+    "$HOME/.volta/bin/node" \
+    "$HOME/.asdf/shims/node" \
+    "$HOME/.local/share/mise/shims/node"
+  do
+    if [ -x "$candidate" ]; then
+      NODE_BIN="$candidate"
+      break
+    fi
+  done
+fi
+if [ -z "$NODE_BIN" ]; then
+  for candidate in \
+    "$HOME/.nvm/versions/node"/*/bin/node \
+    "$HOME/.fnm/node-versions"/*/installation/bin/node \
+    "$HOME/Library/Application Support/fnm/node-versions"/*/installation/bin/node
+  do
+    if [ -x "$candidate" ]; then
+      NODE_BIN="$candidate"
+    fi
+  done
 fi
 
-export CHANGELOG_HOOK_RUNNING=1
-"$NODE_BIN" scripts/update-changelog.mjs || exit 0
+if [ -n "$NODE_BIN" ]; then
+  export CHANGELOG_HOOK_RUNNING=1
+  "$NODE_BIN" scripts/update-changelog.mjs || exit 0
+else
+  PYTHON_BIN="$(command -v python3 2>/dev/null || true)"
+  if [ -z "$PYTHON_BIN" ] && [ -x "/usr/bin/python3" ]; then
+    PYTHON_BIN="/usr/bin/python3"
+  elif [ -z "$PYTHON_BIN" ] && [ -x "/opt/homebrew/bin/python3" ]; then
+    PYTHON_BIN="/opt/homebrew/bin/python3"
+  elif [ -z "$PYTHON_BIN" ] && [ -x "/usr/local/bin/python3" ]; then
+    PYTHON_BIN="/usr/local/bin/python3"
+  fi
+
+  if [ -z "$PYTHON_BIN" ]; then
+    echo "update-changelog: neither node nor python3 found; skipping changelog update." >&2
+    exit 0
+  fi
+
+  export CHANGELOG_HOOK_RUNNING=1
+  "$PYTHON_BIN" scripts/update-changelog.py || exit 0
+fi
 
 if ! git diff --quiet -- lib/changelog.js; then
   git add lib/changelog.js

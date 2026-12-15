@@ -1250,20 +1250,31 @@ function buildCourtyardLobbyScene() {
     cap.receiveShadow = true;
     grp.add(pillar, cap);
     platforms.push({ minX: sx - rad * 0.88, maxX: sx + rad * 0.88, minZ: sz - rad * 0.88, maxZ: sz + rad * 0.88, topY });
+    if (topY > 0.95) {
+      // Block ground-level players (y=0) from walking inside tall stepping stones while allowing step-up from prior stone
+      colliders.push({ minX: sx - rad, maxX: sx + rad, minZ: sz - rad, maxZ: sz + rad, maxY: 0.96 });
+    }
   }
   // Elevated timber balance beam leading from highest stepping stone to south lookout platform!
   const beamGeo = applyWorldBoxUVs(new THREE.BoxGeometry(0.95, 0.18, 3.6), 1.4);
   const endDeckGeo = applyWorldBoxUVs(new THREE.CylinderGeometry(1.35, 1.42, 1.25, 18), 1.5);
-  disposables.push(beamGeo, endDeckGeo);
+  const endCapGeo = applyWorldBoxUVs(new THREE.CylinderGeometry(1.42, 1.42, 0.1, 18), 1.2);
+  disposables.push(beamGeo, endDeckGeo, endCapGeo);
   const beam = new THREE.Mesh(beamGeo, timber);
   beam.position.set(13.2, 1.18, 9.6);
   beam.castShadow = true;
   const endDeck = new THREE.Mesh(endDeckGeo, limestone);
   endDeck.position.set(13.2, 0.625, 12.0);
   endDeck.castShadow = true;
-  grp.add(beam, endDeck);
-  platforms.push({ minX: 12.68, maxX: 13.72, minZ: 7.8, maxZ: 11.4, topY: 1.26 });
-  platforms.push({ minX: 11.95, maxX: 14.45, minZ: 10.75, maxZ: 13.25, topY: 1.26 });
+  endDeck.receiveShadow = true;
+  const endCap = new THREE.Mesh(endCapGeo, timber);
+  endCap.position.set(13.2, 1.23, 12.0);
+  endCap.receiveShadow = true;
+  grp.add(beam, endDeck, endCap);
+  platforms.push({ minX: 12.68, maxX: 13.72, minZ: 7.8, maxZ: 11.4, topY: 1.28 });
+  platforms.push({ minX: 11.95, maxX: 14.45, minZ: 10.75, maxZ: 13.25, topY: 1.28 });
+  // Solid ground collider so ground-level players cannot clip inside the 1.25m lookout cylinder (skipped when curY >= 1.06 on beam/deck)
+  colliders.push({ minX: 11.78, maxX: 14.62, minZ: 10.58, maxZ: 13.42, maxY: 1.18 });
 
   // Practice Spring-Hop Pad at the start of the warm-up parkour course!
   const hopBase = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.95, 0.14, 18), brass);
@@ -1344,18 +1355,22 @@ function buildCourtyardLobbyScene() {
     }
   });
 
-  // Swaying potted ornamental courtyard trees
+  // Swaying potted ornamental courtyard trees (positioned cleanly in corners well clear of the parkour lookout deck!)
   const potPts = [[0, 0], [0.48, 0], [0.64, 0.68], [0.56, 0.76], [0.46, 0.76], [0.42, 0.62]].map(([x, y]) => new THREE.Vector2(x, y));
-  const potGeo = applyWorldBoxUVs(new THREE.LatheGeometry(potPts, 16), 0.9);
-  disposables.push(potGeo);
+  const potGeo = applyWorldBoxUVs(new THREE.LatheGeometry(potPts, 18), 0.9);
+  const soilGeo = new THREE.CylinderGeometry(0.47, 0.44, 0.08, 16);
+  const soilMat = getArenaMaterial("mudSludge");
+  disposables.push(potGeo, soilGeo);
   const trees = [];
-  for (const [tx, tz, s] of [[-12, 12, 1], [12, 12, 2], [-6.5, 13.5, 3], [6.5, 13.5, 4]]) {
+  for (const [tx, tz, s] of [[-14.8, 14.2, 1], [15.4, 15.0, 2], [-6.5, 13.8, 3], [6.5, 13.8, 4]]) {
     const pot = new THREE.Mesh(potGeo, terracotta);
     pot.position.set(tx, 0, tz);
     pot.castShadow = true;
-    grp.add(pot);
+    const soil = new THREE.Mesh(soilGeo, soilMat);
+    soil.position.set(tx, 0.64, tz);
+    grp.add(pot, soil);
     const tr = buildSplineTree({ kind: "oak", seed: 20 + s, height: 3.1 });
-    tr.group.position.set(tx, 0.52, tz);
+    tr.group.position.set(tx, 0.62, tz);
     tr.group.scale.setScalar(0.65);
     grp.add(tr.group);
     colliders.push({ minX: tx - 0.7, maxX: tx + 0.7, minZ: tz - 0.7, maxZ: tz + 0.7 });
@@ -1430,7 +1445,15 @@ function buildCourtyardLobbyScene() {
           x += (dx / d) * (radius - d);
           z += (dz / d) * (radius - d);
         } else {
-          z = c.maxZ + radius;
+          const left = Math.abs(x - c.minX);
+          const right = Math.abs(c.maxX - x);
+          const top = Math.abs(z - c.minZ);
+          const bot = Math.abs(c.maxZ - z);
+          const minD = Math.min(left, right, top, bot);
+          if (minD === left) x = c.minX - radius;
+          else if (minD === right) x = c.maxX + radius;
+          else if (minD === top) z = c.minZ - radius;
+          else z = c.maxZ + radius;
         }
       }
     }

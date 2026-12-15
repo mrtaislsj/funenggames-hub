@@ -1214,6 +1214,35 @@ export function makeDisplacedBoulderGeo(seed = 1, rx = 1, ry = 0.75, rz = 0.9, d
   return applyWorldBoxUVs(nonIdx, 1.5);
 }
 
+export function makeSmoothFoliageGeo(seed = 1, rx = 1, ry = 0.78, rz = 1, widthSeg = 22, heightSeg = 15) {
+  const g = new THREE.SphereGeometry(1, widthSeg, heightSeg);
+  const n = makeValueNoise(seed * 37 + 19, 16);
+  const pos = g.attributes.position;
+  const uv = g.attributes.uv;
+  const v = new THREE.Vector3();
+  const tileU = Math.max(1, Math.round(rx * 1.8));
+  const tileV = Math.max(1, Math.round(ry * 1.6));
+  for (let i = 0; i < pos.count; i += 1) {
+    v.fromBufferAttribute(pos, i);
+    // Quantize lookup so UV-seam vertices share identical 3D displacement with zero seam crack
+    const qx = Math.round(v.x * 1000) / 1000;
+    const qy = Math.round(v.y * 1000) / 1000;
+    const qz = Math.round(v.z * 1000) / 1000;
+    const puff = 0.86 + fbm(n, qx * 1.65 + 4.2, qz * 1.65 + qy * 1.15 + 4.2, 3) * 0.24;
+    v.multiplyScalar(puff);
+    v.x *= rx;
+    v.y *= ry;
+    v.z *= rz;
+    if (v.y < -ry * 0.58) {
+      v.y = -ry * 0.58 + (v.y + ry * 0.58) * 0.35;
+    }
+    pos.setXYZ(i, v.x, v.y, v.z);
+    uv.setXY(i, uv.getX(i) * tileU, uv.getY(i) * tileV);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export function buildCrystalClusterGeo(seed = 1, count = 5, scale = 1) {
   const rng = makeRng(seed * 97 + 13);
   const parts = [];
@@ -1621,7 +1650,7 @@ class ArenaBuilder {
     const roseMat = flowers ? this.track(new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.55 })) : null;
     for (let i = 0; i < lobeCount; i += 1) {
       const t = lobeCount === 1 ? 0 : (i / (lobeCount - 1) - 0.5) * (span - lobeR * 1.4);
-      const lobe = new THREE.Mesh(this.track(makeDisplacedBoulderGeo(Math.round(Math.abs(x * 13 + z * 7)) + i, lobeR * 1.15, 0.34, lobeR * 1.15, 1)), hedgeMat);
+      const lobe = new THREE.Mesh(this.track(makeSmoothFoliageGeo(Math.round(Math.abs(x * 13 + z * 7)) + i, lobeR * 1.15, 0.36, lobeR * 1.15, 16, 11)), hedgeMat);
       lobe.position.set(alongX ? t : 0, h - 0.02, alongX ? 0 : t);
       lobe.castShadow = true;
       grp.add(lobe);
@@ -2116,7 +2145,7 @@ class ArenaBuilder {
     const pts = [[0, 0], [0.34, 0], [0.36, 0.14], [0.22, 0.22], [0.18, 0.45], [0.44, 0.72], [0.48, 0.88], [0.4, 0.92], [0.34, 0.82]].map(([a, b]) => new THREE.Vector2(a, b));
     const urn = new THREE.Mesh(this.track(applyWorldBoxUVs(new THREE.LatheGeometry(pts, 16), 1.0)), mat);
     urn.castShadow = true;
-    const shrub = new THREE.Mesh(this.track(makeDisplacedBoulderGeo(Math.round(Math.abs(x * 19 + z * 11)), 0.44, 0.52, 0.44, 1)), hedgeMat);
+    const shrub = new THREE.Mesh(this.track(makeSmoothFoliageGeo(Math.round(Math.abs(x * 19 + z * 11)), 0.46, 0.54, 0.46, 16, 12)), hedgeMat);
     shrub.position.y = 1.05;
     shrub.castShadow = true;
     grp.add(urn, shrub);

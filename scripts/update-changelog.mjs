@@ -30,7 +30,7 @@ const PREFIX_TAGS = {
 };
 
 function runGit(args, cwd = DEFAULT_REPO_ROOT) {
-  return execFileSync("git", args, {
+  return execFileSync("git", ["-c", "core.quotepath=false", ...args], {
     cwd,
     encoding: "utf8",
     maxBuffer: GIT_MAX_BUFFER,
@@ -117,6 +117,23 @@ export function analyzeCommitDiff(commitRef = "HEAD", cwd = DEFAULT_REPO_ROOT) {
     tagCandidates.push("New Game");
   }
 
+  // 1b. Detect updates to existing standalone game stages under public/<game>/index.html
+  const updatedGames = [...new Set(
+    allTouchedFiles
+      .filter((p) => p.startsWith("public/") && p.split("/").length >= 3)
+      .map((p) => p.split("/")[1])
+      .filter((dir) =>
+        !newGames.includes(dir) &&
+        !["hub", "poh", "safari", "defend", "playground", "greenhouse", "live", "mp", "inbox", "padlet", "sprites"].includes(dir) &&
+        fs.existsSync(path.join(cwd, "public", dir, "index.html"))
+      )
+  )].sort();
+  if (updatedGames.length > 0) {
+    const preview = updatedGames.slice(0, 4).join(", ") + (updatedGames.length > 4 ? "..." : "");
+    highlights.push(`Updated game stage(s): ${preview}`);
+    tagCandidates.push("Stage Update");
+  }
+
   // 2. Detect DEFEND! Class Warfare updates
   const defendAdded = addedFiles.some((p) => p.startsWith("public/defend/") || p === "lib/warfare.js");
   const defendTouched = allTouchedFiles.some((p) => p.startsWith("public/defend/") || p === "lib/warfare.js");
@@ -198,6 +215,28 @@ export function analyzeCommitDiff(commitRef = "HEAD", cwd = DEFAULT_REPO_ROOT) {
   if (allTouchedFiles.some((p) => p.startsWith("public/poh/") || p === "lib/poh.js")) {
     highlights.push("Updated Player-Owned House (POH)");
     tagCandidates.push("POH");
+  }
+
+  // 8b. Detect Playground, Greenhouse, LIVE, Multiplayer & Profile/Wardrobe updates
+  if (allTouchedFiles.some((p) => p === "public/playground.html" || p.startsWith("public/playground/") || p === "lib/playground.js")) {
+    highlights.push("Updated Playground 3D arenas & mini-games");
+    tagCandidates.push("Playground");
+  }
+  if (allTouchedFiles.some((p) => p === "public/greenhouse.html" || p.startsWith("public/greenhouse/") || p === "lib/greenhouse.js")) {
+    highlights.push("Updated Greenhouse 3D botany & planting");
+    tagCandidates.push("Greenhouse");
+  }
+  if (allTouchedFiles.some((p) => p === "public/live.html" || p.startsWith("public/live/") || p === "lib/live-reports.js")) {
+    highlights.push("Updated Whole-Class LIVE stage & reports");
+    tagCandidates.push("LIVE");
+  }
+  if (allTouchedFiles.some((p) => p === "public/mp.html" || p.startsWith("public/mp/") || p === "lib/mp.js" || p === "lib/mp-reports.js")) {
+    highlights.push("Updated Multiplayer game room & reports");
+    tagCandidates.push("Multiplayer");
+  }
+  if (allTouchedFiles.some((p) => p === "lib/wardrobe-catalog.js" || p === "public/hub/sprites-student.js" || p === "public/hub/sprites-wardrobe-layers.js")) {
+    highlights.push("Updated Student Profile & 16-bit avatar wardrobe");
+    tagCandidates.push("Profile");
   }
 
   // 9. Detect Seasonal / Neon HUD updates
@@ -413,7 +452,7 @@ export function updateChangelog({ cwd = DEFAULT_REPO_ROOT, changelogPath = path.
   }
 
   // Collect recent unrecorded commits along first-parent history (catches up missed commits too).
-  const revListRaw = runGit(["rev-list", "--first-parent", "--max-count=50", "HEAD"], cwd).trim();
+  const revListRaw = runGit(["rev-list", "--first-parent", "--max-count=100", "HEAD"], cwd).trim();
   const commitHashes = revListRaw ? revListRaw.split(/\r?\n/) : [];
   const pending = [];
 

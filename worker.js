@@ -791,6 +791,15 @@ async function handleAdminStudentActivity(request, env, url) {
 
 async function checkFeatureLockResponse(env, user, featureId, label) {
   if (await isFeatureLockedForUser(env.DB, user, featureId)) {
+    if (featureId === "padlet" && !isStaffUser(user)) {
+      const studentCls = String(user?.class || "").trim().toUpperCase();
+      if (studentCls) {
+        const pbSnap = await withSharedEdgeCache(pinboardActiveCachePath(studentCls), 2, () =>
+          getActivePinboardSessionSnapshot(env.DB, studentCls)
+        ).catch(() => null);
+        if (pbSnap?.active) return null;
+      }
+    }
     return jsonResponse(
       { ok: false, featureLocked: true, feature: featureId, error: `🔒 ${label} is currently locked for your class by your teacher.` },
       403
@@ -1624,10 +1633,39 @@ async function serveProtectedOrPublicAsset(request, env, url) {
   }
 
   const assetFetchRequest =
-    isPinboardPagePath(url.pathname) && url.pathname !== "/pinboard.html"
-      ? new Request(new URL(`/pinboard.html${url.search}`, url.origin).toString(), request)
+    isPinboardPagePath(url.pathname) && url.pathname !== "/pinboard"
+      ? new Request(new URL(`/pinboard${url.search}`, url.origin).toString(), {
+          method: request.method,
+          headers: request.headers
+        })
       : request;
-  const assetResponse = await env.ASSETS.fetch(assetFetchRequest);
+  let assetResponse = await env.ASSETS.fetch(assetFetchRequest);
+  if (isPinboardPagePath(url.pathname)) {
+    const triedPaths = new Set([new URL(assetFetchRequest.url).pathname]);
+    while ([301, 302, 307, 308].includes(assetResponse.status)) {
+      const loc = assetResponse.headers.get("Location");
+      if (!loc) break;
+      const nextUrl = new URL(loc, url.origin);
+      if (triedPaths.has(nextUrl.pathname)) break;
+      triedPaths.add(nextUrl.pathname);
+      if (assetResponse.body) await assetResponse.body.cancel();
+      assetResponse = await env.ASSETS.fetch(
+        new Request(nextUrl.toString(), {
+          method: request.method,
+          headers: request.headers
+        })
+      );
+    }
+    if (assetResponse.status === 404 && !triedPaths.has("/pinboard.html")) {
+      if (assetResponse.body) await assetResponse.body.cancel();
+      assetResponse = await env.ASSETS.fetch(
+        new Request(new URL(`/pinboard.html${url.search}`, url.origin).toString(), {
+          method: request.method,
+          headers: request.headers
+        })
+      );
+    }
+  }
   const headers = new Headers(assetResponse.headers);
   applySecurityHeaders(headers, url.protocol === "https:");
   const contentType = headers.get("Content-Type") || "";
@@ -2921,12 +2959,20 @@ async function getClassPageRedirect(env, url, loginId, featureId) {
     .first();
   if (!userRow || isStaffUser(userRow)) return null;
   try {
-    if (await isFeatureLockedForUser(env.DB, userRow, featureId)) {
-      const lockedUrl = new URL("/", url.origin);
-      lockedUrl.searchParams.set("locked", featureId);
-      return new Response(null, { status: 302, headers: { Location: lockedUrl.toString(), "Cache-Control": "no-store" } });
-    }
     const studentCls = String(userRow.class || "").trim().toUpperCase();
+    const pbSnap = studentCls
+      ? await withSharedEdgeCache(pinboardActiveCachePath(studentCls), 2, () =>
+          getActivePinboardSessionSnapshot(env.DB, studentCls)
+        ).catch(() => null)
+      : null;
+
+    if (await isFeatureLockedForUser(env.DB, userRow, featureId)) {
+      if (!(featureId === "padlet" && pbSnap?.active)) {
+        const lockedUrl = new URL("/", url.origin);
+        lockedUrl.searchParams.set("locked", featureId);
+        return new Response(null, { status: 302, headers: { Location: lockedUrl.toString(), "Cache-Control": "no-store" } });
+      }
+    }
     if (studentCls) {
       const liveSnap = await withSharedEdgeCache(liveActiveCachePath(studentCls), 2, () =>
         getActiveLiveRoomSnapshot(env.DB, studentCls)
@@ -2936,15 +2982,10 @@ async function getClassPageRedirect(env, url, loginId, featureId) {
         liveUrl.searchParams.set("pin", liveSnap.room.pin);
         return new Response(null, { status: 302, headers: { Location: liveUrl.toString(), "Cache-Control": "no-store" } });
       }
-      if (featureId !== "padlet") {
-        const pbSnap = await withSharedEdgeCache(pinboardActiveCachePath(studentCls), 2, () =>
-          getActivePinboardSessionSnapshot(env.DB, studentCls)
-        );
-        if (pbSnap?.active && pbSnap?.session?.board_id) {
-          const pbUrl = new URL("/pinboard", url.origin);
-          pbUrl.searchParams.set("boardId", String(pbSnap.session.board_id));
-          return new Response(null, { status: 302, headers: { Location: pbUrl.toString(), "Cache-Control": "no-store" } });
-        }
+      if (featureId !== "padlet" && pbSnap?.active && pbSnap?.session?.board_id) {
+        const pbUrl = new URL("/pinboard", url.origin);
+        pbUrl.searchParams.set("boardId", String(pbSnap.session.board_id));
+        return new Response(null, { status: 302, headers: { Location: pbUrl.toString(), "Cache-Control": "no-store" } });
       }
     }
   } catch {

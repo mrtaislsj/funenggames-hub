@@ -477,10 +477,11 @@ describe("Class Pinboard D1 Endpoints, 50-Coin Penalty, Mystery Reveal, Moderati
     const bob = await loginAs("slsj23003", "20160601"); // 3A, class_number 5
     const ts1 = await loginAs("ts1", "20160101"); // 4D, class_number 1
 
-    // 3. Authenticated GET /pinboard and /pinboard.html serve HTML with zero SVGs, zero emojis, and exact "Add Picture" label
-    for (const route of ["/pinboard", "/pinboard.html"]) {
+    // 3. Authenticated GET /pinboard, /pinboard.html, and /pinboard/ serve HTML (200, zero redirect loop) with zero SVGs/emojis and exact "Add Picture" label
+    for (const route of ["/pinboard", "/pinboard.html", "/pinboard/"]) {
       const pageRes = await apiGet(route, alice);
       expect(pageRes.status).toBe(200);
+      expect(pageRes.headers.get("Location")).toBeNull();
       const html = await pageRes.text();
       expect(containsUnicodeEmoji(html)).toBe(false);
       expect(/<\s*svg\b/i.test(html)).toBe(false);

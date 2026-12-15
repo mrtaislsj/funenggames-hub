@@ -5,13 +5,15 @@
 import {
   LiveVisualTokens,
   createCompanionElement,
-  createLiveAudioController,
   createLivePixelIconCanvas,
   mountInteractivePinCanvas,
   mountInteractiveSliderCanvas,
   paintLivePixelIcon,
   renderCountdownBarCanvas
-} from "./live-canvas.js?v=5";
+} from "./live-canvas.js?v=6";
+import { getSharedLiveAudio } from "./live-audio.js?v=1";
+import { createModeCrestCanvas } from "./live-stage.js?v=1";
+import { getClientModeMeta } from "./modes/index.js?v=1";
 
 // Skyline Greenhouse "Seed Packet Found" canvas badge (zero SVG, zero emoji)
 const GH_SEED_COLORS = {
@@ -62,8 +64,9 @@ export function createLivePlayerController({
   onPointsChanged,
   onNotify
 }) {
-  const audio = createLiveAudioController();
+  const audio = getSharedLiveAudio();
   const isAdminPlayer = String(user?.role || "").trim().toLowerCase() === "admin";
+  const myLoginLower = String(user?.login_id || "").trim().toLowerCase();
 
   const state = {
     pin: "",
@@ -74,11 +77,49 @@ export function createLivePlayerController({
     renderedThemeId: "stadium",
     snapshot: null,
     stageRenderKey: "",
+    modeStripKey: "",
     sceneState: "lobby",
     lastBurstKey: "",
     serverOffsetMs: 0,
-    antiMashTimer: null
+    antiMashTimer: null,
+    pendingShieldTaps: 0,
+    shieldFlushTimer: null
   };
+
+  let modeTriggerHostEl = null;
+
+  async function sendPlayerModeAction(actionPayload) {
+    if (!state.pin) return null;
+    try {
+      const res = await fetch("/api/live/action", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: state.pin, ...actionPayload })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        if (data?.error) notify(data.error);
+        return null;
+      }
+      await pollStateOnce();
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  function queueShieldMashTap() {
+    audio.play("shield_tap");
+    state.pendingShieldTaps = Math.min(4, state.pendingShieldTaps + 1);
+    if (state.shieldFlushTimer) return;
+    state.shieldFlushTimer = setTimeout(async () => {
+      const taps = Math.max(1, state.pendingShieldTaps);
+      state.pendingShieldTaps = 0;
+      state.shieldFlushTimer = null;
+      await sendPlayerModeAction({ action: "shield_tap", taps });
+    }, 160);
+  }
 
   let pollTimer = null;
   let clockTimer = null;
@@ -99,10 +140,143 @@ export function createLivePlayerController({
   function createStageFrame(layoutClass = "is-center-layout") {
     container.innerHTML = "";
     ipadCountdownCanvas = null;
+    modeTriggerHostEl = document.createElement("div");
+    modeTriggerHostEl.style.width = "100%";
     const frame = document.createElement("section");
     frame.className = `live-student-stage-frame ${layoutClass}`;
+    frame.appendChild(modeTriggerHostEl);
     container.appendChild(frame);
+    state.modeStripKey = "";
+    syncModeTriggerStrip();
     return frame;
+  }
+
+  function syncModeTriggerStrip() {
+    if (!modeTriggerHostEl) return;
+    const snap = state.snapshot;
+    const room = snap?.room;
+    const gm = String(room?.game_mode || "classic");
+    if (!room || gm === "classic" || room.phase === "podium" || room.phase === "ended") {
+      modeTriggerHostEl.innerHTML = "";
+      state.modeStripKey = "";
+      return;
+    }
+
+    const ms = room.mode_state || {};
+    const myP = snap.my_player;
+    const teamId = myP?.team_id || "";
+    const myClass = ms.player_classes?.[myLoginLower] || myP?.role_class || "striker";
+    const megaReady = Boolean(ms.mega_yank_ready?.[myLoginLower]);
+    const tel = ms.telegraph;
+    const telActive = Boolean(tel?.active && !tel?.resolved);
+    const hasSoot = Boolean(ms.soot_players?.[myLoginLower]);
+    const hasStatic = Array.isArray(ms.static_players) && ms.static_players.includes(myLoginLower);
+    const slimeBlocks = Number(ms.cauldrons?.[teamId || "A"]?.slime_blocks) || 0;
+    const showClassPicker =
+      gm === "boss_raid" &&
+      !telActive &&
+      (room.phase === "lobby" || room.phase === "reveal" || room.phase === "leaderboard" || Boolean(snap.my_answer?.locked_in));
+
+    const stripKey = [
+      gm,
+      room.phase,
+      teamId,
+      myClass,
+      megaReady ? "1" : "0",
+      telActive ? `tel:${tel.shield_taps}:${tel.target_taps}` : "notel",
+      showClassPicker ? "cls" : "nocls",
+      hasSoot ? "soot" : "",
+      hasStatic ? "stat" : "",
+      slimeBlocks
+    ].join("|");
+
+    if (stripKey === state.modeStripKey) return;
+    state.modeStripKey = stripKey;
+    modeTriggerHostEl.innerHTML = "";
+
+    // 1. Urgent Boss Raid 5-Second Telegraph Shield Mash Trigger
+    if (gm === "boss_raid" && telActive) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "live-shield-mash-btn";
+      btn.textContent = `MASH SHIELD! (${tel.shield_taps || 0}/${tel.target_taps || 6}) — BLOCK ${
+        ms.boss_attack_name || "BOSS ATTACK"
+      }!`;
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        queueShieldMashTap();
+      });
+      btn.addEventListener("click", (e) => {
+        if (e.detail === 0) queueShieldMashTap();
+      });
+      modeTriggerHostEl.appendChild(btn);
+      return;
+    }
+
+    // 2. Charged Tug-of-War Mega Yank Trigger
+    if (gm === "tug_of_war" && megaReady && (room.phase === "question" || room.phase === "reveal")) {
+      const yankBtn = document.createElement("button");
+      yankBtn.type = "button";
+      yankBtn.className = "live-mega-yank-btn";
+      yankBtn.textContent = "MEGA YANK! (3x STREAK CHARGED — TAP NOW!)";
+      yankBtn.addEventListener("click", () => {
+        audio.play("mega_yank_snap");
+        sendPlayerModeAction({ action: "mega_yank" });
+      });
+      modeTriggerHostEl.appendChild(yankBtn);
+      return;
+    }
+
+    // 3. Boss Raid Class Picker Bar (Striker / Medic / Tank) or Status Strip
+    if (showClassPicker || hasSoot || hasStatic || slimeBlocks > 0) {
+      const bar = document.createElement("div");
+      bar.className = "live-player-mode-bar";
+
+      if (showClassPicker) {
+        const picker = document.createElement("div");
+        picker.className = "live-class-picker-row";
+        [
+          { id: "striker", label: "STRIKER (DMG)", icon: "sword", col: "#f87171" },
+          { id: "medic", label: "MEDIC (HEAL)", icon: "medic", col: "#34d399" },
+          { id: "tank", label: "TANK (SHIELD)", icon: "shield", col: "#38bdf8" }
+        ].forEach((c) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = `live-class-btn ${myClass === c.id ? "is-active" : ""}`;
+          b.append(createModeCrestCanvas(c.icon, 16, c.col, "#fef08a"), document.createTextNode(c.label));
+          b.addEventListener("click", () => {
+            audio.play("lock_in");
+            sendPlayerModeAction({ action: "select_class", role_class: c.id });
+          });
+          picker.appendChild(b);
+        });
+        bar.appendChild(picker);
+      }
+
+      if (hasSoot) {
+        const chip = document.createElement("span");
+        chip.className = "live-team-badge";
+        chip.style.borderColor = "#94a3b8";
+        chip.textContent = "CATAPULT SOOT (3s NEXT RELOAD)";
+        bar.appendChild(chip);
+      }
+      if (hasStatic) {
+        const chip = document.createElement("span");
+        chip.className = "live-team-badge";
+        chip.style.borderColor = "#f43f5e";
+        chip.textContent = "RADAR STATIC ACTIVE";
+        bar.appendChild(chip);
+      }
+      if (slimeBlocks > 0) {
+        const chip = document.createElement("span");
+        chip.className = "live-team-badge";
+        chip.style.borderColor = "#84cc16";
+        chip.textContent = `SOUR SLIME (${slimeBlocks} HITS TO CLEAR)`;
+        bar.appendChild(chip);
+      }
+
+      modeTriggerHostEl.appendChild(bar);
+    }
   }
 
   function showPenaltyModal(messageText) {
@@ -158,9 +332,29 @@ export function createLivePlayerController({
     headerActionsEl.innerHTML = "";
 
     if (state.snapshot?.my_player) {
+      const mp = state.snapshot.my_player;
+      const room = state.snapshot.room;
+      const gm = String(room?.game_mode || "classic");
+      if (gm !== "classic") {
+        const meta = getClientModeMeta(gm);
+        const ms = room?.mode_state || {};
+        const teamMeta = (ms.teams_meta || []).find((t) => t.id === mp.team_id);
+        const badge = document.createElement("span");
+        badge.className = "live-team-badge";
+        if (teamMeta) {
+          badge.style.borderColor = teamMeta.color;
+          badge.textContent = teamMeta.name.toUpperCase();
+        } else if (gm === "boss_raid") {
+          const rc = (ms.player_classes?.[myLoginLower] || mp.role_class || "striker").toUpperCase();
+          badge.textContent = `RAID: ${rc}`;
+        } else {
+          badge.textContent = meta.name.toUpperCase();
+        }
+        headerActionsEl.appendChild(badge);
+      }
+
       const scoreChip = document.createElement("span");
       scoreChip.className = "live-score-pill";
-      const mp = state.snapshot.my_player;
       scoreChip.textContent = `#${mp.rank || "-"} | ${mp.score} PTS${mp.streak >= 2 ? ` (${mp.streak}x)` : ""}`;
       headerActionsEl.appendChild(scoreChip);
     }
@@ -380,6 +574,8 @@ export function createLivePlayerController({
       if (nextStageKey !== state.stageRenderKey) {
         state.stageRenderKey = nextStageKey;
         renderPlayerStage();
+      } else {
+        syncModeTriggerStrip();
       }
     } catch {
       // Ignore transient offline hiccup
@@ -808,12 +1004,18 @@ export function createLivePlayerController({
     zone.className = "live-ipad-answer-zone";
 
     const elapsedMs = Date.now() + state.serverOffsetMs - (Number(room.phase_started_ms) || 0);
-    const guardRemainingMs = !isAdminPlayer && SCORED_TYPES.has(item.type) ? Math.max(0, 1250 - elapsedMs) : 0;
+    const isSootLocked =
+      room.game_mode === "trebuchet_siege" &&
+      room.mode_state?.reload_lock_item?.[myLoginLower] === Number(room.current_index);
+    const guardWindowMs = isSootLocked ? 3050 : 1250;
+    const guardRemainingMs = !isAdminPlayer && SCORED_TYPES.has(item.type) ? Math.max(0, guardWindowMs - elapsedMs) : 0;
 
     if (guardRemainingMs > 40) {
       const guardOverlay = document.createElement("div");
       guardOverlay.className = "live-ipad-guard-overlay";
-      guardOverlay.textContent = "READ CAREFULLY... UNLOCKING PADS (1.2s)";
+      guardOverlay.textContent = isSootLocked
+        ? "CATAPULT COVERED IN SOOT... RELOADING (3.0s)"
+        : "READ CAREFULLY... UNLOCKING PADS (1.2s)";
       zone.appendChild(guardOverlay);
 
       state.antiMashTimer = setTimeout(() => {

@@ -195,6 +195,7 @@ import {
   personalizeLiveState,
   saveLiveQuestionSet,
   submitLiveAnswer,
+  submitLiveModeAction,
   submitLiveVote
 } from "./lib/live.js";
 import {
@@ -2730,6 +2731,21 @@ async function handleLiveVote(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+async function handleLiveAction(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+
+  const body = (await parseJsonBody(request)) || {};
+  const result = await submitLiveModeAction(env.DB, user, body);
+  if (result.body?.ok && body.pin) {
+    await purgeSharedEdgeCache(liveStateCachePath(body.pin));
+  }
+  return jsonResponse(result.body, result.status);
+}
+
 /* =========================================================
    SKYLINE GREENHOUSE (SHARED 3D CLASS CONSERVATORY) HANDLERS
    ========================================================= */
@@ -2978,6 +2994,7 @@ const API_ROUTES = {
   "/api/live/control": handleLiveControl,
   "/api/live/state": handleLiveState,
   "/api/live/answer": handleLiveAnswer,
+  "/api/live/action": handleLiveAction,
   "/api/live/vote": handleLiveVote,
   "/api/live/reports": handleLiveReports,
   "/api/greenhouse/weather": handleGreenhouseWeather,

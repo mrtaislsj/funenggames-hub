@@ -1650,3 +1650,245 @@ body.live-role-student .live-main {
   color: #ffffff;
   font-family: "Press Start 2P", "Orbitron", monospace;
 }
+
+/* =========================================================================
+   AAA LIVE GAME MODES — LAUNCHER PICKER, THEATER STAGE & PLAYER TRIGGERS
+   ========================================================================= */
+
+.live-audio-hud-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: rgba(10, 16, 34, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+}
+
+.live-volume-slider {
+  width: 78px;
+  accent-color: var(--live-accent);
+  cursor: pointer;
+}
+
+.live-mode-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+  margin-bottom: 14px;
+}
+
+.live-mode-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(9, 15, 32, 0.9);
+  border: 1.8px solid rgba(148, 163, 184, 0.28);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.live-mode-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+.live-mode-card.is-selected {
+  border-color: var(--live-accent);
+  background: linear-gradient(135deg, rgba(15, 29, 62, 0.96), rgba(9, 15, 32, 0.96));
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.32), 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+.live-mode-cat-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  margin-bottom: 3px;
+}
+
+.live-mode-subopts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: rgba(8, 14, 30, 0.88);
+  border: 1.5px solid rgba(250, 204, 21, 0.4);
+}
+
+/* Host Persistent 5-Layer Canvas Theater Shell */
+.live-theater-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.live-theater-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 54vh;
+  min-height: 300px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #050811;
+  border: 2.5px solid rgba(125, 211, 252, 0.42);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
+}
+
+.live-theater-shell.is-reveal-climax .live-theater-canvas-wrap {
+  max-height: 64vh;
+  border-color: #facc15;
+}
+
+.live-theater-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.live-theater-mode-ribbon {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(6, 10, 22, 0.82);
+  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  font-family: var(--live-font-display);
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fef08a;
+  pointer-events: none;
+}
+
+.live-theater-hud-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+/* Student Role-Separated Mode Trigger Strip */
+.live-player-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(8, 13, 28, 0.9);
+  border: 1.5px solid rgba(125, 211, 252, 0.32);
+  margin-bottom: 6px;
+}
+
+.live-team-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--live-font-display);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1.8px solid var(--live-accent);
+  color: #f8fafc;
+}
+
+.live-mega-yank-btn {
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 12px;
+  border: 3px solid #fef08a;
+  background: linear-gradient(135deg, #dc2626, #f97316);
+  color: #ffffff;
+  font-family: var(--live-font-display);
+  font-size: clamp(15px, 2.3vh, 20px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow: 0 0 24px rgba(249, 115, 22, 0.72);
+  animation: livePulseTrigger 0.75s infinite alternate;
+}
+
+.live-shield-mash-btn {
+  width: 100%;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 3px solid #7dd3fc;
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  color: #ffffff;
+  font-family: var(--live-font-display);
+  font-size: clamp(17px, 2.6vh, 23px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.78);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.live-shield-mash-btn:active {
+  transform: scale(0.96);
+}
+
+.live-class-picker-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.live-class-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1.8px solid rgba(148, 163, 184, 0.38);
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  font-family: var(--live-font-display);
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.live-class-btn.is-active {
+  border-color: #facc15;
+  background: rgba(30, 41, 59, 0.98);
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.32);
+}
+
+@keyframes livePulseTrigger {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.025);
+  }
+}

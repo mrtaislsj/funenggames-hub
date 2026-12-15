@@ -6,7 +6,6 @@ import {
   LIVE_THEME_LIST,
   LiveVisualTokens,
   createCompanionElement,
-  createLiveAudioController,
   createLivePixelIconCanvas,
   mountInteractivePinCanvas,
   mountInteractiveSliderCanvas,
@@ -15,7 +14,15 @@ import {
   renderCountdownBarCanvas,
   renderPodiumCanvas,
   renderWordCloudCanvas
-} from "./live-canvas.js?v=5";
+} from "./live-canvas.js?v=6";
+import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=1";
+import { StageRenderer, createModeCrestCanvas } from "./live-stage.js?v=1";
+import {
+  CLIENT_BOSS_ROSTER,
+  CLIENT_GAME_MODE_LIST,
+  getClientModeMeta,
+  registerAllLiveModeRenderers
+} from "./modes/index.js?v=1";
 import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=7";
 import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=4";
 
@@ -55,7 +62,7 @@ export function createLiveHostController({
   onLiveActiveChanged,
   onNotify
 }) {
-  const audio = createLiveAudioController();
+  const audio = getSharedLiveAudio();
 
   const state = {
     mode: "launcher", // "launcher" | "builder" | "room"
@@ -63,8 +70,13 @@ export function createLiveHostController({
     selectedSetId: null,
     selectedClasses: [], // empty = All Classes
     themeId: "stadium",
+    gameMode: "classic",
+    teamCount: 2,
+    bossId: "kbd",
     sceneState: "lobby",
     lastBurstKey: "",
+    lastClimaxKey: "",
+    lastTickSecondKey: "",
     mirrorOnIpad: true,
     activeRoomPreview: null,
     pin: "",
@@ -73,6 +85,66 @@ export function createLiveHostController({
     lastPlayerCount: 0,
     autoTimerTriggeredFor: ""
   };
+
+  // Persistent 5-Layer AAA StageRenderer Shell (survives polling & phase updates without resetting VFX)
+  const theaterShell = document.createElement("div");
+  theaterShell.className = "live-theater-shell";
+  const theaterTopSlot = document.createElement("div");
+  theaterTopSlot.className = "live-theater-hud-slot";
+  const theaterCanvasWrap = document.createElement("div");
+  theaterCanvasWrap.className = "live-theater-canvas-wrap";
+  const theaterRibbon = document.createElement("div");
+  theaterRibbon.className = "live-theater-mode-ribbon";
+  const theaterCanvas = document.createElement("canvas");
+  theaterCanvas.className = "live-theater-canvas";
+  theaterCanvasWrap.append(theaterRibbon, theaterCanvas);
+  const theaterHudSlot = document.createElement("div");
+  theaterHudSlot.className = "live-theater-hud-slot";
+  theaterShell.append(theaterTopSlot, theaterCanvasWrap, theaterHudSlot);
+
+  const stageRenderer = new StageRenderer(theaterCanvas, { audio });
+  registerAllLiveModeRenderers(stageRenderer);
+  let stageTopMountEl = container;
+  let stageMountEl = container;
+  let lastRibbonMode = "";
+
+  function teardownTheaterStage() {
+    stageRenderer.stop();
+    stageTopMountEl = container;
+    stageMountEl = container;
+    lastRibbonMode = "";
+  }
+
+  function prepareRoomStageTargets(room) {
+    const gm = String(room?.game_mode || "classic");
+    if (!gm || gm === "classic") {
+      teardownTheaterStage();
+      container.innerHTML = "";
+      return;
+    }
+    if (!container.contains(theaterShell) || container.children.length !== 1) {
+      container.innerHTML = "";
+      container.appendChild(theaterShell);
+    }
+    theaterTopSlot.innerHTML = "";
+    theaterHudSlot.innerHTML = "";
+    theaterShell.classList.toggle("is-reveal-climax", room.phase === "reveal" || room.phase === "podium");
+
+    if (lastRibbonMode !== gm) {
+      lastRibbonMode = gm;
+      const meta = getClientModeMeta(gm);
+      theaterRibbon.innerHTML = "";
+      theaterRibbon.appendChild(createModeCrestCanvas(meta.icon, 20, meta.primary, meta.accent));
+      const lbl = document.createElement("span");
+      lbl.textContent = `${meta.name.toUpperCase()} // ${meta.categoryLabel.toUpperCase()}`;
+      theaterRibbon.appendChild(lbl);
+    }
+
+    stageRenderer.updateSnapshot(state.snapshot);
+    stageRenderer.start();
+    stageTopMountEl = theaterTopSlot;
+    stageMountEl = theaterHudSlot;
+  }
 
   let pollTimer = null;
   let clockTimer = null;
@@ -205,20 +277,42 @@ export function createLiveHostController({
     if (!headerActionsEl) return;
     headerActionsEl.innerHTML = "";
 
-    // Audio toggle button with 32-bit pixel speaker canvas
+    // Procedural Canvas Audio Mute Toggle + Master Volume Slider
+    const audioCluster = document.createElement("div");
+    audioCluster.className = "live-audio-hud-cluster";
     const sfxBtn = document.createElement("button");
     sfxBtn.type = "button";
     sfxBtn.className = "live-btn";
-    const sfxIcon = createLivePixelIconCanvas(audio.isEnabled() ? "audio_on" : "audio_off", 2);
+    sfxBtn.style.padding = "5px 10px";
+    const sfxIcon = document.createElement("canvas");
+    sfxIcon.width = 22;
+    sfxIcon.height = 22;
+    paintProceduralAudioIcon(sfxIcon, { muted: audio.isMuted(), volume: audio.getVolume() });
     const sfxLbl = document.createElement("span");
-    sfxLbl.textContent = audio.isEnabled() ? "SFX ON" : "SFX OFF";
+    sfxLbl.textContent = audio.isEnabled() ? "AUDIO" : "MUTED";
     sfxBtn.append(sfxIcon, sfxLbl);
+
+    const volSlider = document.createElement("input");
+    volSlider.type = "range";
+    volSlider.min = "0";
+    volSlider.max = "100";
+    volSlider.value = String(Math.round(audio.getVolume() * 100));
+    volSlider.className = "live-volume-slider";
+    volSlider.title = "Master Procedural Synth Volume";
+
     sfxBtn.addEventListener("click", () => {
       const on = audio.toggle();
-      paintLivePixelIcon(sfxIcon, on ? "audio_on" : "audio_off", 2);
-      sfxLbl.textContent = on ? "SFX ON" : "SFX OFF";
+      paintProceduralAudioIcon(sfxIcon, { muted: !on, volume: audio.getVolume() });
+      sfxLbl.textContent = on ? "AUDIO" : "MUTED";
     });
-    headerActionsEl.appendChild(sfxBtn);
+    volSlider.addEventListener("input", () => {
+      const v = Number(volSlider.value) / 100;
+      audio.setVolume(v);
+      paintProceduralAudioIcon(sfxIcon, { muted: audio.isMuted(), volume: audio.getVolume() });
+      sfxLbl.textContent = audio.isEnabled() ? "AUDIO" : "MUTED";
+    });
+    audioCluster.append(sfxBtn, volSlider);
+    headerActionsEl.appendChild(audioCluster);
 
     if (state.mode === "room" && state.snapshot?.room) {
       const room = state.snapshot.room;
@@ -355,6 +449,7 @@ export function createLiveHostController({
   }
 
   function renderReportsView() {
+    teardownTheaterStage();
     emitSceneState("lobby");
     renderHeaderControls();
     container.innerHTML = "";
@@ -367,6 +462,7 @@ export function createLiveHostController({
   }
 
   function renderLauncher() {
+    teardownTheaterStage();
     emitSceneState("lobby");
     renderHeaderControls();
     container.innerHTML = "";
@@ -541,10 +637,93 @@ export function createLiveHostController({
     optSec.appendChild(mirLabel);
     setupCard.appendChild(optSec);
 
+    // 3B. LIVE Room Game Mode Selector (Classic + 16 AAA Stage Modes)
+    const modeSec = document.createElement("div");
+    modeSec.style.marginBottom = "18px";
+    modeSec.innerHTML = `<label class="live-field-label">3. Select LIVE Room Game Mode (5-Layer AAA Canvas Stage &amp; Procedural Synth Audio)</label>`;
+    const modeGrid = document.createElement("div");
+    modeGrid.className = "live-mode-picker-grid";
+    const subOptsHost = document.createElement("div");
+
+    function renderModeSubOptions() {
+      subOptsHost.innerHTML = "";
+      const activeMeta = getClientModeMeta(state.gameMode);
+      if (activeMeta.supportsBossSelect) {
+        const bar = document.createElement("div");
+        bar.className = "live-mode-subopts";
+        const lbl = document.createElement("strong");
+        lbl.style.fontFamily = "var(--live-font-display)";
+        lbl.style.fontSize = "12px";
+        lbl.style.color = "#fde047";
+        lbl.textContent = "SELECT OSRS RAID BOSS:";
+        bar.appendChild(lbl);
+        CLIENT_BOSS_ROSTER.forEach((b) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `live-chip ${state.bossId === b.id ? "is-selected" : ""}`;
+          btn.textContent = `${b.name} (${b.hp} HP)`;
+          btn.addEventListener("click", () => {
+            state.bossId = b.id;
+            renderModeSubOptions();
+          });
+          bar.appendChild(btn);
+        });
+        subOptsHost.appendChild(bar);
+      } else if (activeMeta.supportsTeamCount) {
+        const bar = document.createElement("div");
+        bar.className = "live-mode-subopts";
+        const lbl = document.createElement("strong");
+        lbl.style.fontFamily = "var(--live-font-display)";
+        lbl.style.fontSize = "12px";
+        lbl.style.color = "#fde047";
+        lbl.textContent = "DRAGON BOAT RIVER LANES:";
+        bar.appendChild(lbl);
+        [2, 3, 4].forEach((cnt) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `live-chip ${state.teamCount === cnt ? "is-selected" : ""}`;
+          btn.textContent = `${cnt} Teams`;
+          btn.addEventListener("click", () => {
+            state.teamCount = cnt;
+            renderModeSubOptions();
+          });
+          bar.appendChild(btn);
+        });
+        subOptsHost.appendChild(bar);
+      }
+    }
+
+    const modeCardMap = new Map();
+    CLIENT_GAME_MODE_LIST.forEach((m) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `live-mode-card ${state.gameMode === m.id ? "is-selected" : ""}`;
+      const crest = createModeCrestCanvas(m.icon, 36, m.primary, m.accent);
+      crest.style.flexShrink = "0";
+      const body = document.createElement("div");
+      body.innerHTML = `
+        <span class="live-mode-cat-tag">${escapeHtml(m.categoryLabel)}</span>
+        <div style="font-weight:900; font-size:14px; line-height:1.2;">${escapeHtml(m.name)}</div>
+        <div style="font-size:11.5px; color:var(--live-muted); margin-top:3px; line-height:1.35;">${escapeHtml(m.desc)}</div>
+      `;
+      card.append(crest, body);
+      card.addEventListener("click", () => {
+        state.gameMode = m.id;
+        audio.play("lock_in");
+        modeCardMap.forEach((el, idKey) => el.classList.toggle("is-selected", idKey === m.id));
+        renderModeSubOptions();
+      });
+      modeCardMap.set(m.id, card);
+      modeGrid.appendChild(card);
+    });
+    renderModeSubOptions();
+    modeSec.append(modeGrid, subOptsHost);
+    setupCard.appendChild(modeSec);
+
     // 4. Question Sets List
     const listHead = document.createElement("label");
     listHead.className = "live-field-label";
-    listHead.textContent = `3. Select Deck to Launch (${state.sets.length} Saved)`;
+    listHead.textContent = `4. Select Deck to Launch (${state.sets.length} Saved)`;
     setupCard.appendChild(listHead);
 
     if (state.sets.length === 0) {
@@ -601,6 +780,7 @@ export function createLiveHostController({
         editBtn.className = "live-btn";
         editBtn.textContent = "Edit";
         editBtn.addEventListener("click", () => {
+          teardownTheaterStage();
           state.mode = "builder";
           renderHeaderControls();
           builder.openEdit(s);
@@ -631,6 +811,7 @@ export function createLiveHostController({
     container.appendChild(setupCard);
 
     setupCard.querySelector("[data-new-deck]")?.addEventListener("click", () => {
+      teardownTheaterStage();
       state.mode = "builder";
       renderHeaderControls();
       builder.openNew();
@@ -661,6 +842,9 @@ export function createLiveHostController({
         body: JSON.stringify({
           set_id: setId,
           theme_id: state.themeId,
+          game_mode: state.gameMode,
+          team_count: state.teamCount,
+          boss_id: state.bossId,
           class_filter: state.selectedClasses.join(","),
           mirror_on_ipad: state.mirrorOnIpad ? 1 : 0
         })
@@ -752,11 +936,22 @@ export function createLiveHostController({
       state.snapshot = data;
       setTheme(data.room.theme_id);
 
+      if (data.room.game_mode && data.room.game_mode !== "classic") {
+        stageRenderer.updateSnapshot(data);
+        const winner = data.room?.mode_state?.climax_winner;
+        const cKey = winner ? `${data.room.pin}:${winner}` : "";
+        if (cKey && state.lastClimaxKey !== cKey) {
+          state.lastClimaxKey = cKey;
+          audio.play(winner === "coop_loss" ? "defeat_climax" : "victory_climax");
+        }
+      }
+
       const renderKey = [
         data.room.state_version,
         data.room.phase,
         data.room.current_index,
         data.room.theme_id,
+        data.room.game_mode || "classic",
         data.room.mirror_on_ipad,
         data.room.class_filter || "",
         data.room.spotlight || "",
@@ -790,6 +985,14 @@ export function createLiveHostController({
       renderCountdownBarCanvas(countdownCanvasEl, rem, totalSec, snap.room.theme_id || state.themeId);
     }
     emitSceneState(rem > 0 && rem <= 5 ? "urgent" : "question");
+    if (rem > 0 && rem <= 5) {
+      const secCeil = Math.ceil(rem);
+      const tickKey = `${snap.room.pin}:${snap.room.current_index}:${secCeil}`;
+      if (state.lastTickSecondKey !== tickKey) {
+        state.lastTickSecondKey = tickKey;
+        audio.play("countdown_tick", { urgency: Math.max(1, 6 - secCeil) });
+      }
+    }
 
     const timerKey = `${snap.room.pin}:${snap.room.current_index}:${snap.room.phase_started_ms}`;
     if (rem <= 0 && state.autoTimerTriggeredFor !== timerKey) {
@@ -824,11 +1027,11 @@ export function createLiveHostController({
   function renderRoomStage() {
     renderHeaderControls();
     countdownCanvasEl = null;
-    container.innerHTML = "";
 
     const snap = state.snapshot;
     if (!snap?.room) return;
     const { room, item, aggregates, players } = snap;
+    prepareRoomStageTargets(room);
 
     const burstKey = `${room.pin}:${room.current_index}:${room.phase}`;
     if (room.phase === "lobby") {
@@ -860,9 +1063,13 @@ export function createLiveHostController({
           </div>
           <div class="live-giant-pin">${escapeHtml(room.pin)}</div>
           <div style="font-size:15px; font-weight:800; margin-top:4px;">
-            Deck: ${escapeHtml(room.set_title)} (${room.total_items} items)
+            Deck: ${escapeHtml(room.set_title)} (${room.total_items} items) // Mode: <span style="color:var(--live-accent);">${escapeHtml(getClientModeMeta(room.game_mode).name)}</span>
           </div>
           <div class="live-chip-row" data-lobby-class-chips="1" style="margin-top:10px;"></div>
+          <div style="margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:12px; font-weight:900; color:var(--live-muted);">MODE:</span>
+            <select class="live-select" data-lobby-mode-sel="1" style="width:auto; padding:5px 10px; font-size:12.5px;"></select>
+          </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:10px; align-items:flex-end;">
           <div style="font-family:var(--live-font-num); font-variant-numeric:tabular-nums; font-size:20px; font-weight:900; color:var(--live-accent-2);">
@@ -873,8 +1080,25 @@ export function createLiveHostController({
           </button>
         </div>
       `;
-      container.appendChild(hero);
+      stageTopMountEl.appendChild(hero);
       hero.querySelector("[data-start-btn]")?.addEventListener("click", () => sendControl("start"));
+      const lobbyModeSel = hero.querySelector("[data-lobby-mode-sel]");
+      if (lobbyModeSel) {
+        CLIENT_GAME_MODE_LIST.forEach((m) => {
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          opt.textContent = `${m.categoryLabel}: ${m.name}`;
+          if (m.id === (room.game_mode || "classic")) opt.selected = true;
+          lobbyModeSel.appendChild(opt);
+        });
+        lobbyModeSel.addEventListener("change", () => {
+          sendControl("set_game_mode", {
+            game_mode: lobbyModeSel.value,
+            team_count: state.teamCount,
+            boss_id: state.bossId
+          });
+        });
+      }
 
       const lobbyChipHost = hero.querySelector("[data-lobby-class-chips]");
       const lobbyTargetLabel = hero.querySelector("[data-lobby-target-label]");
@@ -951,7 +1175,8 @@ export function createLiveHostController({
           txt.style.overflow = "hidden";
           txt.style.textOverflow = "ellipsis";
           txt.style.whiteSpace = "nowrap";
-          txt.textContent = `${p.pin_label} ${p.display_name}`;
+          const teamTag = p.team_id ? ` [Team ${p.team_id}]` : p.role_class ? ` [${p.role_class.toUpperCase()}]` : "";
+          txt.textContent = `${p.pin_label} ${p.display_name}${teamTag}`;
           left.appendChild(txt);
 
           const kick = document.createElement("button");
@@ -966,7 +1191,7 @@ export function createLiveHostController({
         });
         rosterPanel.appendChild(grid);
       }
-      container.appendChild(rosterPanel);
+      stageMountEl.appendChild(rosterPanel);
       return;
     }
 
@@ -1076,7 +1301,7 @@ export function createLiveHostController({
     actionBtns.appendChild(finBtn);
 
     controlStrip.append(statusCluster, actionBtns);
-    container.appendChild(controlStrip);
+    stageTopMountEl.appendChild(controlStrip);
 
     if (!item) return;
 
@@ -1098,7 +1323,7 @@ export function createLiveHostController({
       media.appendChild(img);
       qBanner.appendChild(media);
     }
-    container.appendChild(qBanner);
+    stageTopMountEl.appendChild(qBanner);
 
     renderProjectorBodyForItem(item, room, aggregates);
     tickCountdownClock();
@@ -1147,7 +1372,7 @@ export function createLiveHostController({
         }
         stageBox.appendChild(vidWrap);
       }
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
       return;
     }
 
@@ -1218,7 +1443,7 @@ export function createLiveHostController({
         grid.appendChild(card);
       });
       stageBox.appendChild(grid);
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
       return;
     }
 
@@ -1256,7 +1481,7 @@ export function createLiveHostController({
         });
         stageBox.appendChild(wall);
       }
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
       return;
     }
 
@@ -1287,7 +1512,7 @@ export function createLiveHostController({
         list.appendChild(tile);
       });
       stageBox.appendChild(list);
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
       return;
     }
 
@@ -1324,7 +1549,7 @@ export function createLiveHostController({
         host.appendChild(cap);
       }
       stageBox.appendChild(host);
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
       return;
     }
 
@@ -1341,7 +1566,7 @@ export function createLiveHostController({
         interactive: false
       });
       stageBox.appendChild(wrap);
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
       return;
     }
 
@@ -1353,7 +1578,7 @@ export function createLiveHostController({
       renderWordCloudCanvas(wcCanvas, aggregates?.words || [], activeTheme);
       wrap.appendChild(wcCanvas);
       stageBox.appendChild(wrap);
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
       return;
     }
 
@@ -1440,7 +1665,7 @@ export function createLiveHostController({
         wall.appendChild(card);
       });
       stageBox.appendChild(wall);
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
       return;
     }
 
@@ -1503,7 +1728,7 @@ export function createLiveHostController({
         wall.appendChild(card);
       });
       stageBox.appendChild(wall);
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
       return;
     }
 
@@ -1544,7 +1769,7 @@ export function createLiveHostController({
       )}</span>`;
       wrap.append(chartCvs, ends);
       stageBox.appendChild(wrap);
-      container.appendChild(stageBox);
+      stageMountEl.appendChild(stageBox);
     }
   }
 
@@ -1592,7 +1817,7 @@ export function createLiveHostController({
     });
 
     panel.appendChild(list);
-    container.appendChild(panel);
+    stageMountEl.appendChild(panel);
   }
 
   function renderPodiumStage(snap) {
@@ -1650,7 +1875,7 @@ export function createLiveHostController({
     renderPodiumCanvas(podCvs, topPlayers.slice(0, 3), snap.room.theme_id || state.themeId);
     podiumWrap.appendChild(podCvs);
     hero.appendChild(podiumWrap);
-    container.appendChild(hero);
+    stageMountEl.appendChild(hero);
 
     // Top 3 Most-Missed Questions Review
     const missed = Array.isArray(snap.top_missed) ? snap.top_missed : [];
@@ -1680,7 +1905,7 @@ export function createLiveHostController({
         mList.appendChild(card);
       });
       missedBox.appendChild(mList);
-      container.appendChild(missedBox);
+      stageMountEl.appendChild(missedBox);
     }
 
     // Personalized Rewards Table
@@ -1711,7 +1936,7 @@ export function createLiveHostController({
         grid.appendChild(card);
       });
       rwBox.appendChild(grid);
-      container.appendChild(rwBox);
+      stageMountEl.appendChild(rwBox);
     }
   }
 
@@ -1724,6 +1949,7 @@ export function createLiveHostController({
       }
     },
     destroy() {
+      teardownTheaterStage();
       stopRoomPolling();
     }
   };

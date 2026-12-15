@@ -1,0 +1,174 @@
+/* botanist-tokens.css - 32-Bit Post-Apocalyptic Sunlit Brass, Cracked Ochre & Bioluminescent Emerald Palette */
+
+:root {
+  --bg-obsidian: #080f0c;
+  --bg-peat: #0f1a15;
+  --bg-panel: rgba(14, 24, 19, 0.9);
+  --bg-panel-deep: rgba(9, 16, 13, 0.95);
+  --bg-parchment: #18251e;
+  --bg-parchment-hover: #213429;
+
+  --copper-edge: #b45309;
+  --copper-bright: #f59e0b;
+  --copper-dim: #78350f;
+  --brass-highlight: #fde68a;
+
+  --emerald-core: #10b981;
+  --emerald-bright: #34d399;
+  --emerald-glow: rgba(52, 211, 153, 0.35);
+  --sprout-lime: #a3e635;
+
+  --water-cyan: #38bdf8;
+  --water-deep: #0284c7;
+
+  --hazard-amber: #f97316;
+  --hazard-red: #ef4444;
+  --heirloom-gold: #facc15;
+  --heirloom-pink: #f472b6;
+
+  --text-primary: #ecfdf5;
+  --text-secondary: #a7f3d0;
+  --text-muted: #86a897;
+  --text-journal: #f3f9f5;
+
+  --font-ui: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Courier New", Consolas, monospace;
+  --journal-font-scale: 1;
+
+  --bevel-shadow:
+    inset 0 2px 0 rgba(253, 230, 138, 0.16),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.65),
+    0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg-obsidian);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.pixel-icon,
+canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#envParallaxCanvas,
+#logicThreadCanvas,
+#vfxOverlayCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+#envParallaxCanvas {
+  z-index: 0;
+}
+
+#logicThreadCanvas {
+  z-index: 25;
+}
+
+#vfxOverlayCanvas {
+  z-index: 40;
+}
+
+.app-shell {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  max-width: 1540px;
+  margin: 0 auto;
+  padding: 10px 14px 18px;
+  gap: 12px;
+}
+
+.copper-panel {
+  background: linear-gradient(180deg, rgba(20, 34, 27, 0.94) 0%, rgba(10, 19, 15, 0.96) 100%);
+  border: 2px solid var(--copper-edge);
+  border-radius: 10px;
+  box-shadow: var(--bevel-shadow);
+  position: relative;
+}
+
+.copper-panel::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(52, 211, 153, 0.12);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.botanist-btn {
+  appearance: none;
+  border: 2px solid var(--copper-bright);
+  background: linear-gradient(180deg, #274033 0%, #14241c 100%);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-weight: 800;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  padding: 8px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+    0 4px 10px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.botanist-btn:hover:not(:disabled) {
+  filter: brightness(1.14);
+  border-color: var(--emerald-bright);
+  transform: translateY(-1px);
+}
+
+.botanist-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.botanist-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.botanist-btn.mini-btn {
+  padding: 5px 9px;
+  font-size: 0.72rem;
+}
+
+.botanist-btn[aria-pressed="true"] {
+  background: linear-gradient(180deg, #059669 0%, #065f46 100%);
+  border-color: var(--brass-highlight);
+}
+
+.botanist-btn.launch-cta {
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  border-color: var(--brass-highlight);
+  color: #03140c;
+  font-size: 0.95rem;
+  padding: 12px 22px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}

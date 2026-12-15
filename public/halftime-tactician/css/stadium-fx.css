@@ -1,0 +1,248 @@
+/* stadium-fx.css - 2.0s Crowd-Boo Lockout Static, Whistle-Clasp Rattle, Arcade Cut-Ins & Modals */
+/* Strict Zero-SVG, Zero-Emoji stylesheet */
+
+/* 2-Second Crowd-Boo Anti-Spam Overlay */
+.crowd-boo-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(69, 10, 10, 0.88);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow: hidden;
+}
+
+.boo-scanline-sweep {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(239, 68, 68, 0.16) 0px,
+    rgba(239, 68, 68, 0.16) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+  pointer-events: none;
+}
+
+.boo-alert-box {
+  position: relative;
+  z-index: 2;
+  max-width: 420px;
+  padding: 20px 24px;
+  border-radius: 12px;
+  border: 2px solid #ef4444;
+  background: rgba(15, 6, 10, 0.95);
+  text-align: center;
+  box-shadow: 0 0 34px rgba(239, 68, 68, 0.55);
+}
+
+.boo-alert-tag {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fca5a5;
+}
+
+.boo-countdown {
+  margin: 8px 0;
+  font-family: var(--font-mono);
+  font-size: 42px;
+  font-weight: 900;
+  color: #ef4444;
+  text-shadow: 0 0 18px rgba(239, 68, 68, 0.7);
+}
+
+.boo-sub-note {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #fecaca;
+}
+
+/* Sentence Flash States */
+.scouting-sentence.wrong-tap-flash {
+  background: rgba(239, 68, 68, 0.45) !important;
+  border-bottom-color: #ef4444 !important;
+}
+
+.scouting-sentence.gentle-echo-flash {
+  background: rgba(56, 189, 248, 0.34) !important;
+  border-bottom-color: #00f0ff !important;
+}
+
+.scouting-sentence.evidence-pulse {
+  animation: evidencePulseGlow 0.55s ease 2;
+}
+
+@keyframes evidencePulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 rgba(251, 191, 36, 0);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.9);
+  }
+}
+
+/* Whistle-Lock Rattle & Stadium Screen Shake */
+.whistle-rattle {
+  animation: whistleClaspShake 0.34s ease;
+}
+
+@keyframes whistleClaspShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+}
+
+.stadium-shake {
+  animation: stadiumImpactShake 0.28s ease;
+}
+
+@keyframes stadiumImpactShake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(calc(var(--shake-px, 8px) * -1), 3px); }
+  50% { transform: translate(var(--shake-px, 8px), -3px); }
+  75% { transform: translate(-4px, 2px); }
+}
+
+/* Theatrical Full-Width Arcade Slash Cut-In Banner */
+.cutin-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 70;
+  transform: translateY(-50%) scaleY(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
+}
+
+.cutin-banner.active {
+  transform: translateY(-50%) scaleY(1);
+  opacity: 1;
+}
+
+.cutin-slash-plate {
+  padding: 16px 24px;
+  text-align: center;
+  background: linear-gradient(90deg, rgba(2, 6, 23, 0.92), rgba(8, 47, 73, 0.96), rgba(2, 6, 23, 0.92));
+  border-top: 3px solid var(--tactical-cyan);
+  border-bottom: 3px solid var(--tactical-cyan);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.78);
+}
+
+.cutin-banner[data-theme="gold"] .cutin-slash-plate {
+  background: linear-gradient(90deg, rgba(2, 6, 23, 0.94), rgba(120, 53, 15, 0.96), rgba(2, 6, 23, 0.94));
+  border-color: var(--champ-gold-spec);
+}
+
+.cutin-banner[data-theme="emerald"] .cutin-slash-plate {
+  background: linear-gradient(90deg, rgba(2, 6, 23, 0.94), rgba(6, 78, 59, 0.96), rgba(2, 6, 23, 0.94));
+  border-color: var(--turf-mint);
+}
+
+.cutin-banner[data-theme="danger"] .cutin-slash-plate {
+  background: linear-gradient(90deg, rgba(2, 6, 23, 0.94), rgba(127, 29, 29, 0.96), rgba(2, 6, 23, 0.94));
+  border-color: #ef4444;
+}
+
+.cutin-headline {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.cutin-sub {
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--champ-gold-spec);
+}
+
+/* Coach Headset Toast */
+.coach-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 65;
+  max-width: 380px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--tactical-cyan);
+  background: rgba(5, 14, 30, 0.96);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
+}
+
+.coach-toast[data-tone="success"] {
+  border-color: var(--turf-bright);
+}
+
+.coach-toast[data-tone="warn"] {
+  border-color: var(--champ-gold-bright);
+}
+
+.coach-toast[data-tone="danger"] {
+  border-color: #ef4444;
+}
+
+.toast-title {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--champ-gold-spec);
+  margin-bottom: 3px;
+}
+
+.toast-body {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #f1f5f9;
+}
+
+/* Overtime Huddle Checkpoint Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(2, 6, 23, 0.85);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.modal-card {
+  max-width: 500px;
+  padding: 24px;
+  border-color: var(--champ-gold-bright);
+}
+
+.modal-heading {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--champ-gold-spec);
+}
+
+.modal-body-text {
+  margin: 0 0 18px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

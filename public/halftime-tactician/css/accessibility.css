@@ -1,0 +1,36 @@
+/* accessibility.css - Hyperlegible Reader Mode, High-Contrast Mode & Reduced-Motion Overrides */
+/* Strict Zero-SVG, Zero-Emoji stylesheet */
+
+body.hyperlegible .letter-parchment-sheet,
+body.hyperlegible .prompt-question-text,
+body.hyperlegible .option-text-body {
+  letter-spacing: 0.03em;
+  word-spacing: 0.08em;
+  line-height: 1.9;
+}
+
+body.high-contrast {
+  --stadium-panel: #000000;
+  --stadium-panel-hi: #050a14;
+  --ink-primary: #ffffff;
+  --ink-secondary: #f8fafc;
+}
+
+body.high-contrast .tactical-card,
+body.high-contrast .letter-parchment-sheet,
+body.high-contrast .playcall-option-btn {
+  background: #000000 !important;
+  border-color: #ffffff !important;
+}
+
+body.high-contrast .scouting-sentence.evidence-locked {
+  background: #fde047 !important;
+  color: #000000 !important;
+}
+
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}

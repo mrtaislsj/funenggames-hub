@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Wasteland Botanist -- 32-Bit Post-Apocalyptic Eco-Builder Reading RPG</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/botanist-tokens.css" />
+  <link rel="stylesheet" href="./css/outpost-layout.css" />
+  <link rel="stylesheet" href="./css/botanical-fx.css" />
+  <link rel="stylesheet" href="./css/accessibility.css" />
+</head>
+<body data-alert="normal">
+  <!-- 5-Canvas 60fps 32-Bit HD-2D Visual Stack (ZERO SVG, ZERO EMOJI) -->
+  <canvas id="envParallaxCanvas" aria-hidden="true"></canvas>
+  <canvas id="logicThreadCanvas" aria-hidden="true"></canvas>
+  <canvas id="vfxOverlayCanvas" aria-hidden="true"></canvas>
+
+  <div id="appShell" class="app-shell">
+    <!-- Top Greenhouse Telemetry Bridge -->
+    <header class="top-greenhouse-bar">
+      <div class="brand-cluster">
+        <canvas id="brandCrestCanvas" width="44" height="44" class="pixel-icon crest-canvas" aria-hidden="true"></canvas>
+        <div>
+          <h1 class="brand-title">WASTELAND BOTANIST</h1>
+          <div class="brand-sub">32-BIT POST-APOCALYPTIC ECO-BUILDER READING RPG</div>
+        </div>
+      </div>
+
+      <div class="telemetry-gauges">
+        <div class="reserve-meter water-meter" title="Freshwater Rations">
+          <span id="iconSlotWater" class="meter-icon-slot"></span>
+          <span class="meter-code">H2O</span>
+          <div class="meter-track"><div id="waterBarFill" class="meter-fill water-fill"></div></div>
+          <span id="waterPctText" class="meter-val">100%</span>
+        </div>
+
+        <div class="reserve-meter soil-meter" title="Soil Vitality">
+          <span id="iconSlotSoil" class="meter-icon-slot"></span>
+          <span class="meter-code">SOIL</span>
+          <div class="meter-track"><div id="soilBarFill" class="meter-fill soil-fill"></div></div>
+          <span id="soilPctText" class="meter-val">100%</span>
+        </div>
+
+        <span id="hudBiomePill" class="outpost-pill biome-pill">OUTPOST HUB</span>
+        <span id="hudRankPill" class="outpost-pill">RANK: SEEDLING SCOUT</span>
+        <span id="hudStreakPill" class="outpost-pill">STREAK: 0X</span>
+        <span class="outpost-pill credits-pill">
+          <span id="iconSlotCredits" class="meter-icon-slot"></span>
+          <span id="hudCreditsText">0 SEEDS</span>
+        </span>
+      </div>
+
+      <div class="bridge-controls">
+        <button type="button" id="btnOutpostNav" class="botanist-btn mini-btn">OUTPOST</button>
+        <button type="button" id="btnFontDown" class="botanist-btn mini-btn" title="Smaller Journal Text">A-</button>
+        <button type="button" id="btnFontUp" class="botanist-btn mini-btn" title="Larger Journal Text">A+</button>
+        <button type="button" id="btnHyperlegible" class="botanist-btn mini-btn" aria-pressed="false">READER+</button>
+        <button type="button" id="btnHighContrast" class="botanist-btn mini-btn" aria-pressed="false">HI-CON</button>
+        <button type="button" id="btnReducedMotion" class="botanist-btn mini-btn" aria-pressed="false">MOTION</button>
+        <button type="button" id="btnAudioMute" class="botanist-btn mini-btn" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- View 1: Greenhouse Outpost Hub, Heirloom Vault & Upgrade Workbench -->
+    <main id="viewOutpost" class="outpost-hub-view"></main>
+
+    <!-- View 2: Split-Pane Cultivation & Archival Journal Viewport -->
+    <main id="viewField" class="field-viewport hidden">
+      <!-- Left Pane: Surviving Seed Catalog & Schoolhouse Diary Reader -->
+      <section class="copper-panel journal-reader-pane" aria-label="Surviving Field Journal Archive">
+        <div class="journal-pane-topbar">
+          <span class="journal-pane-badge">SURVIVING FIELD DIARY // ARCHIVE-01</span>
+          <span id="journalHeaderMeta" class="journal-pane-meta"></span>
+        </div>
+
+        <div id="journalScrollBody" class="journal-scroll-body"></div>
+
+        <!-- 2-Second Soil Contamination Warning Lockout Overlay -->
+        <div id="contaminationOverlay" class="contamination-overlay hidden" role="alert">
+          <div class="hazard-scanline-sweep"></div>
+          <div class="contamination-alert-box">
+            <div class="contamination-alert-tag">SOIL CONTAMINATION WARNING // NOTES QUARANTINED</div>
+            <div id="contaminationTimer" class="contamination-countdown">2.0S</div>
+            <div id="contaminationReason" class="contamination-sub-note">
+              Careless tap wasted Freshwater Rations! Wait 2.0s for bio-char soil decontamination.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Pane: Massive Panoramic Interactive 32-Bit Outpost Canvas + Bio-Scanner + Seed-Vault Latch Deck -->
+      <section class="cultivation-command-pane" aria-label="Outpost Restoration Map and Seed-Vault Latches">
+        <div class="copper-panel outpost-stage-card">
+          <div class="outpost-stage-grid">
+            <div class="panoramic-outpost-frame">
+              <canvas id="outpostCanvas" width="660" height="260" aria-label="Interactive 32-Bit Greenhouse Outpost Restoration Map"></canvas>
+              <div id="outpostPlotInspector" class="outpost-plot-inspector">
+                <span class="inspector-tag">OUTPOST TELEMETRY:</span>
+                <span id="inspectorText">Tap or hover any outpost plot to inspect restored crops and soil vitality.</span>
+              </div>
+            </div>
+            <div class="bioscanner-frame">
+              <canvas id="bioScannerCanvas" width="176" height="176"></canvas>
+              <div class="bioscanner-caption">SOIL BIO-SCANNER</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="vaultLatchDeckCard" class="copper-panel vault-deck-card"></div>
+        <div id="botanistToolBarCard" class="copper-panel tool-bar-card"></div>
+      </section>
+    </main>
+
+    <!-- View 3: Post-Harvest Ecological Restoration Dossier -->
+    <main id="viewDossier" class="dossier-view hidden" data-hub-explicit="1"></main>
+  </div>
+
+  <!-- Full-Width Theatrical Arcade Slash Cut-In Banner -->
+  <div id="cutInBanner" class="cutin-banner" data-theme="emerald" aria-live="polite">
+    <div class="cutin-slash-plate">
+      <div class="cutin-headline">SEED-VAULT LATCHES RETRACTED!</div>
+      <div class="cutin-sub">SOIL EVIDENCE VERIFIED -- READY TO PLANT</div>
+    </div>
+  </div>
+
+  <!-- Botanist Radio Toast -->
+  <div id="commsToast" class="comms-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Emergency Rain-Catcher Cistern Checkpoint Modal -->
+  <div id="emergencyRefillModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="copper-panel modal-card">
+      <h2 class="modal-heading">DROUGHT ALERT // FRESHWATER RATIONS AT 0%</h2>
+      <p class="modal-body-text">
+        Careless taps depleted your outpost Freshwater Rations! Tap the reserve mist-cistern valve to restore 75% H2O and resume at your current seed-vault stage, or return to the Greenhouse Outpost to install cistern upgrades.
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="btnRefillResume" class="botanist-btn launch-cta">OPEN RESERVE CISTERN &amp; RESUME PLOT</button>
+        <button type="button" id="btnReturnOutpostModal" class="botanist-btn">RETURN TO GREENHOUSE OUTPOST</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

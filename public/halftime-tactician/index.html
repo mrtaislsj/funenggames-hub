@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Halftime Tactician - 32-Bit Sports &amp; Esports Strategy Reading RPG</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/stadium-tokens.css" />
+  <link rel="stylesheet" href="./css/tactical-layout.css" />
+  <link rel="stylesheet" href="./css/stadium-fx.css" />
+  <link rel="stylesheet" href="./css/accessibility.css" />
+</head>
+<body data-alert="normal">
+  <!-- 4-Canvas 60fps 32-Bit HD-2D Stadium Visual Stack (ZERO SVG, ZERO EMOJI) -->
+  <canvas id="stadiumBgCanvas" aria-hidden="true"></canvas>
+  <canvas id="logicThreadCanvas" aria-hidden="true"></canvas>
+  <canvas id="vfxOverlayCanvas" aria-hidden="true"></canvas>
+
+  <div id="appShell" class="app-shell">
+    <!-- Top Championship LED Scoreboard & Telemetry HUD -->
+    <header class="top-scoreboard-bar">
+      <div class="brand-cluster">
+        <canvas id="brandCrestCanvas" width="44" height="44" class="pixel-icon crest-canvas" aria-hidden="true"></canvas>
+        <div>
+          <h1 class="brand-title">HALFTIME TACTICIAN</h1>
+          <div class="brand-sub">32-BIT SPORTS &amp; ESPORTS CLOSE-READING STRATEGY RPG</div>
+        </div>
+      </div>
+
+      <div class="telemetry-cluster">
+        <div id="hudScoreboardPill" class="led-scoreboard-pill" title="Live Championship Score">
+          UND 14 - 24 RVL
+        </div>
+
+        <div class="reserve-meter clock-meter" title="Play-Clock Seconds Remaining">
+          <span id="iconSlotClock" class="meter-icon-slot"></span>
+          <span class="meter-code">CLK</span>
+          <div class="meter-track"><div id="clockBarFill" class="meter-fill clock-fill"></div></div>
+          <span id="clockSecText" class="meter-val">100S</span>
+        </div>
+
+        <div class="reserve-meter timeout-meter" title="Halftime Timeouts Remaining">
+          <span id="iconSlotTimeouts" class="meter-icon-slot"></span>
+          <span class="meter-code">T.O.</span>
+          <div id="timeoutPipsRow" class="timeout-pips-row"></div>
+          <span id="timeoutCountText" class="meter-val">3/3</span>
+        </div>
+
+        <span id="hudPlayPill" class="hud-pill play-pill">LOCKER ROOM</span>
+        <span id="hudRankPill" class="hud-pill">COACH: ROOKIE SCOUT</span>
+        <span id="hudStreakPill" class="hud-pill">STREAK: 0X</span>
+        <span class="hud-pill credits-pill">
+          <span id="iconSlotCredits" class="meter-icon-slot"></span>
+          <span id="hudCreditsText">0 CR</span>
+        </span>
+      </div>
+
+      <div class="header-controls">
+        <button type="button" id="btnLockerNav" class="stadium-btn mini-btn">LOCKER</button>
+        <button type="button" id="btnFontDown" class="stadium-btn mini-btn" title="Smaller Text">A-</button>
+        <button type="button" id="btnFontUp" class="stadium-btn mini-btn" title="Larger Text">A+</button>
+        <button type="button" id="btnHyperlegible" class="stadium-btn mini-btn" aria-pressed="false">READER+</button>
+        <button type="button" id="btnHighContrast" class="stadium-btn mini-btn" aria-pressed="false">HI-CON</button>
+        <button type="button" id="btnReducedMotion" class="stadium-btn mini-btn" aria-pressed="false">MOTION</button>
+        <button type="button" id="btnAudioMute" class="stadium-btn mini-btn" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- View 1: Halftime Locker Room & 4-Athlete Squad Recruitment Bay -->
+    <main id="viewLocker" class="locker-view"></main>
+
+    <!-- View 2: Split-Pane Halftime Tactical Desk -->
+    <main id="viewMatch" class="match-viewport hidden">
+      <!-- Left Pane: Opponent Scouting Report & Match Transcript Reader -->
+      <section class="tactical-card scouting-reader-pane" aria-label="Halftime Scouting Report">
+        <div class="pane-topbar">
+          <span class="pane-badge">P.3 SCOUTING DOSSIER // WENDY'S LETTER</span>
+          <span id="reportHeaderMeta" class="pane-meta"></span>
+        </div>
+
+        <div id="reportScrollBody" class="report-scroll-body"></div>
+
+        <!-- 2-Second Crowd-Boo Anti-Spam Lockout Overlay -->
+        <div id="crowdBooOverlay" class="crowd-boo-overlay hidden" role="alert">
+          <div class="boo-scanline-sweep"></div>
+          <div class="boo-alert-box">
+            <div class="boo-alert-tag">BAD CALL // STADIUM CROWD BOOING!</div>
+            <div id="crowdBooTimer" class="boo-countdown">2.0S</div>
+            <div class="boo-sub-note">
+              Wrong evidence sentence tapped - Timeout &amp; Play-Clock burned! Regroup and read carefully.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Pane: Massive Panoramic 32-Bit Pitch Stage + Radar + Whistle-Locked Clipboard + Squad Strip -->
+      <section class="command-desk-pane" aria-label="32-Bit Stadium Pitch and Tactical Clipboard">
+        <div class="tactical-card stadium-stage-card">
+          <div class="stadium-stage-grid">
+            <div class="panoramic-pitch-frame">
+              <canvas id="tacticalStageCanvas" width="620" height="240"></canvas>
+            </div>
+            <div class="tactical-radar-frame">
+              <canvas id="tacticalRadarCanvas" width="176" height="176"></canvas>
+              <div class="radar-caption">FORMATION RADAR</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="clipboardCard" class="tactical-card clipboard-card"></div>
+        <div id="rosterStripCard" class="tactical-card roster-strip-card"></div>
+      </section>
+    </main>
+
+    <!-- View 3: Post-Match Championship Box Score -->
+    <main id="viewBoxScore" class="boxscore-view hidden" data-hub-explicit="1"></main>
+  </div>
+
+  <!-- Full-Width Theatrical Arcade Slash Cut-In Banner -->
+  <div id="cutInBanner" class="cutin-banner" data-theme="cyan" aria-live="polite">
+    <div class="cutin-slash-plate">
+      <div class="cutin-headline">WHISTLE BLOWN // PLAYS UNLOCKED!</div>
+      <div class="cutin-sub">SCOUTING EVIDENCE CONFIRMED</div>
+    </div>
+  </div>
+
+  <!-- Coach Headset Toast -->
+  <div id="coachToast" class="coach-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Overtime Huddle Checkpoint Modal -->
+  <div id="overtimeHuddleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="tactical-card modal-card">
+      <h2 class="modal-heading">SHOT CLOCK EXPIRED // OVERTIME HUDDLE!</h2>
+      <p class="modal-body-text">
+        The stadium Play-Clock hit 0S! Rally your squad in an Overtime Huddle to refill 65S on the clock and restore a Timeout right at your current play, or return to the Locker Room to upgrade your roster.
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="btnRetryOvertime" class="stadium-btn kickoff-cta">RALLY SQUAD &amp; RESUME CURRENT PLAY</button>
+        <button type="button" id="btnReturnLockerModal" class="stadium-btn">RETURN TO LOCKER ROOM</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

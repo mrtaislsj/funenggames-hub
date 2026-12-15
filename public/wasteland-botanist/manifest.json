@@ -1,0 +1,8 @@
+{
+  "name": "Wasteland Botanist -- 32-Bit Post-Apocalyptic Eco-Builder Reading RPG",
+  "short_name": "Wasteland Botanist",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#09100d",
+  "theme_color": "#10b981"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Starport Tower 9 — Sci-Fi Air Traffic & Cargo Control Reading RPG",
+  "short_name": "Starport Tower 9",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#06b6d4"
+}

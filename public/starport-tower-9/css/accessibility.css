@@ -1,0 +1,35 @@
+/* accessibility.css - Reader+, High-Contrast & Reduced Motion Overrides */
+/* Strict Zero-SVG, Zero-Emoji stylesheet */
+
+body.hyperlegible-mode .manifest-scroll-body {
+  font-family: Verdana, Tahoma, "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+  line-height: 1.9;
+}
+
+body.high-contrast-mode {
+  --bg-panel: #000814;
+  --bg-panel-elevated: #000d1f;
+  --border-steel: #94a3b8;
+  --text-main: #ffffff;
+  --text-muted: #e2e8f0;
+}
+
+body.high-contrast-mode .manifest-sentence:hover,
+body.high-contrast-mode .manifest-sentence:focus-visible {
+  outline: 2px solid #ffffff;
+}
+
+body.reduced-motion-mode *,
+body.reduced-motion-mode *::before,
+body.reduced-motion-mode *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+
+.manifest-sentence:focus-visible,
+.tower-btn:focus-visible,
+.mc-option-btn:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 2px;
+}

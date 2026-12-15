@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>The Curator's Loupe — 32-Bit Art &amp; Antiquities Forgery Detective</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/curator-tokens.css" />
+  <link rel="stylesheet" href="./css/appraisal-layout.css" />
+  <link rel="stylesheet" href="./css/loupe-fx.css" />
+  <link rel="stylesheet" href="./css/accessibility.css" />
+</head>
+<body data-mode="normal" data-alert="normal">
+  <!-- 4-Canvas 60fps 32-Bit HD-2D Visual Stack (ZERO SVG, ZERO UNICODE EMOJI) -->
+  <canvas id="galleryParallaxCanvas" aria-hidden="true"></canvas>
+  <canvas id="evidenceThreadCanvas" aria-hidden="true"></canvas>
+  <canvas id="vfxOverlayCanvas" aria-hidden="true"></canvas>
+
+  <div id="appShell" class="app-shell">
+    <!-- Top Auction House Brass & Mahogany Telemetry Bar -->
+    <header class="top-auction-bar">
+      <div class="brand-cluster">
+        <canvas id="brandCrestCanvas" width="48" height="48" class="pixel-icon crest-canvas" aria-hidden="true"></canvas>
+        <div>
+          <h1 class="brand-title">THE CURATOR'S LOUPE</h1>
+          <div class="brand-sub">32-BIT ART &amp; ANTIQUITIES FORGERY DETECTIVE</div>
+        </div>
+      </div>
+
+      <div class="telemetry-gauges">
+        <div class="credibility-meter" title="Auction House Credibility">
+          <span id="iconSlotCredibility" class="meter-icon-slot"></span>
+          <span class="meter-code">CREDIBILITY</span>
+          <div class="meter-track">
+            <div id="credibilityBarFill" class="meter-fill credibility-fill"></div>
+          </div>
+          <span id="credibilityPctText" class="meter-val">100%</span>
+        </div>
+
+        <span id="hudLotPill" class="auction-pill lot-pill">CURATOR ATELIER</span>
+        <span id="hudRankPill" class="auction-pill">RANK: APPRENTICE</span>
+        <span id="hudStreakPill" class="auction-pill">STREAK: 0X</span>
+        <span class="auction-pill credits-pill">
+          <span id="iconSlotSovereigns" class="meter-icon-slot"></span>
+          <span id="hudCreditsText">0 SOV</span>
+        </span>
+      </div>
+
+      <div class="auction-controls">
+        <button type="button" id="btnAtelierNav" class="curator-btn mini-btn">ATELIER</button>
+        <button type="button" id="btnFontDown" class="curator-btn mini-btn" title="Smaller Folio Text">A-</button>
+        <button type="button" id="btnFontUp" class="curator-btn mini-btn" title="Larger Folio Text">A+</button>
+        <button type="button" id="btnHyperlegible" class="curator-btn mini-btn" aria-pressed="false">READER+</button>
+        <button type="button" id="btnHighContrast" class="curator-btn mini-btn" aria-pressed="false">HI-CON</button>
+        <button type="button" id="btnReducedMotion" class="curator-btn mini-btn" aria-pressed="false">MOTION</button>
+        <button type="button" id="btnAudioMute" class="curator-btn mini-btn" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- View 1: Curator's Atelier & Forensic Instrument Vault -->
+    <main id="viewAtelier" class="atelier-view"></main>
+
+    <!-- View 2: Split-Pane Auction House Appraisal Desk -->
+    <main id="viewAppraisal" class="appraisal-viewport hidden">
+      <!-- Left Pane: Archival Provenance Manuscript Reader -->
+      <section class="gilded-panel manuscript-reader-pane" aria-label="Archival Provenance Folio">
+        <div class="folio-pane-topbar">
+          <div class="folio-badge-group">
+            <span id="iconSlotWaxSeal" class="meter-icon-slot"></span>
+            <span class="folio-pane-badge">PROVENANCE FOLIO // LOT #407</span>
+          </div>
+          <span id="folioHeaderMeta" class="folio-pane-meta"></span>
+        </div>
+
+        <div id="folioSpectralBanner" class="folio-spectral-banner hidden"></div>
+
+        <div id="manuscriptScrollBody" class="manuscript-scroll-body"></div>
+
+        <!-- 2.5-Second Recalibrating Magnifier Optical Lockout Overlay -->
+        <div id="magnifierCooldownOverlay" class="magnifier-cooldown-overlay hidden" role="alert">
+          <div class="optical-blur-sweep"></div>
+          <div class="cooldown-alert-box">
+            <div class="cooldown-reticle-ring"></div>
+            <div class="cooldown-alert-tag">FALSE CLUE // RECALIBRATING MAGNIFIER</div>
+            <div id="magnifierCooldownTimer" class="cooldown-countdown">2.5S</div>
+            <div class="cooldown-sub-note">
+              Misidentified clue cost Auction House Credibility. Hold steady while the brass optics refocus!
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Pane: Massive Panoramic 32-Bit Forensic Stage + Optical Loupe Scope + Velvet Lock Deck -->
+      <section class="forensic-command-pane" aria-label="Forensic Appraisal Stage and Velvet Display Lock">
+        <div class="gilded-panel appraisal-stage-card">
+          <div class="stage-loupe-grid">
+            <div class="panoramic-desk-frame">
+              <canvas id="appraisalStageCanvas" width="680" height="270"></canvas>
+              <div id="stageBeatCaption" class="stage-beat-caption">LOT #407 // ARCHIVAL AUTOMATON FOLIO</div>
+            </div>
+            <div class="loupe-scope-frame">
+              <canvas id="loupeScopeCanvas" width="188" height="188"></canvas>
+              <div id="loupeModeCaption" class="loupe-scope-caption">OPTICAL LOUPE // 10X</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="velvetLockDeckCard" class="gilded-panel velvet-deck-card"></div>
+        <div id="forensicToolBarCard" class="gilded-panel forensic-toolbar-card"></div>
+      </section>
+    </main>
+
+    <!-- View 3: Post-Appraisal Official Auction House Certificate -->
+    <main id="viewCertificate" class="certificate-view hidden" data-hub-explicit="1"></main>
+  </div>
+
+  <!-- Full-Width AAA Theatrical Slash Cut-In Banner -->
+  <div id="cutInBanner" class="cutin-banner" data-theme="gold" aria-live="polite">
+    <div class="cutin-slash-plate">
+      <div class="cutin-headline">PROVENANCE CLUE VERIFIED!</div>
+      <div class="cutin-sub">VELVET DISPLAY LOCK UNLATCHED</div>
+    </div>
+  </div>
+
+  <!-- Master Authenticator Toast -->
+  <div id="curatorToast" class="curator-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Auction House Credibility Crisis Checkpoint Modal -->
+  <div id="credibilityCrisisModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="gilded-panel modal-card">
+      <h2 class="modal-heading">BOARD INTERVENTION // CREDIBILITY AT 0%</h2>
+      <p class="modal-body-text">
+        Repeated false clues shook the Auction Board's confidence! Present an emergency provenance affidavit to restore Credibility and continue from this exact question, or return to the Atelier to upgrade your forensic tools.
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="btnRestoreCredibility" class="curator-btn primary-cta">FILE AFFIDAVIT &amp; RESUME CURRENT LOT</button>
+        <button type="button" id="btnReturnAtelier" class="curator-btn">RETURN TO CURATOR ATELIER</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

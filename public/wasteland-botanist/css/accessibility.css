@@ -1,0 +1,42 @@
+/* accessibility.css - Reader+, High-Contrast & Reduced-Motion Overrides */
+
+body.hyperlegible .paragraph-sentences-wrap,
+body.hyperlegible .vault-question-prompt,
+body.hyperlegible .vault-option-btn {
+  letter-spacing: 0.03em;
+  word-spacing: 0.08em;
+  line-height: 1.95;
+}
+
+body.high-contrast {
+  --bg-obsidian: #000000;
+  --bg-parchment: #0b130f;
+  --bg-parchment-hover: #172a20;
+  --text-primary: #ffffff;
+  --text-journal: #ffffff;
+  --text-secondary: #fef08a;
+  --copper-edge: #facc15;
+  --copper-bright: #fde047;
+}
+
+body.high-contrast .journal-sentence.evidence-verified {
+  background: #065f46;
+  outline: 2px solid #fde047;
+}
+
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.motion-forced) *,
+  body:not(.motion-forced) *::before,
+  body:not(.motion-forced) *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

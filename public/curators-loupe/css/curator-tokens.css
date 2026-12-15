@@ -1,0 +1,75 @@
+/* curator-tokens.css - 32-Bit Auction House Mahogany, Royal Velvet, Burnished Brass & Spectral Tokens */
+/* Strict Zero-SVG, Zero-Emoji stylesheet */
+
+:root {
+  --bg-mahogany-deep: #0b0507;
+  --bg-mahogany-mid: #170b10;
+  --bg-mahogany-panel: rgba(24, 12, 17, 0.92);
+  --bg-baize-deep: #0c231b;
+  --bg-velvet-crimson: #5c101d;
+  --bg-velvet-bright: #8f1d2c;
+  --bg-velvet-dark: #2e070e;
+
+  --parchment-light: #fbf3df;
+  --parchment-mid: #f1e2be;
+  --parchment-edge: #d8be8a;
+  --parchment-ink: #1e130c;
+  --parchment-ink-muted: #5b4330;
+
+  --brass-bright: #f7d574;
+  --brass-gold: #d9a438;
+  --brass-burnished: #9a6b19;
+  --brass-dark: #4f3308;
+
+  --uv-violet-bright: #d8b4fe;
+  --uv-violet-core: #a855f7;
+  --uv-violet-deep: #3b0764;
+
+  --xray-cyan-bright: #a5f3fc;
+  --xray-cyan-core: #22d3ee;
+  --xray-cyan-deep: #083344;
+
+  --emerald-authentic: #34d399;
+  --crimson-forgery: #fb7185;
+
+  --text-ivory: #fdf8ee;
+  --text-champagne: #e7d7b9;
+  --text-muted-gold: #b89f74;
+
+  --folio-font-scale: 1;
+  --font-display: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
+  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --shadow-gilded: 0 14px 34px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(247, 213, 116, 0.35);
+  --border-gilded: 2px solid #b58326;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: radial-gradient(circle at 50% 12%, #241018 0%, #11070b 55%, #070305 100%);
+  color: var(--text-ivory);
+  font-family: var(--font-ui);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.pixel-icon {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: inline-block;
+  vertical-align: middle;
+}

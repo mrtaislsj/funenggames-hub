@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Starport Tower 9 — 32-Bit Sci-Fi Air Traffic &amp; Cargo Control Reading RPG</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/starport-tokens.css" />
+  <link rel="stylesheet" href="./css/dispatch-layout.css" />
+  <link rel="stylesheet" href="./css/comms-fx.css" />
+  <link rel="stylesheet" href="./css/accessibility.css" />
+</head>
+<body data-alert="normal">
+  <!-- 32-Bit 60fps HD-2D Orbital Visual Stack (ZERO SVG, ZERO EMOJI) -->
+  <canvas id="orbitalParallaxCanvas" aria-hidden="true"></canvas>
+  <canvas id="commsBeamCanvas" aria-hidden="true"></canvas>
+  <canvas id="vfxOverlayCanvas" aria-hidden="true"></canvas>
+
+  <div id="appShell" class="app-shell">
+    <!-- Top Orbital ATC Telemetry Bridge -->
+    <header class="top-bridge-bar">
+      <div class="brand-cluster">
+        <canvas id="brandCrestCanvas" width="44" height="44" class="pixel-icon crest-canvas" aria-hidden="true"></canvas>
+        <div>
+          <h1 class="brand-title">STARPORT TOWER 9</h1>
+          <div class="brand-sub">32-BIT ORBITAL AIR TRAFFIC &amp; CARGO CONTROL RPG</div>
+        </div>
+      </div>
+
+      <div class="telemetry-gauges">
+        <div class="reserve-meter congestion-meter" title="Airspace Congestion">
+          <span id="iconSlotCongestion" class="meter-icon-slot"></span>
+          <span class="meter-code">CONG</span>
+          <div class="meter-track"><div id="congestionBarFill" class="meter-fill congestion-fill"></div></div>
+          <span id="congestionPctText" class="meter-val">0%</span>
+        </div>
+
+        <div class="reserve-meter safety-meter" title="Tower Safety Rating">
+          <span id="iconSlotSafety" class="meter-icon-slot"></span>
+          <span class="meter-code">SAFE</span>
+          <div class="meter-track"><div id="safetyBarFill" class="meter-fill safety-fill"></div></div>
+          <span id="safetyPctText" class="meter-val">100%</span>
+        </div>
+
+        <div class="bridge-pill stripes-pill" title="Promotion Stripes">
+          <canvas id="hudStripesCanvas" width="74" height="22" class="pixel-icon" aria-hidden="true"></canvas>
+          <span id="hudRankText">FLIGHT CADET</span>
+        </div>
+
+        <span id="hudSectorPill" class="bridge-pill sector-pill">TOWER DECK</span>
+        <span id="hudStreakPill" class="bridge-pill">STREAK: 0X</span>
+        <span class="bridge-pill credits-pill">
+          <span id="iconSlotCredits" class="meter-icon-slot"></span>
+          <span id="hudCreditsText">0 CR</span>
+        </span>
+      </div>
+
+      <div class="bridge-controls">
+        <button type="button" id="btnTowerHubNav" class="tower-btn mini-btn">TOWER DECK</button>
+        <button type="button" id="btnFontDown" class="tower-btn mini-btn" title="Smaller Manifest Text">A-</button>
+        <button type="button" id="btnFontUp" class="tower-btn mini-btn" title="Larger Manifest Text">A+</button>
+        <button type="button" id="btnHyperlegible" class="tower-btn mini-btn" aria-pressed="false">READER+</button>
+        <button type="button" id="btnHighContrast" class="tower-btn mini-btn" aria-pressed="false">HI-CON</button>
+        <button type="button" id="btnReducedMotion" class="tower-btn mini-btn" aria-pressed="false">MOTION</button>
+        <button type="button" id="btnAudioMute" class="tower-btn mini-btn" aria-pressed="false">AUDIO ON</button>
+      </div>
+    </header>
+
+    <!-- View 1: Starport Tower 9 Hangar, Promotion Stripes & Systems Upgrade Deck -->
+    <main id="viewTowerHub" class="tower-hub-view"></main>
+
+    <!-- View 2: Split-Pane Orbital Flight Dispatch Viewport -->
+    <main id="viewDispatch" class="dispatch-viewport hidden">
+      <!-- Left Pane: Pilot Flight Log & Cargo Manifest Reader -->
+      <section class="orbital-panel manifest-reader-pane" aria-label="Ship Flight Log and Cargo Manifest">
+        <div class="manifest-pane-topbar">
+          <span id="manifestPaneBadge" class="manifest-pane-badge">FLIGHT LOG &amp; CARGO MANIFEST</span>
+          <span id="manifestHeaderMeta" class="manifest-pane-meta"></span>
+        </div>
+
+        <div id="manifestAdvisoryBar" class="manifest-advisory-bar"></div>
+
+        <div id="manifestScrollBody" class="manifest-scroll-body"></div>
+
+        <!-- 2-Second Radio Squelch Lockout Overlay -->
+        <div id="squelchOverlay" class="squelch-overlay hidden" role="alert">
+          <div class="squelch-scanline-sweep"></div>
+          <div class="squelch-alert-box">
+            <div class="squelch-alert-tag">RADIO SQUELCH LOCKOUT // AIRSPACE CONGESTION SPIKE</div>
+            <div id="squelchTimerText" class="squelch-countdown">2.0S</div>
+            <div class="squelch-sub-note">
+              Irrelevant manifest line tapped -- wait 2 seconds for frequency recalibration!
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Pane: Massive 32-Bit Twin-Bay Docking Stage + ATC Radar + Comms Switch Deck -->
+      <section class="telemetry-command-pane" aria-label="Orbital Docking Stage and Comms Clearance Deck">
+        <div class="orbital-panel observation-stage-card">
+          <div class="flight-deck-stage-grid">
+            <div class="panoramic-viewport-frame">
+              <canvas id="dockingStageCanvas" width="652" height="256"></canvas>
+            </div>
+            <div class="radar-scope-frame">
+              <canvas id="radarScopeCanvas" width="176" height="176"></canvas>
+              <div class="radar-scope-caption">ORBITAL ATC RADAR</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="commsSwitchCard" class="orbital-panel comms-deck-card"></div>
+        <div id="towerToolBarCard" class="orbital-panel tower-toolbar-card"></div>
+      </section>
+    </main>
+
+    <!-- View 3: Post-Shift Flight Audit & Promotion Dossier -->
+    <main id="viewAudit" class="audit-view hidden" data-hub-explicit="1"></main>
+  </div>
+
+  <!-- Full-Width Theatrical Arcade Slash Cut-In Banner -->
+  <div id="cutInBanner" class="cutin-banner" data-theme="cyan" aria-live="polite">
+    <div class="cutin-slash-plate">
+      <div id="cutInHeadline" class="cutin-headline">COMMS SWITCH UNLOCKED!</div>
+      <div id="cutInSub" class="cutin-sub">CLEARANCE FREQUENCY OPEN</div>
+    </div>
+  </div>
+
+  <!-- ATC Dispatch Comms Toast -->
+  <div id="commsToast" class="comms-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Emergency Holding Pattern Modal -->
+  <div id="holdingPatternModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="orbital-panel modal-card">
+      <h2 class="modal-heading">EMERGENCY HOLDING PATTERN // AIRSPACE SATURATED</h2>
+      <p class="modal-body-text">
+        Orbital lanes reached critical congestion or safety threshold! Engage backup beacon vectors to stabilize airspace and resume right at your current flight wave, or return to Tower Deck for system upgrades.
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="btnResumeFlight" class="tower-btn launch-cta">STABILIZE AIRSPACE &amp; RESUME CURRENT FLIGHT</button>
+        <button type="button" id="btnAbortToTower" class="tower-btn">RETURN TO TOWER DECK</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

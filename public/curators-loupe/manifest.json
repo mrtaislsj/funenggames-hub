@@ -1,0 +1,8 @@
+{
+  "name": "The Curator's Loupe — Art & Antiquities Forgery Detective",
+  "short_name": "Curator's Loupe",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0608",
+  "theme_color": "#8f1d2c"
+}

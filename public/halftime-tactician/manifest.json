@@ -1,0 +1,8 @@
+{
+  "name": "Halftime Tactician - P.3 Reading 32-Bit Strategy RPG",
+  "short_name": "Halftime Tactician",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#00f0ff"
+}

@@ -1,0 +1,44 @@
+/* accessibility.css - Reader+ Dyslexia-Friendly Typography, High Contrast & Reduced Motion */
+/* Strict Zero-SVG, Zero-Emoji stylesheet */
+
+body.hyperlegible .manuscript-scroll-body,
+body.hyperlegible .question-prompt-text,
+body.hyperlegible .verdict-option-btn {
+  font-family: Verdana, Tahoma, "Trebuchet MS", sans-serif;
+  letter-spacing: 0.025em;
+  word-spacing: 0.08em;
+}
+
+body.hyperlegible .manuscript-paragraph {
+  line-height: 1.95;
+}
+
+body.high-contrast {
+  --bg-mahogany-panel: #090406;
+  --parchment-light: #ffffff;
+  --parchment-mid: #f8fafc;
+  --parchment-ink: #000000;
+  --text-ivory: #ffffff;
+  --text-champagne: #fef08a;
+  --brass-bright: #fde047;
+  --brass-gold: #facc15;
+}
+
+body.high-contrast .folio-sentence.authenticated-clue {
+  background: #fde047;
+  color: #000000;
+  outline: 2px solid #000000;
+}
+
+body.high-contrast .verdict-option-btn {
+  background: #0f070a;
+  border-width: 2px;
+}
+
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}

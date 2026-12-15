@@ -147,8 +147,9 @@ export class NoteSpringBank {
     this.map = new Map();
   }
 
-  ensure(postId, targetX, targetY, baseRotDeg = 0) {
+  ensure(postId, targetX, targetY, baseRotDeg = 0, { faceDown = false, scaleW = 1 } = {}) {
     let s = this.map.get(postId);
+    const targetFlip = faceDown ? 0 : 1;
     if (!s) {
       s = {
         x: targetX,
@@ -166,6 +167,14 @@ export class NoteSpringBank {
         velScaleY: 0,
         targetScaleX: 1,
         targetScaleY: 1,
+        widthMult: scaleW,
+        widthVel: 0,
+        targetWidthMult: scaleW,
+        flip: targetFlip,
+        flipVel: 0,
+        targetFlip,
+        heartPulse: { s: 1, v: 0 },
+        dotPulse: { s: 1, v: 0 },
         lift: 0.4,
         liftVel: 0,
         targetLift: 0,
@@ -178,10 +187,19 @@ export class NoteSpringBank {
         }
       };
       this.map.set(postId, s);
-    } else if (!s.dragging) {
-      s.targetX = targetX;
-      s.targetY = targetY;
-      s.baseRot = (baseRotDeg * Math.PI) / 180;
+    } else {
+      if (!s.dragging) {
+        s.targetX = targetX;
+        s.targetY = targetY;
+        s.baseRot = (baseRotDeg * Math.PI) / 180;
+      }
+      s.targetWidthMult = scaleW;
+      if (s.targetFlip !== targetFlip) {
+        s.targetFlip = targetFlip;
+        // Pop lift during 2.5D card flip reveal
+        s.liftVel += 3.8;
+        s.velScaleY += 1.6;
+      }
     }
     return s;
   }
@@ -224,10 +242,18 @@ export class NoteSpringBank {
   triggerStampBounce(postId, reactionType) {
     const s = this.map.get(postId);
     if (!s) return;
-    const sp = s.stampSprings[reactionType];
-    if (sp) {
-      sp.s = 1.42;
-      sp.v = 3.2;
+    if (reactionType === "like_heart") {
+      s.heartPulse.s = 1.48;
+      s.heartPulse.v = 3.5;
+    } else if (reactionType === "dot_vote") {
+      s.dotPulse.s = 1.45;
+      s.dotPulse.v = 3.2;
+    } else {
+      const sp = s.stampSprings[reactionType];
+      if (sp) {
+        sp.s = 1.42;
+        sp.v = 3.2;
+      }
     }
     s.velScaleX += 1.4;
     s.velScaleY -= 1.2;
@@ -271,6 +297,22 @@ export class NoteSpringBank {
       const asw = -s.swingAngle * swingStiff - s.swingVel * swingDamp;
       s.swingVel += asw * dt;
       s.swingAngle = Math.max(-0.28, Math.min(0.28, s.swingAngle + s.swingVel * dt));
+
+      const aw = (s.targetWidthMult - s.widthMult) * 220 - s.widthVel * 20;
+      s.widthVel += aw * dt;
+      s.widthMult = Math.max(0.5, Math.min(2.2, s.widthMult + s.widthVel * dt));
+
+      const af = (s.targetFlip - s.flip) * 185 - s.flipVel * 17;
+      s.flipVel += af * dt;
+      s.flip = Math.max(-0.08, Math.min(1.08, s.flip + s.flipVel * dt));
+
+      const ahp = (1 - s.heartPulse.s) * 340 - s.heartPulse.v * 18;
+      s.heartPulse.v += ahp * dt;
+      s.heartPulse.s += s.heartPulse.v * dt;
+
+      const adp = (1 - s.dotPulse.s) * 340 - s.dotPulse.v * 18;
+      s.dotPulse.v += adp * dt;
+      s.dotPulse.s += s.dotPulse.v * dt;
 
       for (const sp of Object.values(s.stampSprings)) {
         const asp = (1 - sp.s) * 340 - sp.v * 18;

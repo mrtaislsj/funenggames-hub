@@ -628,6 +628,158 @@ export class PinboardAudioEngine {
     });
   }
 
+  // Crisp paper-snap + airy whoosh on 2.5D Post Reveal card-flip
+  playCardFlip(pan = 0) {
+    const ctx = this._ready();
+    if (!ctx) return;
+    const jitter = this._rand(0.95, 1.06);
+    this._triggerNoise({
+      startOffset: 0,
+      duration: 0.14,
+      filterType: "bandpass",
+      freq: 820 * jitter,
+      freqEnd: 2900 * jitter,
+      q: 1.25,
+      peak: 0.25,
+      wet: 0.16,
+      pan
+    });
+    this._triggerTone({
+      startOffset: 0.075,
+      duration: 0.09,
+      type: "triangle",
+      freq: 420 * jitter,
+      freqEnd: 780 * jitter,
+      peak: 0.15,
+      attack: 0.003,
+      wet: 0.24,
+      pan
+    });
+  }
+
+  // Mechanical cassette tape deck button clunk (REC / PLAY / STOP)
+  playCassetteClunk(mode = "engage") {
+    const ctx = this._ready();
+    if (!ctx) return;
+    const down = mode !== "stop";
+    this._triggerNoise({
+      startOffset: 0,
+      duration: 0.032,
+      filterType: "bandpass",
+      freq: down ? 2200 : 1750,
+      q: 2.2,
+      peak: 0.28,
+      wet: 0.06
+    });
+    this._triggerTone({
+      startOffset: 0.004,
+      duration: 0.055,
+      type: "square",
+      freq: down ? 320 : 240,
+      freqEnd: down ? 135 : 98,
+      peak: 0.16,
+      attack: 0.002,
+      wet: 0.05
+    });
+    if (down) {
+      // Subtle capstan pinch-roller engagement click
+      this._triggerTone({
+        startOffset: 0.038,
+        duration: 0.045,
+        type: "triangle",
+        freq: 640,
+        freqEnd: 520,
+        peak: 0.09,
+        attack: 0.002,
+        wet: 0.08
+      });
+    }
+  }
+
+  // Royal wax-stamp thud + golden major-9th bell cascade for Teacher Mastery Seal
+  playMasterySeal() {
+    const ctx = this._ready();
+    if (!ctx) return;
+    this._triggerTone({
+      startOffset: 0,
+      duration: 0.12,
+      type: "sine",
+      freq: 175,
+      freqEnd: 62,
+      peak: 0.34,
+      attack: 0.002,
+      wet: 0.15
+    });
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+    notes.forEach((f, idx) => {
+      this._triggerTone({
+        startOffset: 0.035 + idx * 0.045,
+        duration: 0.72,
+        type: idx % 2 === 0 ? "sine" : "triangle",
+        freq: f,
+        peak: 0.12 - idx * 0.012,
+        attack: 0.01,
+        wet: 0.55,
+        pan: (idx - 2.5) * 0.18
+      });
+    });
+  }
+
+  // Bright gold-foil sticker pop for 3-Sticker Dot Voting
+  playDotSticker(pan = 0) {
+    const ctx = this._ready();
+    if (!ctx) return;
+    const jitter = this._rand(0.96, 1.05);
+    this._triggerTone({
+      startOffset: 0,
+      duration: 0.085,
+      type: "sine",
+      freq: 540 * jitter,
+      freqEnd: 1120 * jitter,
+      peak: 0.16,
+      attack: 0.003,
+      wet: 0.25,
+      pan
+    });
+  }
+
+  // Green check stamp chime when accepting a Peer Proofreading Slip (+3 Coins)
+  playProofreadStamp() {
+    const ctx = this._ready();
+    if (!ctx) return;
+    this._triggerTone({ startOffset: 0, duration: 0.065, type: "sine", freq: 210, freqEnd: 88, peak: 0.22, attack: 0.002, wet: 0.1 });
+    this._triggerTone({ startOffset: 0.03, duration: 0.26, type: "triangle", freq: 659.25, peak: 0.12, attack: 0.006, wet: 0.35 });
+    this._triggerTone({ startOffset: 0.09, duration: 0.34, type: "sine", freq: 880.0, peak: 0.13, attack: 0.006, wet: 0.4 });
+  }
+
+  // Crimson warning buzzer alert when a student triggers the -50 Coins profanity filter
+  playProfanityBuzzer() {
+    const ctx = this._ready();
+    if (!ctx) return;
+    [0, 0.19].forEach((offset) => {
+      this._triggerTone({
+        startOffset: offset,
+        duration: 0.16,
+        type: "sawtooth",
+        freq: 146.83,
+        freqEnd: 130.81,
+        peak: 0.22,
+        attack: 0.004,
+        wet: 0.18
+      });
+      this._triggerTone({
+        startOffset: offset,
+        duration: 0.16,
+        type: "square",
+        freq: 155.56,
+        freqEnd: 138.59,
+        peak: 0.14,
+        attack: 0.004,
+        wet: 0.16
+      });
+    });
+  }
+
   destroy() {
     if (typeof window !== "undefined") {
       window.removeEventListener("pointerdown", this._unlockHandler);

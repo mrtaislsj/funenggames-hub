@@ -9,6 +9,7 @@ import {
 import { NOTE_STYLE_ITEMS } from "../lib/catalog.js";
 import { PINBOARD_THEME_CATALOG } from "../public/pinboard/pb-themes.js";
 import { NOTE_FORMAT_CATALOG, REACTION_STAMPS } from "../public/pinboard/pb-notes.js";
+import { PINBOARD_MODE_CATALOG } from "../public/pinboard/pb-modes.js";
 import { MAX_POOLED_PARTICLES } from "../public/pinboard/pb-vfx.js";
 
 const ORIGIN = "https://funenggames-hub.example.workers.dev";
@@ -62,6 +63,7 @@ describe("Class Pinboard: Zero-Emoji / Zero-SVG Audit & Trilingual Profanity Eng
       "/pinboard/pb-stage.js",
       "/pinboard/pb-vfx.js",
       "/pinboard/pb-notes.js",
+      "/pinboard/pb-modes.js",
       "/pinboard/pb-themes.js",
       "/pinboard/pb-audio.js",
       "/pinboard/pinboard.css",
@@ -207,9 +209,13 @@ describe("Class Pinboard D1 Endpoints, 50-Coin Penalty, Mystery Reveal, Moderati
         "padlet_posts",
         "padlet_likes",
         "padlet_reactions",
+        "padlet_dot_votes",
+        "padlet_proofread_slips",
         "padlet_comments",
         "padlet_templates",
         "pinboard_sessions",
+        "greenhouse_seeds",
+        "live_question_sets",
         "live_rooms"
       ].map((t) => env.DB.prepare(`DROP TABLE IF EXISTS ${t}`))
     );
@@ -633,5 +639,308 @@ describe("Class Pinboard D1 Endpoints, 50-Coin Penalty, Mystery Reveal, Moderati
 
     const adminHof = await (await apiGet("/api/padlet/hall-of-fame", teacher)).json();
     expect(adminHof.posts.some((p) => p.id === ts1Post.post.id)).toBe(true);
+  });
+
+  it("migrates pre-existing legacy 5-table production D1 schema cleanly without 500 Internal server error", async () => {
+    // Seed the exact legacy 5-table schema from v1 (missing sections_json, post_reveal_mode, media_type, audio_url, map_x, etc.)
+    await env.DB.batch([
+      env.DB.prepare(`
+        CREATE TABLE padlet_boards (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          class_name TEXT NOT NULL,
+          title TEXT NOT NULL,
+          prompt_text TEXT NOT NULL DEFAULT '',
+          theme_id TEXT NOT NULL DEFAULT 'corkboard',
+          layout_type TEXT NOT NULL DEFAULT 'wall',
+          columns_json TEXT NOT NULL DEFAULT '[]',
+          starters_json TEXT NOT NULL DEFAULT '[]',
+          vocab_json TEXT NOT NULL DEFAULT '[]',
+          mystery_reveal INTEGER NOT NULL DEFAULT 0,
+          max_posts_per_student INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'open',
+          require_post_approval INTEGER NOT NULL DEFAULT 1,
+          allow_likes INTEGER NOT NULL DEFAULT 1,
+          allow_comments INTEGER NOT NULL DEFAULT 1,
+          require_comment_approval INTEGER NOT NULL DEFAULT 1,
+          reward_coins INTEGER NOT NULL DEFAULT 10,
+          created_by TEXT NOT NULL,
+          created_ms INTEGER NOT NULL,
+          updated_ms INTEGER NOT NULL
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE padlet_posts (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          board_id INTEGER NOT NULL,
+          comic_row INTEGER NOT NULL DEFAULT 0,
+          column_index INTEGER NOT NULL DEFAULT 0,
+          author_login_id TEXT NOT NULL,
+          author_display_name TEXT NOT NULL,
+          author_class TEXT NOT NULL,
+          author_pet TEXT NOT NULL DEFAULT '',
+          author_note_style TEXT NOT NULL DEFAULT 'pastel',
+          card_color TEXT NOT NULL DEFAULT '#fff9c4',
+          body_text TEXT NOT NULL,
+          image_url TEXT NOT NULL DEFAULT '',
+          image_thumb_url TEXT NOT NULL DEFAULT '',
+          is_golden_pin INTEGER NOT NULL DEFAULT 0,
+          is_hall_of_fame INTEGER NOT NULL DEFAULT 0,
+          vocab_matched INTEGER NOT NULL DEFAULT 0,
+          word_wizard INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'approved',
+          likes_count INTEGER NOT NULL DEFAULT 0,
+          created_ms INTEGER NOT NULL
+        )
+      `),
+      env.DB.prepare("CREATE TABLE padlet_likes (post_id INTEGER NOT NULL, login_id TEXT NOT NULL, PRIMARY KEY (post_id, login_id))"),
+      env.DB.prepare("CREATE TABLE padlet_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, board_id INTEGER NOT NULL, author_login_id TEXT NOT NULL, author_display_name TEXT NOT NULL, body_text TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'approved', created_ms INTEGER NOT NULL)"),
+      env.DB.prepare("CREATE TABLE padlet_templates (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, prompt_text TEXT NOT NULL DEFAULT '', theme_id TEXT NOT NULL DEFAULT 'corkboard', layout_type TEXT NOT NULL DEFAULT 'wall', columns_json TEXT NOT NULL DEFAULT '[]', starters_json TEXT NOT NULL DEFAULT '[]', vocab_json TEXT NOT NULL DEFAULT '[]', settings_json TEXT NOT NULL DEFAULT '{}', created_by TEXT NOT NULL, created_ms INTEGER NOT NULL)"),
+      env.DB.prepare(
+        "INSERT INTO padlet_boards (class_name, title, prompt_text, theme_id, layout_type, require_post_approval, created_by, created_ms, updated_ms) VALUES ('4A', 'Legacy Production Wall', 'Legacy prompt', 'corkboard', 'wall', 0, 'teacher1', 1700000000000, 1700000000000)"
+      )
+    ]);
+
+    const teacher = await loginAs("teacher1", "adminpass");
+    const alice = await loginAs("slsj23002", "20160512");
+
+    // 1. Listing & loading legacy board upgrades schema cleanly with 200 OK (no 500 Internal server error)
+    const listRes = await apiGet("/api/pinboard/boards", alice);
+    expect(listRes.status).toBe(200);
+    const listData = await listRes.json();
+    expect(listData.ok).toBe(true);
+    expect(listData.boards.length).toBe(1);
+
+    const legacyId = listData.boards[0].id;
+    const snapRes = await apiGet(`/api/pinboard/board?boardId=${legacyId}`, alice);
+    expect(snapRes.status).toBe(200);
+
+    // 2. Starting a live session & posting a voice cassette note onto the migrated legacy board succeeds cleanly
+    const startRes = await apiSend("POST", "/api/pinboard/session/start", teacher, {
+      classes: ["4A"],
+      boardId: legacyId,
+      layoutType: "columns",
+      sections: ["Past", "Present", "Future"]
+    });
+    expect(startRes.status).toBe(200);
+
+    const postRes = await apiSend("POST", "/api/padlet/post", alice, {
+      boardId: legacyId,
+      sectionIndex: 1,
+      titleText: "My English Progress",
+      bodyText: "Today I can read English storybooks by myself!",
+      audioUrl: "data:audio/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwH/////////",
+      audioPeaks: [0.2, 0.55, 0.82, 0.44, 0.68]
+    });
+    expect(postRes.status).toBe(201);
+  });
+
+  it("supports all 9 Pinboard modes, Cassette Voice & Sketch media, Post Reveals, Comment Presets, Peer Proofreading (+3), 3-Sticker Dot Voting, Mastery Seal (+10 + Seed), Duplication & Quiz Deck Export", async () => {
+    expect(PINBOARD_MODE_CATALOG.map((m) => m.id)).toEqual([
+      "wall",
+      "columns",
+      "grid",
+      "table",
+      "freeform",
+      "rows",
+      "timeline",
+      "stream",
+      "map"
+    ]);
+
+    const teacher = await loginAs("teacher1", "adminpass");
+    const alice = await loginAs("slsj23002", "20160512"); // 4A, 200 coins
+    const chloe = await loginAs("slsj23004", "20160708"); // 4A, 30 coins
+
+    // 1. Create a board in Columns mode (sections forced ON), Post Reveal ON, Dot Voting ON, Comment Mode = presets_only
+    const createRes = await (
+      await apiSend("POST", "/api/pinboard/boards", teacher, {
+        classes: ["4A"],
+        title: "Unit 5 Grammar & Adventure",
+        promptText: "Use target vocabulary in your sentence!",
+        themeId: "anim_lantern_sky",
+        layoutType: "columns",
+        sections: ["Morning", "Afternoon", "Evening"],
+        sentenceStarters: ["Yesterday, I ___ because ___."],
+        targetVocab: ["carefully", "harbour", "lantern"],
+        postRevealMode: true,
+        requireApproval: false,
+        dotVotingEnabled: true,
+        allowLikes: true,
+        allowComments: true,
+        commentMode: "presets_only",
+        commentPresets: ["Great use of target vocabulary!", "Check your past-tense verb!"]
+      })
+    ).json();
+    expect(createRes.ok).toBe(true);
+    expect(createRes.board.layout_type).toBe("columns");
+    expect(createRes.board.sections_enabled).toBe(1);
+    expect(createRes.board.sections).toEqual(["Morning", "Afternoon", "Evening"]);
+    const boardId = createRes.board.id;
+
+    // 2. Cycle through all 9 Pinboard modes via PATCH /api/pinboard/boards/:id
+    for (const modeId of ["wall", "grid", "table", "freeform", "rows", "timeline", "stream", "map", "columns"]) {
+      const patchRes = await (
+        await apiSend("PATCH", `/api/pinboard/boards/${boardId}`, teacher, {
+          layoutType: modeId,
+          sectionsEnabled: true,
+          mapPreset: "hk_kowloon"
+        })
+      ).json();
+      expect(patchRes.ok).toBe(true);
+      expect(patchRes.board.layout_type).toBe(modeId);
+      if (modeId === "wall" || modeId === "freeform") {
+        expect(patchRes.board.sections_enabled).toBe(0);
+      } else if (modeId === "columns") {
+        expect(patchRes.board.sections_enabled).toBe(1);
+      }
+    }
+
+    // 3. Alice posts a Cassette Voice + Map coordinate note with typo "goed" & target vocab "lantern"
+    const sampleWebm = "data:audio/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwH/////////";
+    const alicePostRes = await (
+      await apiSend("POST", "/api/padlet/post", alice, {
+        boardId,
+        sectionIndex: 2,
+        titleText: "Mid-Autumn Night",
+        bodyText: "Yesterday, I goed to the harbour and carried a glowing lantern carefully.",
+        audioUrl: sampleWebm,
+        audioPeaks: [0.25, 0.65, 0.91, 0.5, 0.72, 0.35],
+        mapX: 0.64,
+        mapY: 0.42,
+        mapLabel: "Victoria Harbour"
+      })
+    ).json();
+    expect(alicePostRes.ok).toBe(true);
+    const alicePostId = alicePostRes.post.id;
+    expect(alicePostRes.post.media_type).toBe("voice");
+
+    // 4. Post Reveal Mode: Chloe sees Alice's card sealed face-down; Teacher flips single card face-up!
+    const chloeBeforeReveal = await (await apiGet(`/api/pinboard/board?boardId=${boardId}`, chloe)).json();
+    const sealedCard = chloeBeforeReveal.posts.find((p) => p.id === alicePostId);
+    expect(sealedCard.sealed).toBe(true);
+    expect(sealedCard.body_text).toBe("");
+    expect(sealedCard.audio_url).toBe("");
+
+    const flipOne = await (
+      await apiSend("POST", "/api/pinboard/reveal", teacher, {
+        boardId,
+        postId: alicePostId
+      })
+    ).json();
+    expect(flipOne.ok).toBe(true);
+    expect(flipOne.isRevealed).toBe(1);
+
+    const chloeAfterReveal = await (await apiGet(`/api/pinboard/board?boardId=${boardId}`, chloe)).json();
+    const revealedCard = chloeAfterReveal.posts.find((p) => p.id === alicePostId);
+    expect(revealedCard.sealed).toBe(false);
+    expect(revealedCard.body_text).toContain("glowing lantern");
+    expect(revealedCard.audio_url).toBe(sampleWebm);
+    expect(revealedCard.matched_vocab).toEqual(expect.arrayContaining(["carefully", "harbour", "lantern"]));
+    expect(chloeAfterReveal.vocabCoverage.usedCount).toBe(3);
+
+    // 5. Comment Mode presets_only blocks non-preset student text; allows exact Teacher Comment Preset
+    const freeTextBlocked = await apiSend("POST", "/api/padlet/comment", chloe, {
+      postId: alicePostId,
+      bodyText: "Random custom comment not in presets"
+    });
+    expect(freeTextBlocked.status).toBe(403);
+
+    const presetOk = await apiSend("POST", "/api/padlet/comment", chloe, {
+      postId: alicePostId,
+      bodyText: "Great use of target vocabulary!"
+    });
+    expect(presetOk.status).toBe(201);
+
+    // Switching to presets_plus_text enforces -50 Coins profanity fine on bad comment
+    await apiSend("PATCH", `/api/pinboard/boards/${boardId}`, teacher, { commentMode: "presets_plus_text" });
+    const badTextComment = await (
+      await apiSend("POST", "/api/padlet/comment", alice, {
+        postId: alicePostId,
+        bodyText: "this is stupid crap shit"
+      })
+    ).json();
+    expect(badTextComment.ok).toBe(false);
+    expect(badTextComment.penalized).toBe(true);
+
+    // 6. Peer Proofreading Slip: Chloe attaches "goed -> went"; Alice accepts -> Chloe earns +3 Coins & note text updates!
+    const chloePtsBeforeRow = await env.DB.prepare("SELECT points FROM users WHERE login_id = 'slsj23004'").first();
+    const slipCreate = await (
+      await apiSend("POST", "/api/pinboard/proofread", chloe, {
+        action: "create",
+        postId: alicePostId,
+        originalText: "goed",
+        suggestedText: "went"
+      })
+    ).json();
+    expect(slipCreate.ok).toBe(true);
+
+    const slipAccept = await (
+      await apiSend("POST", "/api/pinboard/proofread", alice, {
+        action: "accept",
+        slipId: slipCreate.slip.id
+      })
+    ).json();
+    expect(slipAccept.ok).toBe(true);
+    expect(slipAccept.coinsAwarded).toBe(3);
+    expect(slipAccept.updatedBody).toContain("Yesterday, I went to the harbour");
+
+    const chloePtsAfterRow = await env.DB.prepare("SELECT points FROM users WHERE login_id = 'slsj23004'").first();
+    expect(chloePtsAfterRow.points).toBe(chloePtsBeforeRow.points + 3);
+
+    // 7. Sketch post + Freeform directional connectors + 3-Sticker Gold Foil Dot Voting limit
+    const sketchJpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
+    const p2 = await (await apiSend("POST", "/api/padlet/post", chloe, { boardId, bodyText: "Sketch one at the harbour.", mediaType: "sketch", imageUrl: sketchJpeg })).json();
+    const p3 = await (await apiSend("POST", "/api/padlet/post", teacher, { boardId, bodyText: "Teacher prompt anchor." })).json();
+    const p4 = await (await apiSend("POST", "/api/padlet/post", teacher, { boardId, bodyText: "Fourth card for dot limit test." })).json();
+    expect(p2.post.note_format).toBe("torn_notebook");
+
+    await apiSend("PATCH", `/api/pinboard/boards/${boardId}`, teacher, { layoutType: "freeform" });
+    const connRes = await (
+      await apiSend("POST", "/api/pinboard/connectors", alice, {
+        boardId,
+        action: "toggle",
+        fromId: alicePostId,
+        toId: p2.post.id,
+        style: "brass"
+      })
+    ).json();
+    expect(connRes.ok).toBe(true);
+    expect(connRes.connectors.length).toBe(1);
+    expect(connRes.connectors[0].style).toBe("brass");
+
+    // Place 3 Gold Foil Stickers across 3 distinct notes; 4th is capped with HTTP 409
+    expect((await apiSend("POST", "/api/pinboard/dot-vote", chloe, { postId: alicePostId })).status).toBe(200);
+    expect((await apiSend("POST", "/api/pinboard/dot-vote", chloe, { postId: p2.post.id })).status).toBe(200);
+    const vote3 = await (await apiSend("POST", "/api/pinboard/dot-vote", chloe, { postId: p3.post.id })).json();
+    expect(vote3.remainingDots).toBe(0);
+    const vote4 = await apiSend("POST", "/api/pinboard/dot-vote", chloe, { postId: p4.post.id });
+    expect(vote4.status).toBe(409);
+
+    // 8. Teacher Mastery Seal awards +10 Coins & rolls Skyline Greenhouse seed drop
+    const alicePtsBeforeSeal = (await env.DB.prepare("SELECT points FROM users WHERE login_id = 'slsj23002'").first()).points;
+    const sealRes = await (
+      await apiSend("POST", "/api/pinboard/mastery-seal", teacher, { postId: alicePostId })
+    ).json();
+    expect(sealRes.ok).toBe(true);
+    expect(sealRes.isMasterySeal).toBe(1);
+    expect(sealRes.coinsAwarded).toBe(10);
+    const alicePtsAfterSeal = (await env.DB.prepare("SELECT points FROM users WHERE login_id = 'slsj23002'").first()).points;
+    expect(alicePtsAfterSeal).toBe(alicePtsBeforeSeal + 10);
+
+    // 9. Duplicate Board & Turn Notes into LIVE Quiz Deck
+    const dupRes = await (
+      await apiSend("POST", "/api/pinboard/boards/duplicate", teacher, {
+        boardId,
+        targetClass: "4B"
+      })
+    ).json();
+    expect(dupRes.ok).toBe(true);
+    expect(dupRes.board.class_name).toBe("4B");
+
+    const quizRes = await (
+      await apiSend("POST", "/api/pinboard/export-quiz", teacher, { boardId })
+    ).json();
+    expect(quizRes.ok).toBe(true);
+    expect(quizRes.set.items.length).toBeGreaterThanOrEqual(3);
   });
 });

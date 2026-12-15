@@ -160,24 +160,31 @@ import {
   createPadletBoards,
   createPadletComment,
   createPadletPost,
+  duplicatePinboardBoard,
   endPinboardSession,
+  exportPinboardToQuizDeck,
   fetchKidSafeImages,
   getActivePinboardSessionSnapshot,
   getHallOfFameSnapshot,
   getSharedPadletBoardSnapshot,
+  handlePinboardProofreadSlip,
   hasClaimedPadletMinigame,
   listPadletBoards,
   listPadletTemplates,
   moderatePadletItem,
   personalizeHallOfFamePayload,
   personalizePadletBoardPayload,
+  revealPinboardPosts,
   saveOrLaunchPadletTemplate,
   setPinboardSpotlight,
   startPinboardSession,
   togglePadletLike,
   togglePadletReaction,
+  togglePinboardDotVote,
+  togglePinboardMasterySeal,
   updatePadletBoard,
   updatePadletPostLayout,
+  updatePinboardConnectors,
   validateKidSafeImageQuery
 } from "./lib/padlet.js";
 import {
@@ -240,7 +247,7 @@ function applySecurityHeaders(headers, isHttps = true) {
   headers.set("X-Frame-Options", "DENY");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  headers.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=()");
   headers.set(
     "Content-Security-Policy",
     "frame-src 'self' https://wordwall.net https://*.wordwall.net https://www.youtube.com https://www.youtube-nocookie.com"
@@ -2601,6 +2608,110 @@ async function handlePinboardNoteLayout(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+async function handlePinboardReveal(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await revealPinboardPosts(env.DB, user, body);
+  if (result.body?.ok && result.body.boardId) {
+    await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardProofread(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await handlePinboardProofreadSlip(env.DB, user, body);
+  if (result.body?.ok && result.body.boardId) {
+    await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+    if (result.body.bondClass) {
+      void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(result.body.bondClass)}`);
+    }
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardDotVote(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await togglePinboardDotVote(env.DB, user, body);
+  if (result.body?.ok && result.body.boardId) {
+    await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardMasterySeal(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await togglePinboardMasterySeal(env.DB, user, body);
+  if (result.body?.ok && result.body.boardId) {
+    await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+    if (result.body.bondClass) {
+      void purgeSharedEdgeCache(`/shared/warfare?class=${encodeURIComponent(result.body.bondClass)}`);
+    }
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardConnectors(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "padlet", "Class Pinboard");
+  if (lockedRes) return lockedRes;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await updatePinboardConnectors(env.DB, user, body);
+  if (result.body?.ok && result.body.boardId) {
+    await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardDuplicate(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await duplicatePinboardBoard(env.DB, user, body);
+  return jsonResponse(result.body, result.status);
+}
+
+async function handlePinboardExportQuiz(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const result = await exportPinboardToQuizDeck(env.DB, user, body);
+  return jsonResponse(result.body, result.status);
+}
+
 /* =========================================================
    TEACHER-STUDENT MESSAGING & 80S TELEX READER HANDLERS
    ========================================================= */
@@ -3190,12 +3301,21 @@ const API_ROUTES = {
   "/api/padlet/comment": handlePadletComment,
   "/api/padlet/minigame-claim": handlePadletMinigameClaim,
   "/api/padlet/image-search": handlePadletImageSearch,
+  "/api/pinboard/boards": handlePadletBoards,
+  "/api/pinboard/board": handlePadletBoardGet,
+  "/api/pinboard/boards/duplicate": handlePinboardDuplicate,
   "/api/pinboard/session/start": handlePinboardSessionStart,
   "/api/pinboard/session/end": handlePinboardSessionEnd,
   "/api/pinboard/session/active": handlePinboardSessionActive,
   "/api/pinboard/session/spotlight": handlePinboardSpotlight,
   "/api/pinboard/react": handlePinboardReact,
   "/api/pinboard/note-layout": handlePinboardNoteLayout,
+  "/api/pinboard/reveal": handlePinboardReveal,
+  "/api/pinboard/proofread": handlePinboardProofread,
+  "/api/pinboard/dot-vote": handlePinboardDotVote,
+  "/api/pinboard/mastery-seal": handlePinboardMasterySeal,
+  "/api/pinboard/connectors": handlePinboardConnectors,
+  "/api/pinboard/export-quiz": handlePinboardExportQuiz,
   "/api/messages": handleMessages,
   "/api/messages/thread": handleMessageThread,
   "/api/messages/reply": handleMessageReply,
@@ -3255,7 +3375,7 @@ export default {
         const resp = await apiHandler(request, env, url);
         return await finalizeApiDedupeCache(request, resp);
       }
-      const padletPatchMatch = /^\/api\/padlet\/boards\/(\d+)$/.exec(url.pathname);
+      const padletPatchMatch = /^\/api\/(?:padlet|pinboard)\/boards\/(\d+)$/.exec(url.pathname);
       if (padletPatchMatch) {
         if (!isAllowedSameOriginPost(request, url)) {
           return jsonResponse({ ok: false, error: "Cross-site request blocked." }, 403);

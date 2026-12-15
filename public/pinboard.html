@@ -5,64 +5,147 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#090d1a" />
     <title>Class Pinboard</title>
-    <link rel="stylesheet" href="/pinboard/pinboard.css?v=1" />
+    <link rel="stylesheet" href="/pinboard/pinboard.css?v=2" />
     <script src="/session-guard.js?v=2"></script>
     <script src="/live/live-watchdog.js?v=2" defer></script>
   </head>
   <body>
     <canvas id="pbStageCanvas" aria-label="Interactive Class Pinboard Canvas"></canvas>
 
+    <!-- CRIMSON -50 COINS PROFANITY / LANGUAGE FINE BANNER -->
+    <div id="pbPenaltyBanner" class="pb-penalty-banner" role="alert" hidden>
+      <div style="display:flex; flex-direction:column; gap:3px;">
+        <div style="font-size:14px; font-weight:900; letter-spacing:0.03em;">CLASSROOM LANGUAGE POLICY ALERT</div>
+        <div id="pbPenaltyMessage" style="font-size:12.5px; color:#ffe4e6;">
+          Inappropriate language or emoji was blocked and logged.
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span id="pbPenaltyAmount" class="pb-penalty-coins">-50 COINS</span>
+        <button type="button" id="pbDismissPenaltyBtn" class="pb-btn pb-btn-small">Dismiss</button>
+      </div>
+    </div>
+
     <div id="pbHud">
-      <header class="pb-topbar">
-        <div class="pb-top-left">
-          <a class="pb-btn" id="pbBackHubBtn" href="/">
-            <span class="pb-chev-left" aria-hidden="true"></span>
-            <span>Main Hub</span>
-          </a>
+      <div class="pb-top-stack">
+        <!-- PRIMARY TOP HUD BAR -->
+        <header class="pb-topbar">
+          <div class="pb-top-left">
+            <a class="pb-btn" id="pbBackHubBtn" href="/">
+              <span class="pb-chev-left" aria-hidden="true"></span>
+              <span>Main Hub</span>
+            </a>
 
-          <div class="pb-title-card">
-            <div class="pb-title-row">
-              <span class="pb-board-title" id="pbBoardTitle">Class Pinboard</span>
-              <span class="pb-class-chip" id="pbClassChip">4A</span>
+            <div class="pb-title-card">
+              <div class="pb-title-row">
+                <span class="pb-board-title" id="pbBoardTitle">Class Pinboard</span>
+                <span class="pb-class-chip" id="pbClassChip">4A</span>
+              </div>
+              <div class="pb-board-prompt" id="pbBoardPrompt">Pin a thoughtful English note, picture, sketch, or voice clip.</div>
             </div>
-            <div class="pb-board-prompt" id="pbBoardPrompt">Pin a thoughtful note or picture to share with your class.</div>
+
+            <div class="pb-session-badge" id="pbSessionLiveBadge" hidden>
+              <span class="pb-live-dot" aria-hidden="true"></span>
+              <span id="pbSessionLiveText">LIVE SESSION</span>
+            </div>
           </div>
 
-          <div class="pb-session-badge" id="pbSessionLiveBadge" hidden>
-            <span class="pb-live-dot" aria-hidden="true"></span>
-            <span id="pbSessionLiveText">LIVE SESSION</span>
-          </div>
-        </div>
+          <div class="pb-top-right">
+            <select id="pbBoardSelect" class="pb-select" aria-label="Select Saved Board" hidden></select>
+            <select id="pbThemeQuickSelect" class="pb-select" aria-label="Preview or Switch Board Theme"></select>
 
-        <div class="pb-top-right">
-          <select id="pbBoardSelect" class="pb-select" aria-label="Select Board" hidden></select>
-          <select id="pbThemeQuickSelect" class="pb-select" aria-label="Preview or Switch Board Theme"></select>
+            <div class="pb-audio-pill">
+              <button type="button" id="pbMuteBtn" class="pb-icon-only-btn" aria-label="Toggle Pinboard Audio">
+                <canvas id="pbMuteIconCanvas" width="22" height="22"></canvas>
+              </button>
+              <input
+                type="range"
+                id="pbVolumeSlider"
+                class="pb-vol-slider"
+                min="0"
+                max="100"
+                value="78"
+                aria-label="Pinboard Sound Volume"
+              />
+            </div>
 
-          <div class="pb-audio-pill">
-            <button type="button" id="pbMuteBtn" class="pb-icon-only-btn" aria-label="Toggle Pinboard Audio">
-              <canvas id="pbMuteIconCanvas" width="22" height="22"></canvas>
+            <button type="button" id="pbTeacherDrawerBtn" class="pb-btn pb-btn-cyan" hidden>
+              <canvas id="pbTeacherBtnCanvas" width="18" height="18"></canvas>
+              <span>Teacher Controls</span>
+              <span id="pbQueueBadge" class="pb-badge-count" hidden>0</span>
             </button>
-            <input
-              type="range"
-              id="pbVolumeSlider"
-              class="pb-vol-slider"
-              min="0"
-              max="100"
-              value="78"
-              aria-label="Pinboard Sound Volume"
-            />
           </div>
+        </header>
 
-          <button type="button" id="pbTeacherDrawerBtn" class="pb-btn pb-btn-cyan" hidden>
-            <canvas id="pbTeacherBtnCanvas" width="18" height="18"></canvas>
-            <span>Teacher Controls</span>
-            <span id="pbQueueBadge" class="pb-badge-count" hidden>0</span>
-          </button>
+        <!-- SECONDARY CLASSROOM SUB-HUD: 9 LAYOUT MODES, PACING PILLS, TARGET VOCAB & MODE TOOLS -->
+        <div class="pb-subbar">
+          <div id="pbModeStrip" class="pb-mode-strip" role="tablist" aria-label="Pinboard Layout Modes"></div>
+
+          <div class="pb-context-strip">
+            <!-- Target Vocabulary Word Bank & Coverage -->
+            <div id="pbVocabHud" class="pb-vocab-hud" hidden>
+              <span class="pb-vocab-hud-label">Target Vocab:</span>
+              <div id="pbVocabHudWords" style="display:inline-flex; gap:5px; flex-wrap:wrap;"></div>
+              <span id="pbVocabCoverageText" class="pb-vocab-coverage"></span>
+            </div>
+
+            <!-- Pacing & Voting Badges -->
+            <div id="pbFrozenBadge" class="pb-status-pill is-frozen" hidden>
+              <canvas id="pbFrozenLockCanvas" width="14" height="14"></canvas>
+              <span>BOARD FROZEN</span>
+            </div>
+
+            <div id="pbRevealStatusPill" class="pb-status-pill is-reveal" hidden>
+              <canvas id="pbRevealEyeCanvas" width="15" height="15"></canvas>
+              <span id="pbRevealStatusText">POST REVEAL</span>
+              <button type="button" id="pbHudRevealAllBtn" class="pb-btn pb-btn-small pb-btn-primary" hidden>Reveal All</button>
+            </div>
+
+            <div id="pbAnonBadge" class="pb-status-pill is-anon" hidden>
+              <span>ANONYMOUS NAMES</span>
+            </div>
+
+            <div id="pbDotsHudPill" class="pb-status-pill is-dots" hidden>
+              <span id="pbDotsHudText">STICKERS: 3/3 LEFT</span>
+            </div>
+
+            <!-- Freeform Directional Connector Tools -->
+            <div id="pbFreeformTools" style="display:inline-flex; align-items:center; gap:5px;" hidden>
+              <button type="button" id="pbLinkNotesBtn" class="pb-btn pb-btn-small">
+                <canvas id="pbLinkNotesCanvas" width="15" height="15"></canvas>
+                <span id="pbLinkNotesLabel">Link Notes</span>
+              </button>
+              <select id="pbConnectorStyleSelect" class="pb-select pb-select-small" aria-label="Connector Wire Style">
+                <option value="string">Glowing String</option>
+                <option value="ink">Dashed Ink</option>
+                <option value="brass">Brass Wire</option>
+              </select>
+              <button type="button" id="pbClearConnectorsBtn" class="pb-btn pb-btn-small pb-btn-danger" hidden>Clear Links</button>
+            </div>
+
+            <!-- Timeline & Rows Horizontal Navigation Controls -->
+            <div id="pbTimelineTools" style="display:inline-flex; align-items:center; gap:4px;" hidden>
+              <button type="button" id="pbTlStartBtn" class="pb-btn pb-btn-small" title="Jump to First Post">|&lt;</button>
+              <button type="button" id="pbTlPrevBtn" class="pb-btn pb-btn-small" title="Previous Milestone">&lt; Prev</button>
+              <button type="button" id="pbTlNextBtn" class="pb-btn pb-btn-small" title="Next Milestone">Next &gt;</button>
+              <button type="button" id="pbTlEndBtn" class="pb-btn pb-btn-small" title="Jump to Latest Post">&gt;|</button>
+            </div>
+
+            <!-- Columns Quick Add Section Button (Admin) -->
+            <button type="button" id="pbQuickAddSectionBtn" class="pb-btn pb-btn-small pb-btn-cyan" hidden>+ Add Section</button>
+          </div>
         </div>
-      </header>
+
+        <!-- Map Mode Tap-to-Drop-Pin Helper Banner -->
+        <div id="pbMapPickBanner" class="pb-map-pick-banner" hidden>
+          <span>Tap anywhere on the 2.5D illustrated map to drop your location pin</span>
+          <button type="button" id="pbCancelMapPickBtn" class="pb-btn pb-btn-small">Cancel</button>
+        </div>
+      </div>
 
       <div id="pbToasts" class="pb-toasts" aria-live="polite"></div>
 
+      <!-- BOTTOM FLOATING STUDIO DOCK -->
       <footer class="pb-bottom-bar">
         <div class="pb-dock" role="toolbar" aria-label="Pinboard Studio Actions">
           <button type="button" id="pbNewNoteBtn" class="pb-btn pb-btn-primary">
@@ -73,6 +156,16 @@
           <button type="button" id="pbDockAddPictureBtn" class="pb-btn pb-btn-cyan">
             <canvas id="pbDockCameraCanvas" width="18" height="18"></canvas>
             <span>Add Picture</span>
+          </button>
+
+          <button type="button" id="pbDockAddSketchBtn" class="pb-btn pb-btn-emerald">
+            <canvas id="pbDockSketchCanvas" width="18" height="18"></canvas>
+            <span>Add Sketch</span>
+          </button>
+
+          <button type="button" id="pbDockAddVoiceBtn" class="pb-btn pb-btn-coral">
+            <canvas id="pbDockVoiceCanvas" width="18" height="18"></canvas>
+            <span>Add Voice</span>
           </button>
 
           <button type="button" id="pbClearSpotlightBtn" class="pb-btn" hidden>
@@ -104,17 +197,47 @@
         <button type="button" id="pbCloseTeacherDrawerBtn" class="pb-btn pb-btn-small">Close</button>
       </div>
       <div class="pb-drawer-body">
-        <div>
-          <div class="pb-section-label">Target Class(es) (4D Isolated)</div>
+        <!-- 1. LIVE CLASS FORCE-REDIRECT SESSION -->
+        <div class="pb-panel-box">
+          <div class="pb-section-label">1. Target Class(es) &amp; Force-Redirect (4D Isolated)</div>
           <div id="pbClassToggleGrid" class="pb-class-grid"></div>
-          <div style="margin-top:6px; display:flex; gap:6px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" id="pbSelectAllRegularBtn" class="pb-btn pb-btn-small">Select 3A-4C</button>
             <button type="button" id="pbClearClassesBtn" class="pb-btn pb-btn-small">Single Class</button>
           </div>
+          <div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:4px;">
+            <button type="button" id="pbStartSessionBtn" class="pb-btn pb-btn-emerald" style="flex:1;">
+              <span>Start Class Pinboard</span>
+            </button>
+            <button type="button" id="pbEndSessionBtn" class="pb-btn pb-btn-danger" style="flex:1;">
+              <span>End Pinboard Session</span>
+            </button>
+          </div>
+          <div id="pbActiveSessionsSummary" style="font-size:11.8px; color:var(--pb-text-soft);"></div>
         </div>
 
-        <div>
-          <div class="pb-section-label">Board Title &amp; Guiding Prompt</div>
+        <!-- 2. SAVED BOARDS & ONE-CLICK CLASSROOM EXPORTS -->
+        <div class="pb-panel-box">
+          <div class="pb-section-label">2. Saved Boards &amp; Gazette / Quiz Exports</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" id="pbCreateBoardBtn" class="pb-btn pb-btn-small pb-btn-primary">+ New Board</button>
+            <button type="button" id="pbSaveBoardSettingsBtn" class="pb-btn pb-btn-small pb-btn-cyan">Save Board Settings</button>
+            <button type="button" id="pbDuplicateBoardBtn" class="pb-btn pb-btn-small">Duplicate</button>
+            <button type="button" id="pbArchiveBoardBtn" class="pb-btn pb-btn-small">Archive / Reopen</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:2px;">
+            <button type="button" id="pbExportPngBtn" class="pb-btn pb-btn-small pb-btn-emerald">
+              <canvas id="pbExportPngIconCanvas" width="14" height="14"></canvas>
+              <span>Export PNG Poster</span>
+            </button>
+            <button type="button" id="pbExportCsvBtn" class="pb-btn pb-btn-small">Export CSV</button>
+            <button type="button" id="pbExportQuizBtn" class="pb-btn pb-btn-small pb-btn-violet">Turn Notes into Quiz Deck</button>
+          </div>
+        </div>
+
+        <!-- 3. BOARD TITLE, PROMPT & 9 LAYOUT MODES -->
+        <div class="pb-panel-box">
+          <div class="pb-section-label">3. Board Title, Prompt &amp; Layout Mode (9 Modes)</div>
           <input
             type="text"
             id="pbSessionTitleInput"
@@ -127,70 +250,217 @@
             id="pbSessionPromptInput"
             class="pb-input"
             maxlength="240"
-            style="margin-top:7px;"
-            placeholder="Guiding prompt or vocabulary instruction..."
+            placeholder="Guiding prompt or grammar goal..."
           />
-          <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12.5px; color:var(--pb-text-soft); cursor:pointer;">
-            <input type="checkbox" id="pbRequireApprovalCheck" />
-            <span>Require teacher approval before notes appear to classmates</span>
-          </label>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <div style="flex:1; min-width:150px;">
+              <div class="pb-section-label">Layout Mode</div>
+              <select id="pbTeacherModeSelect" class="pb-select" style="width:100%;"></select>
+            </div>
+            <label class="pb-check-row" id="pbSectionsToggleWrap" style="margin-top:16px;">
+              <input type="checkbox" id="pbSectionsEnabledCheck" />
+              <span>Enable Sections</span>
+            </label>
+          </div>
+          <div id="pbSectionsEditorWrap">
+            <div class="pb-section-label">Section / Column Titles (comma-separated)</div>
+            <input
+              type="text"
+              id="pbSectionsListInput"
+              class="pb-input"
+              maxlength="240"
+              placeholder="e.g. What, Where, When, Why"
+            />
+          </div>
+          <div id="pbMapSettingsWrap" hidden>
+            <div class="pb-section-label">2.5D Illustrated Map Backdrop</div>
+            <select id="pbMapPresetSelect" class="pb-select" style="width:100%;"></select>
+            <div style="display:flex; gap:6px; align-items:center; margin-top:6px;">
+              <input
+                type="text"
+                id="pbCustomMapUrlInput"
+                class="pb-input"
+                placeholder="Optional custom map image URL or upload ->"
+              />
+              <label class="pb-btn pb-btn-small" style="cursor:pointer; white-space:nowrap;">
+                <span>Upload Map</span>
+                <input type="file" id="pbCustomMapFileInput" accept="image/jpeg,image/png,image/webp" hidden />
+              </label>
+            </div>
+          </div>
         </div>
 
-        <div>
-          <div class="pb-section-label">Board Environment (7 Static + 7 Animated)</div>
+        <!-- 4. ENGLISH SCAFFOLDING: SENTENCE STARTERS & TARGET VOCAB -->
+        <div class="pb-panel-box">
+          <div class="pb-section-label">4. Sentence Starters &amp; Target Vocabulary</div>
+          <div style="font-size:11.5px; color:var(--pb-muted);">
+            One starter per line (use ___ for tappable cloze slots, e.g. Yesterday, I ___ because ___.)
+          </div>
+          <textarea
+            id="pbTeacherStartersInput"
+            class="pb-textarea pb-textarea-compact"
+            placeholder="Yesterday, I ___ because ___.&#10;I could ___ by myself when I was six."
+          ></textarea>
+          <div class="pb-section-label" style="margin-bottom:0;">Target Vocab Word Bank (comma-separated)</div>
+          <input
+            type="text"
+            id="pbTeacherVocabInput"
+            class="pb-input"
+            maxlength="260"
+            placeholder="e.g. could, by myself, carefully, cheerful, yesterday"
+          />
+        </div>
+
+        <!-- 5. PACING, MODERATION & COMMENT PRESETS -->
+        <div class="pb-panel-box">
+          <div class="pb-section-label">5. Classroom Pacing, Reveals &amp; Comment Safety</div>
+          <label class="pb-check-row">
+            <input type="checkbox" id="pbPostRevealCheck" />
+            <span>Post Reveal Mode (new student notes land face-down / wax-sealed)</span>
+          </label>
+          <label class="pb-check-row">
+            <input type="checkbox" id="pbRequireApprovalCheck" />
+            <span>Require teacher approval before notes appear publicly</span>
+          </label>
+          <label class="pb-check-row">
+            <input type="checkbox" id="pbFreezeBoardCheck" />
+            <span>Freeze Board (lock student posting &amp; edits during discussion)</span>
+          </label>
+          <label class="pb-check-row">
+            <input type="checkbox" id="pbAnonymousModeCheck" />
+            <span>Anonymous Mode (mask student names during whole-class editing)</span>
+          </label>
+          <label class="pb-check-row">
+            <input type="checkbox" id="pbDotVotingCheck" />
+            <span>Enable 3-Sticker Gold Foil Dot Voting</span>
+          </label>
+          <div style="display:flex; gap:14px; flex-wrap:wrap;">
+            <label class="pb-check-row">
+              <input type="checkbox" id="pbAllowLikesCheck" checked />
+              <span>Allow Heart Likes</span>
+            </label>
+            <label class="pb-check-row">
+              <input type="checkbox" id="pbAllowCommentsCheck" checked />
+              <span>Allow Comments</span>
+            </label>
+          </div>
+          <div>
+            <div class="pb-section-label">Student Comment Mode</div>
+            <select id="pbCommentModeSelect" class="pb-select" style="width:100%;">
+              <option value="presets_only">Comment Presets Only (Safe One-Tap Chips)</option>
+              <option value="presets_plus_text">Presets + Free Text (-50 Coins Filter Active)</option>
+            </select>
+          </div>
+          <div>
+            <div class="pb-section-label">Teacher Comment Presets (one per line)</div>
+            <textarea
+              id="pbCommentPresetsInput"
+              class="pb-textarea pb-textarea-compact"
+              placeholder="Great use of target vocabulary!&#10;Clear and well-organized idea!&#10;Check your past-tense verb!"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- 6. 14 BOARD ENVIRONMENTS -->
+        <div class="pb-panel-box">
+          <div class="pb-section-label">6. Board Environment (7 Static + 7 Animated)</div>
           <div id="pbTeacherThemeGrid" class="pb-theme-grid"></div>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <button type="button" id="pbStartSessionBtn" class="pb-btn pb-btn-emerald">
-            <span>Start Class Pinboard</span>
-          </button>
-          <button type="button" id="pbEndSessionBtn" class="pb-btn pb-btn-danger">
-            <span>End Pinboard Session</span>
-          </button>
-        </div>
-
-        <div id="pbActiveSessionsSummary" style="font-size:12px; color:var(--pb-text-soft);"></div>
-
-        <div>
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-            <span class="pb-section-label" style="margin:0;">Moderation Queue</span>
+        <!-- 7. APPROVAL QUEUE & CLASS ROSTER CHECKLIST -->
+        <div class="pb-panel-box">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <span class="pb-section-label" style="margin:0;">7. Teacher Approval Queue</span>
             <button type="button" id="pbApproveAllBtn" class="pb-btn pb-btn-small pb-btn-emerald" hidden>Approve All</button>
           </div>
+          <div id="pbRosterProgressText" style="font-size:11.8px; color:var(--pb-text-soft);"></div>
           <div id="pbModerationList" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
       </div>
     </aside>
 
-    <!-- NOTE INSPECTOR & REPLIES DRAWER -->
+    <!-- NOTE INSPECTOR, PROOFREADING SLIPS & REPLIES DRAWER -->
     <aside id="pbInspectorDrawer" class="pb-drawer" aria-label="Note Inspector" hidden>
       <div class="pb-drawer-head">
         <h2 class="pb-drawer-title" id="pbInspectorAuthor">Student Note</h2>
         <button type="button" id="pbCloseInspectorBtn" class="pb-btn pb-btn-small">Close</button>
       </div>
       <div class="pb-drawer-body">
+        <div id="pbInspectorMetaRow" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+
         <div id="pbInspectorImageWrap" hidden>
-          <img id="pbInspectorImage" alt="Attached note picture" style="width:100%; border-radius:12px; max-height:240px; object-fit:cover;" />
+          <img id="pbInspectorImage" alt="Attached note visual" style="width:100%; border-radius:12px; max-height:240px; object-fit:contain; background:rgba(15,23,42,0.7);" />
         </div>
+
+        <div id="pbInspectorVoiceWrap" class="pb-panel-box" hidden>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <canvas id="pbInspectorCassetteIcon" width="20" height="20"></canvas>
+              <span style="font-size:13px; font-weight:800;">8s Cassette Voice Clip</span>
+            </div>
+            <button type="button" id="pbInspectorPlayVoiceBtn" class="pb-btn pb-btn-small pb-btn-emerald">Play Tape</button>
+          </div>
+        </div>
+
+        <div id="pbInspectorTitle" style="font-size:16px; font-weight:800; color:#fde68a;" hidden></div>
         <div id="pbInspectorBody" style="font-size:15px; line-height:1.5; white-space:pre-wrap; word-break:break-word;"></div>
 
-        <div id="pbInspectorAdminBar" style="display:flex; gap:6px; flex-wrap:wrap;" hidden>
-          <button type="button" id="pbInspectorSpotlightBtn" class="pb-btn pb-btn-small pb-btn-primary">Spotlight Note</button>
-          <button type="button" id="pbInspectorGoldenBtn" class="pb-btn pb-btn-small pb-btn-cyan">Golden Pin</button>
-          <button type="button" id="pbInspectorDeleteBtn" class="pb-btn pb-btn-small pb-btn-danger">Delete Note</button>
+        <!-- TEACHER MODERATION & MASTERY BAR -->
+        <div id="pbInspectorAdminBar" class="pb-panel-box" hidden>
+          <div class="pb-section-label" style="margin:0;">Teacher Note Actions</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" id="pbInspectorRevealBtn" class="pb-btn pb-btn-small pb-btn-cyan">Flip Reveal</button>
+            <button type="button" id="pbInspectorMasteryBtn" class="pb-btn pb-btn-small pb-btn-primary">Mastery Seal (+10 + Seed)</button>
+            <button type="button" id="pbInspectorSpotlightBtn" class="pb-btn pb-btn-small">Spotlight</button>
+            <button type="button" id="pbInspectorGoldenBtn" class="pb-btn pb-btn-small">Golden Pin</button>
+            <button type="button" id="pbInspectorDeleteBtn" class="pb-btn pb-btn-small pb-btn-danger">Delete</button>
+          </div>
         </div>
 
-        <div>
-          <div class="pb-section-label">Stamp Reactions</div>
+        <!-- HEART LIKE, 3-STICKER DOT VOTE & STAMP REACTIONS -->
+        <div class="pb-panel-box">
+          <div class="pb-section-label" style="margin:0;">Ratings, Dot Stickers &amp; Stamp Reactions</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;" id="pbInspectorRatingsRow">
+            <button type="button" id="pbInspectorLikeBtn" class="pb-btn pb-btn-small">Heart Like (0)</button>
+            <button type="button" id="pbInspectorDotVoteBtn" class="pb-btn pb-btn-small pb-btn-primary" hidden>Place Gold Sticker (0)</button>
+          </div>
           <div id="pbInspectorStamps" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
         </div>
 
-        <div>
-          <div class="pb-section-label">Classmate Praise &amp; Replies</div>
-          <div id="pbInspectorComments" style="display:flex; flex-direction:column; gap:7px; margin-bottom:10px;"></div>
-          <div id="pbPraiseChipsRow" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;"></div>
-          <form id="pbCommentForm" style="display:flex; gap:6px;">
-            <input type="text" id="pbCommentInput" class="pb-input" maxlength="160" placeholder="Write a kind comment..." />
+        <!-- PEER PROOFREADING SLIPS (+3 COINS) -->
+        <div class="pb-panel-box">
+          <div class="pb-section-label" style="margin:0;">Peer Proofreading Slips (+3 Coins on Accept)</div>
+          <div id="pbInspectorSlipsList" style="display:flex; flex-direction:column; gap:6px;"></div>
+          <form id="pbProofreadForm" style="display:flex; flex-direction:column; gap:6px; margin-top:2px;">
+            <div style="display:flex; gap:6px;">
+              <input
+                type="text"
+                id="pbSlipOrigInput"
+                class="pb-input"
+                maxlength="60"
+                placeholder="Word to fix (e.g. goed)"
+              />
+              <input
+                type="text"
+                id="pbSlipSuggInput"
+                class="pb-input"
+                maxlength="90"
+                placeholder="Correction (e.g. went)"
+              />
+            </div>
+            <button type="submit" class="pb-btn pb-btn-small pb-btn-cyan" style="align-self:flex-end;">
+              Attach Correction Slip
+            </button>
+          </form>
+        </div>
+
+        <!-- TEACHER-CONTROLLED COMMENTS & PRESETS -->
+        <div id="pbInspectorCommentsSection" class="pb-panel-box">
+          <div class="pb-section-label" style="margin:0;">Classmate Praise &amp; Comments</div>
+          <div id="pbInspectorComments" style="display:flex; flex-direction:column; gap:7px;"></div>
+          <div id="pbPraiseChipsRow" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+          <form id="pbCommentForm" style="display:flex; gap:6px;" hidden>
+            <input type="text" id="pbCommentInput" class="pb-input" maxlength="160" placeholder="Write a kind English comment..." />
             <button type="submit" class="pb-btn pb-btn-cyan pb-btn-small">Reply</button>
           </form>
         </div>
@@ -205,9 +475,39 @@
           <button type="button" id="pbCloseComposerBtn" class="pb-btn pb-btn-small">Cancel</button>
         </div>
         <div class="pb-modal-body">
-          <div id="pbColumnPickerWrap" hidden>
-            <div class="pb-section-label">Board Column</div>
-            <select id="pbComposerColumnSelect" class="pb-select" style="width:100%;"></select>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:200px;">
+              <div class="pb-section-label">Optional Note Headline</div>
+              <input
+                type="text"
+                id="pbComposerTitleInput"
+                class="pb-input"
+                maxlength="80"
+                placeholder="Optional short headline..."
+              />
+            </div>
+            <div id="pbColumnPickerWrap" style="flex:1; min-width:180px;" hidden>
+              <div class="pb-section-label">Section / Column</div>
+              <select id="pbComposerColumnSelect" class="pb-select" style="width:100%;"></select>
+            </div>
+          </div>
+
+          <!-- MAP MODE LOCATION PICKER -->
+          <div id="pbComposerMapWrap" class="pb-panel-box" hidden>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <div>
+                <div class="pb-section-label" style="margin:0;">Geographic Map Pin Location</div>
+                <div id="pbMapCoordsReadout" style="font-size:12px; color:var(--pb-text-soft);">Pin at (50%, 50%)</div>
+              </div>
+              <button type="button" id="pbPickOnMapBtn" class="pb-btn pb-btn-small pb-btn-cyan">Pick on Map</button>
+            </div>
+            <input
+              type="text"
+              id="pbMapLabelInput"
+              class="pb-input"
+              maxlength="60"
+              placeholder="Place name (e.g. Victoria Harbour, Kowloon Park, Library)..."
+            />
           </div>
 
           <div>
@@ -220,15 +520,25 @@
               <div class="pb-section-label">Paper Tint</div>
               <div id="pbColorSwatchRow" class="pb-swatch-row"></div>
             </div>
-            <div style="flex:1; min-width:200px;">
+            <div style="flex:1; min-width:190px;">
               <div class="pb-section-label">Top Fastener</div>
               <select id="pbFastenerSelect" class="pb-select" style="width:100%;"></select>
             </div>
           </div>
 
+          <!-- SENTENCE STARTERS WITH CLOZE BLANK JUMPER -->
           <div id="pbStartersWrap" hidden>
-            <div class="pb-section-label">Sentence Starters</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px;">
+              <span class="pb-section-label" style="margin:0;">Tap a Sentence Starter</span>
+              <button type="button" id="pbNextClozeBlankBtn" class="pb-btn pb-btn-small pb-btn-cyan" hidden>Next Blank (___)</button>
+            </div>
             <div id="pbStartersRow" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+          </div>
+
+          <!-- TARGET VOCABULARY WORD BANK IN COMPOSER -->
+          <div id="pbComposerVocabWrap" hidden>
+            <div class="pb-section-label">Target Vocabulary (Use 1+ word for Vocab Star +5 Coins &amp; Bonds)</div>
+            <div id="pbComposerVocabRow" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
           </div>
 
           <div>
@@ -239,20 +549,43 @@
               maxlength="600"
               placeholder="Write a clear, kind English sentence..."
             ></textarea>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:6px; flex-wrap:wrap;">
+              <div id="pbVocabStarBadge" class="pb-vocab-star-badge" hidden>
+                <span>VOCAB STAR READY (+5 COINS &amp; BONDS)</span>
+              </div>
+              <span id="pbCharCounter" style="font-size:11.5px; color:var(--pb-muted); margin-left:auto;">0 / 600</span>
+            </div>
             <div id="pbComposerWarning" class="pb-warning-box" style="margin-top:8px;" hidden></div>
           </div>
 
+          <!-- ATTACHED MEDIA PREVIEW (PICTURE / SKETCH / CASSETTE VOICE) -->
           <div id="pbAttachedPictureBox" class="pb-attached-preview" hidden>
             <img id="pbAttachedPreviewImg" alt="Selected note attachment" />
-            <div style="flex:1; font-size:12.5px; color:var(--pb-text-soft);" id="pbAttachedPreviewLabel">Picture attached</div>
+            <div style="flex:1; font-size:12.5px; color:var(--pb-text-soft);" id="pbAttachedPreviewLabel">Media attached</div>
             <button type="button" id="pbRemovePictureBtn" class="pb-btn pb-btn-small pb-btn-danger">Remove</button>
           </div>
 
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-            <button type="button" id="pbModalAddPictureBtn" class="pb-btn pb-btn-cyan">
-              <canvas id="pbModalCameraCanvas" width="18" height="18"></canvas>
-              <span>Add Picture</span>
-            </button>
+          <div id="pbAttachedVoiceBox" class="pb-attached-preview" hidden>
+            <canvas id="pbAttachedVoiceCanvas" width="32" height="32"></canvas>
+            <div style="flex:1; font-size:12.5px; color:var(--pb-text-soft);" id="pbAttachedVoiceLabel">8s Cassette Voice Tape attached</div>
+            <button type="button" id="pbRemoveVoiceBtn" class="pb-btn pb-btn-small pb-btn-danger">Remove</button>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; gap:7px; flex-wrap:wrap;">
+              <button type="button" id="pbModalAddPictureBtn" class="pb-btn pb-btn-cyan">
+                <canvas id="pbModalCameraCanvas" width="18" height="18"></canvas>
+                <span>Add Picture</span>
+              </button>
+              <button type="button" id="pbModalAddSketchBtn" class="pb-btn pb-btn-emerald">
+                <canvas id="pbModalSketchCanvas" width="18" height="18"></canvas>
+                <span>Add Sketch</span>
+              </button>
+              <button type="button" id="pbModalAddVoiceBtn" class="pb-btn pb-btn-coral">
+                <canvas id="pbModalVoiceCanvas" width="18" height="18"></canvas>
+                <span>Add Voice</span>
+              </button>
+            </div>
 
             <button type="button" id="pbSubmitNoteBtn" class="pb-btn pb-btn-primary">
               <span>Pin to Board</span>
@@ -302,6 +635,72 @@
       </div>
     </div>
 
-    <script type="module" src="/pinboard/pb-main.js?v=1"></script>
+    <!-- 4:3 TOUCH SKETCHBOOK PAD MODAL (ADD SKETCH) -->
+    <div id="pbSketchModal" class="pb-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pbSketchModalTitle" hidden>
+      <div class="pb-modal-card pb-modal-card-narrow">
+        <div class="pb-modal-head">
+          <h3 class="pb-modal-title" id="pbSketchModalTitle">
+            <canvas id="pbSketchModalIconCanvas" width="20" height="20"></canvas>
+            <span>Add Sketch (4:3 Studio Pad)</span>
+          </h3>
+          <button type="button" id="pbCloseSketchModalBtn" class="pb-btn pb-btn-small">Close</button>
+        </div>
+        <div class="pb-modal-body">
+          <div class="pb-sketch-stage-wrap">
+            <canvas id="pbSketchPadCanvas" width="480" height="360"></canvas>
+
+            <div class="pb-sketch-toolbar">
+              <div id="pbSketchInkRow" style="display:flex; gap:7px; align-items:center;"></div>
+              <div id="pbSketchSizeRow" style="display:flex; gap:5px; align-items:center;"></div>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:8px;">
+              <div style="display:flex; gap:6px;">
+                <button type="button" id="pbSketchUndoBtn" class="pb-btn pb-btn-small">Undo</button>
+                <button type="button" id="pbSketchClearBtn" class="pb-btn pb-btn-small pb-btn-danger">Clear Page</button>
+              </div>
+              <button type="button" id="pbAttachSketchBtn" class="pb-btn pb-btn-emerald">Attach Sketch</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPACT CASSETTE ANIMATION VOICE RECORDER MODAL (ADD VOICE) -->
+    <div id="pbVoiceModal" class="pb-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pbVoiceModalTitle" hidden>
+      <div class="pb-modal-card pb-modal-card-narrow">
+        <div class="pb-modal-head">
+          <h3 class="pb-modal-title" id="pbVoiceModalTitle">
+            <canvas id="pbVoiceModalIconCanvas" width="20" height="20"></canvas>
+            <span>Add Voice (Compact Cassette Deck)</span>
+          </h3>
+          <button type="button" id="pbCloseVoiceModalBtn" class="pb-btn pb-btn-small">Close</button>
+        </div>
+        <div class="pb-modal-body">
+          <div class="pb-cassette-deck">
+            <canvas id="pbCassetteRecorderCanvas" width="420" height="252"></canvas>
+
+            <div class="pb-cassette-keys">
+              <button type="button" id="pbCassetteRecBtn" class="pb-deck-key pb-deck-key-rec">REC 8s</button>
+              <button type="button" id="pbCassetteStopBtn" class="pb-deck-key" disabled>STOP</button>
+              <button type="button" id="pbCassettePlayBtn" class="pb-deck-key pb-deck-key-play" disabled>PLAY</button>
+              <button type="button" id="pbCassetteClearBtn" class="pb-deck-key" disabled>EJECT / CLEAR</button>
+            </div>
+
+            <div id="pbCassetteStatusText" style="font-size:12.5px; color:var(--pb-text-soft); text-align:center;">
+              Press REC 8s to spin the cassette reels and record a clear English voice clip (up to 8 seconds).
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" id="pbAttachVoiceBtn" class="pb-btn pb-btn-primary" disabled>
+              <span>Attach Cassette to Note</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/pinboard/pb-main.js?v=2"></script>
   </body>
 </html>

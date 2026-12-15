@@ -379,6 +379,7 @@ function getClientStageUnitKey(g) {
 
 export function formatCardUnitHeader(g) {
   if (!g) return "STAGE";
+  if (g.unitHeader) return String(g.unitHeader);
   const title = String(g.title || "");
   const folder = String(g.folder || "");
   const hay = `${title} ${folder}`;

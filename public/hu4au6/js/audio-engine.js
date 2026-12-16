@@ -245,7 +245,7 @@
         return window.ensureRuneScapeMidiPlayer();
       }
       if (window.FunEngMidiPlayer) return Promise.resolve(window.FunEngMidiPlayer);
-      return import('/hub/rs-midi-player.js?v=1')
+      return import('/hub/rs-midi-player.js?v=5')
         .then((m) => m.getRuneScapeMidiPlayer())
         .catch(() => null);
     }

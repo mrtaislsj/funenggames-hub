@@ -560,7 +560,7 @@
     true
   );
 
-  const midiSuitePromise = import("/hub/rs-midi-player.js?v=1")
+  const midiSuitePromise = import("/hub/rs-midi-player.js?v=5")
     .then((m) => m.getRuneScapeMidiPlayer?.() || null)
     .catch(() => null);
 
@@ -804,7 +804,7 @@
 
   // Site-wide Christmas side HUD & 20% volume MIDI theme (Dec 18 – Dec 31) across every game page
   try {
-    import("/hub/xmas-hud.js?v=4")
+    import("/hub/xmas-hud.js?v=10")
       .then((m) => m.initChristmasSideHud?.())
       .catch(() => {});
   } catch {

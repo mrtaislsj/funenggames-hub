@@ -8,7 +8,7 @@ import {
   LiveVisualTokens,
   mountInteractivePinCanvas,
   mountInteractiveSliderCanvas
-} from "../live/live-canvas.js";
+} from "../live/live-canvas.js?v=6";
 import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
 
 const ANTI_SPAM_MS = 1200;

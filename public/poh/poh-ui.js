@@ -2,7 +2,7 @@
 import { getFurnitureDataUrl } from "../hub/city-renderer.js";
 import { RASTER_ITEMS } from "../hub/item-manifest.js";
 import { renderMiniAvatar } from "../hub/sprites-student.js";
-import { ShopSprites } from "../shop-sprites.js?v=1";
+import { ShopSprites } from "../shop-sprites.js?v=5";
 import { parseEquippedPokemonId, SAFARI_BY_DEX_ID, SAFARI_RARITIES } from "../safari/safari-roster.js";
 import { createPohAudio } from "./poh-audio.js";
 import {

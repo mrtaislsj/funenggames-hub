@@ -997,7 +997,7 @@
           const loader =
             typeof window.ensureRuneScapeMidiPlayer === "function"
               ? window.ensureRuneScapeMidiPlayer()
-              : import("/hub/rs-midi-player.js?v=1").then((m) => m.getRuneScapeMidiPlayer());
+              : import("/hub/rs-midi-player.js?v=5").then((m) => m.getRuneScapeMidiPlayer());
           this._midiPromise = loader
             .then(async (player) => {
               if (!player) return null;

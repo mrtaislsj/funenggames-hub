@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#1e1510" />
+    <title>The SLSJ Past Tense Championship</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Nunito:wght@700;800;900&family=Orbitron:wght@700;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/past-trial/past-trial.css?v=1" />
+    <script src="/session-guard.js?v=2"></script>
+    <script src="/live/live-watchdog.js?v=3" defer></script>
+  </head>
+  <body>
+    <main class="pt-viewport">
+      <section id="ptStageShell" class="pt-stage-shell" aria-label="The SLSJ Past Tense Championship 4:3 Stage">
+        <canvas id="ptCanvas" class="pt-stage-canvas" aria-label="Ancient Greek Colosseum Arena"></canvas>
+
+        <!-- TOP DIEGETIC HUD -->
+        <header class="pt-hud-bar">
+          <div class="pt-hud-left">
+            <a class="pt-back-link" href="/">Hub</a>
+            <canvas id="ptCrestCanvas" class="pt-crest-canvas" width="38" height="38" aria-hidden="true"></canvas>
+            <div class="pt-brand-stack">
+              <h1 class="pt-brand-title">The SLSJ Past Tense Championship</h1>
+              <div class="pt-brand-meta">
+                <span id="ptPlayerTag">Loading...</span>
+                <span class="pt-meta-sep">|</span>
+                <span id="ptCampaignPill">Campaign I: Active until 11 Jan 2027</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-hud-center">
+            <div class="pt-readout">
+              <span class="pt-readout-lbl">CLOCK</span>
+              <strong id="ptTimerVal" class="pt-readout-val">--</strong>
+            </div>
+            <div class="pt-readout">
+              <span class="pt-readout-lbl">SCORE</span>
+              <strong id="ptScoreVal" class="pt-readout-val">0</strong>
+            </div>
+            <div class="pt-readout">
+              <span class="pt-readout-lbl">STREAK</span>
+              <strong id="ptStreakVal" class="pt-readout-val">0</strong>
+            </div>
+            <div id="ptMultBadge" class="pt-mult-badge" data-mult="1">1x</div>
+          </div>
+
+          <div class="pt-hud-right">
+            <button type="button" id="ptLbBtn" class="pt-btn pt-btn-gold">Leaderboards</button>
+            <div class="pt-audio-group">
+              <button type="button" id="ptMuteBtn" class="pt-icon-btn" aria-label="Toggle Sound">
+                <canvas id="ptMuteCanvas" width="24" height="24"></canvas>
+              </button>
+              <input
+                type="range"
+                id="ptVolSlider"
+                class="pt-vol-slider"
+                min="0"
+                max="100"
+                value="78"
+                aria-label="Master Volume"
+              />
+            </div>
+          </div>
+        </header>
+
+        <!-- MODE SELECTION OVERLAY -->
+        <section id="ptMenuOverlay" class="pt-overlay pt-menu-overlay" aria-label="Select Championship Mode">
+          <div class="pt-menu-panel">
+            <div class="pt-menu-kicker">CAMPAIGN I: GREEK OLYMPIC TRIAL &middot; ACTIVE UNTIL 11 JAN 2027</div>
+            <h2 class="pt-menu-heading">Choose Your Colosseum Trial</h2>
+            <p class="pt-menu-sub">
+              Master 170 P.3/P.4 regular &amp; irregular verbs in both directions (BASE -&gt; PAST and PAST -&gt; BASE). Unlimited attempts, performance-scaled Coins, DEFEND! Bonds &amp; Greenhouse Seeds.
+            </p>
+            <div id="ptModeCards" class="pt-mode-grid"></div>
+          </div>
+        </section>
+
+        <!-- ACTIVE GAMEPLAY OVERLAY -->
+        <section id="ptPlayOverlay" class="pt-overlay pt-play-overlay" hidden aria-label="Active Verb Trial">
+          <div class="pt-play-top-row">
+            <div id="ptWavePill" class="pt-wave-pill">BLITZ WAVE</div>
+            <button type="button" id="ptQuitBtn" class="pt-btn pt-btn-ghost pt-btn-sm">Exit Arena</button>
+          </div>
+
+          <div class="pt-prompt-tablet">
+            <div class="pt-prompt-head">
+              <canvas id="ptDirBadgeCanvas" class="pt-dir-badge-canvas" width="184" height="34"></canvas>
+              <button type="button" id="ptSpeakBtn" class="pt-speak-btn" title="Hear pronunciation" aria-label="Hear pronunciation">
+                <canvas id="ptSpeakCanvas" width="22" height="22"></canvas>
+                <span>Listen</span>
+              </button>
+            </div>
+            <div id="ptPromptWord" class="pt-prompt-word">CATCH</div>
+            <div id="ptPromptSub" class="pt-prompt-sub">Give the Simple Past form</div>
+          </div>
+
+          <div id="ptCorrectionBar" class="pt-correction-bar" hidden role="status" aria-live="polite"></div>
+
+          <!-- 4-CHOICE MC SHIELDS -->
+          <div id="ptMcGrid" class="pt-mc-grid"></div>
+
+          <!-- CARVED-MARBLE QWERTY LETTER PAD (ZERO NATIVE KEYBOARD / ZERO AUTOCORRECT) -->
+          <div id="ptTypeArea" class="pt-type-area" hidden>
+            <div id="ptTypedDisplay" class="pt-typed-display" aria-live="polite"></div>
+            <div id="ptQwertyPad" class="pt-qwerty-pad" role="group" aria-label="Carved Marble Keyboard"></div>
+          </div>
+        </section>
+
+        <!-- VICTORY PODIUM / REWARD CHEST OVERLAY -->
+        <section id="ptResultOverlay" class="pt-overlay pt-result-overlay" hidden aria-label="Trial Results">
+          <div class="pt-result-panel">
+            <canvas id="ptResultMedalCanvas" class="pt-result-medal" width="84" height="84"></canvas>
+            <div id="ptResultPbBanner" class="pt-pb-banner" hidden>NEW PERSONAL BEST</div>
+            <h2 id="ptResultTitle" class="pt-result-title">Trial Complete</h2>
+            <div id="ptResultStatsGrid" class="pt-result-stats"></div>
+            <div id="ptResultRewardsGrid" class="pt-result-rewards"></div>
+            <p id="ptResultStatusMsg" class="pt-result-msg"></p>
+            <div class="pt-result-actions">
+              <button type="button" id="ptPlayAgainBtn" class="pt-btn pt-btn-gold">Challenge Again</button>
+              <button type="button" id="ptResultLbBtn" class="pt-btn pt-btn-bronze">View Standings</button>
+              <button type="button" id="ptResultMenuBtn" class="pt-btn pt-btn-ghost">Change Mode</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- THREE-TIER LEADERBOARD MODAL -->
+        <aside id="ptLeaderboardModal" class="pt-lb-modal" hidden aria-label="Championship Leaderboards"></aside>
+      </section>
+    </main>
+
+    <script type="module" src="/past-trial/pt-main.js?v=1"></script>
+  </body>
+</html>

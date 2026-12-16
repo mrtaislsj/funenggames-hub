@@ -221,6 +221,14 @@ import {
   isKnownNonAdminLogin,
   rememberVerifiedUserRole
 } from "./lib/rate-limit.js";
+import {
+  deletePastTrialSchool,
+  exportPastTrialCsv,
+  getPastTrialHubSummary,
+  getPastTrialLeaderboard,
+  submitPastTrialRun,
+  upsertPastTrialSchool
+} from "./lib/past-trial.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -241,6 +249,7 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/inbox/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/live/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/mp/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/past-trial/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
 const USER_SELECT_SQL =
@@ -1496,7 +1505,7 @@ class HubBarInjector {
   element(element) {
     const safeGame = escapeHtmlAttr(this.gameFolder);
     element.append(
-      `<div id="funeng-hub-bar" data-game="${safeGame}"></div><script src="/session-guard.js?v=2" defer></script><script src="/hub-bridge.js?v=2" defer></script><script src="/live/live-watchdog.js?v=2" defer></script>`,
+      `<div id="funeng-hub-bar" data-game="${safeGame}"></div><script src="/session-guard.js?v=2" defer></script><script src="/hub-bridge.js?v=2" defer></script><script src="/live/live-watchdog.js?v=3" defer></script>`,
       { html: true }
     );
   }
@@ -1581,6 +1590,10 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     if (!targetGame && isPinboardPagePath(url.pathname) && isPageNavigation(request, url.pathname)) {
       const pbRedirect = await getPinboardPageRedirect(env, url, session.sub);
       if (pbRedirect) return pbRedirect;
+    }
+    if (!targetGame && isPastTrialPagePath(url.pathname) && isPageNavigation(request, url.pathname)) {
+      const ptRedirect = await getPastTrialPageRedirect(env, url, session.sub);
+      if (ptRedirect) return ptRedirect;
     }
     if (targetGame) {
       const userRow = await env.DB.prepare("SELECT role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
@@ -1681,9 +1694,14 @@ async function serveProtectedOrPublicAsset(request, env, url) {
           method: request.method,
           headers: request.headers
         })
-      : request;
+      : isPastTrialPagePath(url.pathname) && url.pathname !== "/past-trial.html"
+        ? new Request(new URL(`/past-trial.html${url.search}`, url.origin).toString(), {
+            method: request.method,
+            headers: request.headers
+          })
+        : request;
   let assetResponse = await env.ASSETS.fetch(assetFetchRequest);
-  if (isPinboardPagePath(url.pathname)) {
+  if (isPinboardPagePath(url.pathname) || isPastTrialPagePath(url.pathname)) {
     const triedPaths = new Set([new URL(assetFetchRequest.url).pathname]);
     while ([301, 302, 307, 308].includes(assetResponse.status)) {
       const loc = assetResponse.headers.get("Location");
@@ -1699,10 +1717,11 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         })
       );
     }
-    if (assetResponse.status === 404 && !triedPaths.has("/pinboard.html")) {
+    const fallbackHtml = isPastTrialPagePath(url.pathname) ? "/past-trial.html" : "/pinboard.html";
+    if (assetResponse.status === 404 && !triedPaths.has(fallbackHtml)) {
       if (assetResponse.body) await assetResponse.body.cancel();
       assetResponse = await env.ASSETS.fetch(
-        new Request(new URL(`/pinboard.html${url.search}`, url.origin).toString(), {
+        new Request(new URL(`${fallbackHtml}${url.search}`, url.origin).toString(), {
           method: request.method,
           headers: request.headers
         })
@@ -1723,6 +1742,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     !isGreenhousePagePath(url.pathname) &&
     !isPlaygroundPagePath(url.pathname) &&
     !isPinboardPagePath(url.pathname) &&
+    !isPastTrialPagePath(url.pathname) &&
     assetResponse.status === 200 &&
     request.method === "GET" &&
     contentType.includes("text/html");
@@ -1743,6 +1763,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname.startsWith("/inbox/") ||
     url.pathname.startsWith("/live/") ||
     url.pathname.startsWith("/mp/") ||
+    url.pathname.startsWith("/past-trial/") ||
     url.pathname.startsWith("/sprites/") ||
     url.pathname === "/session-guard.js" ||
     url.pathname === "/shop-sprites.js"
@@ -3114,6 +3135,10 @@ function isPinboardPagePath(pathname) {
   return pathname === "/pinboard.html" || pathname === "/pinboard" || pathname === "/pinboard/";
 }
 
+function isPastTrialPagePath(pathname) {
+  return pathname === "/past" || pathname === "/past/" || pathname === "/past-trial" || pathname === "/past-trial.html";
+}
+
 async function getClassPageRedirect(env, url, loginId, featureId) {
   const userRow = await env.DB.prepare("SELECT login_id, role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
     .bind(loginId)
@@ -3165,6 +3190,88 @@ async function getPlaygroundPageRedirect(env, url, loginId) {
 
 async function getPinboardPageRedirect(env, url, loginId) {
   return getClassPageRedirect(env, url, loginId, "padlet");
+}
+
+async function getPastTrialPageRedirect(env, url, loginId) {
+  return getClassPageRedirect(env, url, loginId, "past-trial");
+}
+
+async function handlePastTrialLeaderboard(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const modeId = url.searchParams.get("mode_id") || url.searchParams.get("mode") || "blitz_100";
+  const scope = url.searchParams.get("scope") || "class";
+  const classFilter = url.searchParams.get("class") || "";
+  const data = await getPastTrialLeaderboard(env.DB, user, { modeId, scope, classFilter });
+  return jsonResponse(data, 200, {}, url.protocol === "https:");
+}
+
+async function handlePastTrialSummary(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const data = await getPastTrialHubSummary(env.DB, user);
+  return jsonResponse(data, 200, {}, url.protocol === "https:");
+}
+
+async function handlePastTrialSubmit(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, body, errorResponse } = await readAuthenticatedJsonPost(request, env, url);
+  if (errorResponse) return errorResponse;
+  const res = await submitPastTrialRun(env.DB, user, body);
+  return jsonResponse(res.body, res.status, {}, url.protocol === "https:");
+}
+
+async function handlePastTrialSchools(request, env, url) {
+  if (request.method !== "POST" && request.method !== "DELETE") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST, DELETE" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  if (String(user.role || "").trim().toLowerCase() !== "admin") {
+    return jsonResponse({ ok: false, error: "Teacher Admin access required." }, 403, {}, url.protocol === "https:");
+  }
+  if (request.method === "DELETE") {
+    const id = url.searchParams.get("id");
+    const res = await deletePastTrialSchool(env.DB, id);
+    return jsonResponse(res.body, res.status, {}, url.protocol === "https:");
+  }
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    body = {};
+  }
+  const res = await upsertPastTrialSchool(env.DB, body);
+  return jsonResponse(res.body, res.status, {}, url.protocol === "https:");
+}
+
+async function handlePastTrialExport(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  if (String(user.role || "").trim().toLowerCase() !== "admin") {
+    return jsonResponse({ ok: false, error: "Teacher Admin access required." }, 403, {}, url.protocol === "https:");
+  }
+  const modeId = url.searchParams.get("mode_id") || "blitz_100";
+  const include4D = url.searchParams.get("include_4d") === "1";
+  const csv = await exportPastTrialCsv(env.DB, { modeId, include4D });
+  const headers = new Headers({
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": `attachment; filename="slsj-past-tense-${modeId}.csv"`,
+    "Cache-Control": "no-store"
+  });
+  applySecurityHeaders(headers, url.protocol === "https:");
+  return new Response(csv, { status: 200, headers });
 }
 
 // 10-minute edge cache: every classroom iPad shares one HKO fetch and zero D1 reads.
@@ -3398,7 +3505,12 @@ const API_ROUTES = {
   "/api/playground/invite/respond": makePlaygroundPost(respondPlaygroundInvite),
   "/api/playground/start": makePlaygroundPost(startPlaygroundMatch),
   "/api/playground/tick": handlePlaygroundTick,
-  "/api/playground/finish": makePlaygroundPost(finishPlaygroundMatch)
+  "/api/playground/finish": makePlaygroundPost(finishPlaygroundMatch),
+  "/api/past-trial/leaderboard": handlePastTrialLeaderboard,
+  "/api/past-trial/summary": handlePastTrialSummary,
+  "/api/past-trial/submit": handlePastTrialSubmit,
+  "/api/past-trial/schools": handlePastTrialSchools,
+  "/api/past-trial/export": handlePastTrialExport
 };
 
 async function finalizeApiDedupeCache(request, response) {

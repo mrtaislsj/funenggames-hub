@@ -116,7 +116,7 @@ class DarkroomAudio {
           ? window.ensureRuneScapeMidiPlayer()
           : window.FunEngMidiPlayer
             ? Promise.resolve(window.FunEngMidiPlayer)
-            : import("/hub/rs-midi-player.js?v=1").then((m) => m.getRuneScapeMidiPlayer()).catch(() => null);
+            : import("/hub/rs-midi-player.js?v=5").then((m) => m.getRuneScapeMidiPlayer()).catch(() => null);
       const player = await loader;
       if (player) {
         this.rsPlayer = player;

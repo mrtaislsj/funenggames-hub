@@ -1,7 +1,7 @@
 // High-Production 16-Bit / 32-Bit Isometric Pixel-Art Sprite & Room Diorama Renderer (ZERO SVG)
 import { getFurnitureDataUrl } from "../hub/city-renderer.js";
 import { RASTER_ITEMS } from "../hub/item-manifest.js";
-import { ShopSprites } from "../shop-sprites.js?v=1";
+import { ShopSprites } from "../shop-sprites.js?v=5";
 import { parseEquippedPokemonId } from "../safari/safari-roster.js";
 import { POH_FLOORS, POH_WALLPAPERS } from "./poh-catalog.js";
 import { parseGreenhousePlantToken } from "../greenhouse/gh-species.js";

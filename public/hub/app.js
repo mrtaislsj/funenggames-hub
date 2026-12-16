@@ -41,9 +41,9 @@ import {
   createInboxController,
   persistTelexSessionSnapshot
 } from "../inbox/inbox.js?v=3";
-import { paintLivePixelIcon } from "../live/live-canvas.js?v=1";
+import { paintLivePixelIcon } from "../live/live-canvas.js?v=6";
 import { paintMpPixelIcon } from "../mp/mp-pixel-art.js?v=1";
-import { mountMpPublisherPanel, mountMpReportsDashboard } from "../mp/mp-reports.js?v=2";
+import { mountMpPublisherPanel, mountMpReportsDashboard } from "../mp/mp-reports.js?v=4";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -567,6 +567,110 @@ function selectSubject(subject) {
   renderSubjectChooser();
   renderHomeFilters();
   renderGames();
+}
+
+function drawPortalLaurelCanvas(canvas, tier, rankLabel) {
+  if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const size = 24;
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const pals = {
+    gold: ["#fef08a", "#eab308", "#854d0e"],
+    silver: ["#f8fafc", "#cbd5e1", "#475569"],
+    bronze: ["#fed7aa", "#d97706", "#7c2d12"]
+  };
+  const pal = pals[tier] || pals.gold;
+  const grad = ctx.createRadialGradient(9, 9, 1, 12, 12, 10);
+  grad.addColorStop(0, pal[0]);
+  grad.addColorStop(0.65, pal[1]);
+  grad.addColorStop(1, pal[2]);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(12, 12, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1c1917";
+  ctx.font = "900 11px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(rankLabel), 12, 12.5);
+}
+
+function drawPortalCrestCanvas(canvas) {
+  if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const size = 54;
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const g = ctx.createRadialGradient(20, 18, 2, 27, 27, 25);
+  g.addColorStop(0, "#fef3c7");
+  g.addColorStop(0.55, "#d97706");
+  g.addColorStop(1, "#78350f");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(27, 27, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#172554";
+  ctx.beginPath();
+  ctx.arc(27, 27, 19.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fef3c7";
+  ctx.beginPath();
+  ctx.moveTo(14, 24);
+  ctx.lineTo(27, 14);
+  ctx.lineTo(40, 24);
+  ctx.closePath();
+  ctx.fill();
+  for (let i = 0; i < 4; i += 1) {
+    ctx.fillRect(16.5 + i * 6.2, 25.5, 3, 11);
+  }
+  ctx.fillRect(14, 37, 26, 3);
+}
+
+async function renderPastTrialPortal() {
+  const portal = document.getElementById("pastTrialPortal");
+  const top3El = document.getElementById("pastPortalTop3");
+  const crestCvs = document.getElementById("pastPortalCrestCanvas");
+  if (!portal || !top3El) return;
+  drawPortalCrestCanvas(crestCvs);
+
+  try {
+    const res = await fetch("/api/past-trial/summary", { credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data?.ok) return;
+    const rows = Array.isArray(data.top3) ? data.top3 : [];
+    if (rows.length === 0) {
+      top3El.innerHTML = `<div class="pt-portal-empty">No champions crowned yet — claim Rank #1 in the Colosseum!</div>`;
+      return;
+    }
+    top3El.innerHTML = "";
+    rows.forEach((row) => {
+      const item = document.createElement("div");
+      item.className = "pt-portal-rank-row";
+      const cvs = document.createElement("canvas");
+      cvs.className = "pt-portal-rank-medal";
+      cvs.width = 24;
+      cvs.height = 24;
+      item.appendChild(cvs);
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "pt-portal-rank-name";
+      nameSpan.textContent = row.nameplate;
+      item.appendChild(nameSpan);
+      const scoreSpan = document.createElement("strong");
+      scoreSpan.className = "pt-portal-rank-score";
+      scoreSpan.textContent = `${Number(row.best_score || 0).toLocaleString()} pts`;
+      item.appendChild(scoreSpan);
+      top3El.appendChild(item);
+      drawPortalLaurelCanvas(cvs, row.rank === 1 ? "gold" : row.rank === 2 ? "silver" : "bronze", row.rank);
+    });
+  } catch {
+    top3El.innerHTML = `<div class="pt-portal-empty">Enter the Colosseum to set the first Championship record!</div>`;
+  }
 }
 
 function renderSpotlights() {
@@ -5750,6 +5854,7 @@ async function loadHubData() {
 
   renderWelcomeHud();
   renderSubjectChooser();
+  renderPastTrialPortal();
   renderSpotlights();
   renderHomeFilters();
   renderGames();
@@ -6345,7 +6450,7 @@ function syncLiveUiAndLockout() {
 
   const locked = isLockedByActiveLiveSession();
   document.getElementById("liveHubLockoutCard")?.classList.toggle("hidden", !locked);
-  ["subjectChooser", "spotlights", "subjectGamesArea", "activityZoneDropdown"].forEach((id) => {
+  ["subjectChooser", "pastTrialPortal", "spotlights", "subjectGamesArea", "activityZoneDropdown"].forEach((id) => {
     document.getElementById(id)?.classList.toggle("live-locked-section", locked);
   });
 

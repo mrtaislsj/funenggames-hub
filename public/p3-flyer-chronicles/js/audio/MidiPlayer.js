@@ -214,7 +214,7 @@ export class MidiPlayer {
         typeof window.ensureRuneScapeMidiPlayer === "function"
           ? await window.ensureRuneScapeMidiPlayer()
           : window.FunEngMidiPlayer ||
-            (await import("/hub/rs-midi-player.js?v=1").then((m) => m.getRuneScapeMidiPlayer()));
+            (await import("/hub/rs-midi-player.js?v=5").then((m) => m.getRuneScapeMidiPlayer()));
       this.rsPlayer = p || null;
       return this.rsPlayer;
     } catch {

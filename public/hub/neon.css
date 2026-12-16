@@ -2256,3 +2256,121 @@ body.ww-modal-open {
   color: #fde68a;
   margin-left: 6px;
 }
+
+/* THE SLSJ PAST TENSE CHAMPIONSHIP — PERMANENT HUB PORTAL */
+.past-trial-portal {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: linear-gradient(125deg, rgba(36, 22, 12, 0.94) 0%, rgba(22, 42, 82, 0.9) 55%, rgba(58, 28, 14, 0.94) 100%);
+  border: 2px solid rgba(245, 198, 96, 0.72);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(254, 243, 199, 0.3);
+}
+
+.pt-portal-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pt-portal-crest {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+}
+
+.pt-portal-kicker {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #fbbf24;
+  margin-bottom: 2px;
+}
+
+.pt-portal-title {
+  margin: 0 0 3px;
+  font-size: clamp(16px, 2vw, 20px);
+  color: #fffbeb;
+  letter-spacing: 0.02em;
+}
+
+.pt-portal-sub {
+  font-size: 12px;
+  color: #e7d7bc;
+}
+
+.pt-portal-top3 {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: rgba(12, 8, 5, 0.55);
+  border: 1px solid rgba(245, 198, 96, 0.35);
+}
+
+.pt-portal-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.pt-portal-rank-medal {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.pt-portal-rank-name {
+  color: #fef3c7;
+  font-weight: 800;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pt-portal-rank-score {
+  color: #fde047;
+  font-size: 12px;
+}
+
+.pt-portal-empty {
+  font-size: 12px;
+  color: #d6c29f;
+}
+
+.pt-portal-launch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fde047 0%, #d97706 100%);
+  color: #241407;
+  border: 2px solid #fffbeb;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  box-shadow: 0 6px 18px rgba(217, 119, 6, 0.45);
+  white-space: nowrap;
+  transition: transform 0.12s ease;
+}
+
+.pt-portal-launch-btn:hover {
+  transform: translateY(-2px);
+}
+
+@media (max-width: 860px) {
+  .past-trial-portal {
+    grid-template-columns: 1fr;
+  }
+}
+

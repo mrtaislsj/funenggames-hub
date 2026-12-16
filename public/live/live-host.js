@@ -663,12 +663,20 @@ export function createLiveHostController({
     );
     setupCard.appendChild(optSec);
 
-    // 3B. LIVE Room Game Mode Selector (Classic + 16 AAA Stage Modes)
+    // 3B. LIVE Room Game Mode Selector (Compact List + Selected Mode Preview)
     const modeSec = document.createElement("div");
     modeSec.style.marginBottom = "18px";
-    modeSec.innerHTML = `<label class="live-field-label">3. Select LIVE Room Game Mode (5-Layer AAA Canvas Stage &amp; Procedural Synth Audio)</label>`;
-    const modeGrid = document.createElement("div");
-    modeGrid.className = "live-mode-picker-grid";
+    modeSec.innerHTML = `<label class="live-field-label">3. Select LIVE Room Game Mode (Click a Mode to Preview)</label>`;
+
+    const splitWrap = document.createElement("div");
+    splitWrap.className = "live-mode-split-layout";
+
+    const modeListEl = document.createElement("div");
+    modeListEl.className = "live-mode-list";
+
+    const previewPane = document.createElement("div");
+    previewPane.className = "live-mode-preview-pane";
+
     const subOptsHost = document.createElement("div");
 
     function renderModeSubOptions() {
@@ -719,15 +727,18 @@ export function createLiveHostController({
       }
     }
 
-    const modeCardMap = new Map();
-    dioramaManager = new DioramaPreviewManager();
-    CLIENT_GAME_MODE_LIST.forEach((m) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = `live-mode-card ${state.gameMode === m.id ? "is-selected" : ""}`;
+    function renderSelectedModePreview() {
+      if (dioramaManager) {
+        dioramaManager.destroy();
+        dioramaManager = null;
+      }
+      previewPane.innerHTML = "";
+      const m = getClientModeMeta(state.gameMode);
+
+      const card = document.createElement("div");
+      card.className = "live-mode-card is-selected live-mode-preview-card";
       card.dataset.artStyle = m.artStyle || "neon_volumetric";
 
-      // 4 Gold Corner Rivets
       ["tl", "tr", "bl", "br"].forEach((pos) => {
         const rivet = document.createElement("span");
         rivet.className = `live-card-rivet rivet-${pos}`;
@@ -735,7 +746,6 @@ export function createLiveHostController({
         card.appendChild(rivet);
       });
 
-      // Upper 16:9 High-DPI Canvas Miniature Diorama
       const bannerWrap = document.createElement("div");
       bannerWrap.className = "live-mode-diorama-wrap";
       const dioramaCanvas = document.createElement("canvas");
@@ -753,14 +763,14 @@ export function createLiveHostController({
       badgeBar.append(catTag, artTag);
 
       bannerWrap.append(dioramaCanvas, badgeBar);
+      dioramaManager = new DioramaPreviewManager();
       dioramaManager.register(dioramaCanvas, m.id);
 
-      // Lower Title + Crest Medallion + Description
       const body = document.createElement("div");
       body.className = "live-mode-card-body";
       const titleRow = document.createElement("div");
       titleRow.className = "live-mode-card-title-row";
-      const crest = createModeCrestCanvas(m.icon, 26, m.primary, m.accent);
+      const crest = createModeCrestCanvas(m.icon, 28, m.primary, m.accent);
       crest.style.flexShrink = "0";
       const titleEl = document.createElement("div");
       titleEl.className = "live-mode-card-title";
@@ -773,18 +783,44 @@ export function createLiveHostController({
       body.append(titleRow, descEl);
 
       card.append(bannerWrap, body);
-      card.addEventListener("click", () => {
+      previewPane.append(card, subOptsHost);
+      renderModeSubOptions();
+    }
+
+    const modeRowMap = new Map();
+    CLIENT_GAME_MODE_LIST.forEach((m) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = `live-mode-list-row ${state.gameMode === m.id ? "is-selected" : ""}`;
+
+      const left = document.createElement("span");
+      left.className = "live-mode-list-left";
+      const crest = createModeCrestCanvas(m.icon, 22, m.primary, m.accent);
+      crest.style.flexShrink = "0";
+      const nameEl = document.createElement("span");
+      nameEl.className = "live-mode-list-name";
+      nameEl.textContent = m.name;
+      left.append(crest, nameEl);
+
+      const catTag = document.createElement("span");
+      catTag.className = "live-mode-cat-tag";
+      catTag.textContent = m.categoryLabel;
+
+      row.append(left, catTag);
+      row.addEventListener("click", () => {
         state.gameMode = m.id;
         audio.play("lock_in");
-        modeCardMap.forEach((el, idKey) => el.classList.toggle("is-selected", idKey === m.id));
-        renderModeSubOptions();
+        modeRowMap.forEach((el, idKey) => el.classList.toggle("is-selected", idKey === m.id));
+        renderSelectedModePreview();
       });
-      modeCardMap.set(m.id, card);
-      modeGrid.appendChild(card);
+      modeRowMap.set(m.id, row);
+      modeListEl.appendChild(row);
     });
-    renderModeSubOptions();
-    modeSec.append(modeGrid, subOptsHost);
+
+    splitWrap.append(modeListEl, previewPane);
+    modeSec.appendChild(splitWrap);
     setupCard.appendChild(modeSec);
+    renderSelectedModePreview();
 
     // 4. Question Sets List
     const listHead = document.createElement("label");

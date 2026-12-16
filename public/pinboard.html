@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#090d1a" />
     <title>Class Pinboard</title>
-    <link rel="stylesheet" href="/pinboard/pinboard.css?v=4" />
+    <link rel="stylesheet" href="/pinboard/pinboard.css?v=5" />
     <script src="/session-guard.js?v=2"></script>
     <script src="/live/live-watchdog.js?v=3" defer></script>
   </head>
@@ -556,7 +556,8 @@
             </div>
 
             <button type="button" id="pbSubmitNoteBtn" class="pb-btn pb-btn-primary">
-              <span>Pin to Board</span>
+              <span id="pbSubmitNoteLabel">Done</span>
+              <span class="pb-tick-icon" aria-hidden="true"></span>
             </button>
           </div>
         </div>
@@ -669,6 +670,6 @@
       </div>
     </div>
 
-    <script type="module" src="/pinboard/pb-main.js?v=6"></script>
+    <script type="module" src="/pinboard/pb-main.js?v=7"></script>
   </body>
 </html>

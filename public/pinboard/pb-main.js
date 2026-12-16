@@ -828,9 +828,9 @@ function openComposer({ openMediaModal = "", sectionIndex = null, editPost = nul
   state.editingPostId = isEditing ? Number(editPost.id) : 0;
 
   const headingEl = document.getElementById("pbComposerHeading");
-  const submitSpan = document.querySelector("#pbSubmitNoteBtn span");
+  const submitLabel = document.getElementById("pbSubmitNoteLabel");
   if (headingEl) headingEl.textContent = isEditing ? "Edit Sticky Note" : "Pin a Sticky Note";
-  if (submitSpan) submitSpan.textContent = isEditing ? "Save Changes" : "Pin to Board";
+  if (submitLabel) submitLabel.textContent = "Done";
 
   if (isEditing) {
     state.userManuallyPickedFormat = true;

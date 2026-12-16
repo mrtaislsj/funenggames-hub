@@ -367,6 +367,16 @@ body.pb-crimson-shake {
   margin-right: 2px;
 }
 
+.pb-tick-icon {
+  display: inline-block;
+  width: 6px;
+  height: 11px;
+  border-right: 2.6px solid currentColor;
+  border-bottom: 2.6px solid currentColor;
+  transform: rotate(42deg) translate(-1px, -1px);
+  flex-shrink: 0;
+}
+
 .pb-title-card {
   pointer-events: auto;
   display: flex;

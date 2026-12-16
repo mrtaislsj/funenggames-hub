@@ -12,7 +12,7 @@ import {
   drawModeSurfaceChrome,
   normalizeModeId,
   resolveSectionFromDropX
-} from "./pb-modes.js?v=3";
+} from "./pb-modes.js?v=4";
 
 export class PinboardStageRenderer {
   constructor(canvas, callbacks = {}) {

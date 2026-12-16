@@ -8,7 +8,7 @@
 
 import { checkPadletContent, KIND_LANGUAGE_WARNING } from "/padlet/padlet-profanity.js?v=1";
 import { PinboardAudioEngine } from "./pb-audio.js?v=2";
-import { PinboardStageRenderer } from "./pb-stage.js?v=3";
+import { PinboardStageRenderer } from "./pb-stage.js?v=4";
 import { PINBOARD_THEME_CATALOG, getThemeMeta } from "./pb-themes.js?v=2";
 import {
   CARD_COLOR_SWATCHES,
@@ -24,7 +24,7 @@ import {
   PINBOARD_MODE_CATALOG,
   getEffectiveSections,
   normalizeModeId
-} from "./pb-modes.js?v=3";
+} from "./pb-modes.js?v=4";
 
 const REGULAR_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
 const ALL_ADMIN_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];

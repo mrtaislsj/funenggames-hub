@@ -114,22 +114,64 @@ export function computePinboardModeLayout(board, posts = []) {
       buckets[sIdx].push(p);
     }
 
+    // Use 2 sub-columns per category whenever each category column is wide enough to fit two notes comfortably
+    const useTwoSubCols = actualColW >= 588;
+    const subColOffset = useTwoSubCols ? Math.min(154, Math.floor((actualColW - 44) / 4)) : 0;
+
     let maxColH = 680;
     buckets.forEach((list, cIdx) => {
-      let curY = 148;
-      for (const p of list) {
-        const dim = getNoteDimensions(p);
-        targets.set(p.id, {
-          x: -boardW * 0.5 + 60 + (cIdx + 0.5) * actualColW,
-          y: curY + dim.h * 0.5,
-          rot: (((p.id * 19) % 25) / 10) - 1.2,
-          scaleW: 1,
-          visibleAsCard: true,
-          sectionIndex: cIdx
-        });
-        curY += dim.h + 28;
+      const colCenterX = -boardW * 0.5 + 60 + (cIdx + 0.5) * actualColW;
+      if (useTwoSubCols) {
+        const subY = [148, 148];
+        for (const p of list) {
+          const dim = getNoteDimensions(p);
+          if (dim.w > subColOffset * 2 - 16) {
+            // Wide note (e.g. Ribbon Banner) spans centered across both sub-columns
+            const rowY = Math.max(subY[0], subY[1]);
+            targets.set(p.id, {
+              x: colCenterX,
+              y: rowY + dim.h * 0.5,
+              rot: (((p.id * 19) % 25) / 10) - 1.2,
+              scaleW: 1,
+              visibleAsCard: true,
+              sectionIndex: cIdx
+            });
+            const nextY = rowY + dim.h + 26;
+            subY[0] = nextY;
+            subY[1] = nextY;
+          } else {
+            // Place in whichever sub-column is shorter so both columns stay balanced
+            const subIdx = subY[1] < subY[0] ? 1 : 0;
+            const x = colCenterX + (subIdx === 0 ? -subColOffset : subColOffset);
+            targets.set(p.id, {
+              x,
+              y: subY[subIdx] + dim.h * 0.5,
+              rot: (((p.id * 19) % 25) / 10) - 1.2,
+              scaleW: 1,
+              visibleAsCard: true,
+              sectionIndex: cIdx
+            });
+            subY[subIdx] += dim.h + 26;
+          }
+        }
+        const colEnd = Math.max(subY[0], subY[1]);
+        if (colEnd + 110 > maxColH) maxColH = colEnd + 110;
+      } else {
+        let curY = 148;
+        for (const p of list) {
+          const dim = getNoteDimensions(p);
+          targets.set(p.id, {
+            x: colCenterX,
+            y: curY + dim.h * 0.5,
+            rot: (((p.id * 19) % 25) / 10) - 1.2,
+            scaleW: 1,
+            visibleAsCard: true,
+            sectionIndex: cIdx
+          });
+          curY += dim.h + 28;
+        }
+        if (curY + 110 > maxColH) maxColH = curY + 110;
       }
-      if (curY + 110 > maxColH) maxColH = curY + 110;
     });
 
     const boardRect = { x: -boardW * 0.5, y: -maxColH * 0.5, w: boardW, h: maxColH };

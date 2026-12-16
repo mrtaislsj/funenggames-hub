@@ -356,6 +356,7 @@ function renderQuestionUi() {
     });
   } else {
     dom.mcGrid.hidden = true;
+    dom.mcGrid.innerHTML = "";
     dom.typeArea.hidden = false;
     typedBuffer = "";
     renderTypedDisplay();

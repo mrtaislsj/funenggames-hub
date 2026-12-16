@@ -27,7 +27,7 @@ export class TrialLeaderboardController {
     this.onClose = onClose;
     this.audio = audio;
     this.modeId = "blitz_100";
-    this.scope = "class"; // "class" | "p3" | "p4" | "interclass" | "interschool"
+    this.scope = "class"; // "class" | "p3" | "p4" | "interclass"
     this.adminClassFilter = "";
     this.isAdmin = false;
     this.data = null;
@@ -119,15 +119,14 @@ export class TrialLeaderboardController {
     });
     card.appendChild(modeTabs);
 
-    // Scope tabs (3 tiers + P.3 / P.4 sub-divisions)
+    // Scope tabs (Class Campaign + P.3 / P.4 / All-Class Interclass)
     const scopeTabs = document.createElement("div");
     scopeTabs.className = "pt-lb-tabs pt-lb-scope-tabs";
     [
       ["class", "My Class Campaign"],
       ["p3", "P.3 Division (3A-3C)"],
       ["p4", "P.4 Division (4A-4C)"],
-      ["interclass", "All-Class & Cup"],
-      ["interschool", "Inter-School"]
+      ["interclass", "All-Class & Cup"]
     ].forEach(([sc, label]) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -217,66 +216,6 @@ export class TrialLeaderboardController {
       body.appendChild(cupWrap);
     }
 
-    // Tier 3: School Cup Standings + Teacher Admin Partner School Manager
-    if (this.scope === "interschool" && Array.isArray(d.school_cup)) {
-      const cupWrap = document.createElement("div");
-      cupWrap.className = "pt-cup-section";
-      cupWrap.innerHTML = `<h3 class="pt-subhead">Inter-School Cup Standings</h3>`;
-      const grid = document.createElement("div");
-      grid.className = "pt-cup-grid";
-      d.school_cup.forEach((s) => {
-        const item = document.createElement("div");
-        item.className = `pt-cup-card${s.is_home_school ? " home-school" : ""}`;
-        const cvs = document.createElement("canvas");
-        cvs.className = "pt-medal-canvas";
-        cvs.width = 34;
-        cvs.height = 34;
-        item.appendChild(cvs);
-        const info = document.createElement("div");
-        info.innerHTML = `
-          <div class="pt-cup-name">${s.school_name}${s.short_code ? ` (${s.short_code})` : ""}</div>
-          <div class="pt-cup-stat">${formatCupMetric(this.modeId, s.avg_metric)}</div>
-          <div class="pt-cup-sub">${s.participants} participants</div>
-        `;
-        item.appendChild(info);
-        if (this.isAdmin && !s.is_home_school) {
-          const del = document.createElement("button");
-          del.type = "button";
-          del.className = "pt-mini-del";
-          del.textContent = "Remove";
-          del.addEventListener("click", () => this._deleteSchool(s.id));
-          item.appendChild(del);
-        }
-        grid.appendChild(item);
-        const tier = s.rank === 1 ? "gold" : s.rank === 2 ? "silver" : "bronze";
-        drawLaurelMedallion(cvs, tier, String(s.rank));
-      });
-      cupWrap.appendChild(grid);
-
-      if (this.isAdmin) {
-        const form = document.createElement("form");
-        form.className = "pt-admin-school-form";
-        form.innerHTML = `
-          <div class="pt-subhead">Teacher Admin: Add / Update Partner School</div>
-          <div class="pt-school-inputs">
-            <input type="text" name="school_name" placeholder="School Name" required />
-            <input type="text" name="short_code" placeholder="Code (e.g. ABC)" maxlength="12" />
-            <input type="number" name="blitz_avg" placeholder="Blitz Avg" min="0" />
-            <input type="number" name="sudden_death_avg" placeholder="Streak Avg" min="0" step="0.1" />
-            <input type="number" name="sprint_avg_ms" placeholder="Sprint Avg (ms)" min="0" />
-            <input type="number" name="participants" placeholder="Students" min="0" />
-            <button type="submit" class="pt-btn pt-btn-gold">Save School</button>
-          </div>
-        `;
-        form.addEventListener("submit", (e) => {
-          e.preventDefault();
-          this._saveSchool(new FormData(form));
-        });
-        cupWrap.appendChild(form);
-      }
-      body.appendChild(cupWrap);
-    }
-
     // Individual Personal Best Table
     const tableWrap = document.createElement("div");
     tableWrap.className = "pt-table-wrap";
@@ -353,35 +292,5 @@ export class TrialLeaderboardController {
     card.querySelector("#ptLbExportCsvBtn")?.addEventListener("click", () => {
       window.location.href = `/api/past-trial/export?mode_id=${encodeURIComponent(this.modeId)}`;
     });
-  }
-
-  async _saveSchool(formData) {
-    const payload = {
-      school_name: formData.get("school_name"),
-      short_code: formData.get("short_code"),
-      blitz_avg: Number(formData.get("blitz_avg")) || 0,
-      sudden_death_avg: Number(formData.get("sudden_death_avg")) || 0,
-      sprint_avg_ms: Number(formData.get("sprint_avg_ms")) || 0,
-      participants: Number(formData.get("participants")) || 0
-    };
-    const res = await fetch("/api/past-trial/schools", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    if (res.ok) {
-      await this.refresh();
-    }
-  }
-
-  async _deleteSchool(id) {
-    const res = await fetch(`/api/past-trial/schools?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      credentials: "same-origin"
-    });
-    if (res.ok) {
-      await this.refresh();
-    }
   }
 }

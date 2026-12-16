@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   PAST_TRIAL_CAMPAIGN,
-  deletePastTrialSchool,
   ensurePastTrialTables,
   evaluatePerformanceTier,
   exportPastTrialCsv,
@@ -10,8 +9,7 @@ import {
   getPastTrialHubSummary,
   getPastTrialLeaderboard,
   resetPastTrialTablesCache,
-  submitPastTrialRun,
-  upsertPastTrialSchool
+  submitPastTrialRun
 } from "../lib/past-trial.js";
 import { TrialModeSession } from "../public/past-trial/pt-modes.js";
 import { VERB_BANK, buildQuestion, checkAnswer } from "../public/past-trial/pt-verbs.js";
@@ -186,7 +184,6 @@ describe("The SLSJ Past Tense Championship — Backend Rewards, Nameplates & 4D 
     await env.DB.batch([
       env.DB.prepare("DELETE FROM past_trial_runs"),
       env.DB.prepare("DELETE FROM past_trial_bests"),
-      env.DB.prepare("DELETE FROM past_trial_schools"),
       env.DB.prepare("DELETE FROM greenhouse_seeds")
     ]);
   });
@@ -275,15 +272,10 @@ describe("The SLSJ Past Tense Championship — Backend Rewards, Nameplates & 4D 
     expect(class4D.target_class).toBe("4D");
     expect(class4D.entries.map((e) => e.login_id)).toEqual(["ts1"]);
 
-    // 4D MUST NOT leak into Interclass, P4, Inter-School, or 4A Hub summary
+    // 4D MUST NOT leak into Interclass, P4, or 4A Hub summary
     const inter = await getPastTrialLeaderboard(env.DB, s4A, { modeId: "blitz_100", scope: "interclass" });
     expect(inter.entries.map((e) => e.login_id)).toEqual(["s4a01", "s3a01"]);
     expect(inter.class_cup.some((c) => c.class_name === "4D")).toBe(false);
-
-    const school = await getPastTrialLeaderboard(env.DB, s4A, { modeId: "blitz_100", scope: "interschool" });
-    expect(school.entries.map((e) => e.login_id)).toEqual(["s4a01", "s3a01"]);
-    expect(school.school_cup).toHaveLength(1); // No partner schools pre-seeded
-    expect(school.school_cup[0].school_name).toBe("Shek Lei St. John's");
 
     const hub4A = await getPastTrialHubSummary(env.DB, s4A);
     expect(hub4A.top3.map((e) => e.login_id)).toEqual(["s4a01", "s3a01"]);
@@ -291,14 +283,6 @@ describe("The SLSJ Past Tense Championship — Backend Rewards, Nameplates & 4D 
     // Admin can inspect 4D in Class Campaign
     const admin4D = await getPastTrialLeaderboard(env.DB, admin, { modeId: "blitz_100", scope: "class", classFilter: "4D" });
     expect(admin4D.entries.map((e) => e.login_id)).toEqual(["ts1"]);
-
-    // Admin school CRUD + CSV export
-    const addRes = await upsertPastTrialSchool(env.DB, { school_name: "Partner Primary", short_code: "PP", blitz_avg: 2800, participants: 20 });
-    expect(addRes.status).toBe(200);
-    expect(addRes.body.schools).toHaveLength(1);
-    const delRes = await deletePastTrialSchool(env.DB, addRes.body.schools[0].id);
-    expect(delRes.status).toBe(200);
-    expect(delRes.body.schools).toHaveLength(0);
 
     const csv = await exportPastTrialCsv(env.DB, { modeId: "blitz_100", include4D: false });
     expect(csv).toContain("Chan Tai Man \u00b7 12");

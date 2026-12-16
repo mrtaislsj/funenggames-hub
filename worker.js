@@ -222,12 +222,10 @@ import {
   rememberVerifiedUserRole
 } from "./lib/rate-limit.js";
 import {
-  deletePastTrialSchool,
   exportPastTrialCsv,
   getPastTrialHubSummary,
   getPastTrialLeaderboard,
-  submitPastTrialRun,
-  upsertPastTrialSchool
+  submitPastTrialRun
 } from "./lib/past-trial.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
@@ -3223,33 +3221,10 @@ async function handlePastTrialSubmit(request, env, url) {
   if (request.method !== "POST") {
     return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
   }
-  const { user, body, errorResponse } = await readAuthenticatedJsonPost(request, env, url);
-  if (errorResponse) return errorResponse;
-  const res = await submitPastTrialRun(env.DB, user, body);
-  return jsonResponse(res.body, res.status, {}, url.protocol === "https:");
-}
-
-async function handlePastTrialSchools(request, env, url) {
-  if (request.method !== "POST" && request.method !== "DELETE") {
-    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST, DELETE" });
-  }
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
-  if (String(user.role || "").trim().toLowerCase() !== "admin") {
-    return jsonResponse({ ok: false, error: "Teacher Admin access required." }, 403, {}, url.protocol === "https:");
-  }
-  if (request.method === "DELETE") {
-    const id = url.searchParams.get("id");
-    const res = await deletePastTrialSchool(env.DB, id);
-    return jsonResponse(res.body, res.status, {}, url.protocol === "https:");
-  }
-  let body = {};
-  try {
-    body = await request.json();
-  } catch {
-    body = {};
-  }
-  const res = await upsertPastTrialSchool(env.DB, body);
+  const body = (await parseJsonBody(request)) || {};
+  const res = await submitPastTrialRun(env.DB, user, body);
   return jsonResponse(res.body, res.status, {}, url.protocol === "https:");
 }
 
@@ -3509,7 +3484,6 @@ const API_ROUTES = {
   "/api/past-trial/leaderboard": handlePastTrialLeaderboard,
   "/api/past-trial/summary": handlePastTrialSummary,
   "/api/past-trial/submit": handlePastTrialSubmit,
-  "/api/past-trial/schools": handlePastTrialSchools,
   "/api/past-trial/export": handlePastTrialExport
 };
 

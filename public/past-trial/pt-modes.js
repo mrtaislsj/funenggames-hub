@@ -221,13 +221,14 @@ export class TrialModeSession {
       else this.multiplier = 1;
       this.overdriveCharge = Math.min(1, this.streak / 12);
 
+      const isCritical = responseMs <= (q.inputType === "type" ? 2800 : 1900);
       const basePoints = q.inputType === "type" ? 150 : 100;
       const speedBonus = Math.max(0, Math.round((4500 - Math.min(4500, responseMs)) / 45));
-      const gained = (basePoints + speedBonus) * this.multiplier;
+      const gained = Math.round((basePoints + speedBonus) * this.multiplier * (isCritical ? 1.5 : 1));
       this.score += gained;
 
       const multUp = this.multiplier > prevMult;
-      const milestone = this.streak > 0 && (this.streak % 5 === 0 || this.streak === 3);
+      const milestone = this.streak >= 5 && this.streak % 5 === 0;
 
       // Check Sprint completion
       if (this.modeId === "sprint_30" && this.totalAnswered >= 30) {
@@ -235,9 +236,11 @@ export class TrialModeSession {
         return {
           correct: true,
           gained,
+          streak: this.streak,
           multiplier: this.multiplier,
           multUp,
           milestone,
+          isCritical,
           finished: true,
           phaseChanged: false,
           question: q
@@ -248,9 +251,11 @@ export class TrialModeSession {
       return {
         correct: true,
         gained,
+        streak: this.streak,
         multiplier: this.multiplier,
         multUp,
         milestone,
+        isCritical,
         finished: false,
         phaseChanged,
         question: q

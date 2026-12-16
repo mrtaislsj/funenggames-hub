@@ -1,102 +1,118 @@
-// The SLSJ Past Tense Championship — AAA 5-Layer Ancient Greek Colosseum Stage Renderer
-// Virtual 1200x900 (4:3 iPad Stage), DPR <= 2, Clamped dt <= 0.05, Offscreen Bloom Buffer,
-// Dynamic Light Halos, RGB Chromatic Aberration, and Procedural Canvas Icon Kit.
+// The SLSJ Past Tense Championship — 32-Bit 480x360 8-Layer Parallax Colosseum Renderer
+// Native 480x360 4:3 internal pixel framebuffer upscaled with imageSmoothingEnabled = false,
+// 8 living parallax layers, 168 Mexican-wave spectators, 6-state Greek Champion,
+// cracking/shattering Verb Monolith, and additive pixel-bloom post-processing.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
 
-import { Spring1D, VFXEngine, computeSquashStretch } from "./pt-vfx.js";
+import {
+  BAYER4,
+  BUF_H,
+  BUF_W,
+  PAL,
+  drawPixelAudioIcon,
+  drawPixelColosseumCrest,
+  drawPixelDirectionBadge,
+  drawPixelLaurelMedallion,
+  getSpriteAtlas
+} from "./pt-sprites32.js";
+import { Spring1D, VFXEngine } from "./pt-vfx.js";
 
-export const STAGE_W = 1200;
-export const STAGE_H = 900;
+export const STAGE_W = BUF_W;
+export const STAGE_H = BUF_H;
 
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function lerpColor(hexA, hexB, t) {
-  const pa = parseInt(hexA.slice(1), 16);
-  const pb = parseInt(hexB.slice(1), 16);
-  const r = Math.round(lerp((pa >> 16) & 255, (pb >> 16) & 255, t));
-  const g = Math.round(lerp((pa >> 8) & 255, (pb >> 8) & 255, t));
-  const b = Math.round(lerp(pa & 255, pb & 255, t));
-  return `rgb(${r},${g},${b})`;
-}
+const CHAMP_BASE_X = 104;
+const CHAMP_FLOOR_Y = 228;
+const MONOLITH_X = 374;
+const MONOLITH_FLOOR_Y = 230;
 
 export class TrialStageRenderer {
   constructor(canvas, { audio = null } = {}) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext("2d", { alpha: false });
+    this.displayCtx = canvas.getContext("2d", { alpha: false });
+    this.displayCtx.imageSmoothingEnabled = false;
     this.audio = audio;
+    this.atlas = getSpriteAtlas();
     this.vfx = new VFXEngine();
 
-    // Offscreen downsampled glow buffer (0.35x) for true real-time bloom
-    this.glowScale = 0.35;
-    this.glowCanvas = document.createElement("canvas");
-    this.glowCanvas.width = Math.round(STAGE_W * this.glowScale);
-    this.glowCanvas.height = Math.round(STAGE_H * this.glowScale);
-    this.glowCtx = this.glowCanvas.getContext("2d");
+    // Native 480x360 32-bit internal pixel framebuffer
+    this.bufCanvas = document.createElement("canvas");
+    this.bufCanvas.width = BUF_W;
+    this.bufCanvas.height = BUF_H;
+    this.bufCtx = this.bufCanvas.getContext("2d", { alpha: false });
+    this.bufCtx.imageSmoothingEnabled = false;
 
-    // Offscreen chromatic aberration snapshot buffer (0.5x)
-    this.chromaCanvas = document.createElement("canvas");
-    this.chromaCanvas.width = Math.round(STAGE_W * 0.5);
-    this.chromaCanvas.height = Math.round(STAGE_H * 0.5);
-    this.chromaCtx = this.chromaCanvas.getContext("2d");
+    // Offscreen 240x180 additive pixel-bloom buffer
+    this.bloomScale = 0.5;
+    this.bloomCanvas = document.createElement("canvas");
+    this.bloomCanvas.width = BUF_W * this.bloomScale;
+    this.bloomCanvas.height = BUF_H * this.bloomScale;
+    this.bloomCtx = this.bloomCanvas.getContext("2d");
+    this.bloomCtx.imageSmoothingEnabled = false;
 
     this.time = 0;
     this.running = false;
     this.rafId = 0;
     this.lastTs = 0;
-    this.dpr = 1;
 
-    // Gameplay visual state
-    this.twilightMix = 0; // 0 = sunlit Aegean day, 1 = crimson-gold Olympic twilight
-    this.targetTwilight = 0;
+    // World & Parallax Scroll State
+    this.scrollX = 0;
+    this.overdriveMix = 0;
+    this.targetOverdrive = 0;
     this.multiplier = 1;
     this.streak = 0;
-    this.progressRatio = 0; // 0..1 track progress
-    this.modeId = "blitz_100";
     this.phase = 1;
+    this.modeId = "blitz_100";
     this.isPlaying = false;
+    this.progressRatio = 0;
 
-    // Articulated champion avatar & spring-damper physics
-    this.championX = new Spring1D(235, 130, 15);
-    this.championJump = new Spring1D(0, 260, 16);
-    this.shieldScale = new Spring1D(1, 240, 15);
-    this.progressSpring = new Spring1D(0, 120, 16);
-    this.spearTimer = 0;
-    this.spearFromX = 270;
-    this.spearFromY = 420;
-    this.spearToX = 880;
-    this.spearToY = 390;
-    this.crowdCheer = 0;
+    // Champion Animation State Machine ("idle" | "sprint" | "attack" | "stagger" | "victory")
+    this.champState = "idle";
+    this.champAnimTimer = 0;
+    this.champLockSec = 0;
+    this.champX = new Spring1D(CHAMP_BASE_X, 150, 16);
+    this.champYOffset = new Spring1D(0, 260, 17);
+
+    // Verb Target Monolith State
+    this.monolithCharge = 0; // 0..3 cracks as letters are typed
+    this.monolithPop = new Spring1D(1, 260, 15);
+    this.monolithHiddenSec = 0;
+
+    // Sun-Spear / Critical 1.5x Golden Lightning Bolt
+    this.beamTimer = 0;
+    this.beamCritical = false;
+
+    // Crowd Mexican-Wave Celebration
+    this.waveTimer = -1; // -1 = inactive, 0..1.4s = wave traveling across 84 columns
+
     this.emberAccum = 0;
     this.sandAccum = 0;
 
-    // Layer 0 clouds
-    this.clouds = Array.from({ length: 6 }, (_, i) => ({
-      x: i * 240 + 40,
-      y: 78 + (i % 3) * 42,
-      w: 150 + (i % 4) * 38,
-      spd: 7 + (i % 3) * 4
+    // Layer 1 pixel cumulus clouds
+    this.clouds = Array.from({ length: 7 }, (_, i) => ({
+      x: i * 76 + 12,
+      y: 26 + (i % 3) * 16,
+      w: 42 + (i % 4) * 14,
+      h: 10 + (i % 2) * 4,
+      spd: 4 + (i % 3) * 2.2
     }));
 
-    // Layer 4 drifting golden olive/laurel leaves & sunlit dust motes
-    this.leaves = Array.from({ length: 16 }, (_, i) => ({
-      x: (i * 197) % STAGE_W,
-      y: (i * 131) % STAGE_H,
-      vx: -24 - (i % 4) * 11,
-      vy: 14 + (i % 3) * 9,
-      rot: i * 0.9,
-      vRot: 0.8 + (i % 3) * 0.5,
-      size: 6 + (i % 3) * 2.5
+    // Layer 4 sunlit pixel dust motes
+    this.motes = Array.from({ length: 34 }, (_, i) => ({
+      x: (i * 97) % BUF_W,
+      y: (i * 61) % 245,
+      vx: -4 + (i % 5) * 1.5,
+      vy: -5 - (i % 3) * 2,
+      phase: i * 0.7
     }));
 
-    this.motes = Array.from({ length: 38 }, (_, i) => ({
-      x: (i * 251) % STAGE_W,
-      y: (i * 173) % STAGE_H,
-      r: 1.4 + (i % 4) * 0.7,
-      vx: -9 + (i % 5) * 4,
-      vy: -14 - (i % 4) * 5,
-      phase: i * 0.65
+    // Layer 7 drifting green/gold pixel olive leaves
+    this.leaves = Array.from({ length: 18 }, (_, i) => ({
+      x: (i * 83) % BUF_W,
+      y: (i * 53) % BUF_H,
+      vx: -18 - (i % 4) * 6,
+      vy: 8 + (i % 3) * 4,
+      gold: i % 2 === 0,
+      phase: i * 0.9
     }));
 
     this._onVisibility = () => {
@@ -111,12 +127,15 @@ export class TrialStageRenderer {
   }
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.round(STAGE_W * this.dpr);
-    const h = Math.round(STAGE_H * this.dpr);
-    if (this.canvas.width !== w || this.canvas.height !== h) {
-      this.canvas.width = w;
-      this.canvas.height = h;
+    // Keep display canvas crisp integer multiple or native 480x360 with CSS pixelated upscale
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = this.canvas.getBoundingClientRect();
+    const targetW = Math.max(BUF_W, Math.round((rect.width || BUF_W * 2) * dpr));
+    const targetH = Math.max(BUF_H, Math.round((rect.height || BUF_H * 2) * dpr));
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+      this.displayCtx.imageSmoothingEnabled = false;
     }
   }
 
@@ -147,6 +166,20 @@ export class TrialStageRenderer {
     this.rafId = requestAnimationFrame((ts) => this._loop(ts));
   }
 
+  setChampionPose(pose) {
+    this.champState = pose;
+    this.champAnimTimer = 0;
+    this.champLockSec = pose === "victory" ? 999 : 0;
+  }
+
+  setMonolithCharge(ratio = 0) {
+    const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+    if (clamped <= 0) this.monolithCharge = 0;
+    else if (clamped < 0.45) this.monolithCharge = 1;
+    else if (clamped < 0.85) this.monolithCharge = 2;
+    else this.monolithCharge = 3;
+  }
+
   syncHudState(hud) {
     if (!hud) return;
     this.modeId = hud.modeId || "blitz_100";
@@ -155,8 +188,12 @@ export class TrialStageRenderer {
     this.streak = hud.streak || 0;
     this.isPlaying = hud.state === "playing" || hud.state === "correction";
 
-    // Shift into crimson-gold Olympic twilight during Typing Phase 2 or 3x-4x Overdrive
-    this.targetTwilight = this.phase === 2 || this.multiplier >= 3 ? 1 : this.multiplier === 2 ? 0.35 : 0;
+    // Shift sky into Crimson & Molten Gold Olympic Overdrive during Typing Phase 2, 3x-4x combo, or Sudden Death 10+ streak
+    const isOverdrive =
+      this.phase === 2 ||
+      this.multiplier >= 3 ||
+      (this.modeId === "sudden_death" && this.streak >= 10);
+    this.targetOverdrive = isOverdrive ? 1 : this.multiplier === 2 ? 0.35 : 0;
 
     if (this.modeId === "sprint_30") {
       this.progressRatio = Math.min(1, (hud.totalAnswered || 0) / 30);
@@ -165,54 +202,98 @@ export class TrialStageRenderer {
     } else {
       this.progressRatio = Math.min(1, (hud.streak || 0) / 25);
     }
-    this.progressSpring.setTarget(this.progressRatio);
-    this.championX.setTarget(215 + this.progressRatio * 295);
+
+    this.champX.setTarget(CHAMP_BASE_X + this.progressRatio * 76);
+
+    if (this.champLockSec <= 0) {
+      if (hud.state === "finished") {
+        this.champState = "victory";
+      } else if (this.isPlaying) {
+        this.champState = "sprint";
+      } else {
+        this.champState = "idle";
+      }
+    }
   }
 
-  triggerCorrectImpact({ multiplier = 1, milestone = false, phaseChanged = false, gained = 100 } = {}) {
-    this.spearTimer = 0.28;
-    this.spearFromX = this.championX.value + 44;
-    this.spearFromY = 445;
-    this.spearToX = 870;
-    this.spearToY = 395;
+  triggerKeySpark(normX = 0.5, normY = 0.82) {
+    const fx = Math.round(normX * BUF_W);
+    const fy = Math.round(normY * BUF_H);
+    this.vfx.burstHomingRuneSparks(fx, fy, MONOLITH_X, MONOLITH_FLOOR_Y - 34);
+    this.monolithPop.impulse(1.8);
+  }
 
-    this.championJump.impulse(-380);
-    this.shieldScale.impulse(-6.5);
-    this.crowdCheer = 1.0;
+  triggerCorrectImpact({
+    multiplier = 1,
+    streak = 1,
+    milestone = false,
+    phaseChanged = false,
+    isCritical = false,
+    gained = 100
+  } = {}) {
+    // 1. Champion leaping sun-spear attack animation
+    this.champState = "attack";
+    this.champAnimTimer = 0;
+    this.champLockSec = 0.38;
+    this.champYOffset.impulse(-125);
 
-    this.vfx.burstShieldShatter(this.spearToX, this.spearToY, multiplier);
-    this.vfx.spawnCallout(this.spearToX, this.spearToY - 46, `+${gained}`, multiplier >= 3 ? "#fb923c" : "#fef08a");
-    this.vfx.addTrauma(milestone ? 0.42 : 0.22);
-    this.vfx.triggerFlash(multiplier >= 3 ? "#fb923c" : "#fef08a", milestone ? 0.24 : 0.14);
+    // 2. Sun-spear / 1.5x golden lightning bolt
+    this.beamTimer = isCritical ? 0.32 : 0.22;
+    this.beamCritical = Boolean(isCritical);
 
-    if (milestone || phaseChanged) {
-      this.vfx.triggerHitStop(44);
-      this.vfx.zoomPunch(phaseChanged ? 1.15 : 0.82);
-      this.vfx.triggerChromatic(0.55);
+    // 3. Monolith 64-100 debris shatter explosion + brief respawn pop
+    this.monolithCharge = 0;
+    this.monolithHiddenSec = 0.24;
+    this.monolithPop.snap(0.45);
+    this.vfx.burstMonolithShatter(MONOLITH_X, MONOLITH_FLOOR_Y - 32, multiplier, isCritical);
+
+    const label = isCritical ? `CRIT +${gained}!` : `+${gained}`;
+    this.vfx.spawnCallout(MONOLITH_X, MONOLITH_FLOOR_Y - 64, label, isCritical ? PAL.cyanHi : PAL.goldHi);
+
+    // 4. Trigger Mexican-wave crowd celebration on any 2+ streak
+    if (streak >= 2) {
+      this.waveTimer = 0;
+    }
+
+    // 5. Camera shake, 45ms milestone hit-stop & zoom-punch
+    this.vfx.addTrauma(milestone || isCritical ? 0.52 : 0.28);
+    this.vfx.triggerFlash(isCritical ? PAL.cyanHi : PAL.goldHi, milestone ? 0.24 : 0.14);
+
+    const isCriticalMilestone = streak > 0 && streak % 5 === 0;
+    if (isCriticalMilestone || phaseChanged || multiplier >= 4) {
+      this.vfx.triggerHitStop(45);
+      this.vfx.zoomPunch(phaseChanged ? 0.95 : 0.72);
+      this.vfx.triggerChromatic(0.6);
     }
   }
 
   triggerMistakeImpact(isFatal = false) {
-    this.vfx.addTrauma(isFatal ? 0.78 : 0.44);
-    this.vfx.triggerChromatic(isFatal ? 0.95 : 0.55);
-    this.vfx.triggerFlash("#ef4444", isFatal ? 0.36 : 0.22);
+    this.champState = "stagger";
+    this.champAnimTimer = 0;
+    this.champLockSec = 0.45;
+    this.monolithCharge = 0;
+
+    this.vfx.addTrauma(isFatal ? 0.85 : 0.48);
+    this.vfx.triggerChromatic(isFatal ? 1.0 : 0.6);
+    this.vfx.triggerFlash(PAL.crimson1, isFatal ? 0.35 : 0.22);
     if (isFatal) {
-      this.vfx.triggerHitStop(50);
-      this.vfx.zoomPunch(-0.85);
+      this.vfx.triggerHitStop(45);
+      this.vfx.zoomPunch(-0.75);
     }
   }
 
-  triggerPersonalBestBurst() {
-    this.crowdCheer = 1.4;
-    this.vfx.zoomPunch(1.3);
-    this.vfx.triggerHitStop(46);
-    this.vfx.triggerFlash("#fde047", 0.34);
-    this.vfx.burstShieldShatter(STAGE_W * 0.5, STAGE_H * 0.38, 4);
-    this.vfx.spawnCallout(STAGE_W * 0.5, STAGE_H * 0.3, "NEW PERSONAL BEST", "#fef08a");
-  }
-
-  triggerKeySpark(normX = 0.5, normY = 0.8) {
-    this.vfx.burstRuneSparks(normX * STAGE_W, normY * STAGE_H, 10);
+  triggerVictoryCelebration(isPersonalBest = false, isChampionS = false) {
+    this.setChampionPose("victory");
+    this.waveTimer = 0;
+    if (isPersonalBest || isChampionS) {
+      this.vfx.burstVictoryConfetti();
+      this.vfx.zoomPunch(1.05);
+      this.vfx.triggerHitStop(45);
+      this.vfx.triggerFlash(PAL.goldHi, 0.28);
+      if (isPersonalBest) {
+        this.vfx.spawnCallout(BUF_W * 0.5, 96, "NEW PERSONAL BEST!", PAL.goldHi);
+      }
+    }
   }
 
   _loop(ts) {
@@ -231,841 +312,667 @@ export class TrialStageRenderer {
     if (frozen) return;
 
     this.time += dt;
-    this.twilightMix += (this.targetTwilight - this.twilightMix) * Math.min(1, dt * 2.4);
-    this.crowdCheer = Math.max(0, this.crowdCheer - dt * 1.1);
-    this.spearTimer = Math.max(0, this.spearTimer - dt);
+    this.overdriveMix += (this.targetOverdrive - this.overdriveMix) * Math.min(1, dt * 2.5);
 
-    this.championX.step(dt);
-    this.championJump.step(dt);
-    this.shieldScale.step(dt);
-    this.progressSpring.step(dt);
+    // Parallax track advance when sprinting
+    const scrollSpd = this.isPlaying ? 34 + this.multiplier * 12 : 6;
+    this.scrollX = (this.scrollX + scrollSpd * dt) % 9600;
 
-    // Clouds drift
+    // Champion animation timer
+    this.champAnimTimer += dt;
+    if (this.champLockSec > 0 && this.champLockSec < 900) {
+      this.champLockSec = Math.max(0, this.champLockSec - dt);
+      if (this.champLockSec <= 0) {
+        this.champState = this.isPlaying ? "sprint" : "idle";
+        this.champAnimTimer = 0;
+      }
+    }
+
+    this.champX.step(dt);
+    this.champYOffset.step(dt);
+
+    if (this.monolithHiddenSec > 0) {
+      this.monolithHiddenSec = Math.max(0, this.monolithHiddenSec - dt);
+    } else {
+      this.monolithPop.setTarget(1);
+      this.monolithPop.step(dt);
+    }
+
+    this.beamTimer = Math.max(0, this.beamTimer - dt);
+
+    if (this.waveTimer >= 0) {
+      this.waveTimer += dt;
+      if (this.waveTimer > 1.55) this.waveTimer = -1;
+    }
+
+    // Layer 1 clouds
     for (const c of this.clouds) {
       c.x += c.spd * dt;
-      if (c.x - c.w > STAGE_W + 40) c.x = -c.w;
+      if (c.x > BUF_W + 20) c.x = -c.w - 10;
     }
 
-    // Olive leaves & motes
-    for (const lf of this.leaves) {
-      lf.x += (lf.vx - this.multiplier * 8) * dt;
-      lf.y += (lf.vy + Math.sin(this.time * 2 + lf.rot) * 14) * dt;
-      lf.rot += lf.vRot * dt;
-      if (lf.x < -30) lf.x = STAGE_W + 30;
-      if (lf.y > STAGE_H + 30) lf.y = -20;
-    }
+    // Layer 4 dust motes
     for (const m of this.motes) {
       m.x += m.vx * dt;
       m.y += m.vy * dt;
-      if (m.x < -10) m.x = STAGE_W + 10;
-      if (m.x > STAGE_W + 10) m.x = -10;
-      if (m.y < -10) m.y = STAGE_H + 10;
+      if (m.x < 0) m.x += BUF_W;
+      if (m.x >= BUF_W) m.x -= BUF_W;
+      if (m.y < 20) m.y = 240;
     }
 
-    // Brazier embers
-    this.emberAccum += dt * (8 + this.multiplier * 4);
+    // Layer 7 drifting olive leaves
+    for (const lf of this.leaves) {
+      lf.x += (lf.vx - this.multiplier * 5) * dt;
+      lf.y += (lf.vy + Math.sin(this.time * 2.5 + lf.phase) * 5) * dt;
+      if (lf.x < -8) lf.x = BUF_W + 8;
+      if (lf.y > BUF_H + 8) lf.y = -6;
+    }
+
+    // Continuous brazier embers
+    this.emberAccum += dt * (9 + this.multiplier * 4);
     while (this.emberAccum >= 1) {
       this.emberAccum -= 1;
-      const bx = Math.random() < 0.5 ? 118 : 1082;
-      this.vfx.spawnBrazierEmber(bx, 378, 1 + this.twilightMix * 0.6);
+      const bx = Math.random() < 0.5 ? 46 : 434;
+      this.vfx.spawnBrazierEmber(bx, 168, 1 + this.overdriveMix * 0.6);
     }
 
-    // Champion stride sand puffs while playing
-    if (this.isPlaying) {
-      this.sandAccum += dt * (3 + this.multiplier * 1.5);
+    // Champion sprint sand-kick puffs
+    if (this.isPlaying && this.champState === "sprint") {
+      this.sandAccum += dt * (5 + this.multiplier * 1.5);
       if (this.sandAccum >= 1) {
         this.sandAccum -= 1;
-        this.vfx.spawnSandPuff(this.championX.value - 18, 535);
+        this.vfx.spawnSandKick(this.champX.value - 8, CHAMP_FLOOR_Y);
       }
     }
   }
 
   _render() {
-    const ctx = this.ctx;
-    const gCtx = this.glowCtx;
-    const gs = this.glowScale;
+    const ctx = this.bufCtx;
+    const bCtx = this.bloomCtx;
+    const bs = this.bloomScale;
 
-    gCtx.clearRect(0, 0, this.glowCanvas.width, this.glowCanvas.height);
+    bCtx.clearRect(0, 0, this.bloomCanvas.width, this.bloomCanvas.height);
 
     ctx.save();
-    ctx.scale(this.dpr, this.dpr);
+    // Apply pixel-snapped camera zoom & shake
+    const zoom = Math.max(0.96, Math.min(1.07, this.vfx.zoomSpring.value));
+    if (Math.abs(zoom - 1) > 0.002 || this.vfx.camOffsetX !== 0 || this.vfx.camOffsetY !== 0) {
+      ctx.translate(Math.round(BUF_W * 0.5 + this.vfx.camOffsetX), Math.round(BUF_H * 0.5 + this.vfx.camOffsetY));
+      ctx.scale(zoom, zoom);
+      ctx.translate(-Math.round(BUF_W * 0.5), -Math.round(BUF_H * 0.5));
+    }
 
-    // Camera rig transform (shake + zoom punch)
-    const zoom = Math.max(0.95, Math.min(1.08, this.vfx.zoomSpring.value));
-    ctx.translate(STAGE_W * 0.5 + this.vfx.camOffsetX, STAGE_H * 0.5 + this.vfx.camOffsetY);
-    ctx.rotate(this.vfx.camAngle);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-STAGE_W * 0.5, -STAGE_H * 0.5);
+    // 1. LAYER 0 — Dithered Aegean Sky & Celestial Dome
+    this._drawLayer0Sky(ctx, bCtx, bs);
 
-    // LAYER 0: Deep Aegean Sky Backdrop (shifting to crimson-gold twilight)
-    this._drawLayer0Sky(ctx);
+    // 2. LAYER 1 — Distant Mount Olympus & Cloud Sea
+    this._drawLayer1OlympusAndClouds(ctx);
 
-    // LAYER 1: Mount Olympus, Parthenon Silhouettes, Cypress & God-Rays
-    this._drawLayer1FarParallax(ctx, gCtx, gs);
+    // 3. LAYER 2 — Far Parthenon Acropolis & Cypress Ridge
+    this._drawLayer2AcropolisRidge(ctx);
 
-    // LAYER 2: Monumental Colosseum Arena, Columns, Crowd, Braziers & Track Lanes
-    this._drawLayer2Colosseum(ctx, gCtx, gs);
-    this.vfx.renderLayer(ctx, 2, gCtx, gs);
+    // 4. LAYER 3 — Outer Colosseum Upper Tier, Banners & 168 Mexican-Wave Spectators
+    this._drawLayer3ColosseumUpper(ctx);
 
-    // LAYER 3: Articulated Champion Avatar, Sun-Spear Beam, Verb Shield & Overdrive Rings
-    this._drawLayer3Entities(ctx, gCtx, gs);
-    this.vfx.renderLayer(ctx, 3, gCtx, gs);
+    // 5. LAYER 4 — Volumetric Pixel God-Rays & Sunlit Dust Motes
+    this._drawLayer4GodRaysAndMotes(ctx);
 
-    // LAYER 4: Drifting Golden Olive Leaves, Dust Motes, Embers & Vignette
-    this.vfx.renderLayer(ctx, 4, gCtx, gs);
-    this._drawLayer4Foreground(ctx);
+    // 6. LAYER 5 — Midground Marble Wall, Lion Statues, Olympic Braziers & Victory Gate
+    this._drawLayer5MidgroundWall(ctx, bCtx, bs);
+    this.vfx.renderLayer(ctx, 5, this.atlas, bCtx, bs);
 
-    // Composite offscreen downsampled bloom glow buffer
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.62 + this.twilightMix * 0.16;
-    ctx.filter = "blur(8px)";
-    ctx.drawImage(this.glowCanvas, 0, 0, STAGE_W, STAGE_H);
-    ctx.filter = "none";
+    // 7. LAYER 6 — Perspective 32-Bit Flagstone & Sand Track + Champion & Verb Monolith
+    this._drawLayer6TrackAndEntities(ctx, bCtx, bs);
+    this.vfx.renderLayer(ctx, 6, this.atlas, bCtx, bs);
+
+    // 8. LAYER 7 — Foreground Balustrades, Drifting Olive Leaves, Particles & Vignette
+    this.vfx.renderLayer(ctx, 7, this.atlas, bCtx, bs);
+    this._drawLayer7Foreground(ctx);
+
     ctx.restore();
 
-    // Screen flash
+    // Additive Pixel-Bloom Post-Processing Pass
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.42 + this.overdriveMix * 0.16;
+    ctx.drawImage(this.bloomCanvas, 0, 0, BUF_W, BUF_H);
+    ctx.restore();
+
+    // Screen impact flash
     if (this.vfx.flashAlpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = this.vfx.flashAlpha;
       ctx.fillStyle = this.vfx.flashColor;
-      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      ctx.fillRect(0, 0, BUF_W, BUF_H);
       ctx.restore();
     }
 
-    ctx.restore();
+    // Crisp nearest-neighbor upscale blit to viewport-locked 4:3 display canvas
+    const dW = this.canvas.width;
+    const dH = this.canvas.height;
+    this.displayCtx.imageSmoothingEnabled = false;
+    this.displayCtx.drawImage(this.bufCanvas, 0, 0, dW, dH);
 
-    // Brief RGB chromatic aberration offset on heavy impacts & Sudden-Death strikes
-    if (this.vfx.chromatic > 0.05) {
-      const cw = this.chromaCanvas.width;
-      const ch = this.chromaCanvas.height;
-      this.chromaCtx.clearRect(0, 0, cw, ch);
-      this.chromaCtx.drawImage(this.canvas, 0, 0, cw, ch);
-      const shift = this.vfx.chromatic * 9 * this.dpr;
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      ctx.globalAlpha = 0.24 * this.vfx.chromatic;
-      ctx.drawImage(this.chromaCanvas, -shift, 0, this.canvas.width, this.canvas.height);
-      ctx.drawImage(this.chromaCanvas, shift, 0, this.canvas.width, this.canvas.height);
-      ctx.restore();
+    // Pixel-shifted RGB chromatic impact flash on display canvas
+    if (this.vfx.chromatic > 0.06) {
+      const pxShift = Math.max(2, Math.round(this.vfx.chromatic * 6));
+      this.displayCtx.save();
+      this.displayCtx.globalCompositeOperation = "lighter";
+      this.displayCtx.globalAlpha = 0.22 * this.vfx.chromatic;
+      this.displayCtx.drawImage(this.bufCanvas, -pxShift, 0, dW, dH);
+      this.displayCtx.drawImage(this.bufCanvas, pxShift, 0, dW, dH);
+      this.displayCtx.restore();
     }
   }
 
-  _drawLayer0Sky(ctx) {
-    const t = this.twilightMix;
-    const topCol = lerpColor("#0e3a78", "#2d0b22", t);
-    const midCol = lerpColor("#2b78b8", "#9a2a2a", t);
-    const horCol = lerpColor("#f5c77a", "#f59e0b", t);
+  _drawLayer0Sky(ctx, bCtx, bs) {
+    ctx.drawImage(this.atlas.skyDay, 0, 0);
+    if (this.overdriveMix > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, this.overdriveMix);
+      ctx.drawImage(this.atlas.skyOverdrive, 0, 0);
+      ctx.restore();
+    }
 
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, 420);
-    skyGrad.addColorStop(0, topCol);
-    skyGrad.addColorStop(0.55, midCol);
-    skyGrad.addColorStop(1, horCol);
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    // Twinkling pixel stars in upper celestial dome
+    for (let i = 0; i < 22; i += 1) {
+      const sx = (i * 67 + 19) % BUF_W;
+      const sy = 8 + ((i * 29) % 54);
+      const blink = Math.sin(this.time * (2.5 + (i % 3)) + i) > 0.15;
+      if (blink) {
+        ctx.fillStyle = this.overdriveMix > 0.5 ? PAL.gold1 : PAL.marbleHi;
+        ctx.fillRect(sx, sy, i % 5 === 0 ? 2 : 1, 1);
+      }
+    }
 
-    // Sun / Olympic solar disc
-    const sunX = 940;
-    const sunY = lerp(128, 205, t);
-    const sunGrad = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 190);
-    sunGrad.addColorStop(0, "rgba(255, 251, 224, 0.96)");
-    sunGrad.addColorStop(0.32, t > 0.5 ? "rgba(251, 146, 60, 0.55)" : "rgba(253, 224, 71, 0.45)");
-    sunGrad.addColorStop(1, "rgba(251, 191, 36, 0)");
-    ctx.fillStyle = sunGrad;
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, 190, 0, Math.PI * 2);
-    ctx.fill();
+    // Stepped 32-bit pixel Solar Disc & Halo
+    const sunX = 382;
+    const sunY = Math.round(48 + this.overdriveMix * 18);
+    const rings = [
+      [26, this.overdriveMix > 0.5 ? PAL.crimson1 : PAL.skyDay4],
+      [18, PAL.gold2],
+      [12, PAL.gold1],
+      [7, PAL.goldHi]
+    ];
+    for (const [rad, col] of rings) {
+      ctx.fillStyle = col;
+      for (let dy = -rad; dy <= rad; dy += 1) {
+        const span = Math.round(Math.sqrt(Math.max(0, rad * rad - dy * dy)));
+        if (rad === 26 && ((dy + sunY) & 1) === 1) continue; // dithered outer halo
+        ctx.fillRect(sunX - span, sunY + dy, span * 2, 1);
+      }
+    }
 
-    // Drifting sunlit cumulus clouds
+    bCtx.fillStyle = PAL.gold1;
+    bCtx.fillRect(Math.round((sunX - 10) * bs), Math.round((sunY - 10) * bs), 10, 10);
+  }
+
+  _drawLayer1OlympusAndClouds(ctx) {
+    const pOff = Math.floor(this.scrollX * 0.06) % BUF_W;
+    const mtnDark = this.overdriveMix > 0.5 ? "#3b1429" : "#1f3f73";
+    const mtnMid = this.overdriveMix > 0.5 ? "#5e1f33" : "#315b96";
+    const snowCol = this.overdriveMix > 0.5 ? PAL.gold1 : PAL.marble1;
+
+    const peaks = [
+      [40, 118, 72],
+      [140, 96, 90],
+      [255, 82, 108],
+      [370, 102, 86],
+      [455, 114, 70]
+    ];
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      const baseShift = pass * BUF_W - pOff;
+      for (const [px, topY, halfW] of peaks) {
+        const cx = px + baseShift;
+        if (cx + halfW < -10 || cx - halfW > BUF_W + 10) continue;
+        const baseH = 148 - topY;
+        for (let y = 0; y < baseH; y += 1) {
+          const span = Math.max(1, Math.round((y / baseH) * halfW));
+          ctx.fillStyle = mtnDark;
+          ctx.fillRect(cx - span, topY + y, span * 2, 1);
+          // Sunlit right slope & snow cap
+          ctx.fillStyle = y < 14 + ((cx + y) % 5) ? snowCol : mtnMid;
+          ctx.fillRect(cx, topY + y, span, 1);
+        }
+      }
+
+      // Distant summit temple silhouette on Mount Olympus peak (px=255)
+      const tx = 247 + baseShift;
+      if (tx > -30 && tx < BUF_W + 30) {
+        ctx.fillStyle = mtnDark;
+        ctx.fillRect(tx, 76, 16, 2);
+        ctx.fillRect(tx + 3, 74, 10, 2);
+        for (let c = 0; c < 4; c += 1) {
+          ctx.fillRect(tx + 2 + c * 4, 78, 2, 5);
+        }
+      }
+    }
+
+    // Layered scrolling pixel cumulus cloud sea
     for (const c of this.clouds) {
-      ctx.save();
-      ctx.fillStyle = t > 0.5 ? "rgba(254, 215, 170, 0.24)" : "rgba(255, 252, 240, 0.42)";
-      ctx.beginPath();
-      ctx.ellipse(c.x, c.y, c.w * 0.45, 22, 0, 0, Math.PI * 2);
-      ctx.ellipse(c.x - c.w * 0.24, c.y + 6, c.w * 0.28, 16, 0, 0, Math.PI * 2);
-      ctx.ellipse(c.x + c.w * 0.24, c.y + 8, c.w * 0.3, 15, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const cx = Math.round(c.x);
+      const cy = Math.round(c.y);
+      ctx.fillStyle = this.overdriveMix > 0.5 ? PAL.terra1 : PAL.skyDay4;
+      ctx.fillRect(cx + 2, cy + 4, c.w - 4, c.h - 2);
+      ctx.fillStyle = this.overdriveMix > 0.5 ? PAL.gold1 : PAL.marbleHi;
+      ctx.fillRect(cx + 4, cy + 1, c.w - 8, c.h - 3);
+      ctx.fillRect(cx + 10, cy - 2, Math.max(8, c.w - 22), 4);
     }
   }
 
-  _drawLayer1FarParallax(ctx, gCtx, gs) {
-    const t = this.twilightMix;
+  _drawLayer2AcropolisRidge(ctx) {
+    const pOff = Math.floor(this.scrollX * 0.14) % BUF_W;
+    const cliffDark = this.overdriveMix > 0.5 ? "#451c27" : "#3a4d5c";
+    const cliffHi = this.overdriveMix > 0.5 ? "#783132" : "#5e7482";
 
-    // Distant Mount Olympus mountain ridge
-    ctx.fillStyle = lerpColor("#3b5b8c", "#471d35", t);
-    ctx.beginPath();
-    ctx.moveTo(0, 340);
-    ctx.lineTo(130, 240);
-    ctx.lineTo(270, 275);
-    ctx.lineTo(440, 195);
-    ctx.lineTo(590, 258);
-    ctx.lineTo(770, 180);
-    ctx.lineTo(940, 245);
-    ctx.lineTo(1090, 210);
-    ctx.lineTo(STAGE_W, 270);
-    ctx.lineTo(STAGE_W, 380);
-    ctx.lineTo(0, 380);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillStyle = cliffDark;
+    ctx.fillRect(0, 126, BUF_W, 26);
 
-    // Parthenon colonnade temple silhouette atop Olympus acropolis
-    const px = 710;
-    const py = 188;
-    ctx.fillStyle = lerpColor("#5b7499", "#5c273b", t);
-    ctx.beginPath();
-    ctx.moveTo(px - 6, py);
-    ctx.lineTo(px + 60, py - 24);
-    ctx.lineTo(px + 126, py);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillRect(px, py, 120, 7);
-    for (let i = 0; i < 7; i += 1) {
-      ctx.fillRect(px + 6 + i * 17, py + 7, 7, 26);
+    const swayFrame = Math.floor(this.time * 2.2) % 3;
+    const cypSpr = this.atlas.cypress[swayFrame];
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      const ox = pass * BUF_W - pOff;
+      // Cliff ridge steps
+      ctx.fillStyle = cliffHi;
+      ctx.fillRect(ox + 30, 122, 180, 6);
+      ctx.fillRect(ox + 260, 120, 170, 8);
+
+      // Far Parthenon Acropolis Marble Colonnade
+      const ax = ox + 298;
+      if (ax > -90 && ax < BUF_W + 90) {
+        // Stepped stylobate
+        ctx.fillStyle = PAL.marble3;
+        ctx.fillRect(ax - 4, 115, 76, 5);
+        // 8 pixel columns
+        for (let i = 0; i < 8; i += 1) {
+          ctx.fillStyle = PAL.marble1;
+          ctx.fillRect(ax + i * 9, 98, 3, 17);
+          ctx.fillStyle = PAL.marble3;
+          ctx.fillRect(ax + i * 9 + 3, 98, 1, 17);
+        }
+        // Entablature & triangular pediment
+        ctx.fillStyle = PAL.marble2;
+        ctx.fillRect(ax - 2, 94, 72, 4);
+        for (let py = 0; py < 8; py += 1) {
+          const span = 68 - py * 8;
+          ctx.fillStyle = py === 0 ? PAL.gold2 : PAL.marble1;
+          ctx.fillRect(ax + 34 - Math.floor(span * 0.5), 93 - py, span, 1);
+        }
+      }
+
+      // Swaying Mediterranean cypress trees along the ridge
+      const treeXs = [22, 58, 92, 198, 252, 392, 436];
+      for (let i = 0; i < treeXs.length; i += 1) {
+        const tx = ox + treeXs[i];
+        if (tx > -24 && tx < BUF_W + 24) {
+          const cSpr = this.atlas.cypress[(swayFrame + i) % 3];
+          ctx.drawImage(cSpr, tx, 86 + (i % 2) * 4);
+        }
+      }
     }
-    ctx.fillRect(px - 8, py + 33, 136, 9);
-
-    // Slender Mediterranean cypress silhouettes
-    const cypressXs = [86, 154, 212, 995, 1068, 1134];
-    ctx.fillStyle = lerpColor("#23474d", "#2b1628", t);
-    for (let i = 0; i < cypressXs.length; i += 1) {
-      const cx = cypressXs[i];
-      const h = 48 + (i % 3) * 14;
-      ctx.beginPath();
-      ctx.moveTo(cx, 310 - h);
-      ctx.quadraticCurveTo(cx + 10, 310 - h * 0.4, cx + 6, 312);
-      ctx.lineTo(cx - 6, 312);
-      ctx.quadraticCurveTo(cx - 10, 310 - h * 0.4, cx, 310 - h);
-      ctx.fill();
-    }
-
-    // Sweeping golden volumetric god-rays
-    ctx.save();
-    for (let i = 0; i < 4; i += 1) {
-      const sway = Math.sin(this.time * 0.45 + i * 1.3) * 28;
-      const rx = 240 + i * 240 + sway;
-      const grad = ctx.createLinearGradient(rx + 180, 0, rx - 140, 540);
-      grad.addColorStop(0, "rgba(254, 240, 138, 0.16)");
-      grad.addColorStop(0.6, "rgba(251, 191, 36, 0.05)");
-      grad.addColorStop(1, "rgba(251, 191, 36, 0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(rx + 130, 0);
-      ctx.lineTo(rx + 235, 0);
-      ctx.lineTo(rx - 40, 560);
-      ctx.lineTo(rx - 180, 560);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Sun halo on glow buffer
-    const sGlow = gCtx.createRadialGradient(940 * gs, lerp(128, 205, t) * gs, 4, 940 * gs, lerp(128, 205, t) * gs, 75);
-    sGlow.addColorStop(0, "rgba(254, 240, 138, 0.45)");
-    sGlow.addColorStop(1, "rgba(251, 191, 36, 0)");
-    gCtx.fillStyle = sGlow;
-    gCtx.fillRect(0, 0, this.glowCanvas.width, this.glowCanvas.height);
   }
 
-  _drawLayer2Colosseum(ctx, gCtx, gs) {
-    const t = this.twilightMix;
+  _drawLayer3ColosseumUpper(ctx) {
+    // Monumental Colosseum Upper Travertine Gallery (y: 132..188)
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(0, 131, BUF_W, 1);
+    ctx.fillStyle = PAL.marble1;
+    ctx.fillRect(0, 132, BUF_W, 4);
+    ctx.fillStyle = PAL.marble2;
+    ctx.fillRect(0, 136, BUF_W, 52);
 
-    // Multi-tiered Travertine & Parian marble Colosseum outer wall
-    const wallGrad = ctx.createLinearGradient(0, 260, 0, 460);
-    wallGrad.addColorStop(0, lerpColor("#f2e5ce", "#d4a68a", t));
-    wallGrad.addColorStop(1, lerpColor("#c7ae88", "#7d4e3d", t));
-    ctx.fillStyle = wallGrad;
-    ctx.fillRect(0, 272, STAGE_W, 190);
+    // Curved pixel stone arches (15 arches across 480px -> 32px pitch)
+    const bannerFrame = Math.floor(this.time * 8) % 6;
+    const bannerKeys = ["crimson", "gold", "cobalt"];
 
-    // Cornice bands
-    ctx.fillStyle = lerpColor("#faf4e6", "#eab88e", t);
-    ctx.fillRect(0, 268, STAGE_W, 12);
-    ctx.fillRect(0, 344, STAGE_W, 10);
-    ctx.fillRect(0, 424, STAGE_W, 12);
+    for (let i = 0; i < 15; i += 1) {
+      const ax = i * 32;
+      // Arch dark opening
+      ctx.fillStyle = PAL.inkSoft;
+      ctx.fillRect(ax + 6, 145, 20, 22);
+      ctx.fillRect(ax + 8, 142, 16, 3);
+      ctx.fillRect(ax + 11, 140, 10, 2);
 
-    // Two tiers of monumental Colosseum arches
+      // Specular pixel keystone & arch rim
+      ctx.fillStyle = PAL.marbleHi;
+      ctx.fillRect(ax + 14, 139, 4, 2);
+      ctx.fillRect(ax + 5, 145, 1, 22);
+
+      // Fluted Corinthian Pilaster between arches
+      ctx.fillStyle = PAL.marble1;
+      ctx.fillRect(ax + 1, 137, 4, 31);
+      ctx.fillStyle = PAL.marble3;
+      ctx.fillRect(ax + 3, 137, 1, 31);
+      ctx.fillStyle = PAL.gold2;
+      ctx.fillRect(ax, 137, 6, 2);
+
+      // Fluttering 6-frame Olympic Silk Banner on alternating pillars
+      if (i % 2 === 1) {
+        const bKey = bannerKeys[(i >> 1) % 3];
+        const bSpr = this.atlas.banners[bKey][(bannerFrame + i) % 6];
+        ctx.drawImage(bSpr, ax - 4, 139);
+      }
+    }
+
+    // Tiered spectator bleachers & 168 animated pixel spectators (2 rows x 48 + upper arch watchers)
+    ctx.fillStyle = PAL.marble4;
+    ctx.fillRect(0, 168, BUF_W, 20);
+    ctx.fillStyle = PAL.marble3;
+    ctx.fillRect(0, 168, BUF_W, 2);
+    ctx.fillRect(0, 177, BUF_W, 2);
+
+    const waveCol = this.waveTimer >= 0 ? (this.waveTimer / 1.45) * 64 : -99;
+
     for (let row = 0; row < 2; row += 1) {
-      const ay = row === 0 ? 286 : 360;
-      const ah = 54;
-      for (let i = 0; i < 15; i += 1) {
-        const ax = 18 + i * 79;
-        ctx.fillStyle = lerpColor("#5c4a3c", "#2e161d", t);
-        ctx.beginPath();
-        ctx.moveTo(ax, ay + ah);
-        ctx.lineTo(ax, ay + 20);
-        ctx.arc(ax + 24, ay + 20, 24, Math.PI, 0);
-        ctx.lineTo(ax + 48, ay + ah);
-        ctx.closePath();
-        ctx.fill();
+      const count = 56;
+      const baseY = row === 0 ? 158 : 169;
+      for (let s = 0; s < count; s += 1) {
+        const sx = s * 9 + (row * 4) - 4;
+        const dist = Math.abs(s - waveCol);
+        let pose = 0;
+        let jumpY = 0;
+        if (dist < 4.5) {
+          pose = 2;
+          jumpY = -3;
+        } else if (dist < 8.5 || (this.streak >= 5 && ((s + Math.floor(this.time * 6)) % 5 === 0))) {
+          pose = 1;
+          jumpY = -1;
+        } else if (((s + row + Math.floor(this.time * 3)) % 9) === 0) {
+          pose = 1;
+        }
+        const specSet = this.atlas.spectators[(s * 3 + row * 2) % this.atlas.spectators.length];
+        ctx.drawImage(specSet[pose], sx, baseY + jumpY);
+      }
+    }
+  }
 
-        // Rim highlight on arch curve
-        ctx.strokeStyle = "rgba(255, 248, 225, 0.35)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(ax + 24, ay + 20, 24, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
+  _drawLayer4GodRaysAndMotes(ctx) {
+    // Diagonal 4x4 Bayer-dithered golden pixel god-rays streaming through Colosseum arches
+    const rayCol = this.overdriveMix > 0.5 ? PAL.gold2 : PAL.goldHi;
+    ctx.fillStyle = rayCol;
+    for (let r = 0; r < 4; r += 1) {
+      const baseX = 76 + r * 112 + Math.round(Math.sin(this.time * 0.6 + r) * 8);
+      for (let y = 138; y < 236; y += 2) {
+        const dy = y - 138;
+        const xLeft = baseX - Math.floor(dy * 0.45);
+        const width = 18 + Math.floor(dy * 0.22);
+        const bRow = BAYER4[y & 3];
+        for (let dx = 0; dx < width; dx += 2) {
+          if (bRow[(xLeft + dx) & 3] < 4) {
+            ctx.fillRect(xLeft + dx, y, 1, 1);
+          }
+        }
       }
     }
 
-    // Animated cheering crowd silhouettes in the tiered amphitheater stands
-    const cheerWave = this.crowdCheer > 0.05 ? 1 : 0.22;
-    ctx.fillStyle = lerpColor("#423128", "#221017", t);
-    for (let i = 0; i < 42; i += 1) {
-      const cx = 22 + i * 28.5;
-      const bounce = Math.abs(Math.sin(this.time * (5.5 + (i % 4)) + i * 0.9)) * 7 * cheerWave;
-      const cy = 414 - bounce;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 11, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(cx - 7, cy - 5, 14, 15);
-    }
-
-    // Fluted Corinthian Columns framing the arena
-    const colXs = [48, 1110];
-    for (const cx of colXs) {
-      const cGrad = ctx.createLinearGradient(cx, 0, cx + 42, 0);
-      cGrad.addColorStop(0, lerpColor("#fbf7ee", "#e7c3a8", t));
-      cGrad.addColorStop(0.55, lerpColor("#e2d4bc", "#b6856e", t));
-      cGrad.addColorStop(1, lerpColor("#a69072", "#694136", t));
-      ctx.fillStyle = cGrad;
-      ctx.fillRect(cx, 246, 42, 236);
-      // Fluting lines
-      ctx.strokeStyle = "rgba(80, 56, 36, 0.28)";
-      ctx.lineWidth = 2;
-      for (let f = 1; f <= 4; f += 1) {
-        ctx.beginPath();
-        ctx.moveTo(cx + f * 8.4, 256);
-        ctx.lineTo(cx + f * 8.4, 476);
-        ctx.stroke();
-      }
-      // Corinthian capital & base plinth
-      ctx.fillStyle = lerpColor("#f5e8cc", "#d8a47f", t);
-      ctx.fillRect(cx - 8, 236, 58, 14);
-      ctx.fillRect(cx - 10, 478, 62, 16);
-    }
-
-    // Golden-sand & flagstone arena track floor (y: 448..900)
-    const floorGrad = ctx.createLinearGradient(0, 448, 0, STAGE_H);
-    floorGrad.addColorStop(0, lerpColor("#e6c387", "#b5744a", t));
-    floorGrad.addColorStop(0.32, lerpColor("#cfa161", "#7a432e", t));
-    floorGrad.addColorStop(1, lerpColor("#4a3322", "#1f1114", t));
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, 448, STAGE_W, STAGE_H - 448);
-
-    // Arena track lane lines & marble flagstones
-    ctx.strokeStyle = "rgba(255, 244, 214, 0.35)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, 488);
-    ctx.lineTo(STAGE_W, 488);
-    ctx.moveTo(0, 548);
-    ctx.lineTo(STAGE_W, 548);
-    ctx.stroke();
-
-    // Laurel-draped Victory Gate at right side of track
-    this._drawVictoryGate(ctx, 1020, 452);
-
-    // Twin Carved Bronze Olympic Tripods / Braziers with flickering fire
-    this._drawOlympicBrazier(ctx, gCtx, gs, 118, 412);
-    this._drawOlympicBrazier(ctx, gCtx, gs, 1082, 412);
-
-    // World-space progress stones along the track (0%..100%)
-    const trackX0 = 190;
-    const trackX1 = 980;
-    const trackY = 556;
-    ctx.fillStyle = "rgba(32, 20, 12, 0.45)";
-    ctx.fillRect(trackX0, trackY, trackX1 - trackX0, 8);
-    const fillW = Math.max(0, Math.min(1, this.progressSpring.value)) * (trackX1 - trackX0);
-    const progGrad = ctx.createLinearGradient(trackX0, 0, trackX1, 0);
-    progGrad.addColorStop(0, "#f59e0b");
-    progGrad.addColorStop(1, "#fef08a");
-    ctx.fillStyle = progGrad;
-    ctx.fillRect(trackX0, trackY, fillW, 8);
-  }
-
-  _drawVictoryGate(ctx, x, y) {
-    ctx.save();
-    // Stone pillars
-    ctx.fillStyle = "#e8dcc4";
-    ctx.fillRect(x - 36, y - 62, 14, 96);
-    ctx.fillRect(x + 22, y - 62, 14, 96);
-    // Arch lintel
-    ctx.fillStyle = "#f5ebd6";
-    ctx.fillRect(x - 44, y - 76, 88, 16);
-    // Golden laurel garland across lintel
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(x, y - 66, 26, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  _drawOlympicBrazier(ctx, gCtx, gs, x, y) {
-    // Bronze tripod legs & bowl
-    ctx.save();
-    ctx.strokeStyle = "#78350f";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(x - 16, y + 48);
-    ctx.lineTo(x - 8, y);
-    ctx.moveTo(x + 16, y + 48);
-    ctx.lineTo(x + 8, y);
-    ctx.moveTo(x, y + 50);
-    ctx.lineTo(x, y + 4);
-    ctx.stroke();
-
-    const bowlGrad = ctx.createLinearGradient(x - 24, y - 10, x + 24, y + 10);
-    bowlGrad.addColorStop(0, "#b45309");
-    bowlGrad.addColorStop(0.5, "#f59e0b");
-    bowlGrad.addColorStop(1, "#78350f");
-    ctx.fillStyle = bowlGrad;
-    ctx.beginPath();
-    ctx.arc(x, y - 6, 24, 0, Math.PI);
-    ctx.closePath();
-    ctx.fill();
-
-    // Animated procedural flame
-    const flicker = Math.sin(this.time * 16 + x) * 5;
-    const flameH = 38 + this.multiplier * 7 + Math.sin(this.time * 11 + x) * 6;
-    const fGrad = ctx.createLinearGradient(x, y - 8, x, y - 8 - flameH);
-    fGrad.addColorStop(0, "#fffbeb");
-    fGrad.addColorStop(0.35, "#fbbf24");
-    fGrad.addColorStop(0.75, "#ea580c");
-    fGrad.addColorStop(1, "rgba(220, 38, 38, 0)");
-    ctx.fillStyle = fGrad;
-    ctx.beginPath();
-    ctx.moveTo(x - 16, y - 8);
-    ctx.quadraticCurveTo(x - 14 + flicker * 0.5, y - 8 - flameH * 0.6, x + flicker, y - 8 - flameH);
-    ctx.quadraticCurveTo(x + 14 + flicker * 0.5, y - 8 - flameH * 0.6, x + 16, y - 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Dynamic radial light halo on glow buffer
-    const halo = gCtx.createRadialGradient(x * gs, (y - 24) * gs, 3, x * gs, (y - 24) * gs, (48 + this.multiplier * 8) * gs);
-    halo.addColorStop(0, "rgba(253, 224, 71, 0.85)");
-    halo.addColorStop(0.5, "rgba(249, 115, 22, 0.35)");
-    halo.addColorStop(1, "rgba(249, 115, 22, 0)");
-    gCtx.fillStyle = halo;
-    gCtx.beginPath();
-    gCtx.arc(x * gs, (y - 24) * gs, (48 + this.multiplier * 8) * gs, 0, Math.PI * 2);
-    gCtx.fill();
-  }
-
-  _drawLayer3Entities(ctx, gCtx, gs) {
-    const cx = this.championX.value;
-    const cy = 516 + this.championJump.value;
-    const { sx, sy } = computeSquashStretch(this.championJump.velocity);
-
-    // Contact shadow under champion
-    ctx.save();
-    ctx.fillStyle = "rgba(35, 20, 10, 0.38)";
-    ctx.beginPath();
-    ctx.ellipse(cx, 536, 36, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Flaming Olympic Overdrive Aura Ring (when multiplier >= 2)
-    if (this.multiplier >= 2) {
-      const auraR = 54 + Math.sin(this.time * 9) * 5 + this.multiplier * 5;
-      ctx.save();
-      ctx.strokeStyle = this.multiplier >= 4 ? "#fb923c" : this.multiplier === 3 ? "#f59e0b" : "#fde047";
-      ctx.lineWidth = 3 + this.multiplier;
-      ctx.globalAlpha = 0.72;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 36, auraR, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      const og = gCtx.createRadialGradient(cx * gs, (cy - 36) * gs, 4, cx * gs, (cy - 36) * gs, auraR * 1.45 * gs);
-      og.addColorStop(0, "rgba(254, 240, 138, 0.55)");
-      og.addColorStop(1, "rgba(249, 115, 22, 0)");
-      gCtx.fillStyle = og;
-      gCtx.beginPath();
-      gCtx.arc(cx * gs, (cy - 36) * gs, auraR * 1.45 * gs, 0, Math.PI * 2);
-      gCtx.fill();
-    }
-
-    // Articulated Procedural Ancient Greek Champion Avatar
-    this._drawGreekChampion(ctx, cx, cy, sx, sy);
-
-    // Target Carved-Marble & Bronze Verb Shield floating on right
-    const shScale = Math.max(0.75, Math.min(1.25, this.shieldScale.value));
-    const shY = 404 + Math.sin(this.time * 3.1) * 7;
-    this._drawTargetVerbShield(ctx, gCtx, gs, 870, shY, shScale);
-
-    // Kinetic Sun-Spear / Lightning Beam on correct hit
-    if (this.spearTimer > 0) {
-      const alpha = this.spearTimer / 0.28;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = "#fffbeb";
-      ctx.lineWidth = 10 * alpha;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(this.spearFromX, this.spearFromY);
-      ctx.lineTo(this.spearToX, this.spearToY);
-      ctx.stroke();
-
-      ctx.strokeStyle = this.multiplier >= 3 ? "#fb923c" : "#facc15";
-      ctx.lineWidth = 22 * alpha;
-      ctx.globalAlpha = alpha * 0.45;
-      ctx.stroke();
-      ctx.restore();
-
-      gCtx.save();
-      gCtx.strokeStyle = "#fde047";
-      gCtx.lineWidth = 12 * gs;
-      gCtx.globalAlpha = alpha * 0.9;
-      gCtx.beginPath();
-      gCtx.moveTo(this.spearFromX * gs, this.spearFromY * gs);
-      gCtx.lineTo(this.spearToX * gs, this.spearToY * gs);
-      gCtx.stroke();
-      gCtx.restore();
-    }
-  }
-
-  _drawGreekChampion(ctx, x, y, sx, sy) {
-    const runCycle = this.isPlaying ? this.time * (9 + this.multiplier * 1.8) : this.time * 2.4;
-    const legSwing = Math.sin(runCycle) * (this.isPlaying ? 16 : 3);
-    const capeWave = Math.sin(this.time * 8) * 10;
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(sx, sy);
-
-    // Flowing crimson/cobalt cape
-    ctx.fillStyle = this.phase === 2 ? "#b91c1c" : "#1d4ed8";
-    ctx.beginPath();
-    ctx.moveTo(-6, -54);
-    ctx.quadraticCurveTo(-48, -46 + capeWave, -64, -14 + capeWave * 0.8);
-    ctx.lineTo(-26, -8);
-    ctx.closePath();
-    ctx.fill();
-
-    // Legs & bronze greaves
-    ctx.strokeStyle = "#d97706";
-    ctx.lineWidth = 9;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(-6, -24);
-    ctx.lineTo(-8 - legSwing, 8);
-    ctx.moveTo(8, -24);
-    ctx.lineTo(10 + legSwing, 8);
-    ctx.stroke();
-
-    // White chiton tunic & bronze cuirass
-    ctx.fillStyle = "#f8f4e8";
-    ctx.fillRect(-15, -34, 30, 18);
-    const armorGrad = ctx.createLinearGradient(-16, -62, 16, -32);
-    armorGrad.addColorStop(0, "#fbbf24");
-    armorGrad.addColorStop(1, "#92400e");
-    ctx.fillStyle = armorGrad;
-    ctx.beginPath();
-    ctx.roundRect(-15, -60, 30, 30, 7);
-    ctx.fill();
-
-    // Corinthian bronze helmet & crimson crest
-    ctx.fillStyle = "#dc2626";
-    ctx.beginPath();
-    ctx.arc(0, -82, 17, Math.PI * 0.95, Math.PI * 2.15);
-    ctx.lineTo(6, -74);
-    ctx.closePath();
-    ctx.fill();
-
-    const helmGrad = ctx.createRadialGradient(-3, -76, 2, 0, -72, 16);
-    helmGrad.addColorStop(0, "#fef08a");
-    helmGrad.addColorStop(0.55, "#d97706");
-    helmGrad.addColorStop(1, "#78350f");
-    ctx.fillStyle = helmGrad;
-    ctx.beginPath();
-    ctx.arc(0, -72, 14, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Visor slit
-    ctx.fillStyle = "#1c1917";
-    ctx.fillRect(3, -74, 9, 4);
-
-    // Golden sun-spear held forward
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(-12, -40);
-    ctx.lineTo(44, -52);
-    ctx.stroke();
-    ctx.fillStyle = "#fef08a";
-    ctx.beginPath();
-    ctx.moveTo(44, -52);
-    ctx.lineTo(58, -55);
-    ctx.lineTo(46, -46);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.restore();
-  }
-
-  _drawTargetVerbShield(ctx, gCtx, gs, x, y, scale) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-
-    // Outer bronze rim
-    const rimGrad = ctx.createLinearGradient(-46, -46, 46, 46);
-    rimGrad.addColorStop(0, "#fde047");
-    rimGrad.addColorStop(0.5, "#b45309");
-    rimGrad.addColorStop(1, "#78350f");
-    ctx.fillStyle = rimGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, 48, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Inner carved Parian marble disc
-    ctx.fillStyle = "#f8f3e6";
-    ctx.beginPath();
-    ctx.arc(0, 0, 39, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Geometric Greek key / laurel emblem inside shield
-    ctx.strokeStyle = this.phase === 2 ? "#b91c1c" : "#1d4ed8";
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 26, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.fillStyle = "#d97706";
-    ctx.beginPath();
-    ctx.moveTo(0, -16);
-    ctx.lineTo(14, 0);
-    ctx.lineTo(0, 16);
-    ctx.lineTo(-14, 0);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.restore();
-
-    // Subtle shield halo on glow buffer
-    const sg = gCtx.createRadialGradient(x * gs, y * gs, 4, x * gs, y * gs, 64 * gs);
-    sg.addColorStop(0, this.phase === 2 ? "rgba(251, 146, 60, 0.4)" : "rgba(253, 224, 71, 0.35)");
-    sg.addColorStop(1, "rgba(251, 191, 36, 0)");
-    gCtx.fillStyle = sg;
-    gCtx.beginPath();
-    gCtx.arc(x * gs, y * gs, 64 * gs, 0, Math.PI * 2);
-    gCtx.fill();
-  }
-
-  _drawLayer4Foreground(ctx) {
-    // Drifting golden olive/laurel leaves
-    for (const lf of this.leaves) {
-      ctx.save();
-      ctx.translate(lf.x, lf.y);
-      ctx.rotate(lf.rot);
-      ctx.fillStyle = "rgba(250, 204, 21, 0.65)";
-      ctx.beginPath();
-      ctx.ellipse(0, 0, lf.size, lf.size * 0.42, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Sunlit dust motes
+    // Sunlit pixel dust motes
     for (const m of this.motes) {
-      const pulse = 0.25 + 0.35 * Math.sin(this.time * 2.2 + m.phase);
-      ctx.fillStyle = `rgba(255, 251, 224, ${pulse.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-      ctx.fill();
+      if (Math.sin(this.time * 3 + m.phase) > -0.2) {
+        ctx.fillStyle = PAL.goldHi;
+        ctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
+      }
+    }
+  }
+
+  _drawLayer5MidgroundWall(ctx, bCtx, bs) {
+    // Midground Parian Marble Arena Podium Wall (y: 186..212)
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(0, 186, BUF_W, 1);
+    ctx.fillStyle = PAL.marbleHi;
+    ctx.fillRect(0, 187, BUF_W, 2);
+    ctx.fillStyle = PAL.marble1;
+    ctx.fillRect(0, 189, BUF_W, 21);
+    ctx.fillStyle = PAL.marble3;
+    ctx.fillRect(0, 208, BUF_W, 3);
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(0, 211, BUF_W, 1);
+
+    // Scrolling Carved Greek Key Meander & Relief Frieze Panels
+    const wOff = Math.floor(this.scrollX * 0.45) % 48;
+    for (let x = -wOff; x < BUF_W + 48; x += 48) {
+      ctx.fillStyle = PAL.marble2;
+      ctx.fillRect(x + 4, 192, 40, 13);
+      ctx.fillStyle = PAL.marble3;
+      ctx.fillRect(x + 6, 194, 36, 1);
+      // Carved Greek relief figures inside frieze
+      ctx.fillStyle = PAL.marbleHi;
+      ctx.fillRect(x + 12, 196, 6, 7);
+      ctx.fillRect(x + 22, 195, 8, 8);
+      ctx.fillRect(x + 34, 196, 5, 7);
+      ctx.fillStyle = PAL.gold2;
+      ctx.fillRect(x + 1, 194, 2, 9);
     }
 
-    // Warm amphitheater edge vignette
-    const vig = ctx.createRadialGradient(STAGE_W * 0.5, STAGE_H * 0.46, STAGE_W * 0.28, STAGE_W * 0.5, STAGE_H * 0.5, STAGE_W * 0.68);
-    vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(18, 10, 6, 0.52)");
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    // Carved Stone Lion Statues perched on marble pedestals
+    ctx.drawImage(this.atlas.lion, 82, 165);
+    ctx.drawImage(this.atlas.lion, 336, 165);
+
+    // Monumental Laurel-Crowned Victory Archway on right horizon
+    const vx = 414;
+    const vy = 150;
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(vx - 1, vy - 1, 46, 63);
+    ctx.fillStyle = PAL.marble1;
+    ctx.fillRect(vx, vy, 44, 61);
+    ctx.fillStyle = PAL.marbleHi;
+    ctx.fillRect(vx, vy, 44, 3);
+    ctx.fillStyle = PAL.gold2;
+    ctx.fillRect(vx + 2, vy + 5, 40, 3);
+    // Arch portal
+    ctx.fillStyle = PAL.inkSoft;
+    ctx.fillRect(vx + 11, vy + 18, 22, 43);
+    ctx.fillRect(vx + 14, vy + 15, 16, 3);
+    // Golden Laurel Wreath Crown on Archway
+    ctx.fillStyle = PAL.gold1;
+    ctx.fillRect(vx + 18, vy + 9, 8, 2);
+    ctx.fillRect(vx + 16, vy + 11, 2, 3);
+    ctx.fillRect(vx + 26, vy + 11, 2, 3);
+
+    // Twin Bronze Olympic Tripods with 8-Frame Pixel Fire
+    const fireFrame = Math.floor(this.time * 13) % 8;
+    ctx.drawImage(this.atlas.brazier[fireFrame], 30, 164);
+    ctx.drawImage(this.atlas.brazier[(fireFrame + 4) % 8], 418, 164);
+
+    // Brazier fire bloom on additive buffer
+    bCtx.fillStyle = PAL.gold2;
+    bCtx.fillRect(Math.round(38 * bs), Math.round(170 * bs), 8, 9);
+    bCtx.fillRect(Math.round(426 * bs), Math.round(170 * bs), 8, 9);
+  }
+
+  _drawLayer6TrackAndEntities(ctx, bCtx, bs) {
+    // Perspective 32-Bit Sandstone & Travertine Flagstone Arena Track (y: 212..360)
+    const bandColors = [
+      [212, 10, PAL.sandHi],
+      [222, 16, PAL.sand1],
+      [238, 26, PAL.sand2],
+      [264, 38, PAL.sand3],
+      [302, 58, PAL.sand4]
+    ];
+    for (const [by, bh, col] of bandColors) {
+      ctx.fillStyle = col;
+      ctx.fillRect(0, by, BUF_W, bh);
+    }
+
+    // Bayer-dithered transitions between sand bands
+    for (const seamY of [222, 238, 264, 302]) {
+      ctx.fillStyle = PAL.sand3;
+      for (let x = 0; x < BUF_W; x += 2) {
+        if ((x & 3) === 0) ctx.fillRect(x, seamY - 1, 1, 1);
+      }
+    }
+
+    // Carved Travertine Track Lane Lines & Scrolling Perspective Flagstone Joints
+    ctx.fillStyle = PAL.marble1;
+    ctx.fillRect(0, 218, BUF_W, 2);
+    ctx.fillRect(0, 244, BUF_W, 2);
+    ctx.fillStyle = PAL.marble4;
+    ctx.fillRect(0, 220, BUF_W, 1);
+    ctx.fillRect(0, 246, BUF_W, 1);
+
+    const tOff = Math.floor(this.scrollX) % 40;
+    for (let x = -tOff; x < BUF_W + 40; x += 40) {
+      ctx.fillStyle = PAL.sand3;
+      ctx.fillRect(x, 220, 2, 24);
+      // Fallen pixel olive leaves & stone pebbles scrolling on the sand
+      ctx.fillStyle = PAL.olive2;
+      ctx.fillRect(x + 14, 228, 3, 2);
+      ctx.fillStyle = PAL.marble3;
+      ctx.fillRect(x + 27, 236, 2, 2);
+      ctx.fillStyle = PAL.sand4;
+      ctx.fillRect(x + 8, 256, 3, 2);
+    }
+
+    // World-Space Pixel Track Progress Stones (x: 84..396, y: 249)
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(83, 249, 314, 5);
+    const fillW = Math.round(Math.max(0, Math.min(1, this.progressRatio)) * 312);
+    if (fillW > 0) {
+      ctx.fillStyle = this.overdriveMix > 0.5 ? PAL.crimson1 : PAL.gold2;
+      ctx.fillRect(84, 250, fillW, 3);
+      ctx.fillStyle = PAL.goldHi;
+      ctx.fillRect(84, 250, fillW, 1);
+    }
+
+    // --- Animated Verb Target Monolith / Shield ---
+    if (this.monolithHiddenSec <= 0) {
+      const mScale = Math.max(0.5, Math.min(1.18, this.monolithPop.value));
+      const mSpr = this.atlas.monolith[this.monolithCharge] || this.atlas.monolith[0];
+      const mw = Math.round(mSpr.width * mScale);
+      const mh = Math.round(mSpr.height * mScale);
+      const mx = Math.round(MONOLITH_X - mw * 0.5);
+      const my = Math.round(MONOLITH_FLOOR_Y - mh + Math.sin(this.time * 3.5) * 2);
+
+      // Dynamic pixel contact shadow beneath Monolith
+      ctx.fillStyle = PAL.inkSoft;
+      ctx.fillRect(MONOLITH_X - 20, MONOLITH_FLOOR_Y - 1, 40, 4);
+      ctx.fillRect(MONOLITH_X - 15, MONOLITH_FLOOR_Y - 2, 30, 6);
+
+      ctx.drawImage(mSpr, mx, my, mw, mh);
+
+      if (this.monolithCharge >= 1) {
+        bCtx.fillStyle = this.monolithCharge >= 2 ? PAL.cyan1 : PAL.gold1;
+        bCtx.fillRect(Math.round((MONOLITH_X - 8) * bs), Math.round((my + 22) * bs), 8, 10);
+      }
+    }
+
+    // --- Articulated 32-Bit Greek Champion Sprite ---
+    const cx = Math.round(this.champX.value);
+    const cy = Math.round(CHAMP_FLOOR_Y + this.champYOffset.value);
+
+    // Dynamic pixel contact shadow beneath Champion
+    const shadowShrink = Math.max(6, Math.round(16 + this.champYOffset.value * 0.25));
+    ctx.fillStyle = PAL.inkSoft;
+    ctx.fillRect(cx - shadowShrink, CHAMP_FLOOR_Y - 1, shadowShrink * 2, 4);
+
+    // Crackling Overdrive Pixel Energy Aura (2x -> 4x)
+    if (this.multiplier >= 2) {
+      const auraFrame = Math.floor(this.time * 14) % 4;
+      const aSpr = this.atlas.overdriveAura[auraFrame];
+      ctx.drawImage(aSpr, cx - 28, cy - 56);
+      bCtx.fillStyle = this.multiplier >= 3 ? PAL.gold2 : PAL.cyan1;
+      bCtx.fillRect(Math.round((cx - 12) * bs), Math.round((cy - 40) * bs), 12, 18);
+    }
+
+    const champSet = this.overdriveMix > 0.5 ? this.atlas.championCrimson : this.atlas.championCobalt;
+    const frames = champSet[this.champState] || champSet.idle;
+    const fps =
+      this.champState === "sprint"
+        ? 11 + this.multiplier * 2
+        : this.champState === "attack"
+          ? 15
+          : this.champState === "stagger"
+            ? 10
+            : 6;
+    const frameIdx =
+      this.champState === "attack"
+        ? Math.min(frames.length - 1, Math.floor(this.champAnimTimer * fps))
+        : Math.floor(this.champAnimTimer * fps) % frames.length;
+    const cSpr = frames[frameIdx];
+    ctx.drawImage(cSpr, cx - 24, cy - 53);
+
+    // --- Kinetic Pixel Sun-Spear / 1.5x Golden Lightning Bolt ---
+    if (this.beamTimer > 0) {
+      const x0 = cx + 18;
+      const y0 = cy - 26;
+      const x1 = MONOLITH_X;
+      const y1 = MONOLITH_FLOOR_Y - 34;
+      const segs = 10;
+      let prevX = x0;
+      let prevY = y0;
+      for (let s = 1; s <= segs; s += 1) {
+        const t = s / segs;
+        const jitter = this.beamCritical && s < segs ? Math.round((Math.random() - 0.5) * 14) : 0;
+        const nx = Math.round(x0 + (x1 - x0) * t);
+        const ny = Math.round(y0 + (y1 - y0) * t + jitter);
+        this._drawPixelLine(ctx, prevX, prevY, nx, ny, this.beamCritical ? PAL.cyanHi : PAL.goldHi, this.beamCritical ? 3 : 2);
+        this._drawPixelLine(bCtx, Math.round(prevX * bs), Math.round(prevY * bs), Math.round(nx * bs), Math.round(ny * bs), PAL.gold1, 2);
+        prevX = nx;
+        prevY = ny;
+      }
+      // Vertical sky-to-monolith lightning bolt on 1.5x fast critical hit!
+      if (this.beamCritical) {
+        let lx = MONOLITH_X;
+        for (let ly = 0; ly < y1; ly += 14) {
+          const nextLx = MONOLITH_X + Math.round((Math.random() - 0.5) * 16);
+          this._drawPixelLine(ctx, lx, ly, nextLx, Math.min(y1, ly + 14), PAL.goldHi, 2);
+          this._drawPixelLine(bCtx, Math.round(lx * bs), Math.round(ly * bs), Math.round(nextLx * bs), Math.round(Math.min(y1, ly + 14) * bs), PAL.cyanHi, 2);
+          lx = nextLx;
+        }
+      }
+    }
+  }
+
+  _drawPixelLine(ctx, x0, y0, x1, y1, color, size = 2) {
+    const steps = Math.max(1, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+    ctx.fillStyle = color;
+    for (let i = 0; i <= steps; i += 1) {
+      const x = Math.round(x0 + ((x1 - x0) * i) / steps);
+      const y = Math.round(y0 + ((y1 - y0) * i) / steps);
+      ctx.fillRect(x, y, size, size);
+    }
+  }
+
+  _drawLayer7Foreground(ctx) {
+    // Drifting green & gold pixel olive leaves blowing across the arena
+    for (const lf of this.leaves) {
+      const lx = Math.round(lf.x);
+      const ly = Math.round(lf.y);
+      ctx.fillStyle = PAL.ink;
+      ctx.fillRect(lx - 1, ly - 1, 5, 4);
+      ctx.fillStyle = lf.gold ? PAL.gold1 : PAL.olive1;
+      ctx.fillRect(lx, ly, 3, 2);
+    }
+
+    // Foreground Stone Balustrade Silhouettes at bottom-left & bottom-right corners
+    const drawCornerBalustrade = (startX, flip) => {
+      ctx.fillStyle = PAL.ink;
+      ctx.fillRect(startX, 326, 62, 34);
+      ctx.fillStyle = PAL.inkSoft;
+      ctx.fillRect(startX + (flip ? 0 : 2), 328, 58, 4);
+      for (let b = 0; b < 3; b += 1) {
+        const bx = startX + 8 + b * 18;
+        ctx.fillStyle = PAL.marble5;
+        ctx.fillRect(bx, 334, 8, 26);
+        ctx.fillStyle = PAL.ink;
+        ctx.fillRect(bx + 10, 334, 8, 26);
+      }
+    };
+    drawCornerBalustrade(0, false);
+    drawCornerBalustrade(BUF_W - 62, true);
+
+    // Stepped 32-bit pixel edge vignette
+    ctx.fillStyle = "rgba(14, 8, 5, 0.34)";
+    ctx.fillRect(0, 0, BUF_W, 4);
+    ctx.fillRect(0, BUF_H - 4, BUF_W, 4);
+    ctx.fillRect(0, 0, 4, BUF_H);
+    ctx.fillRect(BUF_W - 4, 0, 4, BUF_H);
   }
 }
 
-// =========================================================================
-// Procedural Canvas Icon Kit (100% Vector-Free, Zero SVG, Zero Emoji)
-// =========================================================================
-
-export function drawLaurelMedallion(canvas, tier = "gold", label = "") {
-  if (!canvas) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth || 36;
-  const h = canvas.clientHeight || 36;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, w, h);
-
-  const cx = w * 0.5;
-  const cy = h * 0.5;
-  const r = Math.min(w, h) * 0.42;
-
-  const palettes = {
-    gold: ["#fef08a", "#eab308", "#854d0e"],
-    silver: ["#f8fafc", "#cbd5e1", "#475569"],
-    bronze: ["#fed7aa", "#d97706", "#7c2d12"],
-    champion: ["#fffbeb", "#f59e0b", "#9a3412"]
-  };
-  const pal = palettes[tier] || palettes.gold;
-
-  // Laurel wreath arcs
-  ctx.strokeStyle = pal[1];
-  ctx.lineWidth = Math.max(2, r * 0.16);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.96, Math.PI * 0.68, Math.PI * 1.38);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.96, -Math.PI * 0.38, Math.PI * 0.32);
-  ctx.stroke();
-
-  // Inner coin disc
-  const grad = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, 1, cx, cy, r * 0.78);
-  grad.addColorStop(0, pal[0]);
-  grad.addColorStop(0.65, pal[1]);
-  grad.addColorStop(1, pal[2]);
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.76, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (label) {
-    ctx.fillStyle = "#1c1917";
-    ctx.font = `900 ${Math.max(10, Math.round(r * 0.85))}px 'Cinzel', Georgia, serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(label), cx, cy + 0.5);
-  }
-}
-
-export function drawColosseumCrest(canvas) {
-  if (!canvas) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth || 44;
-  const h = canvas.clientHeight || 44;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, w, h);
-
-  const cx = w * 0.5;
-  const cy = h * 0.5;
-  const r = Math.min(w, h) * 0.44;
-
-  // Gold crest circle
-  const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, 2, cx, cy, r);
-  g.addColorStop(0, "#fef3c7");
-  g.addColorStop(0.55, "#d97706");
-  g.addColorStop(1, "#78350f");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Inner sapphire medallion
-  ctx.fillStyle = "#172554";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Parthenon pediment & 4 marble columns
-  ctx.fillStyle = "#fef3c7";
-  ctx.beginPath();
-  ctx.moveTo(cx - r * 0.52, cy - r * 0.14);
-  ctx.lineTo(cx, cy - r * 0.52);
-  ctx.lineTo(cx + r * 0.52, cy - r * 0.14);
-  ctx.closePath();
-  ctx.fill();
-
-  for (let i = 0; i < 4; i += 1) {
-    const colX = cx - r * 0.42 + i * (r * 0.25);
-    ctx.fillRect(colX, cy - r * 0.08, r * 0.12, r * 0.44);
-  }
-  ctx.fillRect(cx - r * 0.52, cy + r * 0.36, r * 1.04, r * 0.12);
-}
-
-export function drawAudioIcon(canvas, muted = false) {
-  if (!canvas) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth || 26;
-  const h = canvas.clientHeight || 26;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, w, h);
-
-  ctx.fillStyle = muted ? "#94a3b8" : "#fef08a";
-  ctx.beginPath();
-  ctx.moveTo(w * 0.16, h * 0.38);
-  ctx.lineTo(w * 0.36, h * 0.38);
-  ctx.lineTo(w * 0.56, h * 0.2);
-  ctx.lineTo(w * 0.56, h * 0.8);
-  ctx.lineTo(w * 0.36, h * 0.62);
-  ctx.lineTo(w * 0.16, h * 0.62);
-  ctx.closePath();
-  ctx.fill();
-
-  if (muted) {
-    ctx.strokeStyle = "#f87171";
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.66, h * 0.34);
-    ctx.lineTo(w * 0.88, h * 0.66);
-    ctx.moveTo(w * 0.88, h * 0.34);
-    ctx.lineTo(w * 0.66, h * 0.66);
-    ctx.stroke();
-  } else {
-    ctx.strokeStyle = "#fde047";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(w * 0.58, h * 0.5, w * 0.16, -0.7, 0.7);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(w * 0.58, h * 0.5, w * 0.28, -0.75, 0.75);
-    ctx.stroke();
-  }
-}
-
-export function drawDirectionBadgeCanvas(canvas, direction = "forward") {
-  if (!canvas) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth || 184;
-  const h = canvas.clientHeight || 34;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, w, h);
-
-  const isFwd = direction !== "reverse";
-  const grad = ctx.createLinearGradient(0, 0, w, h);
-  if (isFwd) {
-    grad.addColorStop(0, "#78350f");
-    grad.addColorStop(0.5, "#d97706");
-    grad.addColorStop(1, "#92400e");
-  } else {
-    grad.addColorStop(0, "#581c87");
-    grad.addColorStop(0.5, "#b45309");
-    grad.addColorStop(1, "#7c2d12");
-  }
-
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.roundRect(1.5, 1.5, w - 3, h - 3, 16);
-  ctx.fill();
-
-  ctx.strokeStyle = "#fef08a";
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-
-  ctx.fillStyle = "#fffbeb";
-  ctx.font = "800 13px 'Orbitron', 'Cinzel', sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(isFwd ? "BASE -> PAST" : "PAST -> BASE", w * 0.5, h * 0.52);
-}
+// Re-export 32-Bit Pixel UI Icons so all imports across HUD, menu & leaderboard render crisp pixel art
+export const drawLaurelMedallion = drawPixelLaurelMedallion;
+export const drawColosseumCrest = drawPixelColosseumCrest;
+export const drawAudioIcon = drawPixelAudioIcon;
+export const drawDirectionBadgeCanvas = drawPixelDirectionBadge;

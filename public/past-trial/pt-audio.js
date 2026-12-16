@@ -389,4 +389,71 @@ export class TrialAudioEngine {
       osc.stop(t + (isPersonalBest ? 1.0 : 0.66));
     });
   }
+
+  // Fast 1.5x Critical Answer: golden lightning snap + bright harmonic crackle
+  playCriticalLightning() {
+    const ac = this._ready();
+    if (!ac) return;
+    const now = ac.currentTime;
+
+    if (this.noiseBuffer) {
+      const src = ac.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const hp = ac.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(2400, now);
+      const ng = ac.createGain();
+      ng.gain.setValueAtTime(0.22, now);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      src.connect(hp);
+      hp.connect(ng);
+      ng.connect(this.dryBus);
+      ng.connect(this.reverbSend);
+      src.start(now);
+      src.stop(now + 0.15);
+    }
+
+    const zap = ac.createOscillator();
+    const zg = ac.createGain();
+    zap.type = "sawtooth";
+    zap.frequency.setValueAtTime(1680, now);
+    zap.frequency.exponentialRampToValueAtTime(320, now + 0.13);
+    zg.gain.setValueAtTime(0.14, now);
+    zg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    zap.connect(zg);
+    zg.connect(this.dryBus);
+    zap.start(now);
+    zap.stop(now + 0.15);
+  }
+
+  // Amphitheater Crowd Roar Swell on streak milestones (5, 10, 15, 20, 25+)
+  playCrowdRoarSwell(intensity = 1) {
+    const ac = this._ready();
+    if (!ac || !this.noiseBuffer) return;
+    const now = ac.currentTime;
+
+    const src = ac.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    const bp = ac.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(580, now);
+    bp.frequency.linearRampToValueAtTime(980, now + 0.35);
+    bp.frequency.linearRampToValueAtTime(640, now + 0.85);
+    bp.Q.setValueAtTime(0.95, now);
+
+    const g = ac.createGain();
+    const peak = Math.min(0.24, 0.13 + intensity * 0.03);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.22);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.92);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.dryBus);
+    g.connect(this.reverbSend);
+    src.start(now);
+    src.stop(now + 0.95);
+  }
 }

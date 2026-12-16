@@ -132,6 +132,7 @@ function buildQwertyPad() {
 function renderTypedDisplay() {
   const q = activeSession?.currentQuestion;
   const len = q ? q.targetWord.length : 6;
+  stage.setMonolithCharge(len > 0 ? typedBuffer.length / len : 0);
   const chars = typedBuffer.toUpperCase().split("");
   const slots = [];
   const totalSlots = Math.max(len, chars.length);
@@ -143,9 +144,23 @@ function renderTypedDisplay() {
   dom.typedDisplay.innerHTML = slots.join("");
 }
 
+function flashKeycapButton(key) {
+  const btn = dom.qwertyPad.querySelector(`[data-key="${key}"]`);
+  if (!btn) return null;
+  btn.classList.add("pressed");
+  setTimeout(() => btn.classList.remove("pressed"), 115);
+  return btn;
+}
+
 function handleVirtualKey(key, el = null) {
   if (!activeSession || activeSession.state !== "playing") return;
   if (activeSession.currentQuestion?.inputType !== "type") return;
+
+  const targetEl = el || flashKeycapButton(key);
+  if (el) {
+    el.classList.add("pressed");
+    setTimeout(() => el.classList.remove("pressed"), 115);
+  }
 
   if (key === "DEL") {
     if (typedBuffer.length > 0) {
@@ -164,14 +179,14 @@ function handleVirtualKey(key, el = null) {
   if (/^[A-Z]$/.test(key) && typedBuffer.length < 18) {
     typedBuffer += key.toLowerCase();
     audio.playMarbleClick(1.0 + typedBuffer.length * 0.025);
-    if (el) {
-      const rect = el.getBoundingClientRect();
+    if (targetEl) {
+      const rect = targetEl.getBoundingClientRect();
       const sRect = dom.stageShell.getBoundingClientRect();
       const nx = (rect.left + rect.width * 0.5 - sRect.left) / Math.max(1, sRect.width);
       const ny = (rect.top + rect.height * 0.5 - sRect.top) / Math.max(1, sRect.height);
       stage.triggerKeySpark(nx, ny);
     } else {
-      stage.triggerKeySpark(0.5, 0.72);
+      stage.triggerKeySpark(0.5, 0.82);
     }
     renderTypedDisplay();
   }
@@ -220,6 +235,8 @@ function startModeRun(modeId) {
   activeModeId = modeId;
   activeSession = new TrialModeSession(modeId);
   activeSession.start();
+  stage.setChampionPose("sprint");
+  stage.setMonolithCharge(0);
   typedBuffer = "";
   heartbeatAccumMs = 0;
 
@@ -339,6 +356,7 @@ function renderQuestionUi() {
   dom.promptSub.textContent = q.promptLabel;
 
   if (q.inputType === "mc") {
+    stage.setMonolithCharge(0);
     dom.mcGrid.hidden = false;
     dom.typeArea.hidden = true;
     dom.mcGrid.innerHTML = "";
@@ -370,13 +388,19 @@ function submitCurrentAnswer(answer) {
 
   if (res.correct) {
     audio.playShieldShatter(res.multiplier);
+    if (res.isCritical) audio.playCriticalLightning();
     if (res.multUp) audio.playOverdriveCharge(res.multiplier);
-    if (res.milestone) audio.playMilestoneClang();
+    if (res.milestone) {
+      audio.playMilestoneClang();
+      audio.playCrowdRoarSwell(res.multiplier);
+    }
     if (res.phaseChanged) audio.playFanfareSwell(false);
     stage.triggerCorrectImpact({
       multiplier: res.multiplier,
+      streak: res.streak,
       milestone: res.milestone,
       phaseChanged: res.phaseChanged,
+      isCritical: res.isCritical,
       gained: res.gained
     });
     updateHudReadout();
@@ -460,10 +484,11 @@ async function finishRun() {
     if (data.is_new_pb) {
       dom.resultPbBanner.hidden = false;
       audio.playFanfareSwell(true);
-      stage.triggerPersonalBestBurst();
+      audio.playCrowdRoarSwell(4);
     } else {
       audio.playFanfareSwell(false);
     }
+    stage.triggerVictoryCelebration(Boolean(data.is_new_pb), tierKey === "champion_s");
 
     const r = data.rewards || {};
     dom.resultRewardsGrid.innerHTML = `
@@ -531,6 +556,8 @@ function wireEvents() {
     activeSession = null;
     dom.playOverlay.hidden = true;
     dom.menuOverlay.hidden = false;
+    stage.setChampionPose("idle");
+    stage.setMonolithCharge(0);
     stage.syncHudState({ modeId: activeModeId, state: "idle", phase: 1, multiplier: 1, streak: 0 });
     updateHudReadout();
     renderModeMenu();
@@ -551,6 +578,8 @@ function wireEvents() {
     dom.resultOverlay.hidden = true;
     dom.menuOverlay.hidden = false;
     activeSession = null;
+    stage.setChampionPose("idle");
+    stage.setMonolithCharge(0);
     renderModeMenu();
   });
 

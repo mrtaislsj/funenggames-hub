@@ -357,20 +357,24 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       await joinLiveRoom(env.DB, STU2, { pin }, 6_000_200);
       await controlLiveRoom(env.DB, TEACHER, { pin, action: "start" }, 6_010_000);
       const a1 = await submitLiveAnswer(env.DB, STU1, { pin, item_index: 0, answer: { selected: [0] } }, 6_012_000);
-      const a2 = await submitLiveAnswer(env.DB, STU2, { pin, item_index: 0, answer: { selected: [1] } }, 6_016_000);
       expect(a1.status).toBe(200);
-      expect(a2.status).toBe(200);
+      expect(a1.body.auto_revealed).toBe(false);
 
       // In Laser Floor, student personalized snapshot mid-question must NOT leak safe_tiles or other students' tiles
       if (gm === "laser_floor") {
-        const midSnap = await getSharedLiveStateSnapshot(env.DB, pin, 6_016_500);
+        const midSnap = await getSharedLiveStateSnapshot(env.DB, pin, 6_012_500);
         const studentView = personalizeLiveState(midSnap, STU1);
         expect(studentView.body.room.mode_state.safe_tiles).toEqual([]);
         expect(Object.keys(studentView.body.room.mode_state.tile_by_player)).toEqual(["s1"]);
       }
 
-      await controlLiveRoom(env.DB, TEACHER, { pin, action: "reveal" }, 6_020_000);
-      const postSnap = await getSharedLiveStateSnapshot(env.DB, pin, 6_020_100);
+      // Final participant answering immediately reveals the answer and resolves the round
+      const a2 = await submitLiveAnswer(env.DB, STU2, { pin, item_index: 0, answer: { selected: [1] } }, 6_016_000);
+      expect(a2.status).toBe(200);
+      expect(a2.body.auto_revealed).toBe(true);
+
+      const postSnap = await getSharedLiveStateSnapshot(env.DB, pin, 6_016_100);
+      expect(postSnap.room.phase).toBe("reveal");
       expect(postSnap.room.mode_state.round_resolved_for).toBe(0);
     }
   });

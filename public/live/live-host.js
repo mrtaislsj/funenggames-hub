@@ -79,6 +79,8 @@ export function createLiveHostController({
     lastClimaxKey: "",
     lastTickSecondKey: "",
     mirrorOnIpad: true,
+    randomizeQuestions: false,
+    randomizeAnswers: false,
     activeRoomPreview: null,
     pin: "",
     snapshot: null,
@@ -617,31 +619,48 @@ export function createLiveHostController({
     thmSec.appendChild(thmGrid);
     setupCard.appendChild(thmSec);
 
-    // 3. iPad Question Mirror Toggle
+    // 3. iPad Question Mirror & Randomization Options
     const optSec = document.createElement("div");
     optSec.style.marginBottom = "18px";
-    const mirLabel = document.createElement("label");
-    mirLabel.style.display = "inline-flex";
-    mirLabel.style.alignItems = "center";
-    mirLabel.style.gap = "8px";
-    mirLabel.style.fontWeight = "800";
-    mirLabel.style.cursor = "pointer";
-    const mirCb = document.createElement("input");
-    mirCb.type = "checkbox";
-    mirCb.checked = state.mirrorOnIpad;
-    mirCb.addEventListener("change", () => {
-      state.mirrorOnIpad = mirCb.checked;
-      if (state.activeRoomPreview?.pin) {
-        scheduleDebouncedControl(
-          "mirror",
-          "set_mirror",
-          { mirror_on_ipad: state.mirrorOnIpad ? 1 : 0 },
-          state.activeRoomPreview.pin
-        );
-      }
-    });
-    mirLabel.append(mirCb, document.createTextNode("Mirror Question & Prompt Text on Student iPads (ON recommended)"));
-    optSec.appendChild(mirLabel);
+    optSec.style.display = "flex";
+    optSec.style.flexWrap = "wrap";
+    optSec.style.gap = "14px 22px";
+    optSec.style.alignItems = "center";
+
+    function makeOptionToggle(checked, labelText, onChange) {
+      const lbl = document.createElement("label");
+      lbl.style.display = "inline-flex";
+      lbl.style.alignItems = "center";
+      lbl.style.gap = "8px";
+      lbl.style.fontWeight = "800";
+      lbl.style.cursor = "pointer";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = checked;
+      cb.addEventListener("change", () => onChange(cb.checked));
+      lbl.append(cb, document.createTextNode(labelText));
+      return lbl;
+    }
+
+    optSec.append(
+      makeOptionToggle(state.mirrorOnIpad, "Mirror Question & Prompt Text on Student iPads (ON recommended)", (val) => {
+        state.mirrorOnIpad = val;
+        if (state.activeRoomPreview?.pin) {
+          scheduleDebouncedControl(
+            "mirror",
+            "set_mirror",
+            { mirror_on_ipad: state.mirrorOnIpad ? 1 : 0 },
+            state.activeRoomPreview.pin
+          );
+        }
+      }),
+      makeOptionToggle(state.randomizeQuestions, "Randomise Questions", (val) => {
+        state.randomizeQuestions = val;
+      }),
+      makeOptionToggle(state.randomizeAnswers, "Randomise Answers", (val) => {
+        state.randomizeAnswers = val;
+      })
+    );
     setupCard.appendChild(optSec);
 
     // 3B. LIVE Room Game Mode Selector (Classic + 16 AAA Stage Modes)
@@ -892,6 +911,8 @@ export function createLiveHostController({
           game_mode: state.gameMode,
           team_count: state.teamCount,
           boss_id: state.bossId,
+          randomize_questions: state.randomizeQuestions ? 1 : 0,
+          randomize_answers: state.randomizeAnswers ? 1 : 0,
           class_filter: state.selectedClasses.join(","),
           mirror_on_ipad: state.mirrorOnIpad ? 1 : 0
         })
@@ -976,8 +997,12 @@ export function createLiveHostController({
         }
       }
 
+      const prevPhase = state.snapshot?.room?.phase;
       if (data.player_count > state.lastPlayerCount && data.room.phase === "lobby") {
         audio.play("join");
+      }
+      if (prevPhase === "question" && data.room.phase === "reveal") {
+        audio.play("reveal");
       }
       state.lastPlayerCount = data.player_count;
       state.snapshot = data;
@@ -1116,6 +1141,12 @@ export function createLiveHostController({
           <div style="margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span style="font-size:12px; font-weight:900; color:var(--live-muted);">MODE:</span>
             <select class="live-select" data-lobby-mode-sel="1" style="width:auto; padding:5px 10px; font-size:12.5px;"></select>
+            <button type="button" class="live-chip ${room.randomize_questions ? "is-selected" : ""}" data-lobby-rand-q="1">
+              Randomise Questions: ${room.randomize_questions ? "ON" : "OFF"}
+            </button>
+            <button type="button" class="live-chip ${room.randomize_answers ? "is-selected" : ""}" data-lobby-rand-a="1">
+              Randomise Answers: ${room.randomize_answers ? "ON" : "OFF"}
+            </button>
           </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:10px; align-items:flex-end;">
@@ -1146,6 +1177,12 @@ export function createLiveHostController({
           });
         });
       }
+      hero.querySelector("[data-lobby-rand-q]")?.addEventListener("click", () => {
+        sendControl("set_options", { randomize_questions: !room.randomize_questions });
+      });
+      hero.querySelector("[data-lobby-rand-a]")?.addEventListener("click", () => {
+        sendControl("set_options", { randomize_answers: !room.randomize_answers });
+      });
 
       const lobbyChipHost = hero.querySelector("[data-lobby-class-chips]");
       const lobbyTargetLabel = hero.querySelector("[data-lobby-target-label]");

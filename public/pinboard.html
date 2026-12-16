@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#090d1a" />
     <title>Class Pinboard</title>
-    <link rel="stylesheet" href="/pinboard/pinboard.css?v=5" />
+    <link rel="stylesheet" href="/pinboard/pinboard.css?v=6" />
     <script src="/session-guard.js?v=2"></script>
     <script src="/live/live-watchdog.js?v=3" defer></script>
   </head>
@@ -540,18 +540,33 @@
           </div>
 
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <div style="display:flex; gap:7px; flex-wrap:wrap;">
-              <button type="button" id="pbModalAddPictureBtn" class="pb-btn pb-btn-cyan">
-                <canvas id="pbModalCameraCanvas" width="18" height="18"></canvas>
-                <span>Add Picture</span>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <button
+                type="button"
+                id="pbModalAddPictureBtn"
+                class="pb-btn pb-btn-cyan pb-btn-circle"
+                aria-label="Add Picture"
+                title="Add Picture"
+              >
+                <canvas id="pbModalCameraCanvas" width="28" height="28"></canvas>
               </button>
-              <button type="button" id="pbModalAddSketchBtn" class="pb-btn pb-btn-emerald">
-                <canvas id="pbModalSketchCanvas" width="18" height="18"></canvas>
-                <span>Add Sketch</span>
+              <button
+                type="button"
+                id="pbModalAddSketchBtn"
+                class="pb-btn pb-btn-emerald pb-btn-circle"
+                aria-label="Add Sketch"
+                title="Add Sketch"
+              >
+                <canvas id="pbModalSketchCanvas" width="28" height="28"></canvas>
               </button>
-              <button type="button" id="pbModalAddVoiceBtn" class="pb-btn pb-btn-coral">
-                <canvas id="pbModalVoiceCanvas" width="18" height="18"></canvas>
-                <span>Add Voice</span>
+              <button
+                type="button"
+                id="pbModalAddVoiceBtn"
+                class="pb-btn pb-btn-coral pb-btn-circle"
+                aria-label="Add Voice"
+                title="Add Voice"
+              >
+                <canvas id="pbModalVoiceCanvas" width="28" height="28"></canvas>
               </button>
             </div>
 

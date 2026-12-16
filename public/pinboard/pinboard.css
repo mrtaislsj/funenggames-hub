@@ -1214,6 +1214,28 @@ body.pb-crimson-shake {
   white-space: nowrap;
 }
 
+.pb-queue-img-wrap {
+  margin: 6px 0 4px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--pb-border);
+  background: rgba(2, 6, 23, 0.65);
+}
+
+.pb-queue-img {
+  display: block;
+  width: 100%;
+  max-height: 170px;
+  object-fit: contain;
+  cursor: zoom-in;
+  transition: max-height 0.18s ease;
+}
+
+.pb-queue-img.is-expanded {
+  max-height: 440px;
+  cursor: zoom-out;
+}
+
 /* 4:3 iPad & Tablet Viewport Refinements (768px - 1180px) */
 @media (max-width: 1120px) {
   .pb-title-card {

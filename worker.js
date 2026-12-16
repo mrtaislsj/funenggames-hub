@@ -186,6 +186,7 @@ import {
   togglePinboardDotVote,
   togglePinboardMasterySeal,
   updatePadletBoard,
+  updatePadletPost,
   updatePadletPostLayout,
   updatePinboardConnectors,
   validateKidSafeImageQuery
@@ -2440,8 +2441,8 @@ async function handlePadletTemplates(request, env, url) {
 }
 
 async function handlePadletPost(request, env, url) {
-  if (request.method !== "POST") {
-    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  if (request.method !== "POST" && request.method !== "PUT" && request.method !== "PATCH") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST, PUT, PATCH" });
   }
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
@@ -2449,7 +2450,10 @@ async function handlePadletPost(request, env, url) {
   if (lockedRes) return lockedRes;
 
   const body = (await parseJsonBody(request)) || {};
-  const result = await createPadletPost(env.DB, user, body);
+  const result =
+    request.method === "POST"
+      ? await createPadletPost(env.DB, user, body)
+      : await updatePadletPost(env.DB, user, body);
   if (result.body?.ok && result.body.boardId) {
     await purgeSharedEdgeCache(padletBoardCachePath(result.body.boardId));
     if (result.body.bondClass) {

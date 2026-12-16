@@ -92,6 +92,7 @@ const state = {
   mapPickReturnToComposer: false,
 
   // Composer draft state
+  editingPostId: 0,
   draftSectionIndex: 0,
   draftFormat: "classic_sticky",
   draftColor: CARD_COLOR_SWATCHES[0].hex,
@@ -809,7 +810,7 @@ function syncComposerSelectionUi() {
   }
 }
 
-function openComposer({ openMediaModal = "", sectionIndex = null } = {}) {
+function openComposer({ openMediaModal = "", sectionIndex = null, editPost = null } = {}) {
   if (!state.boardId) {
     showToast(
       state.isAdmin
@@ -823,39 +824,73 @@ function openComposer({ openMediaModal = "", sectionIndex = null } = {}) {
     return;
   }
 
-  state.userManuallyPickedFormat = false;
-  state.draftFormat = state.isAdmin ? "holo_vip" : "classic_sticky";
-  state.draftColor = CARD_COLOR_SWATCHES[0].hex;
-  state.draftFastener = FASTENER_CATALOG[Math.floor(Math.random() * FASTENER_CATALOG.length)].id;
-  state.draftMediaType = "none";
-  state.draftImageUrl = "";
-  state.draftImageThumbUrl = "";
-  state.draftImageLabel = "";
-  state.draftAudioUrl = "";
-  state.draftAudioPeaks = [];
-  state.draftAudioDuration = 0;
-  state.draftMapX = Number((0.28 + Math.random() * 0.44).toFixed(3));
-  state.draftMapY = Number((0.26 + Math.random() * 0.46).toFixed(3));
+  const isEditing = Boolean(editPost && editPost.id);
+  state.editingPostId = isEditing ? Number(editPost.id) : 0;
+
+  const headingEl = document.getElementById("pbComposerHeading");
+  const submitSpan = document.querySelector("#pbSubmitNoteBtn span");
+  if (headingEl) headingEl.textContent = isEditing ? "Edit Sticky Note" : "Pin a Sticky Note";
+  if (submitSpan) submitSpan.textContent = isEditing ? "Save Changes" : "Pin to Board";
+
+  if (isEditing) {
+    state.userManuallyPickedFormat = true;
+    state.draftFormat = editPost.note_format || "classic_sticky";
+    state.draftColor = editPost.card_color || CARD_COLOR_SWATCHES[0].hex;
+    state.draftFastener = editPost.fastener_type || FASTENER_CATALOG[0].id;
+    state.draftMediaType = editPost.media_type || "none";
+    state.draftImageUrl = editPost.image_url || "";
+    state.draftImageThumbUrl = editPost.image_thumb_url || editPost.image_url || "";
+    state.draftImageLabel =
+      editPost.media_type === "sketch" ? "Attached Sketch" : editPost.image_url ? "Attached Picture" : "";
+    state.draftAudioUrl = editPost.audio_url || "";
+    state.draftAudioPeaks = Array.isArray(editPost.audio_peaks) ? editPost.audio_peaks : [];
+    state.draftAudioDuration = 0;
+    state.draftMapX = Number.isFinite(Number(editPost.map_x)) ? Number(editPost.map_x) : 0.5;
+    state.draftMapY = Number.isFinite(Number(editPost.map_y)) ? Number(editPost.map_y) : 0.5;
+  } else {
+    state.userManuallyPickedFormat = false;
+    state.draftFormat = state.isAdmin ? "holo_vip" : "classic_sticky";
+    state.draftColor = CARD_COLOR_SWATCHES[0].hex;
+    state.draftFastener = FASTENER_CATALOG[Math.floor(Math.random() * FASTENER_CATALOG.length)].id;
+    state.draftMediaType = "none";
+    state.draftImageUrl = "";
+    state.draftImageThumbUrl = "";
+    state.draftImageLabel = "";
+    state.draftAudioUrl = "";
+    state.draftAudioPeaks = [];
+    state.draftAudioDuration = 0;
+    state.draftMapX = Number((0.28 + Math.random() * 0.44).toFixed(3));
+    state.draftMapY = Number((0.26 + Math.random() * 0.46).toFixed(3));
+  }
 
   const ta = document.getElementById("pbNoteTextarea");
   const titleIn = document.getElementById("pbComposerTitleInput");
   const mapLbl = document.getElementById("pbMapLabelInput");
-  if (ta) ta.value = "";
-  if (titleIn) titleIn.value = "";
-  if (mapLbl) mapLbl.value = "";
+  if (ta) ta.value = isEditing ? editPost.body_text || "" : "";
+  if (titleIn) titleIn.value = isEditing ? editPost.title_text || "" : "";
+  if (mapLbl) mapLbl.value = isEditing ? editPost.map_label || "" : "";
   document.getElementById("pbComposerWarning").hidden = true;
   document.getElementById("pbVocabStarBadge").hidden = true;
   document.getElementById("pbNextClozeBlankBtn").hidden = true;
-  document.getElementById("pbCharCounter").textContent = "0 / 600";
+  document.getElementById("pbCharCounter").textContent = `${(ta?.value || "").length} / 600`;
+  if (isEditing && ta) {
+    ta.dispatchEvent(new Event("input"));
+  }
 
   // Section / Column selector (circle check-box radio buttons)
   const colWrap = document.getElementById("pbColumnPickerWrap");
   const colGroup = document.getElementById("pbComposerColumnGroup");
   const sections = getEffectiveSections(state.board);
+  const resolvedSectionArg =
+    sectionIndex !== null && sectionIndex !== undefined
+      ? sectionIndex
+      : isEditing
+        ? Number(editPost.section_index ?? editPost.column_index ?? 0)
+        : null;
   if (sections.length > 0 && colGroup) {
     const initialIdx =
-      sectionIndex !== null && sectionIndex !== undefined && Number.isInteger(Number(sectionIndex))
-        ? Math.max(0, Math.min(sections.length - 1, Number(sectionIndex)))
+      resolvedSectionArg !== null && resolvedSectionArg !== undefined && Number.isInteger(Number(resolvedSectionArg))
+        ? Math.max(0, Math.min(sections.length - 1, Number(resolvedSectionArg)))
         : 0;
     state.draftSectionIndex = initialIdx;
     colGroup.innerHTML = "";
@@ -985,6 +1020,7 @@ function openComposer({ openMediaModal = "", sectionIndex = null } = {}) {
 }
 
 function closeComposer() {
+  state.editingPostId = 0;
   document.getElementById("pbComposerModal").hidden = true;
 }
 
@@ -1897,12 +1933,15 @@ async function submitNewNote() {
   const submitBtn = document.getElementById("pbSubmitNoteBtn");
   submitBtn.disabled = true;
 
+  const isEditing = state.editingPostId > 0;
+  const editingId = state.editingPostId;
   const slot = stage.getNextOpenSlot();
   const sectionIndex = !document.getElementById("pbColumnPickerWrap").hidden ? Number(state.draftSectionIndex || 0) : 0;
 
   const res = await apiJson("/api/padlet/post", {
-    method: "POST",
+    method: isEditing ? "PUT" : "POST",
     body: JSON.stringify({
+      ...(isEditing ? { postId: editingId } : {}),
       boardId: state.boardId,
       sectionIndex,
       columnIndex: sectionIndex,
@@ -1930,12 +1969,22 @@ async function submitNewNote() {
     if (checkApiPenalty(res)) {
       return;
     }
-    showToast(res.data?.error || "Could not pin note.");
+    showToast(res.data?.error || (isEditing ? "Could not save changes." : "Could not pin note."));
     return;
   }
 
   audio.playPinNote(state.draftFastener);
   closeComposer();
+
+  if (isEditing) {
+    showToast(
+      res.data?.requiresApproval
+        ? "Updated note sent to your teacher's Approval Queue."
+        : "Sticky note updated."
+    );
+    await loadBoardSnapshot(state.boardId, { sync: true });
+    return;
+  }
 
   const newPostId = Number(res.data?.post?.id || 0);
   const rewards = [];
@@ -2198,6 +2247,14 @@ function openNoteInspector(postId) {
   state.inspectedPostId = postId;
 
   document.getElementById("pbInspectorAuthor").textContent = formatAuthorPlate(post);
+
+  const editBtn = document.getElementById("pbInspectorEditBtn");
+  if (editBtn) {
+    const canEdit =
+      state.isAdmin ||
+      (Boolean(post.isOwn) && state.board?.status === "open" && Number(state.board?.is_frozen) !== 1);
+    editBtn.hidden = !canEdit;
+  }
 
   // Meta badges row
   const metaRow = document.getElementById("pbInspectorMetaRow");
@@ -2887,11 +2944,38 @@ function renderModerationQueue() {
 
     const head = document.createElement("div");
     head.className = "pb-comment-author";
-    head.textContent = `[NOTE] ${formatAuthorPlate(p)}`;
+    const mediaTag =
+      p.media_type === "sketch"
+        ? " [SKETCH]"
+        : p.image_url || p.image_thumb_url
+          ? " [PHOTO]"
+          : p.audio_url
+            ? " [VOICE]"
+            : "";
+    head.textContent = `[NOTE${mediaTag}] ${formatAuthorPlate(p)}`;
 
     const body = document.createElement("div");
     body.className = "pb-comment-text";
     body.textContent = p.title_text ? `${p.title_text}: ${p.body_text}` : p.body_text;
+
+    const previewSrc = p.image_url || p.image_thumb_url || "";
+    let imgWrap = null;
+    if (previewSrc) {
+      imgWrap = document.createElement("div");
+      imgWrap.className = "pb-queue-img-wrap";
+
+      const img = document.createElement("img");
+      img.className = "pb-queue-img";
+      img.src = previewSrc;
+      img.alt = p.media_type === "sketch" ? "Student sketch preview" : "Student picture preview";
+      img.title = "Click to zoom preview";
+      img.loading = "lazy";
+      img.addEventListener("click", () => {
+        img.classList.toggle("is-expanded");
+      });
+
+      imgWrap.appendChild(img);
+    }
 
     const actions = document.createElement("div");
     actions.style.display = "flex";
@@ -2929,6 +3013,7 @@ function renderModerationQueue() {
     actions.appendChild(rejBtn);
     card.appendChild(head);
     card.appendChild(body);
+    if (imgWrap) card.appendChild(imgWrap);
     card.appendChild(actions);
     list.appendChild(card);
   }
@@ -3537,6 +3622,14 @@ function wireHudEvents() {
   });
 
   // Note Inspector Controls
+  document.getElementById("pbInspectorEditBtn")?.addEventListener("click", () => {
+    const post = state.posts.find((p) => p.id === state.inspectedPostId);
+    if (!post) return;
+    audio.playUiClick();
+    document.getElementById("pbInspectorDrawer").hidden = true;
+    state.inspectedPostId = 0;
+    openComposer({ editPost: post });
+  });
   document.getElementById("pbCloseInspectorBtn")?.addEventListener("click", () => {
     audio.playUiClick();
     document.getElementById("pbInspectorDrawer").hidden = true;

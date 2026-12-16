@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#090d1a" />
     <title>Class Pinboard</title>
-    <link rel="stylesheet" href="/pinboard/pinboard.css?v=3" />
+    <link rel="stylesheet" href="/pinboard/pinboard.css?v=4" />
     <script src="/session-guard.js?v=2"></script>
     <script src="/live/live-watchdog.js?v=3" defer></script>
   </head>
@@ -348,7 +348,10 @@
     <aside id="pbInspectorDrawer" class="pb-drawer" aria-label="Note Inspector" hidden>
       <div class="pb-drawer-head">
         <h2 class="pb-drawer-title" id="pbInspectorAuthor">Student Note</h2>
-        <button type="button" id="pbCloseInspectorBtn" class="pb-btn pb-btn-small">Close</button>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button type="button" id="pbInspectorEditBtn" class="pb-btn pb-btn-small pb-btn-primary" hidden>Edit Note</button>
+          <button type="button" id="pbCloseInspectorBtn" class="pb-btn pb-btn-small">Close</button>
+        </div>
       </div>
       <div class="pb-drawer-body">
         <div id="pbInspectorMetaRow" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
@@ -666,6 +669,6 @@
       </div>
     </div>
 
-    <script type="module" src="/pinboard/pb-main.js?v=4"></script>
+    <script type="module" src="/pinboard/pb-main.js?v=6"></script>
   </body>
 </html>

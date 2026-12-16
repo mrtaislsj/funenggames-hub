@@ -4,9 +4,24 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
 
 import { VFXEngine } from "./live-vfx.js";
+import {
+  drawBayerBackdrop,
+  drawPainterlyGrainOverlay,
+  drawPixelSprite,
+  prebakeAllPixelSprites
+} from "./live-pixel-atlas.js";
 
 export const STAGE_W = 1600;
 export const STAGE_H = 900;
+export const PIXEL32_W = 480;
+export const PIXEL32_H = 360;
+
+export const ART_STYLE_META = Object.freeze({
+  pixel32: Object.freeze({ id: "pixel32", badge: "32-BIT PIXEL", bloomBoost: 0.76 }),
+  neon_volumetric: Object.freeze({ id: "neon_volumetric", badge: "NEON BLOOM", bloomBoost: 1.0 }),
+  painted_epic: Object.freeze({ id: "painted_epic", badge: "PAINTED EPIC", bloomBoost: 0.72 }),
+  tactile_studio: Object.freeze({ id: "tactile_studio", badge: "TACTILE FX", bloomBoost: 0.84 })
+});
 
 export class StageRenderer {
   constructor(canvas, { audio = null } = {}) {
@@ -14,6 +29,17 @@ export class StageRenderer {
     this.ctx = canvas.getContext("2d", { alpha: false });
     this.audio = audio;
     this.vfx = new VFXEngine();
+
+    prebakeAllPixelSprites();
+
+    // 480x360 internal 4:3 pixel buffer for `pixel32` 32-Bit Arcade Pixel-Art pass
+    this.pixelCanvas = document.createElement("canvas");
+    this.pixelCanvas.width = PIXEL32_W;
+    this.pixelCanvas.height = PIXEL32_H;
+    this.pixelCtx = this.pixelCanvas.getContext("2d", { alpha: false });
+    if (this.pixelCtx) {
+      this.pixelCtx.imageSmoothingEnabled = false;
+    }
 
     // Offscreen downsampled glow buffer for real-time bloom (0.35x virtual stage)
     this.glowCanvas = document.createElement("canvas");
@@ -59,6 +85,31 @@ export class StageRenderer {
 
     this._resizeObserver = null;
     this._onWindowResize = () => this.resize();
+    this._tickBound = (now) => this._onRaf(now);
+    this._onVisibilityChange = () => {
+      if (!this.running) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        if (this.rafId) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = 0;
+        }
+      } else if (!this.rafId) {
+        this.lastTs = performance.now();
+        this.rafId = requestAnimationFrame(this._tickBound);
+      }
+    };
+  }
+
+  _onRaf(now) {
+    if (!this.running) return;
+    if (typeof document !== "undefined" && document.hidden) {
+      this.rafId = 0;
+      return;
+    }
+    const rawDt = Math.max(0.001, Math.min(0.05, (now - this.lastTs) / 1000));
+    this.lastTs = now;
+    this._frame(rawDt);
+    this.rafId = requestAnimationFrame(this._tickBound);
   }
 
   registerModes(modeMap) {
@@ -145,15 +196,13 @@ export class StageRenderer {
       this._resizeObserver.observe(this.canvas);
     }
     window.addEventListener("resize", this._onWindowResize);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", this._onVisibilityChange);
+    }
     this.lastTs = performance.now();
-    const tick = (now) => {
-      if (!this.running) return;
-      const rawDt = Math.max(0.001, Math.min(0.05, (now - this.lastTs) / 1000));
-      this.lastTs = now;
-      this._frame(rawDt);
-      this.rafId = requestAnimationFrame(tick);
-    };
-    this.rafId = requestAnimationFrame(tick);
+    if (typeof document === "undefined" || !document.hidden) {
+      this.rafId = requestAnimationFrame(this._tickBound);
+    }
   }
 
   stop() {
@@ -167,6 +216,9 @@ export class StageRenderer {
       this._resizeObserver = null;
     }
     window.removeEventListener("resize", this._onWindowResize);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this._onVisibilityChange);
+    }
   }
 
   addLightHalo(x, y, radius, color, alpha = 0.55) {
@@ -218,19 +270,37 @@ export class StageRenderer {
     const camY = this.vfx.camOffsetY;
     const camRot = this.vfx.camAngle;
 
-    const applyStageTransform = (targetCtx, baseScale, baseOx, baseOy, parallax = 1) => {
+    const artStyle = this.modeRenderer?.artStyle || "neon_volumetric";
+    const styleMeta = ART_STYLE_META[artStyle] || ART_STYLE_META.neon_volumetric;
+    const isPixel32 = artStyle === "pixel32" && Boolean(this.pixelCtx);
+    const drawCtx = isPixel32 ? this.pixelCtx : ctx;
+
+    const applyStageTransform = (targetCtx, baseScaleX, baseScaleY, baseOx, baseOy, parallax = 1) => {
       targetCtx.setTransform(1, 0, 0, 1, 0, 0);
-      targetCtx.translate(baseOx + (STAGE_W * baseScale) * 0.5, baseOy + (STAGE_H * baseScale) * 0.5);
+      targetCtx.translate(baseOx + (STAGE_W * baseScaleX) * 0.5, baseOy + (STAGE_H * baseScaleY) * 0.5);
       const z = 1 + (zoom - 1) * parallax;
-      targetCtx.scale(baseScale * z, baseScale * z);
+      targetCtx.scale(baseScaleX * z, baseScaleY * z);
       if (parallax > 0.25 && Math.abs(camRot) > 0.0001) {
         targetCtx.rotate(camRot * parallax);
       }
       targetCtx.translate(-STAGE_W * 0.5 + camX * parallax, -STAGE_H * 0.5 + camY * parallax);
     };
 
+    const pScaleX = isPixel32 ? PIXEL32_W / STAGE_W : scale;
+    const pScaleY = isPixel32 ? PIXEL32_H / STAGE_H : scale;
+    const pOx = isPixel32 ? 0 : ox;
+    const pOy = isPixel32 ? 0 : oy;
+
+    if (isPixel32) {
+      this.pixelCtx.setTransform(1, 0, 0, 1, 0, 0);
+      this.pixelCtx.imageSmoothingEnabled = false;
+      this.pixelCtx.fillStyle = "#090a14";
+      this.pixelCtx.fillRect(0, 0, PIXEL32_W, PIXEL32_H);
+    }
+
     const rc = {
-      ctx,
+      ctx: drawCtx,
+      hiCtx: ctx,
       glowCtx,
       stage: this,
       vfx: this.vfx,
@@ -238,6 +308,8 @@ export class StageRenderer {
       time: this.time,
       dt: simDt,
       rawDt,
+      artStyle,
+      isPixelPass: isPixel32,
       snapshot: this.snapshot,
       modeState: this.snapshot?.room?.mode_state || {},
       room: this.snapshot?.room || {},
@@ -251,8 +323,8 @@ export class StageRenderer {
     }
 
     // PASS 0: Deep Backdrop (0.15x camera parallax)
-    applyStageTransform(ctx, scale, ox, oy, 0.15);
-    applyStageTransform(glowCtx, gs, 0, 0, 0.15);
+    applyStageTransform(drawCtx, pScaleX, pScaleY, pOx, pOy, 0.15);
+    applyStageTransform(glowCtx, gs, gs, 0, 0, 0.15);
     if (this.modeRenderer?.renderLayer0) {
       this.modeRenderer.renderLayer0(rc);
     } else {
@@ -260,15 +332,15 @@ export class StageRenderer {
     }
 
     // PASS 1: Far Parallax & Volumetric God-Rays (0.45x camera parallax)
-    applyStageTransform(ctx, scale, ox, oy, 0.45);
-    applyStageTransform(glowCtx, gs, 0, 0, 0.45);
+    applyStageTransform(drawCtx, pScaleX, pScaleY, pOx, pOy, 0.45);
+    applyStageTransform(glowCtx, gs, gs, 0, 0, 0.45);
     if (this.modeRenderer?.renderLayer1) {
       this.modeRenderer.renderLayer1(rc);
     }
 
     // PASS 2: Midground Interactive Arena Structures (1.0x camera parallax)
-    applyStageTransform(ctx, scale, ox, oy, 1.0);
-    applyStageTransform(glowCtx, gs, 0, 0, 1.0);
+    applyStageTransform(drawCtx, pScaleX, pScaleY, pOx, pOy, 1.0);
+    applyStageTransform(glowCtx, gs, gs, 0, 0, 1.0);
     if (this.modeRenderer?.renderLayer2) {
       this.modeRenderer.renderLayer2(rc);
     }
@@ -277,11 +349,25 @@ export class StageRenderer {
     if (this.modeRenderer?.renderLayer3) {
       this.modeRenderer.renderLayer3(rc);
     }
-    this.vfx.renderLayer(ctx, glowCtx, 3);
+    this.vfx.renderLayer(drawCtx, glowCtx, 3);
 
-    // PASS 4: Foreground Dust Motes, Layer-4 Particles, Real-Time Bloom, Chromatic Aberration & Vignette
-    applyStageTransform(ctx, scale, ox, oy, 1.18);
-    applyStageTransform(glowCtx, gs, 0, 0, 1.18);
+    // Upscale 480x360 pixel32 buffer crisply onto main high-DPI canvas with nearest-neighbor filtering
+    if (isPixel32) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(this.pixelCanvas, ox, oy, STAGE_W * scale, STAGE_H * scale);
+      ctx.restore();
+    } else if (artStyle === "painted_epic") {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      drawPainterlyGrainOverlay(ctx, pw, ph, 0.15);
+    }
+
+    // PASS 4: High-DPI Foreground Dust Motes, Layer-4 Callouts/Particles, Real-Time Bloom, Chromatic Aberration & Vignette
+    rc.ctx = ctx;
+    rc.isPixelPass = false;
+    applyStageTransform(ctx, scale, scale, ox, oy, 1.18);
+    applyStageTransform(glowCtx, gs, gs, 0, 0, 1.18);
     this._renderForegroundMotes(rc);
     if (this.modeRenderer?.renderLayer4) {
       this.modeRenderer.renderLayer4(rc);
@@ -302,9 +388,9 @@ export class StageRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.78;
+    ctx.globalAlpha = 0.78 * styleMeta.bloomBoost;
     ctx.drawImage(this.bloomBlurCanvas, ox, oy, STAGE_W * scale, STAGE_H * scale);
-    ctx.globalAlpha = 0.36;
+    ctx.globalAlpha = 0.36 * styleMeta.bloomBoost;
     ctx.drawImage(this.glowCanvas, ox, oy, STAGE_W * scale, STAGE_H * scale);
     ctx.restore();
 
@@ -349,7 +435,7 @@ export class StageRenderer {
     // Climax Victory / Defeat Diegetic Banner if mode reached a climax
     const winner = rc.modeState?.climax_winner;
     if (winner) {
-      applyStageTransform(ctx, scale, ox, oy, 1.0);
+      applyStageTransform(ctx, scale, scale, ox, oy, 1.0);
       drawClimaxBanner(ctx, rc.modeState, this.time);
     }
   }
@@ -1040,4 +1126,144 @@ function drawClimaxBanner(ctx, modeState, time) {
     ctx.fillText(String(modeState.climax_reason).slice(0, 72), 0, 24);
   }
   ctx.restore();
+}
+
+/* =========================================================================
+   ART-STYLE PASS SHADER HELPERS (PIXEL32, NEON_VOLUMETRIC, TACTILE_STUDIO)
+   ========================================================================= */
+
+/**
+ * Draws a pre-baked 32-bit sprite inside virtual 1600x900 coordinates while preserving
+ * 1:1 square pixels inside the 480x360 `pixel32` pass!
+ */
+export function drawStagePixelSprite(rc, spriteId, frameIdx, x, y, scale = 5, flipX = false) {
+  const ctx = rc.ctx;
+  if (!ctx) return;
+  const aspectCorrectionX = rc.isPixelPass ? (STAGE_W / STAGE_H) / (PIXEL32_W / PIXEL32_H) : 1;
+  ctx.save();
+  ctx.translate(x, y);
+  if (aspectCorrectionX !== 1) {
+    ctx.scale(aspectCorrectionX, 1);
+  }
+  drawPixelSprite(ctx, spriteId, frameIdx, 0, 0, scale, flipX);
+  ctx.restore();
+}
+
+export { drawBayerBackdrop };
+
+/**
+ * `neon_volumetric` pass helper: Perspective holographic laser grid with horizon glow.
+ */
+export function drawHolographicGrid(ctx, glowCtx, W, H, horizonY, time, color = "#38bdf8", scrollSpeed = 80) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.28;
+  ctx.lineWidth = 1.6;
+  const cx = W * 0.5;
+  for (let i = -9; i <= 9; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(cx + i * 44, horizonY);
+    ctx.lineTo(cx + i * 215, H + 20);
+    ctx.stroke();
+  }
+  const phase = ((time * scrollSpeed) % 60) / 60;
+  for (let r = 0; r < 9; r += 1) {
+    const p = (r + phase) / 9;
+    const y = horizonY + Math.pow(p, 1.85) * (H - horizonY);
+    ctx.globalAlpha = 0.1 + p * 0.34;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  if (glowCtx) {
+    glowCtx.save();
+    glowCtx.globalAlpha = 0.32;
+    const hg = glowCtx.createLinearGradient(0, horizonY - 24, 0, horizonY + 42);
+    hg.addColorStop(0, "rgba(0,0,0,0)");
+    hg.addColorStop(0.5, color);
+    hg.addColorStop(1, "rgba(0,0,0,0)");
+    glowCtx.fillStyle = hg;
+    glowCtx.fillRect(0, horizonY - 24, W, 66);
+    glowCtx.restore();
+  }
+}
+
+/**
+ * `neon_volumetric` / `painted_epic` pass helper: Volumetric spotlight cone.
+ */
+export function drawVolumetricSpotlight(ctx, glowCtx, srcX, srcY, dstX, dstY, topW, botW, color, alpha = 0.2) {
+  const paintCone = (c, a) => {
+    c.save();
+    c.globalAlpha = a;
+    const g = c.createLinearGradient(srcX, srcY, dstX, dstY);
+    g.addColorStop(0, color);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(srcX - topW * 0.5, srcY);
+    c.lineTo(srcX + topW * 0.5, srcY);
+    c.lineTo(dstX + botW * 0.5, dstY);
+    c.lineTo(dstX - botW * 0.5, dstY);
+    c.closePath();
+    c.fill();
+    c.restore();
+  };
+  paintCone(ctx, alpha);
+  if (glowCtx) paintCone(glowCtx, alpha * 0.85);
+}
+
+/**
+ * `tactile_studio` pass helper: Specular glass vessel highlight & caustic wave surface.
+ */
+export function drawCausticLiquid(ctx, glowCtx, x, y, w, h, fillRatio, colorTop, colorBot, time) {
+  const ratio = Math.max(0.04, Math.min(1, fillRatio));
+  const liqH = h * ratio;
+  const topY = y + h - liqH;
+
+  ctx.save();
+  const lg = ctx.createLinearGradient(x, topY, x, y + h);
+  lg.addColorStop(0, colorTop);
+  lg.addColorStop(1, colorBot);
+  ctx.fillStyle = lg;
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  const steps = 12;
+  for (let i = 0; i <= steps; i += 1) {
+    const px = x + (w / steps) * i;
+    const wave = Math.sin(time * 4.4 + i * 0.85) * 4.5 + Math.cos(time * 2.9 - i * 0.6) * 2.5;
+    ctx.lineTo(px, topY + wave);
+  }
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Surface foam meniscus highlight
+  ctx.strokeStyle = "rgba(255,255,255,0.68)";
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i += 1) {
+    const px = x + (w / steps) * i;
+    const wave = Math.sin(time * 4.4 + i * 0.85) * 4.5 + Math.cos(time * 2.9 - i * 0.6) * 2.5;
+    if (i === 0) ctx.moveTo(px, topY + wave);
+    else ctx.lineTo(px, topY + wave);
+  }
+  ctx.stroke();
+
+  // Specular vertical glass reflection streak
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.beginPath();
+  ctx.roundRect(x + w * 0.1, y + 8, Math.max(5, w * 0.09), h - 16, 4);
+  ctx.fill();
+  ctx.restore();
+
+  if (glowCtx) {
+    glowCtx.save();
+    glowCtx.globalAlpha = 0.36;
+    glowCtx.fillStyle = colorTop;
+    glowCtx.fillRect(x, topY, w, liqH);
+    glowCtx.restore();
+  }
 }

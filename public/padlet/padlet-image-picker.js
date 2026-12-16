@@ -2,7 +2,7 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import { createPadletIconCanvas } from "./padlet-icons.js?v=1";
-import { checkPadletContent, KIND_LANGUAGE_WARNING } from "./padlet-profanity.js?v=1";
+import { checkPadletContent, KIND_LANGUAGE_WARNING } from "./padlet-profanity.js?v=2";
 
 const SAFE_QUICK_TOPICS = [
   "Animals",

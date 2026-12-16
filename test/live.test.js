@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { resetRateLimitStateForTests } from "../lib/rate-limit.js";
 import {
   containsUnicodeEmoji,
   PENALTY_ERROR_MESSAGE
@@ -59,21 +60,27 @@ describe("LIVE Whole-Class Quiz & Presentation System (Mode A)", () => {
   });
 
   beforeEach(async () => {
-    await env.DB.batch(
-      [
-        "score_logs",
-        "user_profiles",
-        "class_warfare",
-        "class_warfare_logs",
-        "class_warfare_contributors",
-        "class_warfare_seasons",
-        "live_question_sets",
-        "live_rooms",
-        "live_players",
-        "live_answers",
-        "live_votes"
-      ].map((t) => env.DB.prepare(`DROP TABLE IF EXISTS ${t}`))
-    );
+    resetRateLimitStateForTests();
+    for (const t of [
+      "score_logs",
+      "login_attempts",
+      "user_profiles",
+      "class_warfare",
+      "class_warfare_logs",
+      "class_warfare_contributors",
+      "class_warfare_seasons",
+      "live_question_sets",
+      "live_rooms",
+      "live_players",
+      "live_answers",
+      "live_votes"
+    ]) {
+      try {
+        await env.DB.prepare(`DELETE FROM ${t}`).run();
+      } catch {
+        // Table not created yet
+      }
+    }
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
       `INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points) VALUES
@@ -339,7 +346,7 @@ describe("LIVE Whole-Class Quiz & Presentation System (Mode A)", () => {
 
     // 13. slide
     t0 += 10000;
-    await controlLiveRoom(env.DB, teacherUser, { pin, action: "next" }, t0);
+    await apiSend("POST", "/api/live/control", teacher, { pin, action: "next" });
     const slideState = await (await apiGet(`/api/live/state?pin=${pin}&sync=1`, alice)).json();
     expect(slideState.room.phase).toBe("slide");
     expect(slideState.item.type).toBe("slide");
@@ -376,10 +383,10 @@ describe("LIVE Whole-Class Quiz & Presentation System (Mode A)", () => {
     expect(bad1Body.points).toBe(50);
     expect(bad1Body.error).toBe(PENALTY_ERROR_MESSAGE);
 
-    // 2. Ben (35 coins) submits Unicode emoji -> HTTP 400, floored at 0 coins
+    // 2. Ben (35 coins) submits vulgar emoji -> HTTP 400, floored at 0 coins
     const bad2 = await apiSend("POST", "/api/live/answer", ben, {
       pin,
-      answer: { text: "hello \u{1F600}" }
+      answer: { text: "hello \u{1F595}" }
     });
     expect(bad2.status).toBe(400);
     const bad2Body = await bad2.json();

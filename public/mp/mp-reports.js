@@ -4,9 +4,54 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
+import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=1";
+import { getSharedLiveAudio } from "../live/live-audio.js?v=2";
 
 const PUBLIC_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
 const ADMIN_CLASSES = [...PUBLIC_CLASSES, "4D"];
+
+export const MP_PRESET_CATALOG = Object.freeze([
+  {
+    id: "mp_boss_raid",
+    title: "OSRS Dragon & Titan Raid",
+    mechanicPill: "CO-OP BOSS RAID",
+    artStyle: "pixel32",
+    artBadge: "32-BIT PIXEL",
+    rule: "Answer to unleash rune-blade crits & shield parries against volcanic Dragon & Stone Titan bosses."
+  },
+  {
+    id: "mp_grand_prix",
+    title: "Skyway & Circuit Grand Prix",
+    mechanicPill: "CIRCUIT RACE",
+    artStyle: "neon_volumetric",
+    artBadge: "NEON BLOOM",
+    rule: "Steer anti-gravity pods across 3 neon skyway lanes, hit boost pads, and ignite fast-answer turbo surges."
+  },
+  {
+    id: "mp_gold_rush",
+    title: "Crystal Cavern Gold Rush",
+    mechanicPill: "MINING RUSH",
+    artStyle: "pixel32",
+    artBadge: "32-BIT PIXEL",
+    rule: "Swing pickaxes at glowing crystal boulders and crack iron chests for 2x/3x gold showers or 15% steals."
+  },
+  {
+    id: "mp_territory",
+    title: "Four-Banner Kingdom Siege",
+    mechanicPill: "4-BANNER SIEGE",
+    artStyle: "painted_epic",
+    artBadge: "PAINTED EPIC",
+    rule: "Command Crimson, Cobalt, Emerald, or Gold banner towers to capture hexes and fire siege volleys."
+  },
+  {
+    id: "mp_pet_arena",
+    title: "Safari Companion Showdown",
+    mechanicPill: "CREATURE DUEL",
+    artStyle: "painted_epic",
+    artBadge: "PAINTED EPIC",
+    rule: "Team up with animated wildlife companions to charge streak harmony beams in a golden-hour stadium."
+  }
+]);
 
 function escapeCsvCell(val) {
   let s = String(val ?? "");
@@ -19,6 +64,15 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
   const notify = (msg) => {
     if (typeof onNotify === "function") onNotify(msg);
   };
+  const sfx = getSharedLiveAudio();
+  let presetDioramaMgr = null;
+
+  function teardownPresetDioramas() {
+    if (presetDioramaMgr) {
+      presetDioramaMgr.destroy();
+      presetDioramaMgr = null;
+    }
+  }
 
   let state = {
     loading: true,
@@ -153,6 +207,7 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
   }
 
   function render() {
+    teardownPresetDioramas();
     container.innerHTML = "";
     const wrap = document.createElement("div");
     wrap.style.display = "flex";
@@ -255,36 +310,55 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
     });
     trackSel.addEventListener("change", () => {
       state.track = trackSel.value;
-      const list = state.track === "arena" ? state.arenaGames : state.hubGames;
+      const list = state.track === "arena" ? (state.arenaGames.length ? state.arenaGames : MP_PRESET_CATALOG) : state.hubGames;
       if (list.length > 0) state.gameId = list[0].id;
       render();
     });
 
-    const gameSel = document.createElement("select");
-    gameSel.className = "mp-select";
-    gameSel.style.width = "100%";
-    const activeGames = state.track === "arena" ? state.arenaGames : state.hubGames;
-    if (activeGames.length === 0) {
-      const emptyOpt = document.createElement("option");
-      emptyOpt.value = "";
-      emptyOpt.textContent = "No games loaded — click Refresh";
-      emptyOpt.disabled = true;
-      emptyOpt.selected = true;
-      gameSel.appendChild(emptyOpt);
-    } else {
-      activeGames.forEach((g) => {
-        const o = document.createElement("option");
-        o.value = g.id;
-        const lockSuffix = g.locked ? " [Solo Locked]" : "";
-        o.textContent = (g.tag ? `[${g.tag}] ${g.title}` : g.title) + lockSuffix;
-        o.selected = state.gameId === g.id;
-        gameSel.appendChild(o);
+    gameBox.appendChild(trackSel);
+
+    // Synced hidden input so underlying form/preset value is always addressable in DOM
+    const hiddenPresetInput = document.createElement("input");
+    hiddenPresetInput.type = "hidden";
+    hiddenPresetInput.name = "mp_preset_game_id";
+    hiddenPresetInput.value = state.gameId;
+    gameBox.appendChild(hiddenPresetInput);
+
+    if (state.track === "hub_game") {
+      const gameSel = document.createElement("select");
+      gameSel.className = "mp-select";
+      gameSel.style.width = "100%";
+      const activeGames = state.hubGames;
+      if (activeGames.length === 0) {
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "No games loaded — click Refresh";
+        emptyOpt.disabled = true;
+        emptyOpt.selected = true;
+        gameSel.appendChild(emptyOpt);
+      } else {
+        activeGames.forEach((g) => {
+          const o = document.createElement("option");
+          o.value = g.id;
+          const lockSuffix = g.locked ? " [Solo Locked]" : "";
+          o.textContent = (g.tag ? `[${g.tag}] ${g.title}` : g.title) + lockSuffix;
+          o.selected = state.gameId === g.id;
+          gameSel.appendChild(o);
+        });
+      }
+      gameSel.addEventListener("change", () => {
+        state.gameId = gameSel.value;
+        hiddenPresetInput.value = state.gameId;
       });
+      gameBox.appendChild(gameSel);
+    } else {
+      const activePresetMeta =
+        MP_PRESET_CATALOG.find((p) => p.id === state.gameId) || MP_PRESET_CATALOG[0];
+      const selectedSummary = document.createElement("div");
+      selectedSummary.className = "mp-preset-selected-readout";
+      selectedSummary.textContent = `Selected Arena: ${activePresetMeta.title}`;
+      gameBox.appendChild(selectedSummary);
     }
-    gameSel.addEventListener("change", () => {
-      state.gameId = gameSel.value;
-    });
-    gameBox.append(trackSel, gameSel);
 
     // 3. Win Condition & Max Players (2-50)
     const rulesBox = document.createElement("div");
@@ -389,6 +463,97 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
     clsBox.append(chips, allowLbl);
 
     form.append(deckBox, gameBox, rulesBox, clsBox);
+
+    // 2B. 5-Card Interactive Visual Preset Grid for Track 2 Dedicated Arenas
+    if (state.track === "arena") {
+      const presetSection = document.createElement("div");
+      presetSection.style.gridColumn = "1 / -1";
+      presetSection.style.marginTop = "4px";
+
+      const presetHeader = document.createElement("label");
+      presetHeader.style.display = "block";
+      presetHeader.style.fontSize = "12px";
+      presetHeader.style.fontWeight = "900";
+      presetHeader.style.letterSpacing = "0.06em";
+      presetHeader.style.color = "#fef08a";
+      presetHeader.style.marginBottom = "8px";
+      presetHeader.textContent =
+        "SELECT TRACK 2 DEDICATED ARENA PRESET (5-LAYER AAA CANVAS STAGE & PROCEDURAL WEB AUDIO)";
+      presetSection.appendChild(presetHeader);
+
+      const presetGrid = document.createElement("div");
+      presetGrid.className = "mp-preset-picker-grid";
+      presetDioramaMgr = new DioramaPreviewManager();
+      const presetCardMap = new Map();
+
+      const mergedPresets = MP_PRESET_CATALOG.map((meta) => {
+        const serverRow = state.arenaGames.find((g) => g.id === meta.id);
+        return {
+          ...meta,
+          title: serverRow?.title || meta.title
+        };
+      });
+
+      mergedPresets.forEach((preset) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = `mp-preset-card ${state.gameId === preset.id ? "is-selected" : ""}`;
+        card.dataset.presetId = preset.id;
+
+        ["tl", "tr", "bl", "br"].forEach((pos) => {
+          const rv = document.createElement("span");
+          rv.className = `mp-card-rivet rivet-${pos}`;
+          rv.setAttribute("aria-hidden", "true");
+          card.appendChild(rv);
+        });
+
+        const bannerWrap = document.createElement("div");
+        bannerWrap.className = "mp-preset-banner-wrap";
+        const cvs = document.createElement("canvas");
+        cvs.className = "mp-preset-banner-canvas";
+        cvs.setAttribute("aria-hidden", "true");
+
+        const pillsRow = document.createElement("div");
+        pillsRow.className = "mp-preset-pills-row";
+        const rolePill = document.createElement("span");
+        rolePill.className = "mp-preset-role-pill";
+        rolePill.textContent = preset.mechanicPill;
+        const artPill = document.createElement("span");
+        artPill.className = `mp-preset-art-pill art-${preset.artStyle}`;
+        artPill.textContent = preset.artBadge;
+        pillsRow.append(rolePill, artPill);
+
+        bannerWrap.append(cvs, pillsRow);
+        presetDioramaMgr.register(cvs, preset.id);
+
+        const body = document.createElement("div");
+        body.className = "mp-preset-card-body";
+        const titleEl = document.createElement("div");
+        titleEl.className = "mp-preset-card-title";
+        titleEl.textContent = preset.title;
+        const ruleEl = document.createElement("div");
+        ruleEl.className = "mp-preset-card-rule";
+        ruleEl.textContent = preset.rule;
+        body.append(titleEl, ruleEl);
+
+        card.append(bannerWrap, body);
+        card.addEventListener("click", () => {
+          state.gameId = preset.id;
+          hiddenPresetInput.value = preset.id;
+          sfx.play("lock_in");
+          presetCardMap.forEach((el, k) => el.classList.toggle("is-selected", k === preset.id));
+          const readout = gameBox.querySelector(".mp-preset-selected-readout");
+          if (readout) {
+            readout.textContent = `Selected Arena: ${preset.title}`;
+          }
+        });
+        presetCardMap.set(preset.id, card);
+        presetGrid.appendChild(card);
+      });
+
+      presetSection.appendChild(presetGrid);
+      form.appendChild(presetSection);
+    }
 
     const publishRow = document.createElement("div");
     publishRow.style.display = "flex";
@@ -561,6 +726,15 @@ export function mountMpReportsDashboard(container, { onNotify = null, initialMod
   const notify = (msg) => {
     if (typeof onNotify === "function") onNotify(msg);
   };
+  const sfx = getSharedLiveAudio();
+  let presetDioramaMgr = null;
+
+  function teardownPresetDioramas() {
+    if (presetDioramaMgr) {
+      presetDioramaMgr.destroy();
+      presetDioramaMgr = null;
+    }
+  }
 
   let state = {
     mode: initialMode === "live" ? "live" : "mp", // "mp" | "live"
@@ -649,6 +823,7 @@ export function mountMpReportsDashboard(container, { onNotify = null, initialMod
   }
 
   function render() {
+    teardownPresetDioramas();
     container.innerHTML = "";
     const wrap = document.createElement("div");
     wrap.style.display = "flex";

@@ -588,6 +588,105 @@ export class LiveAudioEngine {
         this._osc({ type: "sine", freq: 95, endFreq: 28, dur: 0.45, gain: 0.22 });
         break;
 
+      // --- CLASSIC CHAMPIONSHIP STAGE & SHARED MULTIPLAYER (MODE B) FOLEY ---
+      case "spotlight_on":
+        this._osc({ type: "sine", freq: 110, endFreq: 220, dur: 0.14, gain: 0.14, wet: 0.3, pan });
+        this._fmClang({ carrier: 880 * j, modRatio: 1.5, modIndex: 90, dur: 0.16, gain: 0.06, wet: 0.35, pan });
+        break;
+
+      case "confetti_burst":
+        this._noise({ dur: 0.16, gain: 0.16, filterType: "bandpass", filterFreq: 1400, filterEndFreq: 3200, wet: 0.3, pan });
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          this._osc({ type: "triangle", freq: f * j, dur: 0.22, delay: idx * 0.04, gain: 0.075, wet: 0.38, pan });
+        });
+        break;
+
+      case "correct_chime":
+        [523.25, 659.25, 783.99].forEach((f, idx) => {
+          this._osc({ type: idx === 2 ? "sine" : "triangle", freq: f * j, dur: 0.16, delay: idx * 0.055, gain: 0.11, wet: 0.28, pan });
+        });
+        break;
+
+      case "wrong_buzz":
+        this._osc({ type: "sawtooth", freq: 235 * j, endFreq: 155, dur: 0.18, gain: 0.1, filterFreq: 950, wet: 0.2, pan });
+        this._osc({ type: "triangle", freq: 162 * j, endFreq: 112, dur: 0.24, delay: 0.09, gain: 0.11, wet: 0.24, pan });
+        break;
+
+      case "anti_spam":
+        this._osc({ type: "square", freq: 320, dur: 0.065, gain: 0.065, filterFreq: 1800, wet: 0.1 });
+        this._osc({ type: "square", freq: 275, dur: 0.085, delay: 0.085, gain: 0.065, filterFreq: 1600, wet: 0.1 });
+        break;
+
+      case "phase2_unlock":
+        [440, 554.37, 880].forEach((f, idx) => {
+          this._osc({ type: idx === 2 ? "triangle" : "square", freq: f * j, dur: idx === 2 ? 0.22 : 0.1, delay: idx * 0.06, gain: 0.085, filterFreq: 3200, wet: 0.26 });
+        });
+        break;
+
+      case "dragon_roar":
+        this._osc({ type: "sawtooth", freq: 122 * j, endFreq: 54, dur: 0.46, gain: 0.18, filterFreq: 680, filterEndFreq: 210, wet: 0.42, pan });
+        this._noise({ dur: 0.4, gain: 0.16, filterType: "bandpass", filterFreq: 480, filterEndFreq: 190, q: 1.1, wet: 0.38, pan });
+        break;
+
+      case "sword_impact": {
+        const isCrit = Boolean(opts.crit);
+        this._noise({ dur: 0.09, gain: 0.14, filterType: "highpass", filterFreq: 2500, wet: 0.18, pan });
+        this._fmClang({ carrier: (isCrit ? 920 : 580) * j, modRatio: 2.37, modIndex: 280, dur: 0.18, gain: 0.11, wet: 0.28, pan });
+        this._osc({ type: "sine", freq: 135, endFreq: 42, dur: 0.18, gain: isCrit ? 0.22 : 0.14, pan });
+        if (isCrit) {
+          this._osc({ type: "triangle", freq: 1318.5, endFreq: 1760, dur: 0.22, delay: 0.035, gain: 0.11, wet: 0.4, pan });
+        }
+        break;
+      }
+
+      case "lane_whoosh":
+        this._noise({ dur: 0.11, gain: 0.095, filterType: "bandpass", filterFreq: 900, filterEndFreq: 2100, wet: 0.18, pan });
+        this._osc({ type: "sine", freq: 320 * j, endFreq: 490 * j, dur: 0.095, gain: 0.075, wet: 0.15, pan });
+        break;
+
+      case "turbo_sweep":
+        this._osc({ type: "sawtooth", freq: 210 * j, endFreq: 820 * j, dur: 0.3, gain: 0.1, filterFreq: 800, filterEndFreq: 4600, q: 2.4, wet: 0.34, pan });
+        this._noise({ dur: 0.26, gain: 0.11, filterType: "bandpass", filterFreq: 1200, filterEndFreq: 3400, wet: 0.28, pan });
+        break;
+
+      case "pickaxe_clink":
+      case "chest_creak":
+        this._fmClang({ carrier: 1180 * j, modRatio: 2.71, modIndex: 310, dur: 0.16, gain: 0.095, wet: 0.3, pan });
+        this._osc({ type: "sawtooth", freq: 195 * j, endFreq: 265, dur: 0.11, gain: 0.065, filterFreq: 950, pan });
+        break;
+
+      case "coin_cascade": {
+        const notes = [987.77, 1174.66, 1318.51, 1567.98, 1975.53];
+        const cnt = Math.min(5, Math.max(2, Number(opts.count) || 4));
+        for (let i = 0; i < cnt; i += 1) {
+          this._fmClang({ carrier: notes[i] * j, modRatio: 2.0, modIndex: 140, dur: 0.15, delay: i * 0.052, gain: 0.09, wet: 0.36, pan });
+        }
+        break;
+      }
+
+      case "steal_alarm":
+        this._osc({ type: "square", freq: 660, endFreq: 880, dur: 0.1, gain: 0.085, filterFreq: 2600, wet: 0.22 });
+        this._osc({ type: "square", freq: 880, endFreq: 660, dur: 0.11, delay: 0.11, gain: 0.085, filterFreq: 2600, wet: 0.22 });
+        break;
+
+      case "tile_capture":
+        this._osc({ type: "sine", freq: 190 * j, endFreq: 85, dur: 0.14, gain: 0.16, wet: 0.18, pan });
+        this._osc({ type: "triangle", freq: 523.25 * j, endFreq: 659.25, dur: 0.16, delay: 0.05, gain: 0.1, wet: 0.3, pan });
+        break;
+
+      case "watchtower_build":
+      case "triumph_horn":
+        [261.63, 392.0, 523.25].forEach((f, idx) => {
+          this._osc({ type: "sawtooth", freq: f * j, dur: 0.32, delay: idx * 0.07, gain: 0.08, filterFreq: 2200, wet: 0.42, pan });
+        });
+        this._osc({ type: "sine", freq: 130.81, endFreq: 65.4, dur: 0.24, gain: 0.16 });
+        break;
+
+      case "elemental_beam":
+        this._osc({ type: "sawtooth", freq: 360 * j, endFreq: 960 * j, dur: 0.28, gain: 0.095, filterFreq: 1200, filterEndFreq: 4800, q: 2.8, wet: 0.36, pan });
+        this._osc({ type: "sine", freq: 720 * j, endFreq: 1320 * j, dur: 0.26, delay: 0.035, gain: 0.1, wet: 0.4, pan });
+        break;
+
       default:
         this._osc({ type: "triangle", freq: 520 * j, dur: 0.08, gain: 0.08 });
         break;

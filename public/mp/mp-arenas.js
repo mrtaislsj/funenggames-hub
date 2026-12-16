@@ -5,12 +5,20 @@
 
 import { createArenaLoop } from "./mp-canvas.js";
 import { createMpDeckAdapter } from "./mp-deck-adapter.js";
-import { createMpPixelIconCanvas, paintMpPixelIcon } from "./mp-pixel-art.js";
+import { paintProceduralAudioIcon } from "./mp-audio.js";
 import { createBossRaidArena } from "./arenas/arena-boss-raid.js";
 import { createGrandPrixArena } from "./arenas/arena-grand-prix.js";
 import { createGoldRushArena } from "./arenas/arena-gold-rush.js";
 import { createTerritoryArena } from "./arenas/arena-territory.js";
 import { createPetArena } from "./arenas/arena-pet-arena.js";
+
+const ARENA_ART_STYLE = Object.freeze({
+  mp_boss_raid: "pixel32",
+  mp_grand_prix: "neon_volumetric",
+  mp_gold_rush: "pixel32",
+  mp_territory: "painted_epic",
+  mp_pet_arena: "painted_epic"
+});
 
 function buildArenaInstance(gameId, deps) {
   if (gameId === "mp_boss_raid") return createBossRaidArena(deps);
@@ -67,18 +75,46 @@ export function createMpArenaController({
   scorePill.className = "mp-hud-pill green";
   const timerPill = document.createElement("span");
   timerPill.className = "mp-hud-pill";
+  const audioCluster = document.createElement("div");
+  audioCluster.className = "mp-audio-cluster";
   const muteBtn = document.createElement("button");
   muteBtn.type = "button";
   muteBtn.className = "mp-btn";
-  muteBtn.style.minHeight = "32px";
-  muteBtn.style.padding = "4px 8px";
-  const muteIcon = createMpPixelIconCanvas(audio?.isMuted?.() ? "sound_off" : "sound_on", 2);
+  muteBtn.style.minHeight = "30px";
+  muteBtn.style.padding = "3px 8px";
+  const muteIcon = document.createElement("canvas");
+  muteIcon.width = 20;
+  muteIcon.height = 20;
+  paintProceduralAudioIcon(muteIcon, {
+    muted: Boolean(audio?.isMuted?.()),
+    volume: audio?.getVolume?.() ?? 0.8
+  });
   muteBtn.appendChild(muteIcon);
+
+  const volSlider = document.createElement("input");
+  volSlider.type = "range";
+  volSlider.min = "0";
+  volSlider.max = "100";
+  volSlider.value = String(Math.round((audio?.getVolume?.() ?? 0.8) * 100));
+  volSlider.className = "mp-volume-slider";
+  volSlider.title = "Master Procedural Synth Volume";
+
   muteBtn.addEventListener("click", () => {
     const nextMuted = audio?.toggleMute?.();
-    paintMpPixelIcon(muteIcon, nextMuted ? "sound_off" : "sound_on", 2);
+    paintProceduralAudioIcon(muteIcon, {
+      muted: Boolean(nextMuted),
+      volume: audio?.getVolume?.() ?? 0.8
+    });
   });
-  hudRight.append(scorePill, timerPill, muteBtn);
+  volSlider.addEventListener("input", () => {
+    audio?.setVolume?.(Number(volSlider.value) / 100);
+    paintProceduralAudioIcon(muteIcon, {
+      muted: Boolean(audio?.isMuted?.()),
+      volume: audio?.getVolume?.() ?? 0.8
+    });
+  });
+  audioCluster.append(muteBtn, volSlider);
+  hudRight.append(scorePill, timerPill, audioCluster);
   hud.append(hudLeft, hudCenter, hudRight);
 
   const viewport = document.createElement("div");
@@ -94,8 +130,10 @@ export function createMpArenaController({
   frameBox.append(hud, viewport);
   stageEl.appendChild(frameBox);
 
+  const activeGameId = latestState?.room?.game_id || "mp_boss_raid";
   let arena = null;
   const loop = createArenaLoop(canvas, {
+    artStyle: ARENA_ART_STYLE[activeGameId] || "neon_volumetric",
     onUpdate(dt, t, w, h) {
       arena?.update?.(dt, t, w, h);
     },

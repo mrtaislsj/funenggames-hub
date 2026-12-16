@@ -370,11 +370,11 @@ describe("Teacher-Student Messaging & 80s Telex Reader", () => {
     expect(p2.status).toBe(400);
     expect((await p2.json()).points).toBe(100);
 
-    // 4. Unicode emoji -> 50-coin fine (100 -> 50)
-    const grin = String.fromCodePoint(0x1f600);
+    // 4. Vulgar emoji -> 50-coin fine (100 -> 50)
+    const vulgar = String.fromCodePoint(0x1f595);
     const p3 = await apiSend("POST", "/api/messages/reply", alice, {
       message_id: msgId,
-      body_text: `Finished worksheet ${grin}`
+      body_text: `Finished worksheet ${vulgar}`
     });
     expect(p3.status).toBe(400);
     expect((await p3.json()).points).toBe(50);

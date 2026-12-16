@@ -2,6 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { containsUnicodeEmoji } from "../public/padlet/padlet-profanity.js";
 import { ensureMpTables, resetMpTablesCache, settleMpRoomRewards } from "../lib/mp.js";
+import { MP_PRESET_CATALOG } from "../public/mp/mp-reports.js";
 import { resetRateLimitStateForTests } from "../lib/rate-limit.js";
 
 const ORIGIN = "https://funenggames-hub.example.workers.dev";
@@ -140,6 +141,9 @@ describe("Mode B: Self-Paced Multiplayer Game Room", () => {
   });
 
   it("serves /mp.html and all /mp/* assets with strictly ZERO Unicode emojis and ZERO <svg> tags", async () => {
+    expect(MP_PRESET_CATALOG.length).toBe(5);
+    expect(containsUnicodeEmoji(JSON.stringify(MP_PRESET_CATALOG))).toBe(false);
+
     const teacher = await loginAs("teacher1", "adminpass");
     const assetPaths = [
       "/mp/mp.css",

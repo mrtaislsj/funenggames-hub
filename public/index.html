@@ -7,14 +7,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=31" />
+  <link rel="stylesheet" href="/hub/neon.css?v=32" />
   <link rel="stylesheet" href="/hub/showroom.css?v=30" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
   <link rel="stylesheet" href="/safari/safari.css?v=2" />
   <link rel="stylesheet" href="/defend/defend.css?v=3" />
   <link rel="stylesheet" href="/padlet/padlet.css?v=1" />
-  <link rel="stylesheet" href="/inbox/inbox.css?v=3" />
-  <link rel="stylesheet" href="/live/live.css?v=9" />
+  <link rel="stylesheet" href="/inbox/inbox.css?v=4" />
+  <link rel="stylesheet" href="/live/live.css?v=10" />
+  <link rel="stylesheet" href="/mp/mp.css?v=2" />
   <script type="importmap">
     {
       "imports": {
@@ -32,7 +33,7 @@
     <div class="arcade-cabinet">
       <header class="school-marquee">
         <div class="marquee-top-row">
-          <span class="school-kicker">✦ Shek Lei St. John's Catholic Primary School ✦</span>
+          <span class="school-kicker">* Shek Lei St. John's Catholic Primary School *</span>
           <span class="arcade-live-pill"><span class="led-dot"></span> NEON ARCADE ONLINE</span>
         </div>
         <h1 class="marquee-title display-font">
@@ -46,12 +47,12 @@
 
       <form id="loginForm" class="login-box hidden">
         <div class="login-welcome-card">
-          <div class="login-welcome-title display-font">👋 Welcome to SLSJ English Arcade!</div>
+          <div class="login-welcome-title display-font">Welcome to SLSJ English Arcade!</div>
           <p class="login-welcome-sub">
             Ready to learn &amp; grow? Sign in with your student ID to practice English grammar, proofreading &amp; vocabulary, explore 人文 &amp; 科學, join Live &amp; Class activities, and earn coins for your House &amp; avatar!
           </p>
         </div>
-        <div class="login-coin-header pixel-font">🪙 PLAYER LOGIN</div>
+        <div class="login-coin-header pixel-font">PLAYER LOGIN</div>
         <div id="loginNotice" class="banner-alert hidden"></div>
         <input type="text" id="loginId" placeholder="Login ID (e.g. slsj23002)" required autocomplete="username" />
         <input type="password" id="password" placeholder="Password (YYYYMMDD)" required autocomplete="current-password" />
@@ -72,18 +73,18 @@
                 <span class="player-class-tag" id="userClassTag"><span class="player-class-sep" aria-hidden="true">· </span><span id="userClass"></span><span id="userClassNum"></span></span>
                 <span id="adminBadge" class="admin-badge hidden">TEACHER ADMIN</span>
               </div>
-              <div id="userTitlePill" class="title-pill">⚡ Neon Showroom Ready</div>
+              <div id="userTitlePill" class="title-pill">Neon Showroom Ready</div>
             </div>
           </div>
           <div class="hud-stats" id="hudStats">
-            <span class="stat-pill coins" title="Coins">🪙 <strong id="userPoints">0</strong></span>
+            <span class="stat-pill coins" title="Coins"><canvas width="16" height="16" class="hud-inline-canvas" data-hud-icon="coin" aria-hidden="true"></canvas> <strong id="userPoints">0</strong></span>
             <div class="hud-icon-nav-group" id="hudIconNav" aria-label="Player Shortcuts">
               <button type="button" class="nav-btn hud-icon-nav-btn" data-view="profile" id="profileNavBtn" title="Profile" aria-label="Profile"><canvas id="profileNavIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></button>
               <button type="button" class="nav-btn hud-icon-nav-btn hud-inbox-icon-btn" id="topInboxBtn" title="Teacher Telex Inbox" aria-label="Teacher Telex Inbox"><canvas id="topInboxIcon" width="24" height="24" class="hud-pixel-icon inbox-pixel-canvas" aria-hidden="true"></canvas><span id="topInboxCount" class="hud-inbox-badge hidden">0</span></button>
               <button type="button" class="nav-btn hud-icon-nav-btn" data-view="classmates" id="classmatesNavBtn" title="Classmates" aria-label="Classmates"><canvas id="classmatesNavIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></button>
               <button type="button" class="nav-btn hud-icon-nav-btn" data-view="leaderboard" id="leaderboardNavBtn" title="Leaderboard" aria-label="Leaderboard"><canvas id="leaderboardNavIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></button>
             </div>
-            <span class="stat-pill streak" title="Day Streak">🔥 <strong id="userStreak">0</strong>d</span>
+            <span class="stat-pill streak" title="Day Streak"><canvas width="16" height="16" class="hud-inline-canvas" data-hud-icon="streak" aria-hidden="true"></canvas> <strong id="userStreak">0</strong>d</span>
             <div class="hud-utility-bar">
               <button type="button" id="liveStandbyPill" class="live-standby-pill" title="Whole-Class Live Stage (Standby)">
                 <span class="live-led-dot" id="liveStandbyLedDot" aria-hidden="true"></span>
@@ -98,14 +99,14 @@
         <!-- ILLUMINATED NAVIGATION DECK -->
         <nav class="top-nav" aria-label="Arcade Navigation">
           <div class="nav-group" id="mainNav">
-            <button type="button" class="nav-btn active" data-view="home">🕹️ Arcade</button>
+            <button type="button" class="nav-btn active" data-view="home"><canvas width="16" height="16" class="hud-inline-canvas" data-hud-icon="arcade" aria-hidden="true"></canvas> <span>Arcade</span></button>
             <button type="button" class="nav-btn live-hub-nav-btn" id="liveNavBtn" title="Whole-Class Live Stage"><span class="live-led-dot" id="liveNavLedDot" aria-hidden="true"></span><span>LIVE</span></button>
-            <button type="button" class="nav-btn xmas-nav-btn hidden" id="xmasJumbleNavBtn" data-view="xmas">🎄 Xmas Jumble</button>
+            <button type="button" class="nav-btn xmas-nav-btn hidden" id="xmasJumbleNavBtn" data-view="xmas">Xmas Jumble</button>
             <div class="nav-dropdown" id="classZoneDropdown">
               <button type="button" class="nav-btn nav-dropdown-toggle" id="classZoneBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="classZoneMenu">
                 <canvas id="classZoneNavIcon" width="18" height="18" class="padlet-pixel-icon" aria-hidden="true"></canvas>
                 <span>Class</span>
-                <span class="nav-dropdown-caret" aria-hidden="true">&#9662;</span>
+                <span class="nav-dropdown-caret" aria-hidden="true">v</span>
               </button>
               <div class="nav-dropdown-menu hidden" id="classZoneMenu" role="menu" aria-labelledby="classZoneBtn">
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="pet" id="classPetNavBtn"><canvas id="classPetNavIcon" width="24" height="24" class="nav-menu-icon-canvas" aria-hidden="true"></canvas><span class="nav-dropdown-label">Class Pet</span></button>
@@ -115,13 +116,14 @@
               </div>
             </div>
             <button type="button" class="nav-btn" id="padletNavBtn"><canvas id="padletNavIcon" width="18" height="18" class="padlet-pixel-icon"></canvas> <span>Pinboard</span></button>
-            <button type="button" class="nav-btn" data-view="shop">🛒 Shop</button>
-            <button type="button" class="nav-btn" data-view="city">🏙️ City</button>
-            <button type="button" class="nav-btn" data-view="poh">🏡 House</button>
+            <button type="button" class="nav-btn" data-view="shop"><canvas width="16" height="16" class="hud-inline-canvas" data-hud-icon="shop" aria-hidden="true"></canvas> <span>Shop</span></button>
+            <button type="button" class="nav-btn" data-view="city"><canvas width="16" height="16" class="hud-inline-canvas" data-hud-icon="city" aria-hidden="true"></canvas> <span>City</span></button>
+            <button type="button" class="nav-btn" data-view="poh"><canvas width="16" height="16" class="hud-inline-canvas" data-hud-icon="house" aria-hidden="true"></canvas> <span>House</span></button>
             <div class="nav-dropdown" id="activityZoneDropdown">
               <button type="button" class="nav-btn nav-dropdown-toggle" id="activityZoneBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="activityZoneMenu">
-                <span>🎯 Activity Zone</span>
-                <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                <canvas width="16" height="16" class="hud-inline-canvas" data-hud-icon="target" aria-hidden="true"></canvas>
+                <span>Activity Zone</span>
+                <span class="nav-dropdown-caret" aria-hidden="true">v</span>
               </button>
               <div class="nav-dropdown-menu hidden" id="activityZoneMenu" role="menu" aria-labelledby="activityZoneBtn">
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="safari" id="safariNavBtn"><canvas id="safariNavIcon" width="24" height="24" class="safari-pixel-canvas"></canvas> <span>Safari</span></button>
@@ -129,13 +131,12 @@
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="fishing" id="fishingNavBtn"><canvas id="fishingNavIcon" width="24" height="24" class="safari-pixel-canvas"></canvas> <span>Fishing</span></button>
               </div>
             </div>
-            <button type="button" class="nav-btn hidden" id="teacherNavBtn" data-view="teacher">🛠️ Admin</button>
+            <button type="button" class="nav-btn hidden" id="teacherNavBtn" data-view="teacher"><canvas width="16" height="16" class="hud-inline-canvas" data-hud-icon="admin" aria-hidden="true"></canvas> <span>Admin</span></button>
           </div>
         </nav>
 
         <!-- VIEW: HOME -->
         <section id="view-home">
-          <section id="homeInboxSection" class="home-inbox-card hidden" aria-label="Teacher Telex Inbox"></section>
           <div id="liveLobbyEntryBar" class="live-lobby-entry-bar hidden">
             <div class="live-lobby-left">
               <canvas id="liveLobbyBroadcastIcon" width="24" height="24" class="live-pixel-canvas" aria-hidden="true"></canvas>
@@ -152,48 +153,39 @@
               <span id="liveLobbyBtnLabel">OPEN LIVE</span>
             </button>
           </div>
-          <div id="mpLobbyEntryBar" class="live-lobby-entry-bar hidden" style="border-color:rgba(34,211,238,0.65); background:linear-gradient(90deg, rgba(11,25,58,0.94) 0%, rgba(15,42,74,0.94) 100%);">
-            <div class="live-lobby-left">
-              <canvas id="mpLobbyBeaconCanvas" width="24" height="24" class="live-pixel-canvas" aria-hidden="true"></canvas>
-              <div>
-                <div class="live-lobby-title">
-                  <span>MULTIPLAYER GAME ROOM (MODE B)</span>
-                </div>
-                <div id="mpLobbySubText" class="live-lobby-sub">Your teacher opened a self-paced multiplayer game!</div>
-              </div>
-            </div>
-            <button type="button" id="mpLobbyLaunchBtn" class="live-lobby-launch-btn" style="background:linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); color:#020617;">
-              <span id="mpLobbyBtnLabel">ENTER MULTIPLAYER</span>
-            </button>
-          </div>
+
           <div id="liveHubLockoutCard" class="live-hub-lockout-card hidden" role="region" aria-label="Live Session Lockout">
             <canvas id="liveHubLockCanvas" width="48" height="48" class="live-pixel-canvas" aria-hidden="true"></canvas>
             <div class="live-hub-lockout-title">LOCKED DURING LIVE SESSION</div>
             <div id="liveHubLockoutSub" class="live-hub-lockout-sub">Arcade, Activity Zone, Safari Zone &amp; DEFEND! are paused for your class until your teacher ends the Live session.</div>
             <button type="button" id="liveHubReturnBtn" class="live-hub-return-btn">[RETURN TO LIVE ROOM]</button>
           </div>
-          <div class="subject-chooser" id="subjectChooser">
-            <button type="button" class="subject-btn" id="btnSubjectEnglish" data-subject="English">
+
+          <!-- BALANCED 2-COLUMN HALF-WIDTH IPAD HUB GRID -->
+          <div class="hub-home-grid" id="hubHomeGrid">
+            <!-- ROW 1 LEFT: ENGLISH PORTAL -->
+            <a href="/english" class="subject-btn hub-card-half" id="btnSubjectEnglish" data-subject="English">
               <div class="portal-top">
-                <span class="portal-orb">📚</span>
-                <span class="portal-enter-chip display-font" id="engEnterChip">ENTER ZONE ▸</span>
+                <span class="portal-orb"><canvas id="engPortalIcon" width="28" height="28" class="hud-pixel-icon" aria-hidden="true"></canvas></span>
+                <span class="portal-enter-chip display-font" id="engEnterChip">ENTER ZONE -&gt;</span>
               </div>
-              <div>
+              <div class="portal-body-copy">
                 <div class="subject-btn-title display-font">English</div>
-                <div class="subject-btn-sub" id="subEnglishDesc">Grammar, Proofreading &amp; Vocabulary Stages</div>
+                <div class="subject-btn-sub" id="subEnglishDesc">Grammar, Proofreading, Vocabulary &amp; Dictation Stages</div>
               </div>
               <div class="portal-meter-wrap">
                 <div class="portal-meter"><div class="portal-meter-fill" id="engMeterFill" style="width: 0%;"></div></div>
                 <span class="portal-meter-text" id="engMeterText">0 / 0 Cleared</span>
               </div>
-            </button>
+            </a>
 
-            <button type="button" class="subject-btn sci-btn" id="btnSubjectSciHum" data-subject="人文科學">
+            <!-- ROW 1 RIGHT: HUMANITIES & SCIENCE PORTAL -->
+            <a href="/humanities" class="subject-btn sci-btn hub-card-half" id="btnSubjectSciHum" data-subject="人文科學">
               <div class="portal-top">
-                <span class="portal-orb">🌏</span>
-                <span class="portal-enter-chip display-font" id="sciEnterChip">ENTER ZONE ▸</span>
+                <span class="portal-orb"><canvas id="sciPortalIcon" width="28" height="28" class="hud-pixel-icon" aria-hidden="true"></canvas></span>
+                <span class="portal-enter-chip display-font" id="sciEnterChip">ENTER ZONE -&gt;</span>
               </div>
-              <div>
+              <div class="portal-body-copy">
                 <div class="subject-btn-title">人文科學</div>
                 <div class="subject-btn-sub" id="subSciHumDesc">4A 人文及科學專題挑戰</div>
               </div>
@@ -201,49 +193,65 @@
                 <div class="portal-meter"><div class="portal-meter-fill" id="sciMeterFill" style="width: 0%;"></div></div>
                 <span class="portal-meter-text" id="sciMeterText">0 / 6 Cleared</span>
               </div>
-            </button>
-          </div>
+            </a>
 
-          <section id="pastTrialPortal" class="past-trial-portal" aria-label="The SLSJ Past Tense Championship">
-            <div class="pt-portal-left">
-              <canvas id="pastPortalCrestCanvas" class="pt-portal-crest" width="54" height="54" aria-hidden="true"></canvas>
-              <div class="pt-portal-copy">
-                <div class="pt-portal-kicker">CAMPAIGN I: GREEK OLYMPIC TRIAL &middot; ACTIVE UNTIL 11 JAN 2027</div>
-                <h2 class="pt-portal-title display-font">The SLSJ Past Tense Championship</h2>
-                <div class="pt-portal-sub">100-Second Blitz &middot; Sudden Death Streak &middot; 30-Question Sprint &middot; Unlimited Attempts</div>
+            <!-- ROW 2 LEFT: THE SLSJ PAST TENSE CHAMPIONSHIP -->
+            <section id="pastTrialPortal" class="past-trial-portal hub-card-half" aria-label="The SLSJ Past Tense Championship">
+              <div class="pt-portal-left">
+                <canvas id="pastPortalCrestCanvas" class="pt-portal-crest" width="46" height="46" aria-hidden="true"></canvas>
+                <div class="pt-portal-copy">
+                  <div class="pt-portal-kicker">CAMPAIGN I: GREEK OLYMPIC TRIAL &middot; UNTIL 11 JAN 2027</div>
+                  <h2 class="pt-portal-title display-font">The SLSJ Past Tense Championship</h2>
+                  <div class="pt-portal-sub">100s Blitz &middot; Sudden Death Streak &middot; 30Q Sprint</div>
+                </div>
               </div>
-            </div>
-            <div class="pt-portal-top3" id="pastPortalTop3" aria-label="Live Top 3 Champions">
-              <div class="pt-portal-empty">Loading live Colosseum rankings...</div>
-            </div>
-            <div class="pt-portal-actions">
-              <a href="/past" id="pastPortalLaunchBtn" class="pt-portal-launch-btn display-font">ENTER COLOSSEUM</a>
-            </div>
-          </section>
+              <div class="pt-portal-top3" id="pastPortalTop3" aria-label="Live Top 3 Champions">
+                <div class="pt-portal-empty">Loading live Colosseum rankings...</div>
+              </div>
+              <div class="pt-portal-actions">
+                <a href="/past" id="pastPortalLaunchBtn" class="pt-portal-launch-btn display-font">ENTER COLOSSEUM</a>
+              </div>
+            </section>
 
-          <div class="spotlights" id="spotlights"></div>
+            <!-- ROW 2 RIGHT: MULTIPLAYER GAME ROOM (MODE B) -->
+            <section id="mpLobbyEntryBar" class="mp-hub-card hub-card-half" aria-label="Multiplayer Game Room (Mode B)">
+              <div class="mp-card-head">
+                <canvas id="mpLobbyBeaconCanvas" width="28" height="28" class="live-pixel-canvas" aria-hidden="true"></canvas>
+                <div class="mp-card-copy">
+                  <div class="mp-card-kicker display-font" id="mpLobbyStatusPill">STANDBY &middot; SELF-PACED</div>
+                  <h2 class="mp-card-title display-font">Multiplayer Game Room (Mode B)</h2>
+                </div>
+              </div>
+              <div id="mpLobbySubText" class="mp-card-sub">Self-paced class multiplayer — enter when your teacher opens a game room.</div>
+              <div class="mp-card-actions">
+                <button type="button" id="mpLobbyLaunchBtn" class="mp-card-launch-btn display-font">
+                  <span id="mpLobbyBtnLabel">ENTER MULTIPLAYER</span>
+                </button>
+              </div>
+            </section>
 
-          <div id="subjectGamesArea" class="hidden">
-            <div class="controls-stack stage-filter-toolbar">
-              <div class="tabs stage-grade-tabs" id="classTabBar"></div>
-              <span class="stage-toolbar-sep" id="stageToolbarSep" aria-hidden="true"></span>
-              <div class="tabs stage-track-tabs" id="trackTabBar"></div>
-              <button type="button" class="tab hide-cleared-pill" id="hideClearedToggleBtn" aria-pressed="false">Hide Cleared</button>
-              <input type="search" id="searchBox" class="search-input stage-search-input" placeholder="Search stage, topic or grammar..." />
-            </div>
+            <!-- ROW 3 LEFT: MESSAGE INBOX -->
+            <section id="homeInboxSection" class="home-inbox-card hub-card-half hidden" aria-label="Teacher Telex Inbox"></section>
 
-            <div class="grid" id="gameGrid"></div>
+            <!-- ROW 3 RIGHT: DAILY NEON QUEST -->
+            <section id="dailyQuestCard" class="spotlight-card daily hub-card-half" aria-label="Daily Neon Quest"></section>
+
+            <!-- ROW 4 LEFT: TEACHER'S PICK -->
+            <section id="teacherPickCard" class="spotlight-card hub-card-half" aria-label="Teacher's Pick"></section>
+
+            <!-- ROW 4 RIGHT: CLASSROOM STATUS & QUICK LAUNCH -->
+            <section id="quickStatusCard" class="quick-status-card hub-card-half" aria-label="Classroom Status and Quick Study"></section>
           </div>
 
           <details class="roadmap-drawer">
-            <summary class="roadmap-summary pixel-font">🚀 COMING SOON ROADMAP <span class="roadmap-toggle-hint">(Click to expand)</span></summary>
+            <summary class="roadmap-summary pixel-font">COMING SOON ROADMAP <span class="roadmap-toggle-hint">(Click to expand)</span></summary>
             <div class="grid" id="comingSoonGrid" style="margin-top:12px;"></div>
           </details>
 
           <!-- ADMIN & TEACHER ONLY SCROLLABLE UPDATE / CHANGE LOG -->
           <section id="homeChangelogSection" class="changelog-panel hidden" aria-label="Update and Change Log">
             <div class="changelog-head">
-              <span class="changelog-title pixel-font">🛠️ UPDATE &amp; CHANGE LOG</span>
+              <span class="changelog-title pixel-font">UPDATE &amp; CHANGE LOG</span>
               <span class="changelog-meta" id="homeChangelogCount">Admin &amp; Teacher Only</span>
             </div>
             <div class="changelog-scroll" id="homeChangelogList"></div>
@@ -253,8 +261,8 @@
         <!-- VIEW: MEGA SHOP (CATEGORIZED ITEMS + FURNITURE FOR HOUSES; COSMETICS & BACKGROUNDS ARE IN PROFILE) -->
         <section id="view-shop" class="hidden">
           <div class="shop-profile-note">
-            <span>🛋️ Mega Shop items &amp; furniture can be placed inside your Player-Owned House! Looking for <strong>Hairstyles, Outfits, Accessories &amp; 32-Bit Backgrounds</strong>? Buy them on your Profile page.</span>
-            <button type="button" id="shopGoProfileBtn" class="mini-btn btn-ghost">👤 Open Profile Style &amp; Backgrounds</button>
+            <span>Mega Shop items &amp; furniture can be placed inside your Player-Owned House! Looking for <strong>Hairstyles, Outfits, Accessories &amp; 32-Bit Backgrounds</strong>? Buy them on your Profile page.</span>
+            <button type="button" id="shopGoProfileBtn" class="mini-btn btn-ghost">Open Profile Style &amp; Backgrounds</button>
           </div>
           <div class="controls-stack">
             <div class="controls-row">
@@ -347,44 +355,44 @@
           <!-- COMPACT TEACHER COMMAND HEADER + KPI STRIP -->
           <div class="admin-console-header">
             <div>
-              <h2 class="display-font" style="margin:0; font-size:20px;">🛠️ TEACHER COMMAND CONSOLE</h2>
+              <h2 class="display-font" style="margin:0; font-size:20px;">TEACHER COMMAND CONSOLE</h2>
               <div id="adminSummaryText" style="color: var(--text-soft); font-size:13px; font-weight:700; margin-top:4px;"></div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <button type="button" id="adminOpenPadletBtn" class="btn-cyan mini-btn">Class Pinboard</button>
               <button type="button" id="adminUnlockAllLoginsBtn" class="btn-green mini-btn admin-unlock-logins-btn" title="Clear failed password lockouts for all students">Unlock All Logins</button>
-              <button type="button" id="adminGuideToggleBtn" class="btn-ghost mini-btn">❔ Quick Guide</button>
-              <button type="button" id="adminExportWeeklyBtn" class="btn-green mini-btn" title="Download 7-day activity CSV for the selected class">📥 Export Weekly Log</button>
-              <button type="button" id="adminRefreshBtn" class="btn-cyan mini-btn">↻ Refresh</button>
+              <button type="button" id="adminGuideToggleBtn" class="btn-ghost mini-btn">Quick Guide</button>
+              <button type="button" id="adminExportWeeklyBtn" class="btn-green mini-btn" title="Download 7-day activity CSV for the selected class">Export Weekly Log</button>
+              <button type="button" id="adminRefreshBtn" class="btn-cyan mini-btn">Refresh</button>
             </div>
           </div>
 
           <div id="adminGuideBox" class="panel-box admin-guide-drawer hidden">
             <ul class="admin-guide-list">
-              <li><strong>📋 Activity</strong> — Inspect a student's games played, coin log, shop items, and Arcade City plots.</li>
-              <li><strong>⏱️ Timeout</strong> — Immediately signs out a student on shared iPads (or use Bulk Timeout for an entire class).</li>
-              <li><strong>🔒 Lock / 🔓 Unlock</strong> — Blocks logins and kicks active sessions until unlocked.</li>
+              <li><strong>Activity</strong> — Inspect a student's unified activity timeline, games played, coin log, shop items, and Arcade City plots.</li>
+              <li><strong>Timeout</strong> — Immediately signs out a student on shared iPads (or use Bulk Timeout for an entire class).</li>
+              <li><strong>Lock / Unlock</strong> — Blocks logins and kicks active sessions until unlocked.</li>
             </ul>
           </div>
 
           <div class="admin-kpi-grid" id="adminKpiGrid">
             <div class="admin-kpi-card">
-              <div class="admin-kpi-label">👥 Class Roster</div>
+              <div class="admin-kpi-label">Class Roster</div>
               <div class="admin-kpi-val" id="adminKpiStudents">—</div>
               <div class="admin-kpi-sub" id="adminKpiStudentsSub">All Classes</div>
             </div>
             <div class="admin-kpi-card">
-              <div class="admin-kpi-label">🔒 Account Status</div>
+              <div class="admin-kpi-label">Account Status</div>
               <div class="admin-kpi-val" id="adminKpiLocks">—</div>
               <div class="admin-kpi-sub">Active / Locked</div>
             </div>
             <div class="admin-kpi-card">
-              <div class="admin-kpi-label">🪙 Class Coins</div>
+              <div class="admin-kpi-label">Class Coins</div>
               <div class="admin-kpi-val" id="adminKpiCoins" style="color:var(--neon-gold);">—</div>
               <div class="admin-kpi-sub">Combined Balance</div>
             </div>
             <div class="admin-kpi-card">
-              <div class="admin-kpi-label">🎮 Lesson Stages</div>
+              <div class="admin-kpi-label">Lesson Stages</div>
               <div class="admin-kpi-val" id="adminKpiStages" style="color:var(--neon-green);">—</div>
               <div class="admin-kpi-sub">Pinned / Locked</div>
             </div>
@@ -392,11 +400,11 @@
 
           <!-- ORGANIZED TEACHER SUB-TABS -->
           <div class="admin-subtabs" id="adminSubTabs">
-            <button type="button" class="tab active" data-admin-subtab="students">👥 Students &amp; Controls</button>
-            <button type="button" class="tab" data-admin-subtab="messages">📨 Telex Messages<span id="adminMessagesTabBadge"></span></button>
-            <button type="button" class="tab" data-admin-subtab="coins">🪙 Coins &amp; Rewards</button>
-            <button type="button" class="tab" data-admin-subtab="stages">🎮 Stages (Pin &amp; Lock)</button>
-            <button type="button" class="tab" data-admin-subtab="defend">🛡️ DEFEND! Warfare</button>
+            <button type="button" class="tab active" data-admin-subtab="students">Students &amp; Controls</button>
+            <button type="button" class="tab" data-admin-subtab="messages">Telex Messages<span id="adminMessagesTabBadge"></span></button>
+            <button type="button" class="tab" data-admin-subtab="coins">Coins &amp; Rewards</button>
+            <button type="button" class="tab" data-admin-subtab="stages">Stages (Pin &amp; Lock)</button>
+            <button type="button" class="tab" data-admin-subtab="defend">DEFEND! Warfare</button>
             <button type="button" class="tab" data-admin-subtab="mp">Multiplayer (Mode B)</button>
           </div>
 
@@ -415,16 +423,33 @@
                 <button type="button" class="tab" data-admin-class="4D">4D [HIDDEN]</button>
               </div>
               <div class="admin-bulk-actions" id="adminBulkActionsBar">
-                <button type="button" id="adminBulkTimeoutBtn" class="btn-gold mini-btn" title="Immediately time out and sign out every student in the selected class">⏱️ Timeout All</button>
-                <button type="button" id="adminBulkLockToggleBtn" class="btn-red mini-btn" title="Lock or unlock all student accounts in the selected class">🔒 Lock All</button>
-                <button type="button" id="adminBulkUnlockBtn" class="btn-green mini-btn hidden" title="Unlock all locked student accounts in the selected class">🔓 Unlock All</button>
+                <button type="button" id="adminBulkTimeoutBtn" class="btn-gold mini-btn" title="Immediately time out and sign out every student in the selected class">Timeout All</button>
+                <button type="button" id="adminBulkLockToggleBtn" class="btn-red mini-btn" title="Lock or unlock all student accounts in the selected class">Lock All</button>
+                <button type="button" id="adminBulkUnlockBtn" class="btn-green mini-btn hidden" title="Unlock all locked student accounts in the selected class">Unlock All</button>
               </div>
             </div>
 
             <div class="admin-class-activity-box" id="adminClassActivityBox">
               <div class="admin-class-activity-head">
-                <span class="display-font" id="adminClassActivityTitle">🕒 LATEST ACTIVITY LOG — ALL CLASSES</span>
-                <button type="button" id="adminClassActivityRefreshBtn" class="btn-ghost mini-btn">↻ Refresh Log</button>
+                <span class="display-font" id="adminClassActivityTitle">STUDENT ACTIVITY LOG — ALL CLASSES</span>
+                <button type="button" id="adminClassActivityRefreshBtn" class="btn-ghost mini-btn">Refresh Log</button>
+              </div>
+              <div class="admin-activity-kpi-strip" id="adminClassActivityKpis"></div>
+              <div class="admin-activity-toolbar">
+                <div class="admin-activity-pill-group" id="adminActivityTypeBar" role="group" aria-label="Filter activity category">
+                  <button type="button" class="admin-filter-pill active" data-act-type="all">All</button>
+                  <button type="button" class="admin-filter-pill" data-act-type="game">Games</button>
+                  <button type="button" class="admin-filter-pill" data-act-type="login">Logins</button>
+                  <button type="button" class="admin-filter-pill" data-act-type="shop">Shop</button>
+                  <button type="button" class="admin-filter-pill" data-act-type="reward">Rewards</button>
+                </div>
+                <div class="admin-activity-pill-group" id="adminActivityDaysBar" role="group" aria-label="Filter activity timeframe">
+                  <button type="button" class="admin-filter-pill" data-act-days="1">Today</button>
+                  <button type="button" class="admin-filter-pill active" data-act-days="7">7 Days</button>
+                  <button type="button" class="admin-filter-pill" data-act-days="30">30 Days</button>
+                  <button type="button" class="admin-filter-pill" data-act-days="0">All Time</button>
+                </div>
+                <input type="search" id="adminActivitySearch" class="search-input admin-activity-search" placeholder="Filter by student or activity..." />
               </div>
               <div class="admin-class-activity-list" id="adminClassActivityList">
                 <div class="admin-class-activity-empty">Loading latest activity...</div>
@@ -454,7 +479,7 @@
           <!-- SUBTAB 2: COINS & REWARDS -->
           <div id="adminPaneCoins" class="two-col hidden">
             <div class="panel-box">
-              <h3 class="display-font" style="margin-top:0;">🪙 AWARD OR DEDUCT COINS</h3>
+              <h3 class="display-font" style="margin-top:0;">AWARD OR DEDUCT COINS</h3>
               <div style="display:flex; flex-direction:column; gap:12px;">
                 <label class="admin-field-label">Select Student</label>
                 <select id="adminStudentSelect"></select>
@@ -474,7 +499,7 @@
             </div>
 
             <div class="panel-box admin-danger-card">
-              <h3 class="display-font" style="margin-top:0; color:#fda4af;">⚠️ COIN RESET TOOLS</h3>
+              <h3 class="display-font" style="margin-top:0; color:#fda4af;">COIN RESET TOOLS</h3>
               <p style="font-size:13px; color:var(--text-soft); margin:0 0 14px; line-height:1.45;">
                 Reset an individual student's coin balance back to <strong>0</strong>, or reset <strong>every student's coins</strong> when starting a new school term.
               </p>
@@ -488,7 +513,7 @@
           <!-- SUBTAB 3: CLASS LOCKS & STAGES -->
           <div id="adminPaneStages" class="panel-box hidden">
             <div class="admin-list-top-header" style="margin-bottom:10px;">
-              <h3 class="display-font" style="margin:0;">🔒 CLASS FEATURE &amp; STAGE LOCKS</h3>
+              <h3 class="display-font" style="margin:0;">CLASS FEATURE &amp; STAGE LOCKS</h3>
               <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;" id="adminLockTargetClassBar">
                 <button type="button" class="tab active" data-lock-class="ALL">All Classes</button>
                 <button type="button" class="tab" data-lock-class="3A">3A</button>
@@ -504,7 +529,7 @@
             <div id="adminFeatureLocksRow" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; padding:12px; border-radius:12px; background:rgba(8,15,36,0.72); border:1px solid rgba(56,189,248,0.28);"></div>
 
             <div class="admin-list-top-header">
-              <h3 class="display-font" style="margin:0;">🎮 PIN OR LOCK INDIVIDUAL STAGES</h3>
+              <h3 class="display-font" style="margin:0;">PIN OR LOCK INDIVIDUAL STAGES</h3>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" id="adminStageFilterBar">
                 <button type="button" class="tab active" data-admin-stage-class="All">All</button>
                 <button type="button" class="tab" data-admin-stage-class="P.4">P.4</button>
@@ -565,7 +590,7 @@
         </div>
         <div class="admin-modal-head-actions">
           <div id="adminModalQuickBtns" class="admin-modal-quick-btns"></div>
-          <button type="button" id="adminModalCloseBtn" class="btn-ghost mini-btn" aria-label="Close activity popup">✕ Close</button>
+          <button type="button" id="adminModalCloseBtn" class="btn-ghost mini-btn" aria-label="Close activity popup">Close</button>
         </div>
       </div>
       <div id="adminModalBody" class="admin-modal-body"></div>
@@ -580,7 +605,7 @@
           <h3 id="shopInspectTitle" class="display-font" style="margin:0;">ITEM INSPECTION</h3>
           <div id="shopInspectMeta" class="shop-inspect-meta"></div>
         </div>
-        <button type="button" id="shopInspectCloseBtn" class="btn-ghost mini-btn" aria-label="Close inspection stage">✕ Close</button>
+        <button type="button" id="shopInspectCloseBtn" class="btn-ghost mini-btn" aria-label="Close inspection stage">Close</button>
       </div>
       <div class="shop-inspect-stage">
         <canvas id="shopInspectCanvas" width="240" height="240"></canvas>
@@ -683,7 +708,7 @@
 
   <script src="/session-guard.js?v=2"></script>
   <script src="/live/live-watchdog.js?v=3" defer></script>
-  <script type="module" src="/hub/app.js?v=67"></script>
+  <script type="module" src="/hub/app.js?v=69"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {
@@ -695,7 +720,7 @@
         loading.classList.add("hidden");
         loginForm.classList.remove("hidden");
         if (notice) {
-          notice.textContent = reason || "⚠️ Mobile connection took too long while loading. Enter your ID to log in or refresh the page.";
+          notice.textContent = reason || "Mobile connection took too long while loading. Enter your ID to log in or refresh the page.";
           notice.classList.remove("hidden");
         }
         loginForm.addEventListener("submit", async function (e) {

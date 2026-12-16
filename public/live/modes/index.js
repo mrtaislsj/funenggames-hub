@@ -1,6 +1,7 @@
 // Frontend Catalog & StageRenderer Registry for All LIVE Room Game Modes
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
 
+import { createClassicModeRenderer } from "./classic-mode.js";
 import { createTeamModeRenderers } from "./team-modes.js";
 import { createCoopModeRenderers } from "./coop-modes.js";
 import { createSoloModeRenderers } from "./solo-modes.js";
@@ -19,10 +20,12 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Classic Live Stage",
     category: "classic",
     categoryLabel: "Classic",
+    artStyle: "painted_epic",
+    artBadge: "PAINTED EPIC",
     icon: "broadcast",
     primary: "#38bdf8",
     accent: "#facc15",
-    desc: "Standard projector quiz, polls, word cloud, brainstorm, and podium."
+    desc: "Grand spotlight theater stage, live contender risers, polls, word cloud, and confetti reveal."
   },
   // TEAM VS TEAM
   {
@@ -30,6 +33,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Tug-of-War Arena",
     category: "team",
     categoryLabel: "Team vs. Team",
+    artStyle: "tactile_studio",
+    artBadge: "TACTILE FX",
     icon: "rope",
     primary: "#ef4444",
     accent: "#38bdf8",
@@ -40,6 +45,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Trebuchet Siege",
     category: "team",
     categoryLabel: "Team vs. Team",
+    artStyle: "painted_epic",
+    artBadge: "PAINTED EPIC",
     icon: "catapult",
     primary: "#f43f5e",
     accent: "#f59e0b",
@@ -50,6 +57,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Dragon Boat Sprint",
     category: "team",
     categoryLabel: "Team vs. Team",
+    artStyle: "painted_epic",
+    artBadge: "PAINTED EPIC",
     icon: "boat",
     primary: "#10b981",
     accent: "#facc15",
@@ -61,6 +70,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Gravity Pegboard",
     category: "team",
     categoryLabel: "Team vs. Team",
+    artStyle: "neon_volumetric",
+    artBadge: "NEON BLOOM",
     icon: "pegboard",
     primary: "#ec4899",
     accent: "#facc15",
@@ -71,6 +82,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Reactor Overload",
     category: "team",
     categoryLabel: "Team vs. Team",
+    artStyle: "neon_volumetric",
+    artBadge: "NEON BLOOM",
     icon: "reactor",
     primary: "#f59e0b",
     accent: "#06b6d4",
@@ -81,6 +94,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Mecha Hangar Clash",
     category: "team",
     categoryLabel: "Team vs. Team",
+    artStyle: "neon_volumetric",
+    artBadge: "NEON BLOOM",
     icon: "mecha",
     primary: "#f97316",
     accent: "#38bdf8",
@@ -91,6 +106,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Potion Cauldron",
     category: "team",
     categoryLabel: "Team vs. Team",
+    artStyle: "tactile_studio",
+    artBadge: "TACTILE FX",
     icon: "cauldron",
     primary: "#c084fc",
     accent: "#34d399",
@@ -102,6 +119,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Boss Raid: Shield & Strike",
     category: "coop",
     categoryLabel: "Co-Op Raid",
+    artStyle: "pixel32",
+    artBadge: "32-BIT PIXEL",
     icon: "boss",
     primary: "#ef4444",
     accent: "#facc15",
@@ -113,6 +132,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Minecart Switchback",
     category: "coop",
     categoryLabel: "Co-Op",
+    artStyle: "pixel32",
+    artBadge: "32-BIT PIXEL",
     icon: "minecart",
     primary: "#f59e0b",
     accent: "#38bdf8",
@@ -123,6 +144,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Lava Shaft Escape",
     category: "coop",
     categoryLabel: "Co-Op",
+    artStyle: "pixel32",
+    artBadge: "32-BIT PIXEL",
     icon: "lava",
     primary: "#f97316",
     accent: "#ef4444",
@@ -133,6 +156,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "UFO Tractor Snap",
     category: "coop",
     categoryLabel: "Co-Op",
+    artStyle: "neon_volumetric",
+    artBadge: "NEON BLOOM",
     icon: "ufo",
     primary: "#4ade80",
     accent: "#38bdf8",
@@ -143,6 +168,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Orbital Meteor Defense",
     category: "coop",
     categoryLabel: "Co-Op",
+    artStyle: "neon_volumetric",
+    artBadge: "NEON BLOOM",
     icon: "meteor",
     primary: "#38bdf8",
     accent: "#f43f5e",
@@ -153,6 +180,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Ramen Rush",
     category: "coop",
     categoryLabel: "Co-Op",
+    artStyle: "pixel32",
+    artBadge: "32-BIT PIXEL",
     icon: "ramen",
     primary: "#fb923c",
     accent: "#facc15",
@@ -164,6 +193,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Laser Floor",
     category: "solo",
     categoryLabel: "Solo Arena",
+    artStyle: "neon_volumetric",
+    artBadge: "NEON BLOOM",
     icon: "laser",
     primary: "#ef4444",
     accent: "#38bdf8",
@@ -174,6 +205,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Crown Island",
     category: "solo",
     categoryLabel: "Solo Arena",
+    artStyle: "pixel32",
+    artBadge: "32-BIT PIXEL",
     icon: "crown",
     primary: "#facc15",
     accent: "#34d399",
@@ -184,6 +217,8 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Sky-Dock Balloon Race",
     category: "solo",
     categoryLabel: "Solo Arena",
+    artStyle: "painted_epic",
+    artBadge: "PAINTED EPIC",
     icon: "balloon",
     primary: "#38bdf8",
     accent: "#f97316",
@@ -198,6 +233,7 @@ export function getClientModeMeta(modeId) {
 export function registerAllLiveModeRenderers(stageRenderer) {
   if (!stageRenderer) return;
   stageRenderer.registerModes({
+    classic: createClassicModeRenderer(),
     ...createTeamModeRenderers(),
     ...createCoopModeRenderers(),
     ...createSoloModeRenderers()

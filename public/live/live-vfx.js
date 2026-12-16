@@ -51,7 +51,7 @@ export class VFXEngine {
     for (let i = 0; i < POOL_CAPACITY; i += 1) {
       this.pool[i] = {
         active: false,
-        kind: "spark", // "spark" | "smoke" | "ember" | "liquid" | "debris" | "shockwave" | "callout"
+        kind: "spark", // "spark" | "smoke" | "ember" | "liquid" | "debris" | "pixel_debris" | "confetti" | "hitsplat" | "shockwave" | "callout"
         layer: 3, // 3 = entity layer, 4 = foreground layer
         x: 0,
         y: 0,
@@ -315,6 +315,83 @@ export class VFXEngine {
     p.maxLife = opts.maxLife || 1.05;
   }
 
+  burstPixelDebris(x, y, count = 14, opts = {}) {
+    const baseSpeed = opts.speed || 280;
+    const colors = opts.colors || [opts.color || "#facc15", opts.color2 || "#fb923c"];
+    for (let i = 0; i < count; i += 1) {
+      const p = this._alloc();
+      const ang = (opts.angle ?? -Math.PI * 0.5) + (Math.random() - 0.5) * (opts.spread ?? Math.PI * 2);
+      const spd = baseSpeed * (0.35 + Math.random() * 0.85);
+      p.kind = "pixel_debris";
+      p.layer = opts.layer || 3;
+      p.x = x + (Math.random() - 0.5) * 12;
+      p.y = y + (Math.random() - 0.5) * 12;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = Math.sin(ang) * spd - 65;
+      p.ax = 0;
+      p.ay = opts.gravity ?? 760;
+      p.drag = 0.97;
+      p.size = opts.size || 7 + (i % 3) * 3;
+      p.endSize = p.size;
+      p.color = colors[i % colors.length];
+      p.color2 = "#090a14";
+      p.alpha = 1;
+      p.glow = Boolean(opts.glow);
+      p.life = 0;
+      p.maxLife = (opts.maxLife || 0.78) * (0.7 + Math.random() * 0.55);
+    }
+  }
+
+  burstConfetti(x, y, count = 32, opts = {}) {
+    const palette = opts.colors || ["#38bdf8", "#facc15", "#f43f5e", "#34d399", "#c084fc", "#fb923c"];
+    const baseSpeed = opts.speed || 440;
+    for (let i = 0; i < count; i += 1) {
+      const p = this._alloc();
+      const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * (opts.spread || 2.2);
+      const spd = baseSpeed * (0.35 + Math.random() * 0.9);
+      p.kind = "confetti";
+      p.layer = opts.layer || 4;
+      p.x = x + (Math.random() - 0.5) * 26;
+      p.y = y + (Math.random() - 0.5) * 14;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = Math.sin(ang) * spd;
+      p.ax = 0;
+      p.ay = opts.gravity ?? 390;
+      p.drag = 0.95;
+      p.size = opts.size || 9 + Math.random() * 5;
+      p.endSize = p.size * 0.85;
+      p.rot = Math.random() * Math.PI * 2;
+      p.vRot = (Math.random() - 0.5) * 14;
+      p.seed = Math.random() * 30;
+      p.color = palette[i % palette.length];
+      p.alpha = 0.96;
+      p.glow = true;
+      p.life = 0;
+      p.maxLife = (opts.maxLife || 1.55) * (0.75 + Math.random() * 0.55);
+    }
+  }
+
+  spawnHitsplat(x, y, text, color = "#dc2626", opts = {}) {
+    const p = this._alloc();
+    p.kind = "hitsplat";
+    p.layer = opts.layer || 4;
+    p.x = x;
+    p.y = y;
+    p.vx = (Math.random() - 0.5) * 22;
+    p.vy = opts.vy ?? -56;
+    p.ax = 0;
+    p.ay = 0;
+    p.drag = 0.96;
+    p.size = opts.size || 20;
+    p.color = color;
+    p.color2 = "#090a14";
+    p.alpha = 1;
+    p.glow = true;
+    p.text = String(text);
+    p.life = 0;
+    p.maxLife = opts.maxLife || 0.95;
+  }
+
   step(rawDt) {
     // Camera shake & chromatic decay always advance so freeze-frames feel electric
     this.shakeTime += rawDt;
@@ -465,6 +542,55 @@ export class VFXEngine {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
+      } else if (p.kind === "pixel_debris") {
+        const s = Math.max(3, Math.round(curSize));
+        const px = Math.round(p.x - s * 0.5);
+        const py = Math.round(p.y - s * 0.5);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, inv * 1.4) * p.alpha;
+        ctx.fillStyle = p.color2;
+        ctx.fillRect(px - 1, py - 1, s + 2, s + 2);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(px, py, s, s);
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        ctx.fillRect(px, py, Math.max(1, Math.floor(s * 0.4)), Math.max(1, Math.floor(s * 0.4)));
+        ctx.restore();
+      } else if (p.kind === "confetti") {
+        const flutter = Math.cos(p.life * 11 + p.seed);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, inv * 1.5) * p.alpha;
+        ctx.translate(p.x + Math.sin(p.life * 5 + p.seed) * 6, p.y);
+        ctx.rotate(p.rot);
+        ctx.scale(1, Math.max(0.2, Math.abs(flutter)));
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-curSize * 0.6, -curSize * 0.32, curSize * 1.2, curSize * 0.64);
+        ctx.restore();
+      } else if (p.kind === "hitsplat") {
+        const pop = t < 0.14 ? 0.6 + (t / 0.14) * 0.55 : 1;
+        const fade = t > 0.72 ? (1 - t) / 0.28 : 1;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.translate(p.x, p.y);
+        ctx.scale(pop, pop);
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color2;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k += 1) {
+          const a = (k / 8) * Math.PI * 2;
+          const rOut = p.size * (k % 2 === 0 ? 1.12 : 0.78);
+          if (k === 0) ctx.moveTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+          else ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `900 ${Math.max(11, Math.round(p.size * 0.72))}px "Orbitron", monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(p.text, 0, 1);
         ctx.restore();
       } else if (p.kind === "shockwave") {
         const ease = 1 - Math.pow(1 - t, 3);

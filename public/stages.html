@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLSJ English Arcade — Stage Browser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/hub/neon.css?v=32" />
+  <link rel="stylesheet" href="/live/live.css?v=9" />
+  <link rel="stylesheet" href="/hub/stages.css?v=1" />
+</head>
+<body class="stages-page-body">
+  <canvas id="neonBgCanvas" aria-hidden="true"></canvas>
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <div class="stages-shell">
+    <div class="arcade-cabinet stages-cabinet">
+      <!-- COMPACT ABOVE-THE-FOLD TOP HEADER -->
+      <header class="stages-topbar" aria-label="Stage Browser Header">
+        <div class="stages-topbar-left">
+          <a href="/" id="backToHubBtn" class="stages-back-btn display-font">&lt;- Back to Hub</a>
+          <div class="stages-title-block">
+            <canvas id="stagesSubjectIcon" width="26" height="26" class="hud-inline-canvas" aria-hidden="true"></canvas>
+            <div class="stages-title-copy">
+              <h1 id="stagesPageTitle" class="stages-page-title display-font">English Stages &middot; Grammar, Proofreading, Vocabulary &amp; Dictation</h1>
+            </div>
+          </div>
+          <span id="stagesClearedPill" class="stages-cleared-pill display-font">0 / 0 Cleared</span>
+        </div>
+
+        <div class="stages-topbar-right">
+          <nav class="stages-subject-switch" aria-label="Switch Subject">
+            <a href="/english" id="switchEnglishLink" class="stages-switch-pill">English</a>
+            <a href="/humanities" id="switchHumanitiesLink" class="stages-switch-pill">人文科學</a>
+          </nav>
+
+          <div class="stages-student-hud" id="stagesStudentHud">
+            <span class="stages-nameplate">
+              <strong id="stagesUserName">Loading...</strong>
+              <span class="stages-class-sep" aria-hidden="true">&middot;</span>
+              <span id="stagesUserClass">--</span>
+            </span>
+            <span id="stagesAdminBadge" class="admin-badge hidden">TEACHER ADMIN</span>
+            <span class="stat-pill coins stages-coin-pill" title="Coins">
+              <canvas id="stagesCoinIcon" width="16" height="16" class="hud-inline-canvas" aria-hidden="true"></canvas>
+              <strong id="stagesUserPoints">0</strong>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <div id="stagesAlert" class="banner-alert hidden" role="status" aria-live="polite"></div>
+
+      <div id="liveHubLockoutCard" class="live-hub-lockout-card hidden" role="region" aria-label="Live Session Lockout">
+        <canvas id="liveHubLockCanvas" width="48" height="48" class="live-pixel-canvas" aria-hidden="true"></canvas>
+        <div class="live-hub-lockout-title">LOCKED DURING LIVE SESSION</div>
+        <div id="liveHubLockoutSub" class="live-hub-lockout-sub">Arcade stages are paused for your class until your teacher ends the Live session.</div>
+        <button type="button" id="liveHubReturnBtn" class="live-hub-return-btn">[RETURN TO LIVE ROOM]</button>
+      </div>
+
+      <!-- IMMEDIATE SINGLE-LINE FILTER TOOLBAR -->
+      <section id="stagesBrowserArea" aria-label="Stage Filters and Games">
+        <div class="controls-stack stage-filter-toolbar stages-toolbar">
+          <div class="tabs stage-grade-tabs" id="classTabBar"></div>
+          <span class="stage-toolbar-sep" id="stageToolbarSep" aria-hidden="true"></span>
+          <div class="tabs stage-track-tabs" id="trackTabBar"></div>
+          <button type="button" class="tab hide-cleared-pill" id="hideClearedToggleBtn" aria-pressed="false">Hide Cleared</button>
+          <input type="search" id="searchBox" class="search-input stage-search-input" placeholder="Search stage, topic or grammar..." />
+        </div>
+
+        <div id="stagesLoadingMsg" class="loading-msg pixel-font stages-loading">LOADING STAGES...</div>
+
+        <!-- RESPONSIVE STAGE CARD GRID (3 COLS LANDSCAPE, 2 COLS PORTRAIT, 1 COL PHONE) -->
+        <div class="grid stages-grid hidden" id="gameGrid"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- WORDWALL ARENA: RESPONSIVE EMBEDDED GAME & PERFORMANCE REWARD MODAL -->
+  <div id="wordwallModal" class="wordwall-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wordwallModalTitle">
+    <div class="wordwall-modal-card">
+      <div class="ww-modal-head">
+        <div class="ww-modal-title-group">
+          <canvas id="wordwallHeadCanvas" width="24" height="24" class="ww-pixel-canvas" aria-hidden="true"></canvas>
+          <div>
+            <h3 id="wordwallModalTitle" class="display-font">Wordwall Arena</h3>
+            <div id="wordwallModalSub" class="ww-modal-sub">Wordwall Interactive Stage</div>
+          </div>
+        </div>
+        <div class="ww-modal-head-right">
+          <div id="wordwallTimerPill" class="ww-timer-pill" title="Active play timer (pauses automatically when tab is hidden)">
+            <canvas id="wordwallTimerCanvas" width="16" height="16" class="ww-pixel-canvas" aria-hidden="true"></canvas>
+            <span id="wordwallTimerLabel" class="ww-timer-label">ACTIVE</span>
+            <span id="wordwallTimerValue" class="ww-timer-val">00:00</span>
+          </div>
+          <button type="button" id="wordwallModalCloseBtn" class="btn-ghost mini-btn ww-close-btn" aria-label="Close Wordwall game">Close</button>
+        </div>
+      </div>
+
+      <div class="ww-iframe-stage">
+        <iframe id="wordwallIframe" style="width:100%; height:70vh; max-width:100%; border:0;" title="Wordwall Interactive Activity" allowfullscreen allow="fullscreen"></iframe>
+        <div id="wordwallToast" class="ww-toast hidden" role="status" aria-live="polite">
+          <canvas id="wordwallToastCanvas" width="22" height="22" class="ww-pixel-canvas" aria-hidden="true"></canvas>
+          <div id="wordwallToastText" class="ww-toast-text"></div>
+        </div>
+      </div>
+
+      <div id="wordwallRewardBar" class="ww-reward-bar">
+        <div class="ww-reward-top">
+          <div id="wordwallRewardStatus" class="ww-reward-status">Play at least 45s to unlock rewards...</div>
+          <div id="wordwallCountdownPill" class="ww-countdown-pill">45s left</div>
+        </div>
+        <div class="ww-progress-track" aria-hidden="true">
+          <div id="wordwallProgressFill" class="ww-progress-fill" style="width:0%;"></div>
+        </div>
+
+        <div id="wordwallTierGrid" class="ww-tier-grid hidden">
+          <button type="button" class="ww-tier-btn ww-tier-bronze" data-ww-tier="bronze" disabled>
+            <canvas width="24" height="24" class="ww-pixel-canvas ww-tier-medal" aria-hidden="true"></canvas>
+            <div class="ww-tier-info">
+              <div class="ww-tier-name display-font">Bronze</div>
+              <div class="ww-tier-sub">Completed / Practice</div>
+              <div class="ww-tier-payouts">
+                <span class="ww-payout-chip ww-chip-coin">+10 Coins</span>
+                <span class="ww-payout-chip ww-chip-bond">+10 Bonds</span>
+              </div>
+            </div>
+            <span class="ww-tier-state">45s+</span>
+          </button>
+
+          <button type="button" class="ww-tier-btn ww-tier-silver" data-ww-tier="silver" disabled>
+            <canvas width="24" height="24" class="ww-pixel-canvas ww-tier-medal" aria-hidden="true"></canvas>
+            <div class="ww-tier-info">
+              <div class="ww-tier-name display-font">Silver</div>
+              <div class="ww-tier-sub">Good Score</div>
+              <div class="ww-tier-payouts">
+                <span class="ww-payout-chip ww-chip-coin">+15 Coins</span>
+                <span class="ww-payout-chip ww-chip-bond">+15 Bonds</span>
+              </div>
+            </div>
+            <span class="ww-tier-state">50s+</span>
+          </button>
+
+          <button type="button" class="ww-tier-btn ww-tier-gold" data-ww-tier="gold" disabled>
+            <canvas width="24" height="24" class="ww-pixel-canvas ww-tier-medal" aria-hidden="true"></canvas>
+            <div class="ww-tier-info">
+              <div class="ww-tier-name display-font">Gold</div>
+              <div class="ww-tier-sub">Full Marks / Top Score</div>
+              <div class="ww-tier-payouts">
+                <span class="ww-payout-chip ww-chip-coin">+25 Coins</span>
+                <span class="ww-payout-chip ww-chip-bond">+25 Bonds</span>
+              </div>
+            </div>
+            <span class="ww-tier-state">60s+</span>
+          </button>
+        </div>
+
+        <div id="wordwallClaimedBanner" class="ww-claimed-banner hidden">
+          Daily reward claimed today. You can keep practicing in Wordwall as long as you like!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/session-guard.js?v=2"></script>
+  <script src="/live/live-watchdog.js?v=3" defer></script>
+  <script type="module" src="/hub/stages.js?v=1"></script>
+</body>
+</html>

@@ -8,9 +8,13 @@ export const KIND_LANGUAGE_WARNING =
 export const PENALTY_ERROR_MESSAGE =
   "You tried to post bad things.\nPenalty: a 50-coin fine.";
 
-// Comprehensive Unicode emoji & dingbat detector (no literal emojis in source)
+// Comprehensive Unicode emoji & dingbat detector (used for UI asset zero-emoji audits; no literal emojis in source)
 export const EMOJI_REGEX =
   /\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}]/u;
+
+// Explicitly vulgar / inappropriate emojis blocked in student text (benign emojis like lollipop/smiley/star are allowed)
+export const VULGAR_EMOJI_REGEX =
+  /[\u{1F595}\u{1F92C}\u{1F51E}\u{1F4A9}]/u;
 
 const ZERO_WIDTH_REGEX = /[\u200B-\u200F\u2028-\u202F\u2060\uFE00-\uFE0F\uFEFF]/g;
 
@@ -158,7 +162,11 @@ export const PRIMARY_SAFE_ALLOWLIST = Object.freeze([
   "brain",
   "grain",
   "paint",
-  "gauge"
+  "gauge",
+  "snigger",
+  "sniggers",
+  "sniggered",
+  "sniggering"
 ]);
 
 const SAFE_WORD_SET = new Set(PRIMARY_SAFE_ALLOWLIST);
@@ -234,8 +242,6 @@ const ENGLISH_EXACT_BLOCK_WORDS = [
   "slutty",
   "whore",
   "whores",
-  "hoe",
-  "hoes",
   "skank",
   "cum",
   "cumming",
@@ -334,22 +340,12 @@ const CANTONESE_ROMAN_EXACT = [
   "hamkachan",
   "hamgachan",
   "hamjachan",
-  "hgc",
-  "hkc",
   "9up",
-  "7head",
-  "lun",
-  "lan",
-  "hai",
-  "gau",
-  "chat",
-  "cls",
-  "slut"
+  "7head"
 ];
 
 // Mandarin / Chinese Romanized shorthand (strict boundary checks)
 const CHINESE_ROMAN_EXACT = [
-  "sb",
   "nmsl",
   "cnm",
   "tmd",
@@ -373,7 +369,8 @@ const CANTONESE_CJK_TERMS = [
   "扑街",
   "含撚",
   "含柒",
-  "含家",
+  "含家剷",
+  "含家鏟",
   "食屎",
   "死全家",
   "冚家剷",
@@ -401,9 +398,8 @@ const CANTONESE_CJK_TERMS = [
   "廢柴",
   "廢物",
   "垃圾人",
-  "老母",
+  "你老母",
   "你老味",
-  "老味",
   "頂你個肺",
   "挑那星",
   "妖那星",
@@ -420,25 +416,21 @@ const CANTONESE_CJK_TERMS = [
   "叼你",
   "吊你",
   "小你老母",
-  "能樣",
   "燃樣",
   "撚樣",
   "柒頭",
   "漆頭",
   "鳩噏",
-  "九噏",
-  "硬膠"
+  "九噏"
 ];
 
-// Mixed CJK + alphanumeric Cantonese/Mandarin slang (checked against separator-stripped text)
+// Mixed CJK + alphanumeric Cantonese/Mandarin slang (checked against separator-stripped text;
+// pure Latin/numeric slang like on9/9up are checked on word boundaries via CANTONESE_ROMAN_EXACT)
 const MIXED_CJK_ALNUM_TERMS = [
   "7頭",
   "7头",
-  "on9",
-  "9up",
   "傻b",
   "煞b",
-  "2b",
   "二b",
   "牛b",
   "装b",
@@ -447,8 +439,16 @@ const MIXED_CJK_ALNUM_TERMS = [
   "妈b",
   "你媽b",
   "你妈b",
-  "d你",
   "撚9"
+];
+
+// Context-sensitive CJK patterns that avoid false positives on everyday phrases
+// (e.g. 媽媽的/爸媽的, 老母雞, 明白目前, 硬膠尺, good 你)
+const CONTEXTUAL_CJK_PATTERNS = [
+  /(?<![媽妈爸姨姑大老後后奶乾干阿繼继])[媽妈]的/u,
+  /老母(?![雞鸡豬猪鴨鸭鵝鹅狗貓猫牛羊馬马虎獅狮熊鹿兔])/u,
+  /(?<!明)白目(?!前)/u,
+  /硬膠(?![尺盒袋板管瓶杯蓋盖子品物])/u
 ];
 
 // Mandarin / Written Chinese profanity & abusive phrases (Traditional & Simplified)
@@ -457,8 +457,6 @@ const CHINESE_CJK_TERMS = [
   "他妈的",
   "你媽的",
   "你妈的",
-  "媽的",
-  "妈的",
   "操你",
   "肏你",
   "肏",
@@ -485,13 +483,11 @@ const CHINESE_CJK_TERMS = [
   "去死",
   "找死",
   "王八蛋",
-  "王八",
   "混蛋",
   "混帳",
   "混账",
   "神經病",
   "神经病",
-  "白目",
   "腦殘",
   "脑残",
   "智障",
@@ -534,9 +530,13 @@ function collapseRepeatsToTwo(str) {
   return str.replace(/([a-z0-9])\1{2,}/gi, "$1$1");
 }
 
-// Masks whole allowlisted primary-school words with spaces so anti-evasion collapsing never false-triggers
+// Masks whole allowlisted primary-school words and safe contractions (e.g. "he'll") before anti-evasion collapsing
 function maskSafeWords(text) {
-  return text.replace(/\b[a-z]+\b/gi, (word) => {
+  const withoutContractions = text.replace(
+    /\b(?:he|she|we|they|you|i|it|that|who|there)['\u2019]ll\b/gi,
+    " "
+  );
+  return withoutContractions.replace(/\b[a-z]+\b/gi, (word) => {
     const lower = word.toLowerCase();
     if (SAFE_WORD_SET.has(lower)) {
       return " ";
@@ -562,6 +562,11 @@ function collapseSpacedLetters(str) {
 export function containsUnicodeEmoji(text) {
   if (typeof text !== "string" || text.length === 0) return false;
   return EMOJI_REGEX.test(text);
+}
+
+export function containsVulgarEmoji(text) {
+  if (typeof text !== "string" || text.length === 0) return false;
+  return VULGAR_EMOJI_REGEX.test(text);
 }
 
 function checkTokenAgainstBlocklist(token) {
@@ -601,6 +606,15 @@ export function containsTrilingualProfanity(rawText) {
       return true;
     }
   }
+  for (const pattern of CONTEXTUAL_CJK_PATTERNS) {
+    if (pattern.test(compactAll)) {
+      return true;
+    }
+  }
+  // Standalone "d你" / "d 你" evasion (boundary before "d" avoids matching "good 你", "and 你", "read 你")
+  if (/(?:^|[^a-z0-9])d[\s._\-*]*你/i.test(lower)) {
+    return true;
+  }
 
   // Step 3: Mask Primary School Safe-Word Allowlist on word boundaries before Latin checks
   const masked = maskSafeWords(lower);
@@ -623,10 +637,13 @@ export function containsTrilingualProfanity(rawText) {
   }
 
   // Step 5: Apply leetspeak normalization ("f@ck", "sh1t", "s h 1 t", "d.1.u", "b!tch", "a$$", "p0kgai")
-  // Convert symbol leetspeak first, collapse spaced/dotted letters, then convert digit leetspeak on mixed tokens.
-  const symbolLeet = collapseSpacedLetters(
-    masked.replace(/@/g, "a").replace(/\$/g, "s").replace(/!/g, "i")
-  );
+  // Only convert "!" to "i" when intra-word or between single spaced letters (so trailing punctuation like "Ha!" stays safe).
+  const symbolNormalized = masked
+    .replace(/@/g, "a")
+    .replace(/\$/g, "s")
+    .replace(/(?<=[a-z0-9._\-*+|/\\])!(?=[a-z0-9._\-*+|/\\])/gi, "i")
+    .replace(/(?<=(?:^|\s)[a-z0-9]\s+)!(?=\s+[a-z0-9](?=$|\s|[^a-z0-9]))/gi, "i");
+  const symbolLeet = collapseSpacedLetters(symbolNormalized);
   const leetCandidate = collapseSpacedLetters(
     symbolLeet.replace(/[a-z0-9]+/gi, (chunk) => {
       if (!/[a-z]/i.test(chunk)) return chunk;
@@ -649,7 +666,7 @@ export function containsTrilingualProfanity(rawText) {
  */
 export function checkPadletContent(text, { checkEmoji = true } = {}) {
   const str = typeof text === "string" ? text : "";
-  if (checkEmoji && containsUnicodeEmoji(str)) {
+  if (checkEmoji && containsVulgarEmoji(str)) {
     return {
       ok: false,
       blocked: true,

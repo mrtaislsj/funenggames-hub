@@ -116,13 +116,43 @@ describe("Class Pinboard: Zero-Emoji / Zero-SVG Audit & Trilingual Profanity Eng
     }
     expect(checkPadletContent("我們今天去香港公園野餐，食物十分美味！").ok).toBe(true);
 
-    // Emojis blocked (constructed via code points so test file itself stays emoji-free)
+    // Regression tests: previously false-positive everyday student phrases must pass
+    const falsePositiveSafeSamples = [
+      "I am in Class 2B and I have 2 books and a 2B pencil.",
+      "Let's read Lesson 9 and Question 9 on 9 May!",
+      "At 9 upstairs we met our teacher.",
+      "That is very good 你好!",
+      "我媽媽的禮物和爸媽的車很漂亮！",
+      "這個故事包含家人、老母雞和古老味道。",
+      "我明白目前需要用硬膠尺，國王八歲了。",
+      "He'll bring his lunchbox tomorrow.",
+      "Ha! Let's chat and open your SB p.12!",
+      "Use a hoe in the garden, he sniggered.",
+      "Wing Lun and Mei Lan played together."
+    ];
+    for (const safeSample of falsePositiveSafeSamples) {
+      expect(checkPadletContent(safeSample).ok, `False positive on: ${safeSample}`).toBe(true);
+    }
+
+    // Benign emojis (lollipop, smiley, heart, flag) are allowed (constructed via code points so test file stays emoji-free)
+    const lollipopEmoji = String.fromCodePoint(0x1f36d);
     const grinEmoji = String.fromCodePoint(0x1f600);
     const heartDingbat = String.fromCodePoint(0x2764);
     const hkFlag = String.fromCodePoint(0x1f1ed) + String.fromCodePoint(0x1f1f0);
-    expect(checkPadletContent(`Good morning ${grinEmoji}`).reason).toBe("emoji");
-    expect(checkPadletContent(`I love school ${heartDingbat}`).reason).toBe("emoji");
-    expect(checkPadletContent(`Hong Kong ${hkFlag}`).reason).toBe("emoji");
+    expect(checkPadletContent(`Yummy ${lollipopEmoji}`).ok).toBe(true);
+    expect(checkPadletContent(`Good morning ${grinEmoji}`).ok).toBe(true);
+    expect(checkPadletContent(`I love school ${heartDingbat}`).ok).toBe(true);
+    expect(checkPadletContent(`Hong Kong ${hkFlag}`).ok).toBe(true);
+
+    // Explicitly vulgar emojis are blocked with reason "emoji"
+    const middleFinger = String.fromCodePoint(0x1f595);
+    const swearingFace = String.fromCodePoint(0x1f92c);
+    const adult18 = String.fromCodePoint(0x1f51e);
+    const poopEmoji = String.fromCodePoint(0x1f4a9);
+    expect(checkPadletContent(`Look ${middleFinger}`).reason).toBe("emoji");
+    expect(checkPadletContent(`No ${swearingFace}`).reason).toBe("emoji");
+    expect(checkPadletContent(`Watch ${adult18}`).reason).toBe("emoji");
+    expect(checkPadletContent(`Haha ${poopEmoji}`).reason).toBe("emoji");
 
     // English + leetspeak + spacing + repeat-collapse evasions
     const badSamples = [
@@ -161,7 +191,9 @@ describe("Class Pinboard: Zero-Emoji / Zero-SVG Audit & Trilingual Profanity Eng
       "草.泥.马",
       "傻.逼",
       "傻 B",
-      "you are SB",
+      "shabi",
+      "媽的",
+      "d你",
       "尼瑪",
       "滾蛋",
       "滚蛋",
@@ -281,11 +313,11 @@ describe("Class Pinboard D1 Endpoints, 50-Coin Penalty, Mystery Reveal, Moderati
     ).json();
     expect(cleanPost.ok).toBe(true);
 
-    // 3. Chloe (30 coins) tries to post a comment containing a Unicode emoji -> rejected, 30 -> 0 coins (floored at 0)
-    const emojiChar = String.fromCodePoint(0x1f604);
+    // 3. Chloe (30 coins) tries to post a comment containing a vulgar emoji -> rejected, 30 -> 0 coins (floored at 0)
+    const vulgarEmoji = String.fromCodePoint(0x1f595);
     const badCommentRes = await apiSend("POST", "/api/padlet/comment", chloe, {
       postId: cleanPost.post.id,
-      bodyText: `Great story ${emojiChar}`
+      bodyText: `Great story ${vulgarEmoji}`
     });
     expect(badCommentRes.status).toBe(400);
     const badComment = await badCommentRes.json();

@@ -1,0 +1,231 @@
+/* =========================================================================
+   DEDICATED ABOVE-THE-FOLD IPAD STAGE BROWSER (/english & /humanities)
+   Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
+   ========================================================================= */
+
+.stages-shell {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 10px 12px 24px;
+  position: relative;
+  z-index: 2;
+}
+
+.stages-cabinet {
+  padding: 12px 14px 18px;
+}
+
+.stages-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(10, 19, 44, 0.95), rgba(6, 11, 28, 0.97));
+  border: 1.5px solid rgba(0, 240, 255, 0.36);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+body.subject-humanities .stages-topbar {
+  border-color: rgba(255, 42, 133, 0.45);
+}
+
+.stages-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1 1 420px;
+}
+
+.stages-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 13px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(16, 32, 68, 0.96), rgba(9, 18, 42, 0.98));
+  border: 1.5px solid rgba(56, 189, 248, 0.65);
+  color: #e0f2fe;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #040611, 0 0 12px rgba(56, 189, 248, 0.2);
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.stages-back-btn:hover {
+  transform: translateY(-1px);
+  border-color: #ffffff;
+  background: linear-gradient(180deg, #0284c7, #0369a1);
+  color: #ffffff;
+}
+
+.stages-title-block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stages-title-copy {
+  min-width: 0;
+}
+
+.stages-page-title {
+  margin: 0;
+  font-size: clamp(14px, 1.55vw, 17.5px);
+  font-weight: 900;
+  color: #f8fafc;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+}
+
+body.subject-humanities .stages-page-title {
+  text-shadow: 0 0 14px rgba(255, 42, 133, 0.45);
+}
+
+.stages-cleared-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 78, 59, 0.45);
+  border: 1px solid rgba(52, 211, 153, 0.6);
+  color: #6ee7b7;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.stages-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stages-subject-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(4, 8, 22, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+}
+
+.stages-switch-pill {
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 900;
+  text-decoration: none;
+  color: #94a3b8;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.stages-switch-pill:hover {
+  color: #f8fafc;
+}
+
+.stages-switch-pill.active-eng {
+  background: linear-gradient(180deg, var(--neon-cyan), #0284c7);
+  color: #020617;
+}
+
+.stages-switch-pill.active-hum {
+  background: linear-gradient(180deg, #ff2a85, #be185d);
+  color: #ffffff;
+}
+
+.stages-student-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.stages-nameplate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.stages-nameplate strong {
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.stages-class-sep {
+  color: #64748b;
+  font-weight: 900;
+}
+
+.stages-coin-pill {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+
+.stages-toolbar {
+  margin-bottom: 10px;
+}
+
+.stages-loading {
+  padding: 28px 12px;
+  text-align: center;
+}
+
+/* Status indicator dot (replaces Unicode bullet/emoji) */
+.stage-led-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stage-led-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 7px currentColor;
+  display: inline-block;
+}
+
+/* Responsive Stage Card Grid:
+   - iPad Landscape / Desktop (>= 1024px): 3 columns
+   - iPad Portrait (640px - 1023px): 2 columns
+   - Narrow Phones (< 640px): 1 column */
+.grid.stages-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 4px;
+}
+
+@media (max-width: 1023px) {
+  .grid.stages-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .grid.stages-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

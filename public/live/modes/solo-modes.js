@@ -4,8 +4,11 @@
 
 import {
   drawArticulatedAvatar,
+  drawBayerBackdrop,
   drawDiegeticBar,
+  drawHolographicGrid,
   drawProceduralCrest,
+  drawStagePixelSprite,
   drawVolumetricGodRays
 } from "../live-stage.js";
 
@@ -16,6 +19,7 @@ function createLaserFloorMode() {
   let sweepAnim = 0;
 
   return {
+    artStyle: "neon_volumetric",
     onEnter() {
       sweepAnim = 0;
     },
@@ -44,8 +48,9 @@ function createLaserFloorMode() {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
     },
-    renderLayer1({ ctx, W, H, time }) {
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(239,68,68,0.07)", 4);
+    renderLayer1({ ctx, glowCtx, W, H, time }) {
+      drawVolumetricGodRays(ctx, W, H, time, "rgba(239,68,68,0.09)", 4);
+      drawHolographicGrid(ctx, glowCtx, W, H, 455, time, "#ef4444", 55);
     },
     renderLayer2({ ctx, glowCtx, stage, modeState }) {
       const labels = ["A", "B", "C", "D"];
@@ -136,22 +141,31 @@ function createLaserFloorMode() {
    ========================================================================= */
 function createCrownIslandMode() {
   return {
+    artStyle: "pixel32",
     onEvent(ev, stage) {
       if (ev.type === "grapple_climb") {
         stage.audio?.play("grapple_zip");
       } else if (ev.type === "crown_claimed") {
         stage.audio?.play("victory_climax");
-        stage.vfx.burstSparks(800, 235, 32, { color: "#facc15", speed: 420 });
+        stage.vfx.burstPixelDebris(800, 235, 28, { colors: ["#facc15", "#fef08a", "#34d399"], speed: 420 });
         stage.vfx.spawnCallout(800, 175, `${ev.player} SEIZED THE GOLDEN CROWN!`, { color: "#fef08a", size: 28 });
       }
     },
+    step({ dt, vfx }) {
+      // Wind-blown pixel leaves drifting across the sky peak
+      if (Math.random() < dt * 10) {
+        vfx.burstPixelDebris(80, 220 + Math.random() * 440, 1, {
+          colors: ["#34d399", "#86efac", "#facc15"],
+          speed: 220,
+          angle: 0.12,
+          spread: 0.35,
+          gravity: 40,
+          size: 6
+        });
+      }
+    },
     renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#082032");
-      g.addColorStop(0.55, "#154c68");
-      g.addColorStop(1, "#0b2838");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+      drawBayerBackdrop(ctx, W, H, ["#075985", "#0284c7", "#38bdf8", "#bae6fd"]);
     },
     renderLayer1({ ctx, W, H, time }) {
       drawVolumetricGodRays(ctx, W, H, time, "rgba(250,204,21,0.12)", 6);
@@ -181,11 +195,11 @@ function createCrownIslandMode() {
         ctx.fill();
       });
 
-      // Gleaming Summit Crown Shrine
-      drawProceduralCrest(ctx, 800, 212 + Math.sin(time * 3) * 6, 54, "crown", "#facc15", "#ffffff");
-      stage.addLightHalo(800, 212, 165, "#facc15", 0.72);
+      // Gleaming 32-Bit Summit Crown Shrine
+      drawStagePixelSprite({ ctx, isPixelPass: true }, "golden_crown", 0, 800, 212 + Math.sin(time * 3) * 6, 6.8, false);
+      stage.addLightHalo(800, 212, 175, "#facc15", 0.78);
     },
-    renderLayer3({ ctx, glowCtx, modeState, players, time }) {
+    renderLayer3({ ctx, modeState, players, time }) {
       const altMap = modeState.altitude_by_player || {};
       const crownHolder = String(modeState.crown_holder_id || "").toLowerCase();
       const maxAlt = Math.max(500, ...Object.values(altMap).map((v) => Number(v) || 0));
@@ -200,23 +214,26 @@ function createCrownIslandMode() {
 
         // Grappling Hook Trajectory Cable
         if (alt > 0) {
-          ctx.strokeStyle = "rgba(226, 232, 240, 0.45)";
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#fef08a";
+          ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.moveTo(px, py - 10);
           ctx.lineTo(800 + (px - 800) * 0.5, Math.max(255, py - 95));
           ctx.stroke();
         }
 
-        drawArticulatedAvatar(ctx, glowCtx, {
-          x: px,
-          y: py,
-          scale: 0.86,
-          color: lk === crownHolder ? "#facc15" : "#38bdf8",
-          crowned: lk === crownHolder,
-          anim: time + idx,
-          label: `${p.display_name} (${alt}m)`
-        });
+        drawStagePixelSprite(
+          { ctx, isPixelPass: true },
+          "climber_hero",
+          Math.floor(time * 4 + idx) % 2,
+          px,
+          py,
+          5.2,
+          idx % 2 === 1
+        );
+        if (lk === crownHolder) {
+          drawStagePixelSprite({ ctx, isPixelPass: true }, "golden_crown", 0, px, py - 34, 3.6, false);
+        }
       });
     }
   };
@@ -227,6 +244,7 @@ function createCrownIslandMode() {
    ========================================================================= */
 function createSkyDockBalloonMode() {
   return {
+    artStyle: "painted_epic",
     onEvent(ev, stage) {
       if (ev.type === "burner_burst") {
         stage.audio?.play("burner_whoosh");
@@ -238,18 +256,30 @@ function createSkyDockBalloonMode() {
     },
     renderLayer0({ ctx, W, H }) {
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#0c2d4d");
-      g.addColorStop(0.55, "#1e4b7a");
+      g.addColorStop(0, "#1e1b4b");
+      g.addColorStop(0.38, "#9a3412");
+      g.addColorStop(0.68, "#f59e0b");
       g.addColorStop(1, "#1e1b2e");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
     },
-    renderLayer1({ ctx, W, time }) {
+    renderLayer1({ ctx, W, H, time }) {
+      drawVolumetricGodRays(ctx, W, H, time, "rgba(254, 240, 138, 0.14)", 5);
+      // Sunlit Sky-Dock Finish Arch Ribbon at High Altitude
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.72)";
+      ctx.lineWidth = 5;
+      ctx.setLineDash([18, 12]);
+      ctx.beginPath();
+      ctx.moveTo(140, 195);
+      ctx.lineTo(W - 140, 195);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       // Layered Drifting Cumulus Clouds
-      ctx.fillStyle = "rgba(226, 232, 240, 0.12)";
+      ctx.fillStyle = "rgba(254, 243, 199, 0.18)";
       for (let c = 0; c < 8; c += 1) {
         const cx = ((c * 240 + time * 24) % (W + 240)) - 120;
-        const cy = 220 + (c % 3) * 140;
+        const cy = 230 + (c % 3) * 140;
         ctx.beginPath();
         ctx.arc(cx, cy, 65, 0, Math.PI * 2);
         ctx.arc(cx + 50, cy + 12, 48, 0, Math.PI * 2);

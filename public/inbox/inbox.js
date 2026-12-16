@@ -1033,6 +1033,7 @@ export function createInboxController({
     const isAdmin = isAdminRole(user);
     els.homeSection.classList.remove("hidden");
     els.homeSection.classList.toggle("has-unread", state.unreadCount > 0);
+    els.homeSection.classList.toggle("is-composing", Boolean(isAdmin && state.homeComposeOpen));
     const { headHost, composeHost, listHost } = ensureHomeSlots();
     headHost.innerHTML = "";
 
@@ -1049,18 +1050,16 @@ export function createInboxController({
     titleEl.className = "home-inbox-title display-font";
     titleEl.textContent = "Message Inbox";
 
-    const subEl = document.createElement("span");
-    subEl.className = "home-inbox-sub";
-    const unreadWord = state.unreadCount === 1 ? "unread" : "unread";
-    subEl.textContent = isAdmin
-      ? `${state.messages.length} recent · ${state.unreadCount} ${unreadWord}`
-      : state.unreadCount > 0
-        ? `${state.unreadCount} unread — tap to open Telex`
-        : "Tap any row to open Telex Reader";
-    titleWrap.append(titleEl, subEl);
+    const unreadPill = document.createElement("span");
+    unreadPill.className = `inbox-pill ${state.unreadCount > 0 ? "inbox-pill-new" : "inbox-pill-read-zero"}`;
+    unreadPill.textContent =
+      state.unreadCount > 0 ? `${state.unreadCount} UNREAD` : `${state.messages.length} MSG`;
+    titleWrap.append(titleEl, unreadPill);
 
     const actions = document.createElement("div");
     actions.className = "home-inbox-actions";
+
+    const latestUnread = state.messages.find((m) => m.has_unread) || state.messages[0] || null;
 
     if (isAdmin) {
       const composeToggleBtn = document.createElement("button");
@@ -1068,7 +1067,7 @@ export function createInboxController({
       composeToggleBtn.className = "inbox-btn inbox-btn-primary";
       composeToggleBtn.appendChild(createInboxPixelCanvas("compose", 1));
       const cSpan = document.createElement("span");
-      cSpan.textContent = state.homeComposeOpen ? "Close Compose" : "Compose Message";
+      cSpan.textContent = state.homeComposeOpen ? "Close" : "Compose";
       composeToggleBtn.appendChild(cSpan);
       composeToggleBtn.addEventListener("click", () => {
         sfx("click");
@@ -1079,10 +1078,7 @@ export function createInboxController({
       const consoleBtn = document.createElement("button");
       consoleBtn.type = "button";
       consoleBtn.className = "inbox-btn inbox-btn-amber";
-      consoleBtn.textContent =
-        state.unreadCount > 0
-          ? `Oversight Console (${state.unreadCount} Unread)`
-          : "Oversight Console";
+      consoleBtn.textContent = state.unreadCount > 0 ? `Console (${state.unreadCount})` : "Console";
       consoleBtn.addEventListener("click", () => {
         sfx("click");
         if (typeof onOpenAdminMessages === "function") {
@@ -1091,6 +1087,16 @@ export function createInboxController({
       });
 
       actions.append(composeToggleBtn, consoleBtn);
+    } else {
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "inbox-btn inbox-btn-primary";
+      openBtn.textContent = "Open";
+      openBtn.addEventListener("click", () => {
+        sfx("click");
+        navigateToTelex(latestUnread ? latestUnread.id : null);
+      });
+      actions.appendChild(openBtn);
     }
 
     const refreshBtn = document.createElement("button");
@@ -1142,14 +1148,15 @@ export function createInboxController({
       const emptyDiv = document.createElement("div");
       emptyDiv.className = "home-inbox-empty";
       emptyDiv.textContent = isAdmin
-        ? "No teacher messages have been transmitted yet. Click Compose Message to send one."
+        ? "No messages transmitted yet. Tap Compose to send one."
         : "No messages in your Teacher Inbox yet.";
       list.appendChild(emptyDiv);
       listHost.appendChild(list);
       return;
     }
 
-    state.messages.forEach((msg) => {
+    const previewSlice = state.messages.slice(0, 3);
+    previewSlice.forEach((msg) => {
       const row = document.createElement("button");
       row.type = "button";
       row.className = `inbox-msg-row${msg.has_unread ? " is-unread" : ""}`;
@@ -1179,68 +1186,40 @@ export function createInboxController({
       subjEl.textContent = msg.subject;
       subjLine.appendChild(subjEl);
 
-      const senderEl = document.createElement("span");
-      senderEl.className = "inbox-msg-sender";
-      senderEl.textContent = `· ${msg.sender_name}`;
-      subjLine.appendChild(senderEl);
+      const subMeta = document.createElement("div");
+      subMeta.className = "inbox-msg-compact-meta";
+      const audTxt = isAdmin ? msg.target_detail || msg.audience_label : msg.audience_label;
+      const replyInfo =
+        msg.unread_reply_count > 0
+          ? ` · ${msg.unread_reply_count} new ${Number(msg.unread_reply_count) === 1 ? "reply" : "replies"}`
+          : "";
+      subMeta.textContent = `${msg.sender_name}${audTxt ? ` · ${audTxt}` : ""}${replyInfo}`;
 
-      const dateEl = document.createElement("span");
-      dateEl.className = "inbox-msg-date";
-      dateEl.textContent = formatHktDateTime(msg.created_ms);
-      subjLine.appendChild(dateEl);
-
-      main.appendChild(subjLine);
+      main.append(subjLine, subMeta);
       left.appendChild(main);
 
       const badges = document.createElement("div");
       badges.className = "inbox-msg-badges";
-
-      const audPill = document.createElement("span");
-      audPill.className = audiencePillClass(msg.target_type);
-      audPill.textContent = isAdmin ? msg.target_detail || msg.audience_label : msg.audience_label;
-      badges.appendChild(audPill);
-
-      const replyPill = document.createElement("span");
-      const repliesOpen = Number(msg.allow_replies) === 1;
-      replyPill.className = `inbox-pill ${
-        repliesOpen ? "inbox-pill-replies-open" : "inbox-pill-replies-closed"
-      }`;
-      replyPill.appendChild(
-        createInboxPixelCanvas(repliesOpen ? "reply_open" : "lock_closed", 1)
-      );
-      const replyText = document.createElement("span");
-      replyText.textContent = repliesOpen ? "Replies Open" : "Announcement";
-      replyPill.appendChild(replyText);
-      badges.appendChild(replyPill);
-
-      const replyWord = Number(msg.reply_count) === 1 ? "reply" : "replies";
-      if (isAdmin) {
-        const statsPill = document.createElement("span");
-        statsPill.className = `inbox-pill inbox-pill-admin-stats${
-          msg.unread_reply_count > 0 ? " has-unread" : ""
-        }`;
-        statsPill.textContent = `${msg.reply_count} ${replyWord} / ${msg.unread_reply_count} unread`;
-        badges.appendChild(statsPill);
-      } else if (msg.reply_count > 0 || repliesOpen) {
-        const stuReplyPill = document.createElement("span");
-        stuReplyPill.className = `inbox-pill inbox-pill-admin-stats${
-          msg.unread_reply_count > 0 ? " has-unread" : ""
-        }`;
-        stuReplyPill.textContent =
-          msg.unread_reply_count > 0
-            ? `${msg.unread_reply_count} new ${Number(msg.unread_reply_count) === 1 ? "reply" : "replies"}`
-            : `${msg.reply_count} ${replyWord} / ${msg.unread_reply_count} unread`;
-        badges.appendChild(stuReplyPill);
-      }
-
       const openTag = document.createElement("span");
       openTag.className = "inbox-open-telex-tag";
-      openTag.textContent = "TELEX >>";
+      openTag.textContent = "OPEN ->";
       badges.appendChild(openTag);
 
       row.append(left, badges);
       list.appendChild(row);
     });
+
+    if (state.messages.length > 3) {
+      const moreBtn = document.createElement("button");
+      moreBtn.type = "button";
+      moreBtn.className = "inbox-view-all-btn";
+      moreBtn.textContent = `View all ${state.messages.length} messages in Telex ->`;
+      moreBtn.addEventListener("click", () => {
+        sfx("click");
+        navigateToTelex(latestUnread ? latestUnread.id : null);
+      });
+      list.appendChild(moreBtn);
+    }
 
     listHost.appendChild(list);
   }

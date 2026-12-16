@@ -15,16 +15,17 @@ import {
   renderPodiumCanvas,
   renderWordCloudCanvas
 } from "./live-canvas.js?v=6";
-import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=1";
-import { StageRenderer, createModeCrestCanvas } from "./live-stage.js?v=1";
+import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=2";
+import { StageRenderer, createModeCrestCanvas } from "./live-stage.js?v=2";
+import { DioramaPreviewManager } from "./live-diorama-preview.js?v=1";
 import {
   CLIENT_BOSS_ROSTER,
   CLIENT_GAME_MODE_LIST,
   getClientModeMeta,
   registerAllLiveModeRenderers
-} from "./modes/index.js?v=1";
+} from "./modes/index.js?v=2";
 import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=7";
-import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=4";
+import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=5";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const BRAINSTORM_GROUPS = ["", "Group A", "Group B", "Group C", "Group D"];
@@ -107,8 +108,17 @@ export function createLiveHostController({
   let stageTopMountEl = container;
   let stageMountEl = container;
   let lastRibbonMode = "";
+  let dioramaManager = null;
+
+  function teardownDioramaPreviews() {
+    if (dioramaManager) {
+      dioramaManager.destroy();
+      dioramaManager = null;
+    }
+  }
 
   function teardownTheaterStage() {
+    teardownDioramaPreviews();
     stageRenderer.stop();
     stageTopMountEl = container;
     stageMountEl = container;
@@ -116,18 +126,15 @@ export function createLiveHostController({
   }
 
   function prepareRoomStageTargets(room) {
+    teardownDioramaPreviews();
     const gm = String(room?.game_mode || "classic");
-    if (!gm || gm === "classic") {
-      teardownTheaterStage();
-      container.innerHTML = "";
-      return;
-    }
     if (!container.contains(theaterShell) || container.children.length !== 1) {
       container.innerHTML = "";
       container.appendChild(theaterShell);
     }
     theaterTopSlot.innerHTML = "";
     theaterHudSlot.innerHTML = "";
+    theaterShell.classList.toggle("is-classic-theater", gm === "classic");
     theaterShell.classList.toggle("is-reveal-climax", room.phase === "reveal" || room.phase === "podium");
 
     if (lastRibbonMode !== gm) {
@@ -136,7 +143,7 @@ export function createLiveHostController({
       theaterRibbon.innerHTML = "";
       theaterRibbon.appendChild(createModeCrestCanvas(meta.icon, 20, meta.primary, meta.accent));
       const lbl = document.createElement("span");
-      lbl.textContent = `${meta.name.toUpperCase()} // ${meta.categoryLabel.toUpperCase()}`;
+      lbl.textContent = `${meta.name.toUpperCase()} // ${meta.categoryLabel.toUpperCase()} // ${meta.artBadge || "AAA STAGE"}`;
       theaterRibbon.appendChild(lbl);
     }
 
@@ -694,19 +701,59 @@ export function createLiveHostController({
     }
 
     const modeCardMap = new Map();
+    dioramaManager = new DioramaPreviewManager();
     CLIENT_GAME_MODE_LIST.forEach((m) => {
       const card = document.createElement("button");
       card.type = "button";
       card.className = `live-mode-card ${state.gameMode === m.id ? "is-selected" : ""}`;
-      const crest = createModeCrestCanvas(m.icon, 36, m.primary, m.accent);
-      crest.style.flexShrink = "0";
+      card.dataset.artStyle = m.artStyle || "neon_volumetric";
+
+      // 4 Gold Corner Rivets
+      ["tl", "tr", "bl", "br"].forEach((pos) => {
+        const rivet = document.createElement("span");
+        rivet.className = `live-card-rivet rivet-${pos}`;
+        rivet.setAttribute("aria-hidden", "true");
+        card.appendChild(rivet);
+      });
+
+      // Upper 16:9 High-DPI Canvas Miniature Diorama
+      const bannerWrap = document.createElement("div");
+      bannerWrap.className = "live-mode-diorama-wrap";
+      const dioramaCanvas = document.createElement("canvas");
+      dioramaCanvas.className = "live-mode-diorama-canvas";
+      dioramaCanvas.setAttribute("aria-hidden", "true");
+
+      const badgeBar = document.createElement("div");
+      badgeBar.className = "live-mode-diorama-badges";
+      const catTag = document.createElement("span");
+      catTag.className = "live-mode-cat-tag";
+      catTag.textContent = m.categoryLabel;
+      const artTag = document.createElement("span");
+      artTag.className = `live-mode-art-tag art-${m.artStyle || "neon_volumetric"}`;
+      artTag.textContent = m.artBadge || "AAA STAGE";
+      badgeBar.append(catTag, artTag);
+
+      bannerWrap.append(dioramaCanvas, badgeBar);
+      dioramaManager.register(dioramaCanvas, m.id);
+
+      // Lower Title + Crest Medallion + Description
       const body = document.createElement("div");
-      body.innerHTML = `
-        <span class="live-mode-cat-tag">${escapeHtml(m.categoryLabel)}</span>
-        <div style="font-weight:900; font-size:14px; line-height:1.2;">${escapeHtml(m.name)}</div>
-        <div style="font-size:11.5px; color:var(--live-muted); margin-top:3px; line-height:1.35;">${escapeHtml(m.desc)}</div>
-      `;
-      card.append(crest, body);
+      body.className = "live-mode-card-body";
+      const titleRow = document.createElement("div");
+      titleRow.className = "live-mode-card-title-row";
+      const crest = createModeCrestCanvas(m.icon, 26, m.primary, m.accent);
+      crest.style.flexShrink = "0";
+      const titleEl = document.createElement("div");
+      titleEl.className = "live-mode-card-title";
+      titleEl.textContent = m.name;
+      titleRow.append(crest, titleEl);
+
+      const descEl = document.createElement("div");
+      descEl.className = "live-mode-card-desc";
+      descEl.textContent = m.desc;
+      body.append(titleRow, descEl);
+
+      card.append(bannerWrap, body);
       card.addEventListener("click", () => {
         state.gameMode = m.id;
         audio.play("lock_in");

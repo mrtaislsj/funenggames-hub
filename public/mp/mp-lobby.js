@@ -1,11 +1,12 @@
 // Student Lobby, Waiting Room, 1.5s Edge-Cached State Sync & Teacher Console for /mp.html
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { createMpAudioController } from "./mp-audio.js";
+import { createMpAudioController, paintProceduralAudioIcon } from "./mp-audio.js";
 import { mountMpPodiumCanvas } from "./mp-canvas.js";
 import { createMpArenaController } from "./mp-arenas.js";
 import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
-import { mountMpPublisherPanel, mountMpReportsDashboard } from "./mp-reports.js?v=4";
+import { MP_PRESET_CATALOG, mountMpPublisherPanel, mountMpReportsDashboard } from "./mp-reports.js?v=5";
+import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=1";
 import { mpSprites } from "./mp-sprites.js";
 import { createMpHubGameWrapper } from "./mp-wrapper.js";
 
@@ -34,6 +35,14 @@ export function createMpLobbyController({
   };
 
   let pollTimer = null;
+  let lobbyDioramaMgr = null;
+
+  function teardownLobbyDioramas() {
+    if (lobbyDioramaMgr) {
+      lobbyDioramaMgr.destroy();
+      lobbyDioramaMgr = null;
+    }
+  }
 
   function stopPolling() {
     if (pollTimer) {
@@ -43,6 +52,7 @@ export function createMpLobbyController({
   }
 
   function cleanupMatch() {
+    teardownLobbyDioramas();
     if (state.activeController) {
       state.activeController.destroy();
       state.activeController = null;
@@ -101,6 +111,35 @@ export function createMpLobbyController({
 
       headerActionsEl.append(lobbyBtn, pubBtn, repBtn);
     }
+
+    const audioCluster = document.createElement("div");
+    audioCluster.className = "mp-audio-cluster";
+    const sfxBtn = document.createElement("button");
+    sfxBtn.type = "button";
+    sfxBtn.className = "mp-btn";
+    sfxBtn.style.minHeight = "30px";
+    sfxBtn.style.padding = "4px 8px";
+    const sfxCvs = document.createElement("canvas");
+    sfxCvs.width = 20;
+    sfxCvs.height = 20;
+    paintProceduralAudioIcon(sfxCvs, { muted: audio.isMuted(), volume: audio.getVolume() });
+    sfxBtn.appendChild(sfxCvs);
+    const volSlider = document.createElement("input");
+    volSlider.type = "range";
+    volSlider.min = "0";
+    volSlider.max = "100";
+    volSlider.value = String(Math.round(audio.getVolume() * 100));
+    volSlider.className = "mp-volume-slider";
+    sfxBtn.addEventListener("click", () => {
+      const m = audio.toggleMute();
+      paintProceduralAudioIcon(sfxCvs, { muted: m, volume: audio.getVolume() });
+    });
+    volSlider.addEventListener("input", () => {
+      audio.setVolume(Number(volSlider.value) / 100);
+      paintProceduralAudioIcon(sfxCvs, { muted: audio.isMuted(), volume: audio.getVolume() });
+    });
+    audioCluster.append(sfxBtn, volSlider);
+    headerActionsEl.appendChild(audioCluster);
 
     const backHub = document.createElement("a");
     backHub.href = "/";
@@ -264,6 +303,7 @@ export function createMpLobbyController({
   }
 
   function renderLobbyView() {
+    teardownLobbyDioramas();
     const shell = document.createElement("div");
     shell.className = "mp-lobby-shell";
 
@@ -326,11 +366,40 @@ export function createMpLobbyController({
     } else {
       const grid = document.createElement("div");
       grid.className = "mp-cards-grid";
+      lobbyDioramaMgr = new DioramaPreviewManager();
       state.configs.forEach((c) => {
         const card = document.createElement("div");
         card.className = "mp-card is-open";
         const winTxt = c.win_mode === "target" ? `First to ${c.win_value} Correct` : `${Math.round(c.win_value / 60)} Min Sprint`;
-        card.innerHTML = `
+        const presetMeta = MP_PRESET_CATALOG.find((p) => p.id === c.game_id);
+
+        if (presetMeta) {
+          const bannerWrap = document.createElement("div");
+          bannerWrap.className = "mp-preset-banner-wrap";
+          bannerWrap.style.borderRadius = "9px";
+          bannerWrap.style.marginBottom = "6px";
+          const cvs = document.createElement("canvas");
+          cvs.className = "mp-preset-banner-canvas";
+          cvs.setAttribute("aria-hidden", "true");
+          const pillsRow = document.createElement("div");
+          pillsRow.className = "mp-preset-pills-row";
+          const rolePill = document.createElement("span");
+          rolePill.className = "mp-preset-role-pill";
+          rolePill.textContent = presetMeta.mechanicPill;
+          const artPill = document.createElement("span");
+          artPill.className = `mp-preset-art-pill art-${presetMeta.artStyle}`;
+          artPill.textContent = presetMeta.artBadge;
+          pillsRow.append(rolePill, artPill);
+          bannerWrap.append(cvs, pillsRow);
+          card.appendChild(bannerWrap);
+          lobbyDioramaMgr.register(cvs, presetMeta.id);
+        }
+
+        const metaBlock = document.createElement("div");
+        metaBlock.style.display = "flex";
+        metaBlock.style.flexDirection = "column";
+        metaBlock.style.gap = "5px";
+        metaBlock.innerHTML = `
           <div style='display:flex;justify-content:space-between;align-items:center;gap:6px;'>
             <span class='mp-badge mp-badge-mastery'>OPEN</span>
             <span style='font-size:11.5px;color:#94a3b8;font-weight:800;'>Max ${c.max_players} Players</span>
@@ -339,6 +408,7 @@ export function createMpLobbyController({
           <div style='font-size:13px;color:#bae6fd;'>Deck: ${escapeHtml(c.deck_title)} (${c.scored_count || 0} Qs)</div>
           <div style='font-size:12px;color:#cbd5e1;'>${escapeHtml(winTxt)}</div>
         `;
+        card.appendChild(metaBlock);
         if (c.allow_student_create || isStaff) {
           const btn = document.createElement("button");
           btn.type = "button";

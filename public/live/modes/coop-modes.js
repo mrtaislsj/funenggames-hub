@@ -6,8 +6,10 @@
 import { Spring1D } from "../live-vfx.js";
 import {
   drawArticulatedAvatar,
+  drawBayerBackdrop,
   drawDiegeticBar,
   drawProceduralCrest,
+  drawStagePixelSprite,
   drawVolumetricGodRays
 } from "../live-stage.js";
 
@@ -41,6 +43,7 @@ function createBossRaidMode() {
   let strikeBeams = [];
 
   return {
+    artStyle: "pixel32",
     onEnter() {
       bossFlash = 0;
       bossLunge = 0;
@@ -66,13 +69,13 @@ function createBossRaidMode() {
           life: 0,
           maxLife: 0.28
         });
-        stage.vfx.burstSparks(1130, 425, 18, { color: "#f97316", speed: 420 });
+        stage.vfx.burstPixelDebris(1130, 425, 16, { colors: ["#facc15", "#f97316", "#ef4444"], speed: 380 });
         stage.vfx.addTrauma(0.18);
-        stage.vfx.spawnCallout(
-          1130 + (Math.random() - 0.5) * 120,
-          310 + (Math.random() - 0.5) * 60,
+        stage.vfx.spawnHitsplat(
+          1130 + (Math.random() - 0.5) * 110,
+          330 + (Math.random() - 0.5) * 50,
           `-${ev.dmg}`,
-          { color: "#facc15", size: 28 }
+          "#dc2626"
         );
       } else if (ev.type === "boss_telegraph_start") {
         stage.audio?.play("telegraph_alarm");
@@ -120,13 +123,15 @@ function createBossRaidMode() {
       }
     },
     renderLayer0({ ctx, W, H, modeState }) {
-      const phase = Number(modeState.boss_phase) || 1;
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#0b050a");
-      g.addColorStop(0.55, phase === 3 ? "#3b0a18" : phase === 2 ? "#2b111e" : "#1c1026");
-      g.addColorStop(1, "#120707");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+      const isPhase2 = bossHpSpring.value <= 0.5 || (Number(modeState.boss_phase) || 1) >= 2;
+      drawBayerBackdrop(
+        ctx,
+        W,
+        H,
+        isPhase2
+          ? ["#140726", "#3b0764", "#701a75", "#18181b"]
+          : ["#09050e", "#1e1030", "#450a0a", "#14080c"]
+      );
     },
     renderLayer1({ ctx, W, H, time }) {
       drawVolumetricGodRays(ctx, W, H, time, "rgba(239,68,68,0.08)", 5);
@@ -164,22 +169,24 @@ function createBossRaidMode() {
             { login_id: "t1", display_name: "Tank" }
           ];
 
-      // Raid Party Avatars on Left Side
+      // Raid Party 32-Bit Pixel Knights on Left Side
+      const f2 = Math.floor(time * 4) % 2;
       party.forEach((p, idx) => {
         const lk = String(p.login_id || "").toLowerCase();
-        const rc = classesMap[lk] || (idx % 3 === 1 ? "medic" : idx % 3 === 2 ? "tank" : "striker");
-        const col = rc === "medic" ? "#10b981" : rc === "tank" ? "#38bdf8" : "#f43f5e";
-        const ax = 150 + (idx % 5) * 86;
-        const ay = 588 + Math.floor(idx / 5) * 44;
-        drawArticulatedAvatar(ctx, glowCtx, {
-          x: ax,
-          y: ay,
-          scale: 0.92,
-          color: col,
-          roleClass: rc,
-          anim: time + idx * 0.7,
-          label: p.display_name
-        });
+        const rcKey = classesMap[lk] || (idx % 3 === 1 ? "medic" : idx % 3 === 2 ? "tank" : "striker");
+        const spriteKey =
+          rcKey === "medic" ? "knight_medic" : rcKey === "tank" ? "knight_tank" : "knight_striker";
+        const ax = 155 + (idx % 5) * 92;
+        const ay = 588 + Math.floor(idx / 5) * 48;
+        drawStagePixelSprite(
+          { ctx, isPixelPass: true },
+          spriteKey,
+          (f2 + idx) % 2,
+          ax,
+          ay,
+          5.2,
+          false
+        );
       });
 
       // Tank Hexagonal Energy Dome Shield during Telegraph
@@ -237,24 +244,17 @@ function createBossRaidMode() {
         ctx.drawImage(spriteEntry.img, -dw * 0.5, -dh * 0.5, dw, dh);
         ctx.filter = "none";
       } else {
-        // Procedural Fallback Draconic Boss Silhouette
-        ctx.fillStyle = "#450a0a";
-        ctx.strokeStyle = auraCol;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(-140, 120);
-        ctx.lineTo(-175, -80);
-        ctx.lineTo(-60, -35);
-        ctx.lineTo(0, -145);
-        ctx.lineTo(65, -35);
-        ctx.lineTo(175, -80);
-        ctx.lineTo(140, 120);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#facc15";
-        ctx.fillRect(-45, -40, 26, 16);
-        ctx.fillRect(19, -40, 26, 16);
+        // Pre-baked 32-bit JRPG Boss with 50% HP Phase-Shift Palette Transformation
+        const isPhaseShift = bossHpSpring.value <= 0.5 || phase >= 2;
+        drawStagePixelSprite(
+          { ctx, isPixelPass: true },
+          isPhaseShift ? "jrpg_boss_phase2" : "jrpg_boss_normal",
+          Math.floor(time * 3.5) % 2,
+          0,
+          0,
+          14,
+          false
+        );
       }
       ctx.restore();
 
@@ -310,6 +310,7 @@ function createMinecartSwitchbackMode() {
   let jumpAnim = 0;
 
   return {
+    artStyle: "pixel32",
     onEnter() {
       boostSpring.snap(0);
       jumpAnim = 0;
@@ -333,32 +334,38 @@ function createMinecartSwitchbackMode() {
       boostSpring.step(dt);
       if (jumpAnim > 0) jumpAnim = Math.max(0, jumpAnim - dt);
       if (Math.random() < dt * 28) {
-        vfx.burstSparks(465, 616, 1, { color: "#fb923c", speed: 190, angle: Math.PI, spread: 0.7 });
+        vfx.burstPixelDebris(465, 616, 1, {
+          colors: jumpAnim > 0 ? ["#facc15", "#f97316", "#ef4444"] : ["#facc15", "#fb923c"],
+          speed: jumpAnim > 0 ? 310 : 190,
+          angle: Math.PI,
+          spread: 0.7
+        });
       }
     },
     renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#0f0b0a");
-      g.addColorStop(0.55, "#261914");
-      g.addColorStop(1, "#0d0908");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+      drawBayerBackdrop(ctx, W, H, ["#090b1a", "#1e1b4b", "#312e81", "#1c1412"]);
     },
     renderLayer1({ ctx, W, H, time }) {
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(251,191,36,0.07)", 4);
-      // Scrolling Cavern Crystal Formations
+      drawVolumetricGodRays(ctx, W, H, time, "rgba(251,191,36,0.09)", 4);
+      // Parallax Stalactite Depth Layer + Pre-Baked 32-Bit Crystal Clusters
+      ctx.fillStyle = "#090a14";
+      for (let s = 0; s < 14; s += 1) {
+        const sx = ((s * 140 - time * 55) % (W + 140) + (W + 140)) % (W + 140) - 70;
+        const sh = 65 + (s % 4) * 34;
+        ctx.beginPath();
+        ctx.moveTo(sx - 28, 0);
+        ctx.lineTo(sx + 28, 0);
+        ctx.lineTo(sx, sh);
+        ctx.closePath();
+        ctx.fill();
+      }
       const scroll = (time * 130) % 320;
+      const crystalIds = ["crystal_amethyst", "crystal_gold", "crystal_emerald"];
       for (let i = 0; i < 7; i += 1) {
         const cx = i * 320 - scroll;
         ctx.fillStyle = "#1c1412";
-        ctx.fillRect(cx, 120, 56, 520);
-        ctx.fillStyle = "#38bdf8";
-        ctx.beginPath();
-        ctx.moveTo(cx + 28, 360);
-        ctx.lineTo(cx + 52, 410);
-        ctx.lineTo(cx + 4, 410);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillRect(cx, 120, 48, 520);
+        drawStagePixelSprite({ ctx, isPixelPass: true }, crystalIds[i % 3], 0, cx + 24, 560, 5.5, false);
       }
     },
     renderLayer2({ ctx, modeState }) {
@@ -382,13 +389,28 @@ function createMinecartSwitchbackMode() {
       ctx.lineTo(1600, 500);
       ctx.stroke();
 
-      // Lower Safe Tunnel Track
+      // Lower Safe Tunnel Track + Animated Track-Switch Lever at Junction (x = 740)
       ctx.strokeStyle = !rampActive ? "#38bdf8" : "#475569";
       ctx.lineWidth = !rampActive ? 11 : 7;
       ctx.beginPath();
       ctx.moveTo(740, 620);
       ctx.lineTo(1600, 650);
       ctx.stroke();
+
+      ctx.save();
+      ctx.translate(740, 620);
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(-18, -8, 36, 18);
+      ctx.rotate(rampActive ? -0.45 : 0.45);
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -46);
+      ctx.stroke();
+      ctx.fillStyle = rampActive ? "#4ade80" : "#ef4444";
+      ctx.fillRect(-10, -56, 20, 14);
+      ctx.restore();
     },
     renderLayer3({ ctx, glowCtx, stage, modeState, time }) {
       const jumpU = jumpAnim > 0 ? 1 - jumpAnim / 1.5 : 0;
@@ -398,41 +420,16 @@ function createMinecartSwitchbackMode() {
           ? 585 - Math.sin(jumpU * Math.PI) * 260 - jumpU * 85
           : 585 + Math.abs(Math.sin(time * 18)) * 3;
 
-      ctx.save();
-      ctx.translate(cartX, cartY);
-      if (jumpAnim > 0) ctx.rotate(-0.22 + jumpU * 0.42);
-
-      // Iron Minecart Body filled with Glowing Gems
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath();
-      ctx.arc(-20, -34, 16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#facc15";
-      ctx.beginPath();
-      ctx.arc(16, -36, 18, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#334155";
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(-68, -32);
-      ctx.lineTo(68, -32);
-      ctx.lineTo(52, 22);
-      ctx.lineTo(-52, 22);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Spinning Steel Wheels
-      for (const wx of [-36, 36]) {
-        ctx.fillStyle = "#94a3b8";
-        ctx.beginPath();
-        ctx.arc(wx, 28, 14, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-      stage.addLightHalo(cartX + 75, cartY - 10, 110, "#fef08a", 0.55);
+      drawStagePixelSprite(
+        { ctx, isPixelPass: true },
+        "minecart",
+        Math.floor(time * 8) % 2,
+        cartX,
+        cartY,
+        7.5,
+        false
+      );
+      stage.addLightHalo(cartX + 65, cartY - 10, 115, "#fef08a", 0.58);
 
       drawDiegeticBar(ctx, glowCtx, {
         x: 340,
@@ -458,6 +455,7 @@ function createLavaShaftMode() {
   const magmaSpring = new Spring1D(0, 65, 14);
 
   return {
+    artStyle: "pixel32",
     onEnter() {
       liftSpring.snap(60);
       magmaSpring.snap(0);
@@ -488,12 +486,7 @@ function createLavaShaftMode() {
       }
     },
     renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#0b0c12");
-      g.addColorStop(0.55, "#1f1210");
-      g.addColorStop(1, "#451206");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+      drawBayerBackdrop(ctx, W, H, ["#090a14", "#1f1218", "#450a0a", "#9a3412"]);
     },
     renderLayer1({ ctx, H }) {
       // Cross-Section Industrial Concrete Shaft Walls
@@ -556,16 +549,18 @@ function createLavaShaftMode() {
       ctx.stroke();
 
       const riders = players.length ? players.slice(0, 9) : [{ display_name: "Crew 1" }, { display_name: "Crew 2" }];
+      const crewSprites = ["knight_tank", "knight_striker", "knight_medic", "pixel_miner"];
       riders.forEach((p, idx) => {
-        const rx = 510 + (idx / Math.max(1, riders.length - 1 || 1)) * 580;
-        drawArticulatedAvatar(ctx, glowCtx, {
-          x: riders.length === 1 ? 800 : rx,
-          y: liftY - 26,
-          scale: 0.85,
-          color: "#38bdf8",
-          anim: time + idx,
-          label: p.display_name
-        });
+        const rx = riders.length === 1 ? 800 : 510 + (idx / Math.max(1, riders.length - 1 || 1)) * 580;
+        drawStagePixelSprite(
+          { ctx, isPixelPass: true },
+          crewSprites[idx % crewSprites.length],
+          Math.floor(time * 4 + idx) % 2,
+          rx,
+          liftY - 26,
+          4.8,
+          idx % 2 === 1
+        );
       });
 
       // Bubbling Rising Molten Magma with Heat Shimmer
@@ -608,6 +603,7 @@ function createUfoTractorSnapMode() {
   let laserBolts = [];
 
   return {
+    artStyle: "neon_volumetric",
     onEnter() {
       crateSpring.snap(45);
       laserBolts = [];
@@ -779,6 +775,7 @@ function createOrbitalMeteorMode() {
   let volleyTimer = 0;
 
   return {
+    artStyle: "neon_volumetric",
     onEnter() {
       volleyTimer = 0;
     },
@@ -806,10 +803,10 @@ function createOrbitalMeteorMode() {
       ctx.fillRect(0, 0, W, H);
     },
     renderLayer1({ ctx, time }) {
-      // Deep-Space Radar Rings & Rotating Sweep
+      // Deep-Space Emerald Radar Rings & Rotating Sweep
       ctx.save();
       ctx.translate(800, 640);
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.24)";
       ctx.lineWidth = 2;
       for (const r of [180, 320, 460]) {
         ctx.beginPath();
@@ -817,8 +814,8 @@ function createOrbitalMeteorMode() {
         ctx.stroke();
       }
       const sweepAng = -Math.PI + ((time * 1.1) % Math.PI);
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.52)";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.72)";
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(Math.cos(sweepAng) * 480, Math.sin(sweepAng) * 480);
@@ -880,18 +877,25 @@ function createOrbitalMeteorMode() {
         ctx.stroke();
         ctx.restore();
 
-        // Crosshair Targeting Reticle
+        // Glowing Hexagonal Targeting Reticle
         if (isLocked) {
           ctx.save();
           ctx.translate(mx, my);
           ctx.rotate(-time * 2.2);
-          ctx.strokeStyle = "#f43f5e";
-          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#10b981";
+          ctx.lineWidth = 3.5;
           ctx.beginPath();
-          ctx.arc(0, 0, 44, 0, Math.PI * 2);
+          for (let h = 0; h < 6; h += 1) {
+            const ha = (h / 6) * Math.PI * 2;
+            const hx = Math.cos(ha) * 46;
+            const hy = Math.sin(ha) * 46;
+            if (h === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
           ctx.stroke();
           ctx.restore();
-          stage.addLightHalo(mx, my, 64, "#f43f5e", 0.5);
+          stage.addLightHalo(mx, my, 68, "#10b981", 0.55);
         }
       }
 
@@ -914,14 +918,31 @@ function createOrbitalMeteorMode() {
    6. RAMEN RUSH
    ========================================================================= */
 function createRamenRushMode() {
+  let flyingToppings = [];
+  const TOPPING_SPRITES = ["topping_chashu", "topping_egg", "topping_scallion", "topping_naruto"];
+
   return {
+    artStyle: "pixel32",
+    onEnter() {
+      flyingToppings = [];
+    },
     onEvent(ev, stage) {
       if (ev.type === "ramen_ingredient") {
         stage.audio?.play("broth_sizzle");
+        const fromLeft = Math.random() > 0.5;
+        flyingToppings.push({
+          sprite: TOPPING_SPRITES[Math.floor(Math.random() * TOPPING_SPRITES.length)],
+          x0: fromLeft ? 280 : 1320,
+          y0: 470,
+          x1: 800 + (Math.random() - 0.5) * 90,
+          y1: 535,
+          t: 0,
+          dur: 0.48
+        });
         stage.vfx.burstSmoke(800, 535, 6, { color: "rgba(255,255,255,0.45)", vy: -90 });
       } else if (ev.type === "ramen_bowl_served") {
         stage.audio?.play("register_ding");
-        stage.vfx.burstSparks(800, 520, 26, { color: "#facc15" });
+        stage.vfx.burstPixelDebris(800, 520, 22, { colors: ["#facc15", "#fef08a", "#fb923c"] });
         stage.vfx.spawnCallout(800, 410, `ORDER #${ev.tickets_cleared} SERVED!`, { color: "#fef08a", size: 28 });
       } else if (ev.type === "ramen_golden_tip") {
         stage.audio?.play("register_ding");
@@ -933,21 +954,20 @@ function createRamenRushMode() {
       }
     },
     step({ dt, vfx }) {
+      flyingToppings = flyingToppings.filter((ft) => {
+        ft.t += dt;
+        return ft.t < ft.dur;
+      });
       if (Math.random() < dt * 12) {
-        vfx.burstSmoke(760 + Math.random() * 80, 535, 1, {
-          color: "rgba(255,255,255,0.28)",
+        vfx.burstSmoke(760 + Math.random() * 80, 525, 1, {
+          color: "rgba(255,255,255,0.34)",
           size: 13,
           vy: -65
         });
       }
     },
     renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#1c0d0a");
-      g.addColorStop(0.55, "#361912");
-      g.addColorStop(1, "#170b08");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+      drawBayerBackdrop(ctx, W, H, ["#180d0a", "#3b170e", "#612412", "#1c100d"]);
     },
     renderLayer1({ ctx, stage, time }) {
       // Glowing Warm Izakaya Paper Lanterns & Order Ticket Rail
@@ -986,43 +1006,31 @@ function createRamenRushMode() {
         ctx.fillText(done ? "DONE" : `#${t + 1}`, tx + 38, 326);
       }
     },
-    renderLayer3({ ctx, glowCtx, modeState }) {
+    renderLayer3({ ctx, glowCtx, modeState, time }) {
       const prog = Number(modeState.bowl_progress) || 0;
       const targ = Math.max(1, Number(modeState.bowl_target) || 8);
 
-      // Center Steaming Ceramic Ramen Bowl
-      ctx.save();
-      ctx.translate(800, 560);
-      ctx.fillStyle = "#fde68a";
-      ctx.beginPath();
-      ctx.ellipse(0, -18, 108, 28, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Toppings based on progress
-      if (prog >= 2) {
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(-36, -18, 18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.arc(-36, -18, 9, 0, Math.PI * 2);
-        ctx.fill();
+      // Center Pre-Baked 32-Bit Porcelain Ramen Bowl + Toppings + Rising Pixel Steam Curls
+      drawStagePixelSprite({ ctx, isPixelPass: true }, "ramen_bowl", 0, 800, 565, 13.5, false);
+      if (prog >= 1) drawStagePixelSprite({ ctx, isPixelPass: true }, "topping_chashu", 0, 748, 526, 6.2, false);
+      if (prog >= 3) drawStagePixelSprite({ ctx, isPixelPass: true }, "topping_egg", 0, 845, 524, 6.2, false);
+      if (prog >= 5) drawStagePixelSprite({ ctx, isPixelPass: true }, "topping_naruto", 0, 795, 530, 6.0, false);
+      if (prog >= 7) drawStagePixelSprite({ ctx, isPixelPass: true }, "topping_scallion", 0, 822, 514, 5.8, false);
+
+      ctx.fillStyle = "rgba(255,255,255,0.68)";
+      for (let s = 0; s < 4; s += 1) {
+        const sy = 490 - ((time * 55 + s * 34) % 110);
+        const sx = 745 + s * 36 + Math.sin(time * 4 + s) * 12;
+        ctx.fillRect(Math.round(sx), Math.round(sy), 8, 16);
       }
-      if (prog >= 4) {
-        ctx.fillStyle = "#f472b6";
-        ctx.beginPath();
-        ctx.arc(34, -20, 16, 0, Math.PI * 2);
-        ctx.fill();
+
+      // Arcing Flying Pixel Toppings
+      for (const ft of flyingToppings) {
+        const u = Math.min(1, ft.t / ft.dur);
+        const fx = ft.x0 + (ft.x1 - ft.x0) * u;
+        const fy = ft.y0 + (ft.y1 - ft.y0) * u - Math.sin(u * Math.PI) * 165;
+        drawStagePixelSprite({ ctx, isPixelPass: true }, ft.sprite, 0, fx, fy, 6.5, false);
       }
-      ctx.fillStyle = "#dc2626";
-      ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(0, -16, 114, 0, Math.PI);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
 
       // Golden Cash Register on Right Counter
       ctx.fillStyle = "#d97706";

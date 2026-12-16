@@ -43,7 +43,7 @@ import {
 } from "../inbox/inbox.js?v=3";
 import { paintLivePixelIcon } from "../live/live-canvas.js?v=6";
 import { paintMpPixelIcon } from "../mp/mp-pixel-art.js?v=1";
-import { mountMpPublisherPanel, mountMpReportsDashboard } from "../mp/mp-reports.js?v=4";
+import { mountMpPublisherPanel, mountMpReportsDashboard } from "../mp/mp-reports.js?v=5";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -199,7 +199,8 @@ const wordwall = createWordwallController({
     }
     renderWelcomeHud();
     renderSubjectChooser();
-    renderGames();
+    renderSpotlights();
+    renderQuickStatusCard();
   }
 });
 
@@ -263,6 +264,10 @@ const state = {
   adminLockClass: "ALL",
   classLocks: { features: {}, lockedGames: [] },
   adminActivityLoginId: null,
+  adminActivityType: "all",
+  adminActivityDays: 7,
+  adminActivitySearch: "",
+  adminModalTab: "timeline",
   leaderboard: null,
   adminOverview: null,
   changelog: [],
@@ -355,7 +360,7 @@ function isClass3Student() {
 function syncTopHubButtonVisibility() {
   const topHomeBtn = document.getElementById("topHomeBtn");
   if (!topHomeBtn) return;
-  const onMainHubRoot = state.activeView === "home" && !state.activeSubject;
+  const onMainHubRoot = state.activeView === "home";
   topHomeBtn.classList.toggle("hidden", onMainHubRoot);
   topHomeBtn.disabled = onMainHubRoot;
 }
@@ -424,9 +429,242 @@ export function formatCardUnitHeader(g) {
   return `${g.tag || lvl} · ${trackLabel}`;
 }
 
+const HUB_ICON_SPECS = {
+  coin: {
+    pal: { K: "#090d16", Y: "#fef08a", G: "#facc15", D: "#ca8a04" },
+    rows: [
+      "..KKKK..",
+      ".KYYYYK.",
+      "KYGGGGYK",
+      "KYGKKGYK",
+      "KYGKKGYK",
+      "KYGGGGYK",
+      ".KDDDDK.",
+      "..KKKK.."
+    ]
+  },
+  streak: {
+    pal: { K: "#090d16", R: "#ef4444", O: "#f97316", Y: "#fde047" },
+    rows: [
+      "...KR...",
+      "..KORK..",
+      ".KOYYOK.",
+      "KOOYYOOK",
+      "KOYYYYOK",
+      "KOOOOOOK",
+      ".KRRRRK.",
+      "..KKKK.."
+    ]
+  },
+  arcade: {
+    pal: { K: "#090d16", C: "#22d3ee", P: "#ec4899", W: "#f8fafc" },
+    rows: [
+      "...KK...",
+      "..KPPK..",
+      "..KPPK..",
+      "...KK...",
+      "...KK...",
+      ".KCCCCK.",
+      "KCWWWWCK",
+      "KKKKKKKK"
+    ]
+  },
+  shop: {
+    pal: { K: "#090d16", G: "#facc15", C: "#38bdf8", W: "#f8fafc" },
+    rows: [
+      "KK......",
+      ".KKKKKKK",
+      ".KCCCCCK",
+      ".KWWWWWK",
+      "..KKKKK.",
+      "..K...K.",
+      ".KGK.KGK",
+      "..K...K."
+    ]
+  },
+  city: {
+    pal: { K: "#090d16", B: "#38bdf8", D: "#0284c7", Y: "#fde047" },
+    rows: [
+      "...KKK..",
+      "...KBYK.",
+      "KKKKBDKK",
+      "KBYKBYDK",
+      "KBDKBDYK",
+      "KBYKBYDK",
+      "KBDKBDDK",
+      "KKKKKKKK"
+    ]
+  },
+  house: {
+    pal: { K: "#090d16", R: "#f43f5e", W: "#f8fafc", Y: "#fbbf24" },
+    rows: [
+      "...KK...",
+      "..KRRK..",
+      ".KRRRRK.",
+      "KRRRRRRK",
+      ".KWWWWK.",
+      ".KWYYWK.",
+      ".KWYYWK.",
+      ".KKKKKK."
+    ]
+  },
+  target: {
+    pal: { K: "#090d16", R: "#fb7185", W: "#f8fafc", C: "#22d3ee" },
+    rows: [
+      "..KKKK..",
+      ".KRRRRK.",
+      "KRWWWWRK",
+      "KRWCCWRK",
+      "KRWCCWRK",
+      "KRWWWWRK",
+      ".KRRRRK.",
+      "..KKKK.."
+    ]
+  },
+  admin: {
+    pal: { K: "#090d16", S: "#cbd5e1", C: "#38bdf8" },
+    rows: [
+      "..KSSK..",
+      ".KSCCSK.",
+      "KSSKKSSK",
+      ".KSSSSK.",
+      "..KSSK..",
+      "..KSSK..",
+      "..KSSK..",
+      "...KK..."
+    ]
+  },
+  book: {
+    pal: { K: "#061024", C: "#00f0ff", B: "#0284c7", W: "#f8fafc", Y: "#fde047" },
+    rows: [
+      ".KKKKKKKKKK.",
+      "KCCCCCCCCCCK",
+      "KCWWWWWWWWCK",
+      "KCWBBBBBBWCK",
+      "KCWWWWWWWWCK",
+      "KCWBBBBBBWCK",
+      "KCWWWWWWWWCK",
+      "KCWYYYYYYWCK",
+      "KCWWWWWWWWCK",
+      "KBBBBBBBBBBK",
+      "KCWWWWWWWWCK",
+      ".KKKKKKKKKK."
+    ]
+  },
+  globe: {
+    pal: { K: "#061024", P: "#ff2a85", C: "#38bdf8", G: "#34d399", Y: "#fde047" },
+    rows: [
+      "...KKKKKK...",
+      ".KKCCCCCCKK.",
+      "KCCGGGCCCCCK",
+      "KCGGGGGCCGGK",
+      "KCCGGGCCCGGK",
+      "KCCCCCCCCGGK",
+      "KCCGGCCCCCCK",
+      "KCCGGGGCCCCK",
+      "KCCCGGGCCCCK",
+      ".KKCCCCCCKK.",
+      "...KKYYKK...",
+      "..KKKKKKKK.."
+    ]
+  },
+  bolt: {
+    pal: { K: "#090d16", Y: "#fef08a", G: "#f59e0b" },
+    rows: [
+      ".....KKKK...",
+      "....KYYYYK..",
+      "...KYYYYK...",
+      "..KYYYYKKKK.",
+      ".KYYYYYYYYK.",
+      "..KKKKYYYYK.",
+      "....KYYYYK..",
+      "...KGGGGK...",
+      "..KGGGGK....",
+      "..KKKK......",
+      "............",
+      "............"
+    ]
+  },
+  pin: {
+    pal: { K: "#090d16", C: "#22d3ee", W: "#e0f2fe", S: "#94a3b8" },
+    rows: [
+      "...KKKKKK...",
+      "..KWWWWWWK..",
+      "..KCCCCCCK..",
+      "...KCCCCK...",
+      "...KCCCCK...",
+      "..KCCCCCCK..",
+      ".KCCCCCCCCK.",
+      ".KKKKKKKKKK.",
+      ".....KSSK...",
+      ".....KSSK...",
+      "......KK....",
+      "............"
+    ]
+  },
+  status: {
+    pal: { K: "#090d16", P: "#c084fc", C: "#22d3ee", G: "#4ade80", Y: "#facc15" },
+    rows: [
+      "............",
+      "........KKK.",
+      "........KCK.",
+      ".....KKKKCK.",
+      ".....KPKKCK.",
+      "..KKKKPKKCK.",
+      "..KGKKPKKCK.",
+      "KKKGKKPKKCKK",
+      "KYYGKKPKKCKY",
+      "KKKKKKKKKKKK",
+      "............",
+      "............"
+    ]
+  }
+};
+
+function paintHubPixelIcon(canvas, kind) {
+  if (!canvas) return;
+  const spec = HUB_ICON_SPECS[kind] || HUB_ICON_SPECS.coin;
+  const rows = spec.rows.length;
+  const cols = spec.rows[0]?.length || 1;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const sx = canvas.width / cols;
+  const sy = canvas.height / rows;
+  for (let y = 0; y < rows; y += 1) {
+    const row = spec.rows[y];
+    for (let x = 0; x < cols; x += 1) {
+      const hex = spec.pal[row[x]];
+      if (!hex) continue;
+      ctx.fillStyle = hex;
+      ctx.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(sx), Math.ceil(sy));
+    }
+  }
+}
+
+function createHubIconCanvas(kind, size = 28) {
+  const cvs = document.createElement("canvas");
+  cvs.width = size;
+  cvs.height = size;
+  cvs.className = "hud-inline-canvas";
+  cvs.setAttribute("aria-hidden", "true");
+  paintHubPixelIcon(cvs, kind);
+  return cvs;
+}
+
+function paintStaticHudCanvases() {
+  document.querySelectorAll("canvas[data-hud-icon]").forEach((cvs) => {
+    paintHubPixelIcon(cvs, cvs.dataset.hudIcon);
+  });
+  paintHubPixelIcon(document.getElementById("engPortalIcon"), "book");
+  paintHubPixelIcon(document.getElementById("sciPortalIcon"), "globe");
+}
+
 function renderWelcomeHud() {
   const u = state.user;
   if (!u) return;
+  paintStaticHudCanvases();
   const isAdmin = isAdminUser();
   const rawClass = String(u.class || "").trim();
   const rawNum = u.class_number != null ? String(u.class_number).trim() : "";
@@ -473,8 +711,8 @@ function renderWelcomeHud() {
 
   const equippedCount = [u.equipped_vehicle, u.equipped_pet, u.equipped_gadget].filter(Boolean).length;
   document.getElementById("userTitlePill").textContent = u.hasEmperorCrown
-    ? "👑 Fun Eng Games Emperor"
-    : `✨ ${state.ownedIds.length} Collected · ${equippedCount}/3 On Display`;
+    ? "Fun Eng Games Emperor"
+    : `${state.ownedIds.length} Collected · ${equippedCount}/3 On Display`;
 }
 
 function renderHomeChangelog() {
@@ -518,11 +756,12 @@ function renderHomeChangelog() {
 function renderSubjectChooser() {
   const btnEng = document.getElementById("btnSubjectEnglish");
   const btnSci = document.getElementById("btnSubjectSciHum");
+  if (!btnEng || !btnSci) return;
   const is3A = isClass3Student();
   const isAdmin = isAdminUser();
 
-  btnEng.classList.toggle("active", state.activeSubject === "English");
-  btnSci.classList.toggle("active", state.activeSubject === "人文科學");
+  paintHubPixelIcon(document.getElementById("engPortalIcon"), "book");
+  paintHubPixelIcon(document.getElementById("sciPortalIcon"), "globe");
 
   document.getElementById("subEnglishDesc").textContent = is3A
     ? "3A Grammar, Proofreading, Vocabulary & Dictation Stages"
@@ -544,29 +783,12 @@ function renderSubjectChooser() {
   const sciPct = !is3A && sciGames.length > 0 ? Math.round((sciCleared / sciGames.length) * 100) : 0;
   document.getElementById("sciMeterFill").style.width = `${sciPct}%`;
   document.getElementById("sciMeterText").textContent = is3A
-    ? "🔒 4A Exclusive"
+    ? "4A Exclusive"
     : `${sciCleared} / ${sciGames.length} Cleared`;
 
-  document.getElementById("engEnterChip").textContent =
-    state.activeSubject === "English" ? "● ACTIVE ZONE" : "ENTER ZONE ▸";
-  document.getElementById("sciEnterChip").textContent =
-    state.activeSubject === "人文科學" ? "● ACTIVE ZONE" : is3A ? "🔒 4A ZONE" : "ENTER ZONE ▸";
-
-  document.getElementById("subjectGamesArea").classList.toggle("hidden", !state.activeSubject);
+  document.getElementById("engEnterChip").textContent = "ENTER ZONE ->";
+  document.getElementById("sciEnterChip").textContent = is3A ? "4A ZONE ->" : "ENTER ZONE ->";
   syncTopHubButtonVisibility();
-}
-
-function selectSubject(subject) {
-  state.activeSubject = subject;
-  if (subject === "English") {
-    if (isClass3Student()) state.activeClass = "P.3";
-    state.activeTrack = "All Tracks";
-  } else if (subject === "人文科學") {
-    state.activeSciHumFilter = "全部";
-  }
-  renderSubjectChooser();
-  renderHomeFilters();
-  renderGames();
 }
 
 function drawPortalLaurelCanvas(canvas, tier, rankLabel) {
@@ -601,11 +823,13 @@ function drawPortalLaurelCanvas(canvas, tier, rankLabel) {
 function drawPortalCrestCanvas(canvas) {
   if (!canvas) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const size = 54;
+  const size = 46;
   canvas.width = size * dpr;
   canvas.height = size * dpr;
   const ctx = canvas.getContext("2d");
   ctx.scale(dpr, dpr);
+  const scale = size / 54;
+  ctx.scale(scale, scale);
   const g = ctx.createRadialGradient(20, 18, 2, 27, 27, 25);
   g.addColorStop(0, "#fef3c7");
   g.addColorStop(0.55, "#d97706");
@@ -673,9 +897,26 @@ async function renderPastTrialPortal() {
   }
 }
 
+function launchSpotlightGame(game) {
+  if (!game) return;
+  if (isLockedByActiveLiveSession()) {
+    audio.play("error");
+    navigateToLiveStage();
+    return;
+  }
+  audio.play("portal");
+  if (game.isWordwall) {
+    wordwall.open(game);
+    return;
+  }
+  window.location.assign(`/${game.folder}/`);
+}
+
 function renderSpotlights() {
-  const wrap = document.getElementById("spotlights");
-  wrap.innerHTML = "";
+  const dailyCard = document.getElementById("dailyQuestCard");
+  const teacherCard = document.getElementById("teacherPickCard");
+  if (!dailyCard || !teacherCard) return;
+
   const isAdmin = isAdminUser();
   const pinnedGames = state.games.filter(
     (g) => g.pinned && (g.accessible !== false || isAdmin) && (!g.locked || isAdmin)
@@ -712,154 +953,167 @@ function renderSpotlights() {
     }
   }
 
-  if (pinnedGames.length > 0) {
-    const firstPinned = pinnedGames[0];
-    const card = document.createElement("div");
-    card.className = "spotlight-card";
-    const info = document.createElement("div");
-    const kicker = document.createElement("span");
-    kicker.className = "spotlight-kicker display-font";
-    kicker.style.color = "var(--neon-cyan)";
-    kicker.textContent = "📌 TEACHER'S PICK · TODAY'S LESSON";
-    const title = document.createElement("strong");
-    title.style.fontSize = "17px";
-    title.textContent = firstPinned.title;
-    const sub = document.createElement("div");
-    sub.style.fontSize = "13px";
-    sub.style.color = "var(--text-soft)";
-    sub.style.marginTop = "3px";
-    sub.textContent =
-      pinnedGames.length > 1
-        ? `${firstPinned.desc} (+${pinnedGames.length - 1} more pinned)`
-        : firstPinned.desc;
-    info.append(kicker, title, sub);
+  // Row 3 Right: Daily Neon Quest
+  dailyCard.innerHTML = "";
+  const dHead = document.createElement("div");
+  dHead.className = "spotlight-head-row";
+  dHead.appendChild(createHubIconCanvas("bolt", 26));
+  const dCopy = document.createElement("div");
+  dCopy.className = "spotlight-body-copy";
+  const dKicker = document.createElement("span");
+  dKicker.className = "spotlight-kicker display-font";
+  dKicker.style.color = "var(--neon-gold)";
+  dKicker.textContent = "DAILY NEON QUEST · 2x COINS TODAY";
+  const dTitle = document.createElement("strong");
+  dTitle.className = "spotlight-title";
+  dTitle.textContent = dailyGame ? dailyGame.title : "Explore English Stages";
+  const dSub = document.createElement("div");
+  dSub.className = "spotlight-sub";
+  dSub.textContent = dailyGame
+    ? `${dailyGame.desc} — First clear today awards double coins!`
+    : "Complete any stage today to build your daily study streak and earn coins.";
+  dCopy.append(dKicker, dTitle, dSub);
+  dHead.appendChild(dCopy);
 
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = "LAUNCH LESSON ▸";
-    btn.addEventListener("pointerenter", () => audio.play("hover"));
-    btn.addEventListener("click", () => {
-      audio.play("portal");
-      if (firstPinned.isWordwall) {
-        wordwall.open(firstPinned);
-        return;
-      }
-      window.location.assign(`/${firstPinned.folder}/`);
-    });
-    card.append(info, btn);
-    wrap.appendChild(card);
-  }
+  const dActions = document.createElement("div");
+  dActions.className = "spotlight-actions-row";
+  const dTag = document.createElement("span");
+  dTag.className = "tag";
+  dTag.textContent = dailyGame ? `${dailyGame.tag} · ${dailyGame.track}` : "Daily Bonus";
+  const dBtn = document.createElement("button");
+  dBtn.type = "button";
+  dBtn.className = "btn-gold mini-btn";
+  dBtn.textContent = dailyGame ? "PLAY 2x QUEST ->" : "OPEN ENGLISH ->";
+  dBtn.addEventListener("pointerenter", () => audio.play("hover"));
+  dBtn.addEventListener("click", () => {
+    if (dailyGame) {
+      launchSpotlightGame(dailyGame);
+    } else {
+      window.location.assign("/english");
+    }
+  });
+  dActions.append(dTag, dBtn);
+  dailyCard.append(dHead, dActions);
 
-  if (dailyGame) {
-    const card = document.createElement("div");
-    card.className = "spotlight-card daily";
-    const info = document.createElement("div");
-    const kicker = document.createElement("span");
-    kicker.className = "spotlight-kicker display-font";
-    kicker.style.color = "var(--neon-gold)";
-    kicker.textContent = "⚡ DAILY NEON QUEST · 2× COINS TODAY";
-    const title = document.createElement("strong");
-    title.style.fontSize = "17px";
-    title.textContent = dailyGame.title;
-    const sub = document.createElement("div");
-    sub.style.fontSize = "13px";
-    sub.style.color = "#fef08a";
-    sub.style.marginTop = "3px";
-    sub.textContent = `${dailyGame.desc} — First clear today awards double coins!`;
-    info.append(kicker, title, sub);
+  // Row 4 Left: Teacher's Pick · Today's Lesson
+  teacherCard.innerHTML = "";
+  const firstPinned = pinnedGames[0] || null;
+  const tHead = document.createElement("div");
+  tHead.className = "spotlight-head-row";
+  tHead.appendChild(createHubIconCanvas("pin", 26));
+  const tCopy = document.createElement("div");
+  tCopy.className = "spotlight-body-copy";
+  const tKicker = document.createElement("span");
+  tKicker.className = "spotlight-kicker display-font";
+  tKicker.style.color = "var(--neon-cyan)";
+  tKicker.textContent = "TEACHER'S PICK · TODAY'S LESSON";
+  const tTitle = document.createElement("strong");
+  tTitle.className = "spotlight-title";
+  tTitle.textContent = firstPinned ? firstPinned.title : "Self-Paced Stage Practice";
+  const tSub = document.createElement("div");
+  tSub.className = "spotlight-sub";
+  tSub.textContent = firstPinned
+    ? pinnedGames.length > 1
+      ? `${firstPinned.desc} (+${pinnedGames.length - 1} more pinned)`
+      : firstPinned.desc
+    : "No specific stage pinned right now — tap below to choose a stage for your grade.";
+  tCopy.append(tKicker, tTitle, tSub);
+  tHead.appendChild(tCopy);
 
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "btn-gold";
-    btn.textContent = "PLAY 2× QUEST ▸";
-    btn.addEventListener("pointerenter", () => audio.play("hover"));
-    btn.addEventListener("click", () => {
-      audio.play("portal");
-      if (dailyGame.isWordwall) {
-        wordwall.open(dailyGame);
-        return;
-      }
-      window.location.assign(`/${dailyGame.folder}/`);
-    });
-    card.append(info, btn);
-    wrap.appendChild(card);
-  }
+  const tActions = document.createElement("div");
+  tActions.className = "spotlight-actions-row";
+  const tTag = document.createElement("span");
+  tTag.className = "tag";
+  tTag.textContent = firstPinned ? `${firstPinned.tag} · ${firstPinned.track}` : "All Grades";
+  const tBtn = document.createElement("button");
+  tBtn.type = "button";
+  tBtn.className = "btn-cyan mini-btn";
+  tBtn.textContent = firstPinned ? "LAUNCH LESSON ->" : "BROWSE STAGES ->";
+  tBtn.addEventListener("pointerenter", () => audio.play("hover"));
+  tBtn.addEventListener("click", () => {
+    if (firstPinned) {
+      launchSpotlightGame(firstPinned);
+    } else {
+      window.location.assign("/english");
+    }
+  });
+  tActions.append(tTag, tBtn);
+  teacherCard.append(tHead, tActions);
 }
 
-function renderHomeFilters() {
-  const classBar = document.getElementById("classTabBar");
-  const trackBar = document.getElementById("trackTabBar");
-  const sepEl = document.getElementById("stageToolbarSep");
-  const hideClearedBtn = document.getElementById("hideClearedToggleBtn");
-  classBar.innerHTML = "";
-  trackBar.innerHTML = "";
-  if (hideClearedBtn) {
-    hideClearedBtn.classList.toggle("active", Boolean(state.hideCleared));
-    hideClearedBtn.setAttribute("aria-pressed", String(Boolean(state.hideCleared)));
-  }
-  if (!state.activeSubject) return;
+function renderQuickStatusCard() {
+  const card = document.getElementById("quickStatusCard");
+  if (!card) return;
+  card.innerHTML = "";
 
-  if (state.activeClass === "Tools") {
-    state.activeClass = "All";
-    state.activeTrack = "Tools";
-  }
+  const is3A = isClass3Student();
+  const isAdmin = isAdminUser();
+  const accessibleGames = state.games.filter(
+    (g) => (!is3A || g.classLevel === "3A") && (g.accessible !== false || isAdmin)
+  );
+  const clearedCount = accessibleGames.filter((g) => g.completed).length;
+  const isModeALive = Boolean(state.liveSession?.active && state.liveSession?.room?.pin);
+  const mpOpen = Boolean(state.liveSession?.mp_open?.open);
 
-  if (state.activeSubject === "人文科學") {
-    trackBar.classList.add("hidden");
-    sepEl?.classList.add("hidden");
-    SCIHUM_CATEGORIES.forEach((cat) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `tab${cat === state.activeSciHumFilter ? " active" : ""}`;
-      btn.textContent = cat;
-      btn.addEventListener("click", () => {
-        audio.play("click");
-        state.activeSciHumFilter = cat;
-        renderHomeFilters();
-        renderGames();
-      });
-      classBar.appendChild(btn);
-    });
-    return;
-  }
+  const head = document.createElement("div");
+  head.className = "spotlight-head-row";
+  head.appendChild(createHubIconCanvas("status", 26));
+  const copy = document.createElement("div");
+  copy.className = "spotlight-body-copy";
+  const kicker = document.createElement("span");
+  kicker.className = "spotlight-kicker display-font";
+  kicker.style.color = "#d8b4fe";
+  kicker.textContent = "CLASSROOM STATUS & QUICK STUDY";
+  const title = document.createElement("strong");
+  title.className = "spotlight-title";
+  title.textContent = `${clearedCount} / ${accessibleGames.length} Stages Mastered`;
+  const sub = document.createElement("div");
+  sub.className = "spotlight-sub";
+  sub.textContent = isModeALive
+    ? "Live class session active — join your teacher on the Live Stage."
+    : mpOpen
+      ? "Multiplayer room open — or check your class rankings and classmates below."
+      : "Check class rankings, visit classmates' profiles, or jump straight into practice.";
+  copy.append(kicker, title, sub);
+  head.appendChild(copy);
 
-  trackBar.classList.remove("hidden");
-  sepEl?.classList.remove("hidden");
-  const classTabs = isClass3Student() ? ["P.3"] : ENGLISH_CLASS_CATEGORIES;
-  classTabs.forEach((cat) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `tab${cat === state.activeClass ? " active" : ""}`;
-    btn.textContent = cat;
-    btn.addEventListener("click", () => {
-      audio.play("click");
-      state.activeClass = cat;
-      renderHomeFilters();
-      renderGames();
-    });
-    classBar.appendChild(btn);
+  const metrics = document.createElement("div");
+  metrics.className = "qs-metrics-row";
+  const livePill = document.createElement("span");
+  livePill.className = "qs-metric-pill";
+  livePill.textContent = isModeALive ? "LIVE: Active" : mpOpen ? "Mode B: Open" : "Classroom: Standby";
+  const streakPill = document.createElement("span");
+  streakPill.className = "qs-metric-pill";
+  streakPill.textContent = `Streak: ${state.user?.streak_days ?? 0}d`;
+  metrics.append(livePill, streakPill);
+
+  const actions = document.createElement("div");
+  actions.className = "qs-actions-row";
+  const lbBtn = document.createElement("button");
+  lbBtn.type = "button";
+  lbBtn.className = "btn-ghost mini-btn";
+  lbBtn.textContent = "Leaderboard";
+  lbBtn.addEventListener("click", () => {
+    audio.play("click");
+    switchView("leaderboard");
   });
 
-  const trackTabs = isClass3Student()
-    ? ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary"]
-    : ENGLISH_TRACK_CATEGORIES;
-  trackTabs.forEach((track) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `tab track-tab${track === state.activeTrack ? " active" : ""}`;
-    btn.textContent = track;
-    btn.addEventListener("click", () => {
-      audio.play("click");
-      state.activeTrack = track;
-      renderHomeFilters();
-      renderGames();
-    });
-    trackBar.appendChild(btn);
+  const cmBtn = document.createElement("button");
+  cmBtn.type = "button";
+  cmBtn.className = "btn-ghost mini-btn";
+  cmBtn.textContent = "Classmates";
+  cmBtn.addEventListener("click", () => {
+    audio.play("click");
+    switchView("classmates");
   });
+
+  actions.append(lbBtn, cmBtn);
+  card.append(head, metrics, actions);
 }
 
-function renderGames() {
+function renderComingSoon() {
   const csGrid = document.getElementById("comingSoonGrid");
+  if (!csGrid) return;
   csGrid.innerHTML = "";
   state.comingSoon.forEach((item) => {
     const card = document.createElement("div");
@@ -873,233 +1127,6 @@ function renderGames() {
     p.textContent = item.desc;
     card.append(tag, h4, p);
     csGrid.appendChild(card);
-  });
-
-  if (!state.activeSubject) return;
-
-  const q = document.getElementById("searchBox").value.trim().toLowerCase();
-  const isAdmin = isAdminUser();
-
-  const filtered = state.games.filter((g) => {
-    if (g.subject !== state.activeSubject) return false;
-    if (state.hideCleared && g.completed) return false;
-    if (state.activeSubject === "English") {
-      if (isClass3Student() && g.classLevel !== "3A") return false;
-      const matchClass =
-        state.activeClass === "All" ||
-        g.tag === state.activeClass ||
-        (g.track === "Tools" &&
-          ((state.activeClass === "P.4" && g.classLevel === "4A") ||
-            (state.activeClass === "P.3" && g.classLevel === "3A")));
-      const matchTrack = state.activeTrack === "All Tracks" || g.track === state.activeTrack;
-      if (!matchClass || !matchTrack) return false;
-    } else {
-      const matchSciHum = state.activeSciHumFilter === "全部" || g.tag === state.activeSciHumFilter;
-      if (!matchSciHum) return false;
-    }
-    return (
-      !q ||
-      g.title.toLowerCase().includes(q) ||
-      g.desc.toLowerCase().includes(q) ||
-      g.track.toLowerCase().includes(q) ||
-      g.tag.toLowerCase().includes(q)
-    );
-  });
-
-  const grid = document.getElementById("gameGrid");
-  grid.innerHTML = "";
-
-  if (state.activeSubject === "人文科學" && isClass3Student()) {
-    const notice = document.createElement("div");
-    notice.className = "banner-alert";
-    notice.style.gridColumn = "1 / -1";
-    notice.textContent = "🔒 Class 3A 同學只可遊玩 3A 遊戲，人文科學 4A 遊戲只限 4A 班開放。";
-    grid.appendChild(notice);
-  }
-
-  if (filtered.length === 0) {
-    const msg = document.createElement("div");
-    msg.style.color = "var(--text-muted)";
-    msg.style.padding = "12px 4px";
-    msg.textContent = "No games match that filter yet.";
-    grid.appendChild(msg);
-    return;
-  }
-
-  filtered.forEach((g) => {
-    const restrictedForStudent = g.accessible === false && !isAdmin;
-    const lockedByLive = isLockedByActiveLiveSession();
-    const lockedForStudent = (g.locked || restrictedForStudent || lockedByLive) && !isAdmin;
-    const isVisuallyLocked = Boolean(g.locked || lockedForStudent);
-    const neonTrackClass = TRACK_NEON_CLASSES[g.track] || TRACK_NEON_CLASSES[g.tag] || "";
-    const isWordwall = Boolean(g.isWordwall && g.embedUrl);
-    const isDaily = Boolean(g.isDailyQuest || (state.dailyQuestFolder && g.folder === state.dailyQuestFolder));
-
-    const card = document.createElement("a");
-    card.className = [
-      "card",
-      neonTrackClass,
-      isWordwall ? "wordwall-card" : "",
-      isDaily ? "daily-card" : "",
-      g.pinned ? "pinned-card" : "",
-      lockedForStudent ? "locked" : g.locked && isAdmin ? "admin-locked" : ""
-    ]
-      .filter(Boolean)
-      .join(" ");
-    card.href = lockedForStudent || isWordwall ? "#" : `/${g.folder}/`;
-
-    if (isDaily) {
-      const dailyRibbon = document.createElement("span");
-      dailyRibbon.className = "card-daily-ribbon display-font";
-      dailyRibbon.textContent = "2x DAILY";
-      card.appendChild(dailyRibbon);
-    }
-
-    if (lockedForStudent) {
-      card.addEventListener("click", (e) => {
-        e.preventDefault();
-        audio.play("error");
-        if (lockedByLive) {
-          showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
-          navigateToLiveStage();
-          return;
-        }
-        showBanner(
-          restrictedForStudent
-            ? isWordwall
-              ? `"${g.title}" is only available for Class 4A.`
-              : `🔒 "${g.title}" is only available for Class 4A.`
-            : isWordwall
-              ? `"${g.title}" is currently locked by your teacher.`
-              : `🔒 "${g.title}" is currently locked by your teacher.`
-        );
-      });
-    } else if (isWordwall) {
-      card.addEventListener("pointerenter", () => audio.play("hover"));
-      card.addEventListener("click", (e) => {
-        e.preventDefault();
-        audio.play("portal");
-        wordwall.open(g);
-      });
-    } else {
-      card.addEventListener("pointerenter", () => audio.play("hover"));
-      card.addEventListener("click", () => audio.play("click"));
-    }
-
-    const top = document.createElement("div");
-    const stageRow = document.createElement("div");
-    stageRow.className = "card-stage-row display-font";
-    const stageNum = document.createElement("span");
-    stageNum.className = "card-unit-code";
-    stageNum.textContent = formatCardUnitHeader(g);
-    const stageLed = document.createElement("span");
-    stageLed.className = "card-status-slot";
-    if (isWordwall) {
-      stageLed.classList.add("ww-stage-led");
-      const ledDot = document.createElement("span");
-      ledDot.className = "ww-led-dot";
-      if (isVisuallyLocked) {
-        stageLed.style.color = "var(--neon-red)";
-        stageLed.append(ledDot, document.createTextNode("LOCKED"));
-      } else if (g.wordwallClaimedToday) {
-        stageLed.style.color = "var(--neon-green)";
-        stageLed.append(ledDot, document.createTextNode("CLAIMED TODAY"));
-      } else if (g.completed) {
-        stageLed.style.color = "var(--neon-green)";
-        stageLed.append(ledDot, document.createTextNode("CLEARED"));
-      } else {
-        stageLed.style.color = "var(--neon-cyan)";
-        stageLed.append(ledDot, document.createTextNode("READY"));
-      }
-    } else if (isVisuallyLocked) {
-      stageLed.style.color = "var(--neon-red)";
-      stageLed.textContent = "LOCKED";
-    } else if (g.completed) {
-      stageLed.style.color = "var(--neon-green)";
-      stageLed.textContent = "● CLEARED";
-    } else {
-      stageLed.style.color = "var(--neon-cyan)";
-      stageLed.textContent = "● READY";
-    }
-    stageRow.append(stageNum, stageLed);
-
-    const badges = document.createElement("div");
-    badges.className = "card-badges";
-    const clsTag = document.createElement("span");
-    clsTag.className = "tag";
-    clsTag.textContent = g.tag;
-    badges.appendChild(clsTag);
-
-    const trackTag = document.createElement("span");
-    trackTag.className = "tag track";
-    trackTag.textContent = g.track;
-    badges.appendChild(trackTag);
-
-    if (isWordwall) {
-      const wwTag = document.createElement("span");
-      wwTag.className = "tag ww-card-chip";
-      wwTag.append(createWordwallCardIconCanvas(), document.createTextNode("WORDWALL"));
-      badges.appendChild(wwTag);
-    }
-
-    if (g.pinned) {
-      const pinTag = document.createElement("span");
-      pinTag.className = "tag pinned";
-      pinTag.textContent = isWordwall ? "PINNED" : "📌 PINNED";
-      badges.appendChild(pinTag);
-    }
-    if (restrictedForStudent) {
-      const restrictTag = document.createElement("span");
-      restrictTag.className = "tag locked";
-      restrictTag.textContent = isWordwall ? "4A ONLY" : "🔒 4A ONLY";
-      badges.appendChild(restrictTag);
-    }
-
-    const title = document.createElement("h3");
-    title.textContent = g.title;
-    const desc = document.createElement("p");
-    desc.textContent = g.desc;
-    top.append(stageRow, badges, title, desc);
-
-    const footer = document.createElement("div");
-    footer.className = "card-footer";
-    const status = document.createElement("span");
-    status.className = "card-footer-status";
-    const playsCount = Math.max(g.completed ? 1 : 0, Number(g.plays) || 0);
-    if (g.completed) {
-      status.classList.add("cleared-badge");
-      const clearedText =
-        g.bestScore > 0
-          ? `Cleared ${playsCount}x · Best ${g.bestScore.toLocaleString()}`
-          : `Cleared ${playsCount}x`;
-      status.textContent =
-        isWordwall && g.wordwallClaimedToday ? `Claimed · ${clearedText}` : clearedText;
-    } else if (isWordwall && g.wordwallClaimedToday) {
-      status.classList.add("cleared-badge");
-      status.textContent = "Claimed Today";
-    } else if (g.bestScore > 0) {
-      status.classList.add("best-badge");
-      status.textContent =
-        playsCount > 0
-          ? `Played ${playsCount}x · Best ${g.bestScore.toLocaleString()}`
-          : `Best ${g.bestScore.toLocaleString()}`;
-    } else if (playsCount > 0) {
-      status.textContent = `Played ${playsCount}x`;
-    } else if (isWordwall) {
-      status.textContent = "+10 to +25 Coins";
-    } else {
-      status.textContent = "Insert Coin";
-    }
-
-    const rightWrap = document.createElement("span");
-    if (!lockedForStudent) {
-      rightWrap.className = "play-prompt display-font";
-      rightWrap.textContent = "LAUNCH ▸";
-    }
-    footer.append(status, rightWrap);
-
-    card.append(top, footer);
-    grid.appendChild(card);
   });
 }
 
@@ -3956,8 +3983,8 @@ async function loadAdminOverview() {
 
 setInterval(() => {
   if (
-    state.activeView === "admin" &&
-    state.adminSubtab === "students" &&
+    state.activeView === "teacher" &&
+    state.adminSubTab === "students" &&
     document.visibilityState === "visible" &&
     isAdminUser()
   ) {
@@ -3980,50 +4007,131 @@ function formatActivityDateTimeHkt(rawTs) {
   return `${yyyy}-${mm}-${dd} ${hh}:${mi} HKT`;
 }
 
-async function loadAdminClassActivity(classFilter = "All") {
+function formatAdminStudentNameplate(name, cls, num) {
+  const disp = name || "Student";
+  const c = String(cls || "").trim();
+  const n = num != null && String(num).trim() !== "" ? ` No. ${String(num).trim()}` : "";
+  const hiddenTag = c.toUpperCase() === "4D" ? " [HIDDEN]" : "";
+  return c ? `${disp} · ${c}${n}${hiddenTag}` : disp;
+}
+
+function formatActivityKindLabel(kind) {
+  if (kind === "login") return "LOGIN";
+  if (kind === "shop") return "SHOP";
+  if (kind === "reward") return "REWARD";
+  return "GAME";
+}
+
+let adminActivityFetchSeq = 0;
+
+async function loadAdminClassActivity(classFilter = state.adminClassFilter || "All") {
   const titleEl = document.getElementById("adminClassActivityTitle");
+  const kpisEl = document.getElementById("adminClassActivityKpis");
   const listEl = document.getElementById("adminClassActivityList");
   if (!listEl) return;
 
+  const seq = ++adminActivityFetchSeq;
   const label = !classFilter || classFilter === "All" ? "ALL CLASSES" : `CLASS ${String(classFilter).toUpperCase()}`;
-  if (titleEl) titleEl.textContent = `🕒 LATEST ACTIVITY LOG — ${label}`;
-  listEl.innerHTML = `<div class="admin-class-activity-empty">Loading latest activity for ${label}...</div>`;
+  const days = Number(state.adminActivityDays ?? 7);
+  const type = state.adminActivityType || "all";
+  const search = (state.adminActivitySearch || "").trim();
+  if (titleEl) titleEl.textContent = `STUDENT ACTIVITY LOG — ${label}`;
+  listEl.innerHTML = `<div class="admin-class-activity-empty">Loading activity for ${escapeHtml(label)}...</div>`;
 
   try {
-    const res = await fetch(`/api/admin/class-activity?class=${encodeURIComponent(classFilter)}&limit=25`, {
+    const qs = new URLSearchParams({
+      class: String(classFilter || "All"),
+      limit: "60",
+      type,
+      days: String(days),
+      search
+    });
+    const res = await fetch(`/api/admin/class-activity?${qs.toString()}`, {
       credentials: "same-origin",
       cache: "no-store"
     });
     const data = await res.json();
+    if (seq !== adminActivityFetchSeq) return;
     if (!res.ok || !data.ok) {
       listEl.innerHTML = `<div class="admin-class-activity-empty">${escapeHtml(data?.error || "Unable to load activity log.")}</div>`;
       return;
     }
+
+    if (kpisEl) {
+      const s = data.summary || {};
+      kpisEl.innerHTML = "";
+      [
+        { label: "Active Students", value: Number(s.activeStudents ?? 0).toLocaleString() },
+        { label: "Game Plays", value: Number(s.gameEvents ?? 0).toLocaleString() },
+        { label: "Shop Purchases", value: Number(s.shopEvents ?? 0).toLocaleString() },
+        { label: "Coins Awarded", value: `+${Number(s.coinsAwarded ?? 0).toLocaleString()}` }
+      ].forEach((chip) => {
+        const div = document.createElement("div");
+        div.className = "admin-activity-kpi-chip";
+        const sp = document.createElement("span");
+        sp.textContent = chip.label;
+        const stEl = document.createElement("strong");
+        stEl.textContent = chip.value;
+        div.append(sp, stEl);
+        kpisEl.appendChild(div);
+      });
+    }
+
     const items = Array.isArray(data.items) ? data.items : [];
+    listEl.innerHTML = "";
     if (items.length === 0) {
-      listEl.innerHTML = `<div class="admin-class-activity-empty">No recent activity recorded for ${label} yet.</div>`;
+      const empty = document.createElement("div");
+      empty.className = "admin-class-activity-empty";
+      empty.textContent = `No matching activity recorded for ${label} in this filter window.`;
+      listEl.appendChild(empty);
       return;
     }
-    listEl.innerHTML = items
-      .map((ev) => {
-        const clsTag = ev.student_class ? `${ev.student_class}${ev.class_number ? ` #${ev.class_number}` : ""}` : "";
-        const who = `${clsTag ? `${clsTag} · ` : ""}${ev.student_name || ev.login_id}`;
-        const timeStr = formatActivityDateTimeHkt(ev.timestamp);
-        const whatHtml =
-          ev.kind === "login"
-            ? `<strong style="color:#5eead4;">${escapeHtml(ev.title)}</strong>`
-            : `${ev.kind === "shop" ? "🛍️" : "🎮"} <strong>${escapeHtml(ev.title)}</strong> · ${escapeHtml(ev.detail)}`;
-        const whatTitle = ev.kind === "login" ? ev.title : `${ev.title} — ${ev.detail}`;
-        return `
-          <div class="admin-class-activity-row">
-            <span class="admin-class-activity-time">${escapeHtml(timeStr)}</span>
-            <span class="admin-class-activity-who" title="${escapeHtml(who)}">${escapeHtml(who)}</span>
-            <span class="admin-class-activity-what" title="${escapeHtml(whatTitle)}">${whatHtml}</span>
-          </div>
-        `;
-      })
-      .join("");
+
+    items.forEach((ev) => {
+      const row = document.createElement("div");
+      row.className = "admin-class-activity-row";
+
+      const timeEl = document.createElement("span");
+      timeEl.className = "admin-class-activity-time";
+      timeEl.textContent = formatActivityDateTimeHkt(ev.timestamp);
+
+      const kindBadge = document.createElement("span");
+      const kindKey = ["game", "login", "shop", "reward"].includes(ev.kind) ? ev.kind : "game";
+      kindBadge.className = `admin-act-kind-badge kind-${kindKey}`;
+      kindBadge.textContent = formatActivityKindLabel(kindKey);
+
+      const whoWrap = document.createElement("span");
+      whoWrap.className = "admin-class-activity-who";
+      const whoText = formatAdminStudentNameplate(ev.student_name || ev.login_id, ev.student_class, ev.class_number);
+      if (ev.login_id) {
+        const whoBtn = document.createElement("button");
+        whoBtn.type = "button";
+        whoBtn.className = "admin-act-who-btn";
+        whoBtn.title = `Inspect ${whoText}`;
+        whoBtn.textContent = whoText;
+        whoBtn.addEventListener("click", () => openStudentActivityModal(ev.login_id));
+        whoWrap.appendChild(whoBtn);
+      } else {
+        whoWrap.textContent = whoText;
+      }
+
+      const whatEl = document.createElement("span");
+      whatEl.className = "admin-class-activity-what";
+      const whatSummary = ev.kind === "login" ? ev.title : `${ev.title}${ev.detail ? ` — ${ev.detail}` : ""}`;
+      whatEl.title = whatSummary;
+      const titleStrong = document.createElement("strong");
+      titleStrong.style.color = kindKey === "login" ? "#5eead4" : "#f8fafc";
+      titleStrong.textContent = ev.title || "Activity";
+      whatEl.appendChild(titleStrong);
+      if (ev.kind !== "login" && ev.detail) {
+        whatEl.appendChild(document.createTextNode(` · ${ev.detail}`));
+      }
+
+      row.append(timeEl, kindBadge, whoWrap, whatEl);
+      listEl.appendChild(row);
+    });
   } catch {
+    if (seq !== adminActivityFetchSeq) return;
     listEl.innerHTML = `<div class="admin-class-activity-empty">Network error loading activity log.</div>`;
   }
 }
@@ -4081,20 +4189,21 @@ async function openStudentActivityModal(loginId) {
     });
     const data = await res.json();
     if (!res.ok || !data.ok) {
-      bodyEl.innerHTML = `<div class="error" style="padding:18px;">${data.error || "Could not load student activity."}</div>`;
+      bodyEl.innerHTML = `<div class="error" style="padding:18px;">${escapeHtml(data.error || "Could not load student activity.")}</div>`;
       return;
     }
 
     const st = data.student;
-    const sum = data.summary;
+    const sum = data.summary || {};
     const isLocked = Boolean(st.account_locked);
-    titleEl.textContent = `${st.display_name} (${st.class || "—"} #${st.class_number ?? "—"})`;
+    titleEl.textContent = formatAdminStudentNameplate(st.display_name, st.class, st.class_number);
     subEl.innerHTML = "";
     const infoSpan = document.createElement("span");
-    infoSpan.textContent = `${st.full_name || st.display_name} · ID: ${st.login_id} · Last Login: ${st.last_login_date || "Never"}`;
+    const lastActiveText = sum.lastActiveAt ? formatAdminTimestamp(sum.lastActiveAt) : st.last_login_date || "Never";
+    infoSpan.textContent = `${st.full_name || st.display_name} · ID: ${st.login_id} · Last Active: ${lastActiveText}`;
     const statusPill = document.createElement("span");
     statusPill.className = `admin-status-pill ${isLocked ? "locked" : "active"}`;
-    statusPill.textContent = isLocked ? "🔒 ACCOUNT LOCKED" : "✅ ACTIVE";
+    statusPill.textContent = isLocked ? "ACCOUNT LOCKED" : "ACTIVE";
     subEl.append(infoSpan, statusPill);
 
     // Quick Timeout & Lock/Unlock buttons right inside the popup header
@@ -4102,13 +4211,13 @@ async function openStudentActivityModal(loginId) {
     const toBtn = document.createElement("button");
     toBtn.type = "button";
     toBtn.className = "btn-gold mini-btn";
-    toBtn.textContent = "⏱️ Timeout";
+    toBtn.textContent = "Timeout";
     toBtn.addEventListener("click", () => runAdminForceLogout({ loginId: st.login_id, label: st.display_name }));
 
     const lkBtn = document.createElement("button");
     lkBtn.type = "button";
     lkBtn.className = `${isLocked ? "btn-green" : "btn-red"} mini-btn`;
-    lkBtn.textContent = isLocked ? "🔓 Unlock" : "🔒 Lock";
+    lkBtn.textContent = isLocked ? "Unlock" : "Lock";
     lkBtn.addEventListener("click", () =>
       runAdminAccountLock({ loginId: st.login_id, locked: !isLocked, label: st.display_name })
     );
@@ -4116,21 +4225,36 @@ async function openStudentActivityModal(loginId) {
 
     bodyEl.innerHTML = "";
 
-    // 1. Top 4 KPI Summary Cards
+    // 1. Top 4 KPI Summary Cards (Coins, Subject Stages, 7-Day Activity, Shop & City)
     const statsGrid = document.createElement("div");
     statsGrid.className = "admin-modal-stats";
+    const enTotal = sum.englishTotalCount ?? sum.totalGames ?? 0;
+    const enCleared = sum.englishClearedCount ?? sum.gamesClearedCount ?? 0;
+    const humTotal = sum.humanitiesTotalCount ?? 0;
+    const humCleared = sum.humanitiesClearedCount ?? 0;
     [
-      { label: "Total Coins", value: `🪙 ${(st.points ?? 0).toLocaleString()}`, sub: `🔥 ${st.streak_days ?? 0}-day streak` },
       {
-        label: "Games Progress",
-        value: `${sum.gamesClearedCount} / ${sum.totalGames} Cleared`,
-        sub: `${sum.totalPlays} total plays · ${sum.totalCompletions} clears`
+        label: "Coins & Streak",
+        value: `${(st.points ?? 0).toLocaleString()} Coins`,
+        sub: `${st.streak_days ?? 0}-day study streak`
       },
-      { label: "Items Owned", value: `${sum.purchasesCount} Purchased`, sub: `Style & Mega Shop` },
       {
-        label: "Arcade City",
-        value: `${sum.plotsOwnedCount} Plot${sum.plotsOwnedCount === 1 ? "" : "s"}`,
-        sub: `${sum.housesBuiltCount} house${sum.housesBuiltCount === 1 ? "" : "s"} built`
+        label: "Stages Cleared",
+        value: `${sum.gamesClearedCount ?? 0} / ${enTotal + humTotal || sum.totalGames || 0}`,
+        sub:
+          humTotal > 0
+            ? `EN ${enCleared}/${enTotal} · 人文科學 ${humCleared}/${humTotal}`
+            : `EN ${enCleared}/${enTotal} · ${sum.totalPlays ?? 0} plays`
+      },
+      {
+        label: "Last 7 Days",
+        value: `${sum.playsLast7Days ?? 0} Plays`,
+        sub: `${sum.loginsLast7Days ?? 0} logins · +${(sum.coinsLast7Days ?? 0).toLocaleString()} coins`
+      },
+      {
+        label: "Shop & City",
+        value: `${sum.purchasesCount ?? 0} Items`,
+        sub: `${sum.plotsOwnedCount ?? 0} plot(s) · ${sum.housesBuiltCount ?? 0} house(s)`
       }
     ].forEach((kpi) => {
       const card = document.createElement("div");
@@ -4149,192 +4273,326 @@ async function openStudentActivityModal(loginId) {
     });
     bodyEl.appendChild(statsGrid);
 
-    // 2. Equipped Look & Showroom strip
-    const lookStrip = document.createElement("div");
-    lookStrip.className = "admin-activity-section";
-    const lookH = document.createElement("h4");
-    lookH.className = "display-font";
-    lookH.textContent = "👤 CURRENT EQUIPPED PROFILE & SHOWROOM";
-    const lookTags = document.createElement("div");
-    lookTags.className = "admin-activity-chips";
-    [
-      `💇 ${st.equipped_hair}`,
-      `👕 ${st.equipped_outfit}`,
-      `🎒 ${st.equipped_accessory}`,
-      `🖼️ ${st.equipped_background}`,
-      st.equipped_vehicle ? `🚗 ${st.equipped_vehicle}` : null,
-      st.equipped_pet ? `🐾 ${st.equipped_pet}` : null,
-      st.equipped_gadget ? `🏆 ${st.equipped_gadget}` : null
-    ]
-      .filter(Boolean)
-      .forEach((txt) => {
-        const sp = document.createElement("span");
-        sp.className = "tag";
-        sp.textContent = txt;
-        lookTags.appendChild(sp);
-      });
-    lookStrip.append(lookH, lookTags);
-    bodyEl.appendChild(lookStrip);
+    // Build unified timeline fallback if older payload
+    const timeline = Array.isArray(data.timeline)
+      ? data.timeline
+      : (data.scoreLogs || []).map((entry) => ({
+          kind: entry.kind || "game",
+          title: entry.label,
+          detail: entry.score > 0 ? `Score ${entry.score.toLocaleString()}` : "",
+          score: entry.score,
+          points_delta: entry.points_awarded,
+          timestamp: entry.created_at
+        }));
 
-    // 3. Games Played & Best Scores
-    const gamesSec = document.createElement("div");
-    gamesSec.className = "admin-activity-section";
-    const gamesH = document.createElement("h4");
-    gamesH.className = "display-font";
-    gamesH.textContent = `🎮 GAMES PLAYED & BEST SCORES (${data.gameProgress.length})`;
-    gamesSec.appendChild(gamesH);
-    if (data.gameProgress.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "admin-activity-empty";
-      empty.textContent = "This student has not played any game stages yet.";
-      gamesSec.appendChild(empty);
-    } else {
-      const wrap = document.createElement("div");
-      wrap.className = "admin-table-wrap";
-      const tbl = document.createElement("table");
-      tbl.innerHTML = `<thead><tr><th>Game</th><th>Track</th><th>Best Score</th><th>Plays</th><th>Clears</th><th>Last Played</th></tr></thead>`;
-      const tb = document.createElement("tbody");
-      data.gameProgress.forEach((g) => {
-        const tr = document.createElement("tr");
-        [
-          `${g.title}${g.tag ? ` (${g.tag})` : ""}`,
-          g.track || "—",
-          g.best_score.toLocaleString(),
-          g.play_count,
-          g.completed_count,
-          formatAdminTimestamp(g.last_played_at)
-        ].forEach((cell) => {
-          const td = document.createElement("td");
-          td.textContent = String(cell);
-          tr.appendChild(td);
+    // 2. 3-Tab Switcher inside Modal
+    let activeTab = state.adminModalTab || "timeline";
+    let timelineType = "all";
+    let timelineQuery = "";
+    let stageSubject = "All";
+
+    const tabsBar = document.createElement("div");
+    tabsBar.className = "admin-modal-tabs";
+    const paneHost = document.createElement("div");
+
+    const tabDefs = [
+      { id: "timeline", label: `Activity Timeline (${timeline.length})` },
+      { id: "stages", label: `Stages Progress (${(data.gameProgress || []).length})` },
+      { id: "shop", label: `Profile, Shop & City (${(data.purchases || []).length})` }
+    ];
+
+    const renderModalPane = () => {
+      tabsBar.innerHTML = "";
+      tabDefs.forEach((td) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `tab${activeTab === td.id ? " active" : ""}`;
+        b.textContent = td.label;
+        b.addEventListener("click", () => {
+          audio.play("click");
+          activeTab = td.id;
+          state.adminModalTab = td.id;
+          renderModalPane();
         });
-        tb.appendChild(tr);
+        tabsBar.appendChild(b);
       });
-      tbl.appendChild(tb);
-      wrap.appendChild(tbl);
-      gamesSec.appendChild(wrap);
-    }
-    bodyEl.appendChild(gamesSec);
 
-    // 4. Recent Score & Coin Activity Timeline
-    const logsSec = document.createElement("div");
-    logsSec.className = "admin-activity-section";
-    const logsH = document.createElement("h4");
-    logsH.className = "display-font";
-    logsH.textContent = `🪙 RECENT SCORE & COIN LOG (${data.scoreLogs.length})`;
-    logsSec.appendChild(logsH);
-    if (data.scoreLogs.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "admin-activity-empty";
-      empty.textContent = "No coin or score activity recorded yet.";
-      logsSec.appendChild(empty);
-    } else {
-      const list = document.createElement("div");
-      list.className = "admin-activity-feed";
-      data.scoreLogs.forEach((entry) => {
-        const row = document.createElement("div");
-        row.className = "admin-feed-row";
-        const left = document.createElement("div");
-        const main = document.createElement("div");
-        main.style.fontWeight = "800";
-        main.textContent = `${entry.label}${entry.score > 0 ? ` · Score: ${entry.score.toLocaleString()}` : ""}`;
-        const meta = document.createElement("div");
-        meta.className = "admin-feed-time";
-        meta.textContent = formatAdminTimestamp(entry.created_at);
-        left.append(main, meta);
+      paneHost.innerHTML = "";
 
-        const pts = document.createElement("strong");
-        pts.style.color = entry.points_awarded >= 0 ? "var(--neon-green)" : "var(--neon-red)";
-        pts.textContent = `${entry.points_awarded >= 0 ? "+" : ""}${entry.points_awarded} coins`;
-        row.append(left, pts);
-        list.appendChild(row);
-      });
-      logsSec.appendChild(list);
-    }
-    bodyEl.appendChild(logsSec);
+      if (activeTab === "timeline") {
+        const sec = document.createElement("div");
+        sec.className = "admin-activity-section";
+        const toolbar = document.createElement("div");
+        toolbar.className = "admin-activity-toolbar";
 
-    // 5. Purchases & Inventory History
-    const shopSec = document.createElement("div");
-    shopSec.className = "admin-activity-section";
-    const shopH = document.createElement("h4");
-    shopH.className = "display-font";
-    shopH.textContent = `🛍️ SHOP, STYLE, BACKGROUND & FURNITURE PURCHASES (${data.purchases.length})`;
-    shopSec.appendChild(shopH);
-    if (data.purchases.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "admin-activity-empty";
-      empty.textContent = "No items purchased yet.";
-      shopSec.appendChild(empty);
-    } else {
-      const list = document.createElement("div");
-      list.className = "admin-activity-feed";
-      data.purchases.forEach((p) => {
-        const row = document.createElement("div");
-        row.className = "admin-feed-row";
-        const left = document.createElement("div");
-        const main = document.createElement("div");
-        main.style.fontWeight = "800";
-        main.textContent = `${p.name} `;
-        const cat = document.createElement("span");
-        cat.className = "tag track";
-        cat.textContent = p.category;
-        main.appendChild(cat);
-        const meta = document.createElement("div");
-        meta.className = "admin-feed-time";
-        meta.textContent = `Bought ${formatAdminTimestamp(p.purchased_at)}`;
-        left.append(main, meta);
+        const pillGroup = document.createElement("div");
+        pillGroup.className = "admin-activity-pill-group";
+        [
+          { id: "all", label: "All" },
+          { id: "game", label: "Games" },
+          { id: "login", label: "Logins" },
+          { id: "shop", label: "Shop" },
+          { id: "reward", label: "Rewards" }
+        ].forEach((opt) => {
+          const p = document.createElement("button");
+          p.type = "button";
+          p.className = `admin-filter-pill${timelineType === opt.id ? " active" : ""}`;
+          p.textContent = opt.label;
+          p.addEventListener("click", () => {
+            timelineType = opt.id;
+            renderTimelineList();
+            pillGroup.querySelectorAll(".admin-filter-pill").forEach((el, idx) => {
+              el.classList.toggle("active", ["all", "game", "login", "shop", "reward"][idx] === timelineType);
+            });
+          });
+          pillGroup.appendChild(p);
+        });
 
-        const price = document.createElement("strong");
-        price.style.color = "var(--neon-gold)";
-        price.textContent = `🪙 ${(p.price ?? 0).toLocaleString()}`;
-        row.append(left, price);
-        list.appendChild(row);
-      });
-      shopSec.appendChild(list);
-    }
-    bodyEl.appendChild(shopSec);
+        const searchInp = document.createElement("input");
+        searchInp.type = "search";
+        searchInp.className = "search-input admin-activity-search";
+        searchInp.placeholder = "Filter student history...";
+        searchInp.value = timelineQuery;
+        searchInp.addEventListener("input", () => {
+          timelineQuery = searchInp.value.trim().toLowerCase();
+          renderTimelineList();
+        });
 
-    // 6. Arcade City Land Plots & Houses
-    const citySec = document.createElement("div");
-    citySec.className = "admin-activity-section";
-    const cityH = document.createElement("h4");
-    cityH.className = "display-font";
-    cityH.textContent = `🏙️ ARCADE CITY LAND PLOTS & HOUSES (${data.cityPlots.length})`;
-    citySec.appendChild(cityH);
-    if (data.cityPlots.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "admin-activity-empty";
-      empty.textContent = "Does not own any Arcade City land plots yet.";
-      citySec.appendChild(empty);
-    } else {
-      const list = document.createElement("div");
-      list.className = "admin-activity-feed";
-      data.cityPlots.forEach((plot) => {
-        const row = document.createElement("div");
-        row.className = "admin-feed-row";
-        const left = document.createElement("div");
-        const main = document.createElement("div");
-        main.style.fontWeight = "800";
-        main.textContent = `🏡 ${plot.address} (${String(plot.size || "").toUpperCase()} · ${plot.dims})`;
-        const meta = document.createElement("div");
-        meta.className = "admin-feed-time";
-        if (plot.house) {
-          const placedNames = (plot.house.placedItems || []).map((i) => i.name).join(", ");
-          meta.textContent = `House: ${plot.house.name} (${plot.house.status === "building" ? `Building · ${formatCountdown(plot.house.remainingMs)}` : "Complete"})${placedNames ? ` · Inside: ${placedNames}` : ""}`;
-        } else {
-          meta.textContent = `Empty plot (ready to build) · Bought ${formatAdminTimestamp(plot.purchased_at)}`;
+        toolbar.append(pillGroup, searchInp);
+        sec.appendChild(toolbar);
+
+        const list = document.createElement("div");
+        list.className = "admin-activity-feed";
+        sec.appendChild(list);
+
+        function renderTimelineList() {
+          list.innerHTML = "";
+          const rows = timeline.filter((item) => {
+            if (timelineType !== "all" && item.kind !== timelineType) return false;
+            if (timelineQuery) {
+              const hay = `${item.title || ""} ${item.detail || ""} ${item.kind || ""}`.toLowerCase();
+              if (!hay.includes(timelineQuery)) return false;
+            }
+            return true;
+          });
+          if (rows.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "admin-activity-empty";
+            empty.textContent = "No activity entries match that filter.";
+            list.appendChild(empty);
+            return;
+          }
+          rows.forEach((entry) => {
+            const row = document.createElement("div");
+            row.className = "admin-feed-row";
+            const left = document.createElement("div");
+            const topLine = document.createElement("div");
+            topLine.style.display = "flex";
+            topLine.style.alignItems = "center";
+            topLine.style.gap = "7px";
+            topLine.style.flexWrap = "wrap";
+            const badge = document.createElement("span");
+            const kindKey = ["game", "login", "shop", "reward"].includes(entry.kind) ? entry.kind : "game";
+            badge.className = `admin-act-kind-badge kind-${kindKey}`;
+            badge.textContent = formatActivityKindLabel(kindKey);
+            const main = document.createElement("strong");
+            main.textContent = `${entry.title}${entry.detail ? ` · ${entry.detail}` : ""}`;
+            topLine.append(badge, main);
+
+            const meta = document.createElement("div");
+            meta.className = "admin-feed-time";
+            meta.textContent = formatAdminTimestamp(entry.timestamp);
+            left.append(topLine, meta);
+
+            const delta = Number(entry.points_delta ?? 0);
+            const pts = document.createElement("strong");
+            if (delta !== 0) {
+              pts.style.color = delta > 0 ? "var(--neon-green)" : "var(--neon-gold)";
+              pts.textContent = `${delta > 0 ? "+" : ""}${delta.toLocaleString()} coins`;
+            } else {
+              pts.style.color = "var(--text-muted)";
+              pts.textContent = entry.kind === "login" ? "Session" : "0 coins";
+            }
+            row.append(left, pts);
+            list.appendChild(row);
+          });
         }
-        left.append(main, meta);
 
-        const price = document.createElement("strong");
-        price.style.color = "var(--neon-cyan)";
-        price.textContent = `🪙 ${(plot.price ?? 0).toLocaleString()}`;
-        row.append(left, price);
-        list.appendChild(row);
-      });
-      citySec.appendChild(list);
-    }
-    bodyEl.appendChild(citySec);
+        renderTimelineList();
+        paneHost.appendChild(sec);
+        return;
+      }
+
+      if (activeTab === "stages") {
+        const gamesSec = document.createElement("div");
+        gamesSec.className = "admin-activity-section";
+        const toolbar = document.createElement("div");
+        toolbar.className = "admin-activity-toolbar";
+        const subjGroup = document.createElement("div");
+        subjGroup.className = "admin-activity-pill-group";
+        ["All", "English", "人文科學"].forEach((subj) => {
+          const p = document.createElement("button");
+          p.type = "button";
+          p.className = `admin-filter-pill${stageSubject === subj ? " active" : ""}`;
+          p.textContent = subj;
+          p.addEventListener("click", () => {
+            stageSubject = subj;
+            renderModalPane();
+          });
+          subjGroup.appendChild(p);
+        });
+        toolbar.appendChild(subjGroup);
+        gamesSec.appendChild(toolbar);
+
+        const filteredGames = (data.gameProgress || []).filter(
+          (g) => stageSubject === "All" || (g.subject || "English") === stageSubject
+        );
+        if (filteredGames.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "admin-activity-empty";
+          empty.textContent = "No stages played in this subject category yet.";
+          gamesSec.appendChild(empty);
+        } else {
+          const wrap = document.createElement("div");
+          wrap.className = "admin-table-wrap";
+          const tbl = document.createElement("table");
+          tbl.innerHTML = `<thead><tr><th>Stage</th><th>Subject / Track</th><th>Best Score</th><th>Plays</th><th>Clears</th><th>Last Played</th></tr></thead>`;
+          const tb = document.createElement("tbody");
+          filteredGames.forEach((g) => {
+            const tr = document.createElement("tr");
+            [
+              `${g.title}${g.tag ? ` (${g.tag})` : ""}`,
+              `${g.subject || "English"} · ${g.track || "—"}`,
+              g.best_score.toLocaleString(),
+              g.play_count,
+              g.completed_count,
+              formatAdminTimestamp(g.last_played_at)
+            ].forEach((cell) => {
+              const td = document.createElement("td");
+              td.textContent = String(cell);
+              tr.appendChild(td);
+            });
+            tb.appendChild(tr);
+          });
+          tbl.appendChild(tb);
+          wrap.appendChild(tbl);
+          gamesSec.appendChild(wrap);
+        }
+        paneHost.appendChild(gamesSec);
+        return;
+      }
+
+      // Tab 3: Profile, Shop & City
+      const lookStrip = document.createElement("div");
+      lookStrip.className = "admin-activity-section";
+      const lookH = document.createElement("h4");
+      lookH.className = "display-font";
+      lookH.textContent = "CURRENT EQUIPPED PROFILE & SHOWROOM";
+      const lookTags = document.createElement("div");
+      lookTags.className = "admin-activity-chips";
+      [
+        `Hair: ${st.equipped_hair}`,
+        `Outfit: ${st.equipped_outfit}`,
+        `Accessory: ${st.equipped_accessory}`,
+        `Background: ${st.equipped_background}`,
+        st.equipped_vehicle ? `Vehicle: ${st.equipped_vehicle}` : null,
+        st.equipped_pet ? `Pet: ${st.equipped_pet}` : null,
+        st.equipped_gadget ? `Display: ${st.equipped_gadget}` : null
+      ]
+        .filter(Boolean)
+        .forEach((txt) => {
+          const sp = document.createElement("span");
+          sp.className = "tag";
+          sp.textContent = txt;
+          lookTags.appendChild(sp);
+        });
+      lookStrip.append(lookH, lookTags);
+      paneHost.appendChild(lookStrip);
+
+      const shopSec = document.createElement("div");
+      shopSec.className = "admin-activity-section";
+      const shopH = document.createElement("h4");
+      shopH.className = "display-font";
+      shopH.textContent = `SHOP, STYLE, BACKGROUND & FURNITURE PURCHASES (${data.purchases.length})`;
+      shopSec.appendChild(shopH);
+      if (data.purchases.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "admin-activity-empty";
+        empty.textContent = "No items purchased yet.";
+        shopSec.appendChild(empty);
+      } else {
+        const list = document.createElement("div");
+        list.className = "admin-activity-feed";
+        data.purchases.forEach((p) => {
+          const row = document.createElement("div");
+          row.className = "admin-feed-row";
+          const left = document.createElement("div");
+          const main = document.createElement("div");
+          main.style.fontWeight = "800";
+          main.textContent = `${p.name} `;
+          const cat = document.createElement("span");
+          cat.className = "tag track";
+          cat.textContent = p.category;
+          main.appendChild(cat);
+          const meta = document.createElement("div");
+          meta.className = "admin-feed-time";
+          meta.textContent = `Bought ${formatAdminTimestamp(p.purchased_at)}`;
+          left.append(main, meta);
+
+          const price = document.createElement("strong");
+          price.style.color = "var(--neon-gold)";
+          price.textContent = `${(p.price ?? 0).toLocaleString()} coins`;
+          row.append(left, price);
+          list.appendChild(row);
+        });
+        shopSec.appendChild(list);
+      }
+      paneHost.appendChild(shopSec);
+
+      const citySec = document.createElement("div");
+      citySec.className = "admin-activity-section";
+      const cityH = document.createElement("h4");
+      cityH.className = "display-font";
+      cityH.textContent = `ARCADE CITY LAND PLOTS & HOUSES (${data.cityPlots.length})`;
+      citySec.appendChild(cityH);
+      if (data.cityPlots.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "admin-activity-empty";
+        empty.textContent = "Does not own any Arcade City land plots yet.";
+        citySec.appendChild(empty);
+      } else {
+        const list = document.createElement("div");
+        list.className = "admin-activity-feed";
+        data.cityPlots.forEach((plot) => {
+          const row = document.createElement("div");
+          row.className = "admin-feed-row";
+          const left = document.createElement("div");
+          const main = document.createElement("div");
+          main.style.fontWeight = "800";
+          main.textContent = `${plot.address} (${String(plot.size || "").toUpperCase()} · ${plot.dims})`;
+          const meta = document.createElement("div");
+          meta.className = "admin-feed-time";
+          if (plot.house) {
+            const placedNames = (plot.house.placedItems || []).map((i) => i.name).join(", ");
+            meta.textContent = `House: ${plot.house.name} (${plot.house.status === "building" ? `Building · ${formatCountdown(plot.house.remainingMs)}` : "Complete"})${placedNames ? ` · Inside: ${placedNames}` : ""}`;
+          } else {
+            meta.textContent = `Empty plot (ready to build) · Bought ${formatAdminTimestamp(plot.purchased_at)}`;
+          }
+          left.append(main, meta);
+
+          const price = document.createElement("strong");
+          price.style.color = "var(--neon-cyan)";
+          price.textContent = `${(plot.price ?? 0).toLocaleString()} coins`;
+          row.append(left, price);
+          list.appendChild(row);
+        });
+        citySec.appendChild(list);
+      }
+      paneHost.appendChild(citySec);
+    };
+
+    bodyEl.append(tabsBar, paneHost);
+    renderModalPane();
   } catch {
     bodyEl.innerHTML = `<div class="error" style="padding:18px;">Network error while loading student activity.</div>`;
   }
@@ -5856,8 +6114,8 @@ async function loadHubData() {
   renderSubjectChooser();
   renderPastTrialPortal();
   renderSpotlights();
-  renderHomeFilters();
-  renderGames();
+  renderQuickStatusCard();
+  renderComingSoon();
   renderHomeChangelog();
   startSessionHeartbeat();
   if (firstLoad) {
@@ -5868,7 +6126,7 @@ async function loadHubData() {
 
   if (data.streakAwardedToday > 0) {
     audio.play("coin");
-    showBanner(`🔥 Daily Login Bonus! +${data.streakAwardedToday} coins added (${state.user.streak_days}-day streak)!`);
+    showBanner(`Daily Login Bonus! +${data.streakAwardedToday} coins added (${state.user.streak_days}-day streak)!`);
   }
 
   const params = new URLSearchParams(window.location.search);
@@ -5876,12 +6134,12 @@ async function loadHubData() {
   const restrictedParam = params.get("restricted");
   const blindGuessParam = params.get("blind_guess");
   if (blindGuessParam) {
-    showBanner("⚠️ Play the game seriously! Read each question carefully instead of blind-guessing.", false);
+    showBanner("Play the game seriously! Read each question carefully instead of blind-guessing.", false);
     window.history.replaceState({}, "", window.location.pathname);
   } else if (lockedParam) {
-    showBanner(`🔒 "${lockedParam}" is currently locked by your teacher.`);
+    showBanner(`"${lockedParam}" is currently locked by your teacher.`);
   } else if (restrictedParam) {
-    showBanner(`🔒 "${restrictedParam}" is only available for Class 4A.`);
+    showBanner(`"${restrictedParam}" is only available for Class 4A.`);
   }
   return { ok: true };
 }
@@ -5899,7 +6157,7 @@ async function restoreSession() {
       return;
     }
     if (result.accountLocked) {
-      lockedNotice = `🔒 ${result.error || "Your account has been locked by your teacher."}`;
+      lockedNotice = result.error || "Your account has been locked by your teacher.";
     }
   } catch {
     // Fall back to login form
@@ -5908,25 +6166,23 @@ async function restoreSession() {
 }
 
 // Event Wiring
-document.getElementById("searchBox").addEventListener("input", renderGames);
 document.getElementById("shopSearchBox").addEventListener("input", renderShop);
 document.getElementById("classmatesSearchBox").addEventListener("input", renderClassmates);
 document.getElementById("adminStudentSearch")?.addEventListener("input", renderTeacherPanel);
 
-document.getElementById("subjectChooser").addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-subject]");
-  if (!btn) return;
-  if (isLockedByActiveLiveSession()) {
-    audio.play("error");
-    navigateToLiveStage();
-    return;
-  }
-  audio.play("portal");
-  selectSubject(btn.dataset.subject);
-});
-
 ["btnSubjectEnglish", "btnSubjectSciHum"].forEach((id) => {
-  document.getElementById(id)?.addEventListener("pointerenter", () => audio.play("hover"));
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener("pointerenter", () => audio.play("hover"));
+  el.addEventListener("click", (e) => {
+    if (isLockedByActiveLiveSession()) {
+      e.preventDefault();
+      audio.play("error");
+      navigateToLiveStage();
+      return;
+    }
+    audio.play("portal");
+  });
 });
 
 document.getElementById("hudIconNav")?.addEventListener("click", (e) => {
@@ -6039,6 +6295,37 @@ document.getElementById("adminClassFilterBar").addEventListener("click", (e) => 
 document.getElementById("adminClassActivityRefreshBtn")?.addEventListener("click", () => {
   audio.play("click");
   loadAdminClassActivity(state.adminClassFilter || "All");
+});
+
+document.getElementById("adminActivityTypeBar")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-act-type]");
+  if (!btn) return;
+  audio.play("click");
+  state.adminActivityType = btn.dataset.actType || "all";
+  document.querySelectorAll("#adminActivityTypeBar .admin-filter-pill").forEach((el) => {
+    el.classList.toggle("active", el.dataset.actType === state.adminActivityType);
+  });
+  loadAdminClassActivity(state.adminClassFilter || "All");
+});
+
+document.getElementById("adminActivityDaysBar")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-act-days]");
+  if (!btn) return;
+  audio.play("click");
+  state.adminActivityDays = Number(btn.dataset.actDays || 0);
+  document.querySelectorAll("#adminActivityDaysBar .admin-filter-pill").forEach((el) => {
+    el.classList.toggle("active", Number(el.dataset.actDays) === state.adminActivityDays);
+  });
+  loadAdminClassActivity(state.adminClassFilter || "All");
+});
+
+let adminActivitySearchTimer = null;
+document.getElementById("adminActivitySearch")?.addEventListener("input", (e) => {
+  state.adminActivitySearch = e.target.value || "";
+  if (adminActivitySearchTimer) clearTimeout(adminActivitySearchTimer);
+  adminActivitySearchTimer = setTimeout(() => {
+    loadAdminClassActivity(state.adminClassFilter || "All");
+  }, 180);
 });
 
 document.getElementById("adminDefendRefreshBtn")?.addEventListener("click", () => {
@@ -6355,17 +6642,8 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
   }
 });
 
-document.getElementById("hideClearedToggleBtn")?.addEventListener("click", () => {
-  audio.play("click");
-  state.hideCleared = !state.hideCleared;
-  renderHomeFilters();
-  renderGames();
-});
-
 document.getElementById("topHomeBtn")?.addEventListener("click", () => {
   audio.play("click");
-  state.activeSubject = null;
-  renderSubjectChooser();
   switchView("home");
   syncTopHubButtonVisibility();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -6450,7 +6728,7 @@ function syncLiveUiAndLockout() {
 
   const locked = isLockedByActiveLiveSession();
   document.getElementById("liveHubLockoutCard")?.classList.toggle("hidden", !locked);
-  ["subjectChooser", "pastTrialPortal", "spotlights", "subjectGamesArea", "activityZoneDropdown"].forEach((id) => {
+  ["hubHomeGrid", "activityZoneDropdown"].forEach((id) => {
     document.getElementById(id)?.classList.toggle("live-locked-section", locked);
   });
 
@@ -6461,6 +6739,9 @@ function syncLiveUiAndLockout() {
     }
   }
   syncMpBeaconUi();
+  if (state.user) {
+    renderQuickStatusCard();
+  }
 }
 
 function syncMpBeaconUi() {
@@ -6468,6 +6749,7 @@ function syncMpBeaconUi() {
   const isOpen = Boolean(mpOpen?.open && !isLockedByActiveLiveSession());
   const navBtn = document.getElementById("mpNavBtn");
   const entryBar = document.getElementById("mpLobbyEntryBar");
+  const statusPill = document.getElementById("mpLobbyStatusPill");
   const subTxt = document.getElementById("mpLobbySubText");
 
   if (navBtn) {
@@ -6475,11 +6757,21 @@ function syncMpBeaconUi() {
     navBtn.style.boxShadow = isOpen ? "0 0 14px rgba(34, 211, 238, 0.55)" : "";
   }
   if (entryBar) {
-    entryBar.classList.toggle("hidden", !isOpen);
+    entryBar.classList.remove("hidden");
+    entryBar.classList.toggle("is-open", isOpen);
   }
-  if (subTxt && isOpen) {
-    const titles = Array.isArray(mpOpen.titles) && mpOpen.titles.length ? mpOpen.titles.join(" | ") : "Open Class Game";
-    subTxt.textContent = `OPEN NOW (${mpOpen.count || 1}): ${titles}`;
+  if (statusPill) {
+    statusPill.textContent = isOpen
+      ? `LIVE NOW · ${mpOpen.count || 1} ROOM${Number(mpOpen.count || 1) === 1 ? "" : "S"} OPEN`
+      : "STANDBY · SELF-PACED";
+  }
+  if (subTxt) {
+    if (isOpen) {
+      const titles = Array.isArray(mpOpen.titles) && mpOpen.titles.length ? mpOpen.titles.join(" | ") : "Open Class Game";
+      subTxt.textContent = `OPEN NOW: ${titles}`;
+    } else {
+      subTxt.textContent = "Self-paced class multiplayer — enter when your teacher opens a game room.";
+    }
   }
 }
 

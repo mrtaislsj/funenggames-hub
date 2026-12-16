@@ -1,13 +1,14 @@
-// Arena 1: OSRS Dragon & Titan Raid (mp_boss_raid)
-// Reuses OSRS boss & weapon sprites + 3-headed pixel King Black Dragon on a volcanic fortress.
-// Phase 2 (2.5s): Sweep timing-arc strike & Dragonfire Shield parry with 45ms hit-stop & hitsplats.
+// Arena 1: OSRS Dragon & Titan Raid (mp_boss_raid) — `pixel32` 32-Bit Arcade Pixel-Art Pass
+// 5-Layer Volcanic Dragon Lair & Obsidian Fortress: towering animated pixel-art Dragon & Stone Titan
+// dual-bosses with breathing fire/earth telegraphs, live teammate pixel-knight avatars lining the
+// foreground bridge, critical rune-blade slashes, and treasure chest loot showers on clear.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import {
-  OffscreenBackdropCache,
-  ParticlePool,
   createSpring,
+  drawBayerBackdrop,
   drawBevelBar,
+  drawPixelSprite,
   drawVolumetricLightShafts
 } from "../mp-canvas.js";
 import { mpSprites } from "../mp-sprites.js";
@@ -20,11 +21,11 @@ const WEAPONS = [
   { id: "dfs_shield", label: "Dragonfire Shield" }
 ];
 
+const KNIGHT_SPRITES = ["knight_rune", "knight_striker", "knight_tank", "knight_medic"];
+
 export function createBossRaidArena({ controlsEl, audio, loop, initialState }) {
   mpSprites.preloadArena("mp_boss_raid");
 
-  const cache = new OffscreenBackdropCache();
-  const particles = new ParticlePool(260);
   const bossScaleSpring = createSpring(1, 260, 14);
   const heroLungeSpring = createSpring(0, 280, 18);
 
@@ -37,6 +38,7 @@ export function createBossRaidArena({ controlsEl, audio, loop, initialState }) {
   let onActionComplete = null;
   let bossFlashUntil = 0;
   let slashAnimUntil = 0;
+  let lootChestUntil = 0;
   let emberTimer = 0;
   let sweepPos = 0.5;
   let autoEndTimer = null;
@@ -61,6 +63,7 @@ export function createBossRaidArena({ controlsEl, audio, loop, initialState }) {
       wb.textContent = w.label;
       wb.addEventListener("click", () => {
         selectedWeapon = w.id;
+        audio?.play?.("lock_in");
         renderControls();
       });
       bar.appendChild(wb);
@@ -80,33 +83,37 @@ export function createBossRaidArena({ controlsEl, audio, loop, initialState }) {
     actionResolved = true;
     if (autoEndTimer) clearTimeout(autoEndTimer);
 
-    // Distance from center (0.5) determines timing quality
     const dist = Math.abs(sweepPos - 0.5) * 2;
     const quality = Math.max(0.15, Math.min(1, 1 - dist));
     const isCrit = quality >= 0.82;
 
     heroLungeSpring.impulse(380);
     bossScaleSpring.impulse(-3.2);
-    bossFlashUntil = performance.now() + 140;
-    slashAnimUntil = performance.now() + 260;
+    bossFlashUntil = performance.now() + 160;
+    slashAnimUntil = performance.now() + 290;
 
     loop.triggerHitStop(45);
-    loop.triggerShake(1, 0.55, isCrit ? 12 : 7, 220);
+    loop.triggerShake(1, 0.55, isCrit ? 13 : 7, 220);
+    if (isCrit) {
+      loop.triggerChromatic?.(0.95);
+      loop.zoomPunch?.(0.048);
+    }
     audio?.playSwordImpact?.(isCrit);
 
     const { width, height } = loop.getSize();
-    const bx = width * 0.68;
-    const by = height * 0.45;
-    particles.burst(bx, by, isCrit ? 34 : 20, {
-      colors: isCrit ? ["#fde047", "#f97316", "#ffffff"] : ["#fb923c", "#ef4444", "#fde047"],
-      kind: "ember",
-      speedMin: 80,
-      speedMax: 290,
-      gravity: 120
+    const bx = width * 0.67;
+    const by = height * 0.43;
+    loop.vfx?.burstPixelDebris(bx, by, isCrit ? 28 : 16, {
+      colors: isCrit ? ["#fde047", "#f97316", "#67e8f9", "#ffffff"] : ["#fb923c", "#ef4444", "#fde047"],
+      speed: isCrit ? 340 : 230
     });
-    particles.spawn({ x: bx, y: by, size: 22, color: isCrit ? "#fde047" : "#ef4444", kind: "ring", life: 0.42 });
-    const estDmg = Math.round(135 + quality * 165) * (isCrit ? 1.35 : 1);
-    particles.spawnHitsplat(bx, by - 36, Math.round(estDmg), isCrit ? "#eab308" : "#dc2626");
+    loop.vfx?.spawnShockwave(bx, by, {
+      color: isCrit ? "#fde047" : "#ef4444",
+      endSize: isCrit ? 155 : 105,
+      maxLife: 0.42
+    });
+    const estDmg = Math.round((135 + quality * 165) * (isCrit ? 1.35 : 1));
+    loop.vfx?.spawnHitsplat(bx, by - 36, isCrit ? `${estDmg}!` : `${estDmg}`, isCrit ? "#eab308" : "#dc2626");
 
     setTimeout(() => {
       actionActive = false;
@@ -123,13 +130,17 @@ export function createBossRaidArena({ controlsEl, audio, loop, initialState }) {
       const prevSlain = Number(state?.arena?.bosses_slain) || 0;
       const nextSlain = Number(nextState?.arena?.bosses_slain) || 0;
       if (nextSlain > prevSlain) {
+        lootChestUntil = performance.now() + 2600;
         audio?.playDragonRoar?.();
+        audio?.playCoinCascade?.(5);
         const { width, height } = loop.getSize();
-        particles.burst(width * 0.68, height * 0.44, 42, {
-          colors: ["#facc15", "#22d3ee", "#ef4444"],
-          kind: "spark",
-          speedMin: 100,
-          speedMax: 320
+        loop.vfx?.burstPixelDebris(width * 0.52, height * 0.6, 36, {
+          colors: ["#facc15", "#fef08a", "#38bdf8", "#a855f7"],
+          speed: 340
+        });
+        loop.vfx?.spawnCallout(width * 0.52, height * 0.36, "BOSS SLAIN! TREASURE LOOT SHOWER!", {
+          color: "#fef08a",
+          size: 20
         });
       }
       state = nextState;
@@ -153,12 +164,11 @@ export function createBossRaidArena({ controlsEl, audio, loop, initialState }) {
       if (actionActive && !actionResolved) triggerStrike();
     },
 
-    update(dt, t, w, h) {
+    update(dt, _t, w, h) {
       bossScaleSpring.setTarget(1);
       bossScaleSpring.update(dt);
       heroLungeSpring.setTarget(0);
       heroLungeSpring.update(dt);
-      particles.update(dt);
 
       if (actionActive && !actionResolved) {
         const elapsed = (performance.now() - actionStartMs) / 1000;
@@ -167,159 +177,187 @@ export function createBossRaidArena({ controlsEl, audio, loop, initialState }) {
 
       emberTimer -= dt;
       if (emberTimer <= 0) {
-        emberTimer = 0.08;
-        particles.spawn({
-          x: Math.random() * w,
-          y: h + 6,
-          vx: (Math.random() - 0.5) * 28,
-          vy: -45 - Math.random() * 55,
-          gravity: -12,
-          life: 1.8,
-          size: 2.5 + Math.random() * 3,
+        emberTimer = 0.09;
+        loop.vfx?.spawnAmbientEmber(Math.random() * w, h * 0.88, {
           color: Math.random() > 0.4 ? "#fb923c" : "#facc15",
-          kind: "ember"
+          vy: -55,
+          size: 2.6
         });
       }
     },
 
     render(ctx, w, h, t) {
-      // Plane 0-2 Cached Volcanic Fortress Parallax
-      const bgLayer = cache.getLayer("boss_fortress", w, h, (bCtx, bw, bh) => {
-        const sky = bCtx.createLinearGradient(0, 0, 0, bh);
-        sky.addColorStop(0, "#140614");
-        sky.addColorStop(0.55, "#2d0b18");
-        sky.addColorStop(1, "#45120b");
-        bCtx.fillStyle = sky;
-        bCtx.fillRect(0, 0, bw, bh);
+      const f2 = Math.floor(t * 3.6) % 2;
 
-        // Distant Obsidian Peaks
-        bCtx.fillStyle = "#190a19";
-        bCtx.beginPath();
-        bCtx.moveTo(0, bh * 0.72);
-        bCtx.lineTo(bw * 0.18, bh * 0.34);
-        bCtx.lineTo(bw * 0.36, bh * 0.62);
-        bCtx.lineTo(bw * 0.58, bh * 0.28);
-        bCtx.lineTo(bw * 0.82, bh * 0.58);
-        bCtx.lineTo(bw, bh * 0.36);
-        bCtx.lineTo(bw, bh);
-        bCtx.lineTo(0, bh);
-        bCtx.closePath();
-        bCtx.fill();
+      // LAYER 0: 32-Bit Ordered Bayer Dither Volcanic Sky
+      drawBayerBackdrop(ctx, w, h, ["#140618", "#2e0b22", "#5c1116", "#7c2d12"]);
 
-        // Lava River Glow
-        const lava = bCtx.createLinearGradient(0, bh * 0.68, 0, bh);
-        lava.addColorStop(0, "#991b1b");
-        lava.addColorStop(1, "#ea580c");
-        bCtx.fillStyle = lava;
-        bCtx.fillRect(0, bh * 0.68, bw, bh * 0.32);
+      // LAYER 1: Far Parallax Volcanic Caldera Peaks & Volumetric Ember Shafts
+      const drift = Math.sin(t * 0.2) * 8;
+      ctx.fillStyle = "#190a1d";
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.72);
+      ctx.lineTo(w * 0.18 + drift, h * 0.3);
+      ctx.lineTo(w * 0.36 + drift, h * 0.58);
+      ctx.lineTo(w * 0.58 + drift, h * 0.24);
+      ctx.lineTo(w * 0.82 + drift, h * 0.54);
+      ctx.lineTo(w, h * 0.32);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
 
-        // Obsidian Battlement Bridge
-        bCtx.fillStyle = "#1e293b";
-        bCtx.fillRect(0, bh * 0.64, bw, bh * 0.16);
-        bCtx.fillStyle = "#334155";
-        for (let x = 0; x < bw; x += 48) {
-          bCtx.fillRect(x + 4, bh * 0.61, 30, 12);
-        }
-      });
-      ctx.drawImage(bgLayer, 0, 0);
+      drawVolumetricLightShafts(ctx, w, h, t, { count: 3, color: "rgba(249, 115, 22, 0.11)" });
 
-      drawVolumetricLightShafts(ctx, w, h, t, { count: 3, color: "rgba(249, 115, 22, 0.09)" });
+      // LAYER 2: Churning Molten Lava River & Obsidian Fortress Battlement Bridge
+      ctx.fillStyle = "#ea580c";
+      ctx.fillRect(0, Math.round(h * 0.68), w, Math.round(h * 0.32));
+      ctx.fillStyle = "#facc15";
+      for (let lx = 0; lx < w; lx += 28) {
+        const ly = Math.round(h * 0.7 + Math.sin(t * 4.5 + lx * 0.05) * 4);
+        ctx.fillRect(lx, ly, 16, 4);
+      }
 
-      // Boss HP Bar
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, Math.round(h * 0.64), w, Math.round(h * 0.14));
+      ctx.fillStyle = "#090a14";
+      ctx.fillRect(0, Math.round(h * 0.64), w, 2);
+      ctx.fillStyle = "#334155";
+      for (let x = 0; x < w; x += 42) {
+        ctx.fillRect(x + 4, Math.round(h * 0.61), 26, 12);
+      }
+      loop.addLightHalo?.(w * 0.68, h * 0.65, 160, "#f97316", 0.45);
+
+      // LAYER 3: Dual-Bosses (Volcanic Dragon & Stone Titan), Teammate Pixel-Knights & Loot Chests
       const arena = state?.arena || {};
       const bossHp = Number(arena.boss_hp) || 0;
       const bossMax = Math.max(1, Number(arena.boss_max_hp) || 1200);
-      drawBevelBar(
-        ctx,
-        w * 0.18,
-        16,
-        w * 0.64,
-        24,
-        bossHp / bossMax,
-        "#f87171",
-        "#991b1b",
-        `${arena.boss_name || "Elvarg"} — ${bossHp}/${bossMax} HP (WAVE ${arena.wave || 1})`
-      );
+      const hpRatio = bossHp / bossMax;
 
-      // Boss Sprite (KBD uses animated 2-frame pixel matrix; others use real OSRS PNGs)
-      const bossId = String(arena.boss_id || "elvarg");
-      const bossKey = bossId === "kbd" ? (Math.floor(t * 3) % 2 === 0 ? "kbd_idle_0" : "kbd_idle_1") : bossId;
-      const bossScale = Math.max(0.7, bossScaleSpring.value);
       const bossHover = Math.sin(t * 2.8) * 6;
-      const bx = w * 0.68;
-      const by = h * 0.44 + bossHover;
+      const bx = w * 0.64;
+      const by = h * 0.4 + bossHover;
+      const titanX = w * 0.84;
+      const titanY = h * 0.51 + Math.cos(t * 2.2) * 3;
       const isFlashing = performance.now() < bossFlashUntil;
 
-      mpSprites.drawSprite(ctx, bossKey, bx, by, Math.min(200, w * 0.25), Math.min(185, h * 0.32), {
-        squashX: bossScale,
-        squashY: 2 - bossScale,
-        flashWhite: isFlashing,
-        fallbackKey: "kbd_idle_0"
-      });
+      // Stone Titan Co-Boss + Earth Telegraph Ring
+      drawPixelSprite(ctx, "stone_titan", (f2 + 1) % 2, titanX, titanY, Math.max(3.6, w * 0.0068), false);
+      if (Math.sin(t * 2.1) > 0.65) {
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(Math.round(titanX - 34), Math.round(h * 0.61), 68, 8);
+        loop.addLightHalo?.(titanX, titanY, 70, "#38bdf8", 0.48);
+      }
 
-      // Player Companion + Weapon Sprite
+      // Volcanic Dragon Primary Boss (Pixel Dragon Wyrm + OSRS Sprite Overlay when selected)
+      const bossId = String(arena.boss_id || "elvarg");
+      if (bossId && bossId !== "elvarg" && bossId !== "kbd") {
+        mpSprites.drawSprite(ctx, bossId, bx, by, Math.min(180, w * 0.23), Math.min(165, h * 0.29), {
+          squashX: Math.max(0.75, bossScaleSpring.value),
+          squashY: 2 - Math.max(0.75, bossScaleSpring.value),
+          flashWhite: isFlashing,
+          fallbackKey: "kbd_idle_0"
+        });
+      } else {
+        drawPixelSprite(ctx, "dragon_wyrm", f2, bx, by, Math.max(4.6, w * 0.0085), true);
+      }
+
+      // Dragon Fire Breath Telegraph Cone
+      if (Math.sin(t * 2.7) > 0.58) {
+        ctx.fillStyle = "rgba(251, 146, 60, 0.42)";
+        ctx.beginPath();
+        ctx.moveTo(bx - 48, by + 4);
+        ctx.lineTo(w * 0.34, h * 0.62);
+        ctx.lineTo(w * 0.46, h * 0.64);
+        ctx.closePath();
+        ctx.fill();
+        loop.addLightHalo?.(bx - 64, by + 16, 95, "#f97316", 0.62);
+      }
+
+      // Treasure Chest Loot Shower on Clear
+      const chestOpen = performance.now() < lootChestUntil ? 1 : 0;
+      drawPixelSprite(ctx, "treasure_chest", chestOpen, w * 0.49, h * 0.59, 3.2, false);
+      if (chestOpen) {
+        loop.addLightHalo?.(w * 0.49, h * 0.58, 85, "#facc15", 0.78);
+      }
+
+      // Hero Knight + Equipped Weapon Lunge
       const players = state?.players || [];
-      const heroX = w * 0.26 + heroLungeSpring.value;
-      const heroY = h * 0.56 + Math.sin(t * 4) * 3;
-      const meComp = mpSprites.getCompanionAsset(players[0]?.pet_id || "");
-      mpSprites.drawSprite(ctx, meComp, heroX, heroY, 74, 74);
-      mpSprites.drawSprite(ctx, selectedWeapon, heroX + 42, heroY - 8, 42, 42, {
+      const heroX = w * 0.26 + heroLungeSpring.value * 0.35;
+      const heroY = h * 0.56 + Math.sin(t * 4) * 2;
+      drawPixelSprite(ctx, "knight_rune", actionActive ? 1 : f2, heroX, heroY, 4.4, false);
+      mpSprites.drawSprite(ctx, selectedWeapon, heroX + 28, heroY - 6, 36, 36, {
         rotation: heroLungeSpring.value * 0.015,
         fallbackKey: "sword"
       });
 
-      // Slash Arc Effect
+      // Critical Rune-Blade Slash Arc
       if (performance.now() < slashAnimUntil) {
         ctx.save();
-        ctx.globalCompositeOperation = "lighter";
         ctx.strokeStyle = "#fde047";
         ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.arc(bx - 16, by, 68, -Math.PI * 0.6, Math.PI * 0.35);
+        ctx.arc(bx - 12, by, 62, -Math.PI * 0.65, Math.PI * 0.4);
+        ctx.stroke();
+        ctx.strokeStyle = "#67e8f9";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(bx - 6, by, 50, -Math.PI * 0.55, Math.PI * 0.3);
         ctx.stroke();
         ctx.restore();
+        loop.addLightHalo?.(bx, by, 110, "#fde047", 0.8);
       }
 
-      // Party Attacker Strip (supports up to 50 classmates cleanly)
-      const stripCount = Math.min(8, players.length);
-      for (let i = 0; i < stripCount; i += 1) {
+      // Foreground Bridge Teammate Pixel-Knight Avatars
+      const partyCount = Math.min(9, Math.max(2, players.length));
+      for (let i = 0; i < partyCount; i += 1) {
         const px = w * 0.08 + i * 38;
-        const py = h * 0.85;
-        mpSprites.drawSprite(ctx, mpSprites.getCompanionAsset(players[i].pet_id), px, py, 28, 28);
+        const py = h * 0.72 + (i % 2) * 5;
+        const sp = KNIGHT_SPRITES[i % KNIGHT_SPRITES.length];
+        drawPixelSprite(ctx, sp, (f2 + i) % 2, px, py, 2.7, false);
       }
-      if (players.length > 8) {
-        ctx.fillStyle = "#e2e8f0";
+      if (players.length > 9) {
+        ctx.fillStyle = "#fef08a";
         ctx.font = "800 11px Orbitron, sans-serif";
-        ctx.fillText(`+${players.length - 8} ALLIES`, w * 0.08 + 8 * 38, h * 0.86);
+        ctx.fillText(`+${players.length - 9} KNIGHTS`, w * 0.08 + 9 * 38, h * 0.74);
       }
+
+      // Diegetic Boss Raid HP Bar
+      drawBevelBar(
+        ctx,
+        w * 0.16,
+        14,
+        w * 0.68,
+        24,
+        hpRatio,
+        hpRatio <= 0.5 ? "#c084fc" : "#f87171",
+        hpRatio <= 0.5 ? "#6b21a8" : "#991b1b",
+        `${arena.boss_name || "Dragon & Stone Titan"} — ${bossHp}/${bossMax} HP (WAVE ${arena.wave || 1})`
+      );
 
       // Phase 2 Timing-Arc Strike Meter
       if (actionActive && !actionResolved) {
         const barW = Math.min(380, w * 0.56);
         const barX = (w - barW) / 2;
-        const barY = h * 0.72;
-        ctx.fillStyle = "rgba(8, 12, 24, 0.9)";
-        ctx.fillRect(barX - 4, barY - 4, barW + 8, 26);
+        const barY = h * 0.82;
+        ctx.fillStyle = "rgba(8, 12, 24, 0.94)";
+        ctx.fillRect(barX - 4, barY - 4, barW + 8, 24);
         ctx.strokeStyle = "#38bdf8";
         ctx.lineWidth = 2;
-        ctx.strokeRect(barX - 4, barY - 4, barW + 8, 26);
+        ctx.strokeRect(barX - 4, barY - 4, barW + 8, 24);
 
-        // Crit sweet spot
         ctx.fillStyle = "#facc15";
-        ctx.fillRect(barX + barW * 0.41, barY, barW * 0.18, 18);
+        ctx.fillRect(barX + barW * 0.41, barY, barW * 0.18, 16);
 
-        // Moving cursor
         const cx = barX + sweepPos * barW;
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(cx - 3, barY - 4, 6, 26);
+        ctx.fillRect(cx - 3, barY - 4, 6, 24);
       }
-
-      particles.render(ctx);
     },
 
     destroy() {
       if (autoEndTimer) clearTimeout(autoEndTimer);
-      cache.clear();
     }
   };
 }

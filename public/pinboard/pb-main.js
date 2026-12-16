@@ -6,7 +6,7 @@
 // Forced Class Session Redirect, 4D Isolation, and the -50 Coins Profanity Fine Buzzer.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
 
-import { checkPadletContent, KIND_LANGUAGE_WARNING } from "/padlet/padlet-profanity.js?v=1";
+import { checkPadletContent, KIND_LANGUAGE_WARNING } from "/padlet/padlet-profanity.js?v=2";
 import { PinboardAudioEngine } from "./pb-audio.js?v=2";
 import { PinboardStageRenderer } from "./pb-stage.js?v=4";
 import { PINBOARD_THEME_CATALOG, getThemeMeta } from "./pb-themes.js?v=2";

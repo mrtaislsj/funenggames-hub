@@ -7,6 +7,7 @@ import { Spring1D, computeSquashStretch } from "../live-vfx.js";
 import {
   drawArticulatedAvatar,
   drawDiegeticBar,
+  drawHolographicGrid,
   drawProceduralCrest,
   drawVolumetricGodRays
 } from "../live-stage.js";
@@ -74,6 +75,7 @@ function createTugOfWarMode() {
   const ropeSpring = new Spring1D(0, 145, 16);
 
   return {
+    artStyle: "tactile_studio",
     onEnter() {
       ropeSpring.snap(0);
     },
@@ -334,6 +336,7 @@ function createTrebuchetSiegeMode() {
   }
 
   return {
+    artStyle: "painted_epic",
     onEnter() {
       activeProjectiles = [];
       armAngleA = -0.55;
@@ -385,9 +388,9 @@ function createTrebuchetSiegeMode() {
     },
     renderLayer0({ ctx, W, H }) {
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#140c1c");
-      g.addColorStop(0.48, "#311832");
-      g.addColorStop(0.82, "#69282c");
+      g.addColorStop(0, "#1c1236");
+      g.addColorStop(0.45, "#7c2d12");
+      g.addColorStop(0.78, "#d97706");
       g.addColorStop(1, "#1b1410");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
@@ -414,11 +417,26 @@ function createTrebuchetSiegeMode() {
         const k = keeps[teamKey] || { blocks: 12, crystal_hp: 60, crystal_max_hp: 60, wall_hp: 120, wall_max_hp: 120 };
         const crystalX = teamKey === "A" ? baseX - 95 : baseX + 95;
 
-        // Inner Keep Citadel + Faceted Central Crystal
+        // Inner Keep Citadel + Fluttering Silk War Banner + Faceted Central Crystal
         ctx.fillStyle = "#1e293b";
         ctx.fillRect(crystalX - 58, 470, 116, 198);
         ctx.fillStyle = color;
         ctx.fillRect(crystalX - 62, 456, 124, 16);
+
+        const bannerLift = modeState.climax_winner === teamKey ? 36 : 0;
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(crystalX, 456);
+        ctx.lineTo(crystalX, 396 - bannerLift);
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(crystalX, 398 - bannerLift);
+        ctx.lineTo(crystalX + (teamKey === "A" ? 44 : -44), 410 - bannerLift + Math.sin(time * 6) * 5);
+        ctx.lineTo(crystalX, 424 - bannerLift);
+        ctx.closePath();
+        ctx.fill();
 
         if (k.crystal_hp > 0) {
           const pulse = 1 + Math.sin(time * 4.5) * 0.05;
@@ -597,6 +615,7 @@ function createDragonBoatMode() {
   };
 
   return {
+    artStyle: "painted_epic",
     onEnter() {
       for (const s of Object.values(laneSprings)) s.snap(0);
     },
@@ -632,7 +651,17 @@ function createDragonBoatMode() {
     },
     renderLayer1({ ctx, W, H, time }) {
       drawMountainSilhouettes(ctx, W, 240, 145, 3.3, "#062329", time, 16);
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(45,212,191,0.08)", 5);
+      // Victoria Harbour Skyline Silhouettes along Riverbank
+      ctx.fillStyle = "#082f3a";
+      for (let i = 0; i < 18; i += 1) {
+        const sx = 50 + i * 86;
+        const sh = 38 + ((i * 29) % 74);
+        ctx.fillRect(sx, 232 - sh, 44, sh);
+        ctx.fillStyle = "rgba(254, 240, 138, 0.28)";
+        ctx.fillRect(sx + 8, 242 - sh, 6, Math.max(8, sh - 18));
+        ctx.fillStyle = "#082f3a";
+      }
+      drawVolumetricGodRays(ctx, W, H, time, "rgba(253,224,71,0.10)", 5);
     },
     renderLayer2({ ctx, W, H, time, modeState }) {
       // Rippling Top-Down Jade River Shader Waves & Parallel Buoy Lanes
@@ -792,6 +821,7 @@ function createGravityPegboardMode() {
   const BUCKET_VALS = [10, 25, 50, 100, 50, 25, 10];
 
   return {
+    artStyle: "neon_volumetric",
     onEnter() {
       liveOrbs = [];
     },
@@ -975,6 +1005,18 @@ function createGravityPegboardMode() {
           ctx.stroke();
         } else {
           const col = o.golden ? "#facc15" : o.team === "A" ? "#fb7185" : "#38bdf8";
+          // Trailing Luminous Motion Ribbon
+          ctx.save();
+          ctx.globalAlpha = 0.38;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = o.golden ? 12 : 9;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(o.x - o.vx * 0.055, o.y - Math.max(18, o.vy * 0.055));
+          ctx.lineTo(o.x, o.y);
+          ctx.stroke();
+          ctx.restore();
+
           ctx.fillStyle = col;
           ctx.beginPath();
           ctx.arc(o.x, o.y, o.golden ? 14 : 11.5, 0, Math.PI * 2);
@@ -997,6 +1039,7 @@ function createReactorOverloadMode() {
   let beamAnim = null;
 
   return {
+    artStyle: "neon_volumetric",
     onEnter() {
       beamAnim = null;
     },
@@ -1057,12 +1100,24 @@ function createReactorOverloadMode() {
         const armor = Math.max(0, Number(core?.armor ?? 3));
         const r = 74 + (charge / 100) * 32 + Math.sin(time * 7) * 4;
 
-        // Containment Ring Housing
+        // Containment Ring Housing + Rotating Magnetic Rings
         ctx.strokeStyle = "#334155";
         ctx.lineWidth = 18;
         ctx.beginPath();
         ctx.arc(cx, 470, 148, 0, Math.PI * 2);
         ctx.stroke();
+
+        ctx.save();
+        ctx.strokeStyle = subColor;
+        ctx.lineWidth = 4;
+        const spin = time * (isLeft ? 1.8 : -1.8);
+        for (let seg = 0; seg < 3; seg += 1) {
+          const a0 = spin + seg * ((Math.PI * 2) / 3);
+          ctx.beginPath();
+          ctx.arc(cx, 470, 126, a0, a0 + 1.15);
+          ctx.stroke();
+        }
+        ctx.restore();
 
         // Pulsing Plasma Sphere
         const pg = ctx.createRadialGradient(cx, 470, 8, cx, 470, r);
@@ -1167,6 +1222,7 @@ function createMechaHangarMode() {
   let clashTimer = 0;
 
   return {
+    artStyle: "neon_volumetric",
     onEnter() {
       clashTimer = 0;
     },
@@ -1212,10 +1268,11 @@ function createMechaHangarMode() {
       ctx.lineTo(W, 175);
       ctx.stroke();
     },
-    renderLayer2({ ctx }) {
-      // Twin Hangar Gantry Platforms
+    renderLayer2({ ctx, glowCtx, W, H, time }) {
+      // Twin Hangar Gantry Platforms + Holographic Floor Grid
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(0, 685, 1600, 215);
+      drawHolographicGrid(ctx, glowCtx, W, H, 685, time, "#38bdf8", 65);
       ctx.fillStyle = "#334155";
       ctx.fillRect(250, 668, 360, 22);
       ctx.fillRect(990, 668, 360, 22);
@@ -1331,6 +1388,7 @@ function createPotionCauldronMode() {
   const fillB = new Spring1D(0, 110, 15);
 
   return {
+    artStyle: "tactile_studio",
     onEnter() {
       fillA.snap(0);
       fillB.snap(0);
@@ -1374,12 +1432,23 @@ function createPotionCauldronMode() {
     renderLayer1({ ctx, W, H, time }) {
       drawVolumetricGodRays(ctx, W, H, time, "rgba(192,132,252,0.08)", 5);
     },
-    renderLayer2({ ctx }) {
-      // Arcane Oak Lab Bench
+    renderLayer2({ ctx, stage, time }) {
+      // Arcane Oak Lab Bench & Flickering Alchemist Candles
       ctx.fillStyle = "#1c1326";
       ctx.fillRect(0, 680, 1600, 220);
       ctx.fillStyle = "#3b2314";
       ctx.fillRect(140, 662, 1320, 26);
+
+      for (const candleX of [210, 780, 820, 1390]) {
+        ctx.fillStyle = "#fef3c7";
+        ctx.fillRect(candleX - 7, 626, 14, 36);
+        const flicker = Math.sin(time * 14 + candleX) * 2.5;
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.ellipse(candleX + flicker * 0.4, 616, 5, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        stage.addLightHalo(candleX, 614, 58, "#fb923c", 0.35);
+      }
     },
     renderLayer3({ ctx, glowCtx, stage, modeState, time }) {
       const cA = modeState.cauldrons?.A || { brewed: 0, fill: 0, slime_blocks: 0 };

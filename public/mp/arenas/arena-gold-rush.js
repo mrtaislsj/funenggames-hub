@@ -1,12 +1,13 @@
-// Arena 3: Crystal Cavern Gold Rush (mp_gold_rush)
-// Bioluminescent crystal mine with lantern light shafts, sparkling ore veins & animated minecarts.
-// Phase 2 (3.0s): Tap 1 of 3 iron-bound chests for gold showers, 2x/3x multipliers, Ward, or Steal 15%.
+// Arena 3: Crystal Cavern Gold Rush (mp_gold_rush) — `pixel32` 32-Bit Arcade Pixel-Art Pass
+// 5-Layer Shimmering Subterranean Gem Mine: multi-layered amethyst, emerald, and gold crystal veins
+// with additive bloom, animated pixel miners swinging pickaxes at glowing boulders on every correct answer,
+// cascading gold nuggets into minecarts, and lantern-lit cavern parallax.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import {
-  OffscreenBackdropCache,
-  ParticlePool,
   createSpring,
+  drawBayerBackdrop,
+  drawPixelSprite,
   drawVolumetricLightShafts
 } from "../mp-canvas.js";
 import { mpSprites } from "../mp-sprites.js";
@@ -14,8 +15,6 @@ import { mpSprites } from "../mp-sprites.js";
 export function createGoldRushArena({ controlsEl, audio, loop, initialState, me }) {
   mpSprites.preloadArena("mp_gold_rush");
 
-  const cache = new OffscreenBackdropCache();
-  const particles = new ParticlePool(260);
   const chestDropSpring = createSpring(-120, 210, 16);
 
   let state = initialState;
@@ -24,6 +23,7 @@ export function createGoldRushArena({ controlsEl, audio, loop, initialState, me 
   let pickedIndex = -1;
   let onActionComplete = null;
   let autoPickTimer = null;
+  let minerSwingUntil = 0;
   let sparkleTimer = 0;
 
   function renderControls() {
@@ -46,19 +46,23 @@ export function createGoldRushArena({ controlsEl, audio, loop, initialState, me 
     pickedIndex = idx;
     if (autoPickTimer) clearTimeout(autoPickTimer);
 
+    minerSwingUntil = performance.now() + 700;
     audio?.playChestCreak?.();
     loop.triggerHitStop(45);
-    loop.triggerShake(0, 1, 8, 180);
+    loop.triggerShake(0, 1, 9, 190);
+    loop.zoomPunch?.(0.04);
 
     const { width, height } = loop.getSize();
     const cx = width * (0.24 + idx * 0.26);
-    const cy = height * 0.46;
-    particles.burst(cx, cy, 28, {
-      colors: ["#facc15", "#fef08a", "#22d3ee"],
-      kind: "coin",
-      speedMin: 80,
-      speedMax: 260,
-      gravity: 280
+    const cy = height * 0.44;
+    loop.vfx?.burstPixelDebris(cx, cy, 30, {
+      colors: ["#facc15", "#fef08a", "#34d399", "#c084fc"],
+      speed: 310
+    });
+    // Cascading gold nuggets arcing into the central minecart
+    loop.vfx?.burstPixelDebris(width * 0.5, height * 0.66, 18, {
+      colors: ["#facc15", "#d97706", "#fef08a"],
+      speed: 220
     });
     audio?.playCoinCascade?.(5);
 
@@ -85,8 +89,18 @@ export function createGoldRushArena({ controlsEl, audio, loop, initialState, me 
       actionActive = true;
       actionPicked = false;
       pickedIndex = -1;
+      minerSwingUntil = performance.now() + 1100;
       chestDropSpring.snap(-140);
       chestDropSpring.setTarget(0);
+
+      // Pickaxe strike burst on glowing crystal boulder!
+      audio?.play?.("pickaxe_clink");
+      const { width, height } = loop.getSize();
+      loop.vfx?.burstPixelDebris(width * 0.26, height * 0.64, 18, {
+        colors: ["#facc15", "#c084fc", "#34d399"],
+        speed: 240
+      });
+
       renderControls();
 
       if (autoPickTimer) clearTimeout(autoPickTimer);
@@ -104,114 +118,132 @@ export function createGoldRushArena({ controlsEl, audio, loop, initialState, me 
 
     update(dt, _t, w, h) {
       chestDropSpring.update(dt);
-      particles.update(dt);
       sparkleTimer -= dt;
       if (sparkleTimer <= 0) {
-        sparkleTimer = 0.14;
-        particles.spawn({
-          x: Math.random() * w,
-          y: Math.random() * h * 0.65,
-          vx: 0,
-          vy: -12,
-          life: 1.1,
-          size: 3.5,
-          color: Math.random() > 0.5 ? "#22d3ee" : "#facc15",
-          kind: "spark"
+        sparkleTimer = 0.16;
+        loop.vfx?.spawnAmbientEmber(Math.random() * w, h * (0.25 + Math.random() * 0.55), {
+          color: ["#facc15", "#c084fc", "#34d399"][Math.floor(Math.random() * 3)],
+          vy: -22,
+          size: 2.5
         });
       }
     },
 
     render(ctx, w, h, t) {
-      // Cached Bioluminescent Cavern Backdrop
-      const cave = cache.getLayer("gold_cave", w, h, (bCtx, bw, bh) => {
-        const g = bCtx.createLinearGradient(0, 0, 0, bh);
-        g.addColorStop(0, "#070b1e");
-        g.addColorStop(0.6, "#101a3a");
-        g.addColorStop(1, "#1e140c");
-        bCtx.fillStyle = g;
-        bCtx.fillRect(0, 0, bw, bh);
+      const f2 = Math.floor(t * 4.2) % 2;
 
-        // Stalactites & Crystal Veins
-        bCtx.fillStyle = "#18254a";
-        for (let i = 0; i < 12; i += 1) {
-          const sx = i * (bw / 11);
-          const sh = 42 + ((i * 29) % 55);
-          bCtx.beginPath();
-          bCtx.moveTo(sx - 24, 0);
-          bCtx.lineTo(sx + 24, 0);
-          bCtx.lineTo(sx, sh);
-          bCtx.closePath();
-          bCtx.fill();
-        }
-        // Glowing Crystal Clusters
-        bCtx.fillStyle = "#06b6d4";
-        bCtx.fillRect(bw * 0.08, bh * 0.42, 16, 44);
-        bCtx.fillRect(bw * 0.88, bh * 0.36, 18, 52);
+      // LAYER 0: 32-Bit Ordered Bayer Dither Subterranean Cavern Backdrop
+      drawBayerBackdrop(ctx, w, h, ["#070919", "#131636", "#231d47", "#1c1510"]);
 
-        // Minecart Steel Rails
-        bCtx.fillStyle = "#475569";
-        bCtx.fillRect(0, bh * 0.78, bw, 6);
-        bCtx.fillStyle = "#78350f";
-        for (let x = 0; x < bw; x += 28) {
-          bCtx.fillRect(x, bh * 0.79, 10, 12);
-        }
-      });
-      ctx.drawImage(cave, 0, 0);
+      // LAYER 1: Lantern-Lit Cavern Parallax & Stalactite Silhouettes
+      ctx.fillStyle = "#090a14";
+      for (let i = 0; i < 13; i += 1) {
+        const sx = i * (w / 12);
+        const sh = 32 + ((i * 29) % 52);
+        ctx.beginPath();
+        ctx.moveTo(sx - 22, 0);
+        ctx.lineTo(sx + 22, 0);
+        ctx.lineTo(sx, sh);
+        ctx.closePath();
+        ctx.fill();
+      }
 
-      drawVolumetricLightShafts(ctx, w, h, t, { count: 3, color: "rgba(34, 211, 238, 0.09)" });
+      // Swinging Warm Cavern Lanterns with Additive Bloom Pools
+      for (let l = 0; l < 3; l += 1) {
+        const lx = w * (0.18 + l * 0.32) + Math.sin(t * 2.1 + l) * 6;
+        const ly = h * 0.17;
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx, ly);
+        ctx.stroke();
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(Math.round(lx - 7), Math.round(ly), 14, 16);
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(Math.round(lx - 4), Math.round(ly + 3), 8, 10);
+        loop.addLightHalo?.(lx, ly + 8, 95, "#f59e0b", 0.45);
+      }
 
-      // Player Minecart + Companion
+      drawVolumetricLightShafts(ctx, w, h, t, { count: 3, color: "rgba(250, 204, 21, 0.08)" });
+
+      // LAYER 2: Multi-Layered Amethyst, Emerald & Gold Crystal Veins + Timber Rails
+      ctx.fillStyle = "#292524";
+      ctx.fillRect(0, Math.round(h * 0.75), w, Math.round(h * 0.25));
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(0, Math.round(h * 0.77), w, 5);
+      ctx.fillStyle = "#78350f";
+      for (let x = 0; x < w; x += 26) {
+        ctx.fillRect(x, Math.round(h * 0.78), 10, 10);
+      }
+
+      const veins = [
+        { sprite: "crystal_amethyst", x: w * 0.11, y: h * 0.68, col: "#c084fc", sc: 4.2 },
+        { sprite: "crystal_gold", x: w * 0.29, y: h * 0.69, col: "#facc15", sc: 4.8 },
+        { sprite: "crystal_emerald", x: w * 0.87, y: h * 0.68, col: "#34d399", sc: 4.4 },
+        { sprite: "crystal_amethyst", x: w * 0.72, y: h * 0.7, col: "#a855f7", sc: 3.8 }
+      ];
+      for (const v of veins) {
+        drawPixelSprite(ctx, v.sprite, 0, v.x, v.y, v.sc, false);
+        loop.addLightHalo?.(v.x, v.y, 72, v.col, 0.52);
+      }
+
+      // LAYER 3: Animated Pixel Miners Swinging Pickaxes, Gold-Filled Minecart & 3 Iron Chests
       const players = state?.players || [];
       const myLogin = String(me?.login_id || "").toLowerCase();
       const myP = players.find((p) => p.login_id.toLowerCase() === myLogin) || players[0];
-      const cartX = w * 0.5 + Math.sin(t * 1.4) * (w * 0.16);
-      const cartY = h * 0.72 + Math.sin(t * 6) * 2;
-      if (myP) {
-        mpSprites.drawSprite(ctx, mpSprites.getCompanionAsset(myP.pet_id), cartX, cartY - 26, 48, 48);
+
+      const isSwinging = performance.now() < minerSwingUntil;
+      const swingFrame = isSwinging ? Math.floor(t * 14) % 2 : f2;
+      drawPixelSprite(ctx, "pixel_miner", swingFrame, w * 0.21, h * 0.69, 4.4, false);
+
+      // Teammate / Rival Miners along Cavern Floor
+      const extraMiners = Math.min(5, Math.max(1, players.length - 1));
+      for (let m = 0; m < extraMiners; m += 1) {
+        const mx = w * (0.76 + (m % 2) * 0.09) - m * 24;
+        drawPixelSprite(ctx, "pixel_miner", (f2 + m) % 2, mx, h * 0.7, 3.3, true);
       }
-      mpSprites.drawSprite(ctx, "minecart_gold", cartX, cartY, 74, 52, { fallbackKey: "minecart_gold" });
+
+      // Rattling Gold-Filled 32-Bit Minecart
+      const cartX = w * 0.5 + Math.sin(t * 1.4) * (w * 0.13);
+      const cartY = h * 0.71 + Math.abs(Math.sin(t * 9)) * 2;
+      drawPixelSprite(ctx, "minecart", f2, cartX, cartY, 4.6, false);
+      loop.addLightHalo?.(cartX, cartY - 12, 65, "#facc15", 0.45);
 
       // 3 Interactive Iron-Bound Chests during Phase 2
       if (actionActive || actionPicked) {
         for (let i = 0; i < 3; i += 1) {
           const cx = w * (0.24 + i * 0.26);
-          const cy = h * 0.44 + chestDropSpring.value + Math.sin(t * 4 + i) * 4;
+          const cy = h * 0.43 + chestDropSpring.value + Math.sin(t * 4 + i) * 4;
           const isOpen = actionPicked && pickedIndex === i;
-          const chestKey = isOpen ? "treasure_chest_open" : "chest";
-          mpSprites.drawSprite(ctx, chestKey, cx, cy, 86, 76, {
-            fallbackKey: isOpen ? "treasure_chest_open" : "treasure_chest_closed",
-            squashX: isOpen ? 1.18 : 1,
-            squashY: isOpen ? 0.88 : 1
-          });
+          drawPixelSprite(ctx, "treasure_chest", isOpen ? 1 : 0, cx, cy, isOpen ? 4.8 : 4.3, false);
+          loop.addLightHalo?.(cx, cy, isOpen ? 95 : 55, "#facc15", isOpen ? 0.85 : 0.42);
 
           ctx.fillStyle = "#fef08a";
           ctx.font = "900 13px Orbitron, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(`CHEST #${i + 1}`, cx, cy + 54);
+          ctx.fillText(`CHEST #${i + 1}`, cx, cy + 46);
         }
       }
 
       // Active Multiplier / Ward Badges
       if (myP && (myP.multiplier > 1 || myP.has_ward)) {
-        ctx.fillStyle = "rgba(8, 15, 36, 0.85)";
-        ctx.fillRect(14, 14, 210, 32);
+        ctx.fillStyle = "rgba(8, 15, 36, 0.88)";
+        ctx.fillRect(14, 14, 210, 30);
         ctx.strokeStyle = "#facc15";
-        ctx.strokeRect(14, 14, 210, 32);
+        ctx.strokeRect(14, 14, 210, 30);
         ctx.fillStyle = "#fef08a";
         ctx.font = "900 12px Orbitron, sans-serif";
         ctx.textAlign = "left";
         const tags = [];
         if (myP.multiplier > 1) tags.push(`${myP.multiplier}X NEXT`);
         if (myP.has_ward) tags.push("WARD ACTIVE");
-        ctx.fillText(tags.join(" | "), 24, 34);
+        ctx.fillText(tags.join(" | "), 24, 33);
       }
-
-      particles.render(ctx);
     },
 
     destroy() {
       if (autoPickTimer) clearTimeout(autoPickTimer);
-      cache.clear();
     }
   };
 }

@@ -879,8 +879,11 @@ async function handleAdminClassActivity(request, env, url) {
     return errorResponse;
   }
   const classFilter = url.searchParams.get("class") || "All";
-  const limit = url.searchParams.get("limit") || "25";
-  const result = await getClassActivityLog(env.DB, classFilter, limit);
+  const limit = url.searchParams.get("limit") || "50";
+  const type = url.searchParams.get("type") || "all";
+  const days = url.searchParams.get("days") || "0";
+  const search = url.searchParams.get("search") || "";
+  const result = await getClassActivityLog(env.DB, classFilter, { limit, type, days, search });
   return jsonResponse(result.body, result.status);
 }
 
@@ -1645,7 +1648,10 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       }
     }
 
-    if ((targetGame || url.pathname === "/mp.html" || url.pathname === "/mp") && isPageNavigation(request, url.pathname)) {
+    if (
+      (targetGame || url.pathname === "/mp.html" || url.pathname === "/mp" || isStagesPagePath(url.pathname)) &&
+      isPageNavigation(request, url.pathname)
+    ) {
       try {
         const userRow = await env.DB.prepare("SELECT role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
           .bind(session.sub)
@@ -1698,9 +1704,14 @@ async function serveProtectedOrPublicAsset(request, env, url) {
             method: request.method,
             headers: request.headers
           })
-        : request;
+        : isStagesPagePath(url.pathname) && url.pathname !== "/stages.html"
+          ? new Request(new URL(`/stages.html${url.search}`, url.origin).toString(), {
+              method: request.method,
+              headers: request.headers
+            })
+          : request;
   let assetResponse = await env.ASSETS.fetch(assetFetchRequest);
-  if (isPinboardPagePath(url.pathname) || isPastTrialPagePath(url.pathname)) {
+  if (isPinboardPagePath(url.pathname) || isPastTrialPagePath(url.pathname) || isStagesPagePath(url.pathname)) {
     const triedPaths = new Set([new URL(assetFetchRequest.url).pathname]);
     while ([301, 302, 307, 308].includes(assetResponse.status)) {
       const loc = assetResponse.headers.get("Location");
@@ -1716,7 +1727,11 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         })
       );
     }
-    const fallbackHtml = isPastTrialPagePath(url.pathname) ? "/past-trial.html" : "/pinboard.html";
+    const fallbackHtml = isStagesPagePath(url.pathname)
+      ? "/stages.html"
+      : isPastTrialPagePath(url.pathname)
+        ? "/past-trial.html"
+        : "/pinboard.html";
     if (assetResponse.status === 404 && !triedPaths.has(fallbackHtml)) {
       if (assetResponse.body) await assetResponse.body.cancel();
       assetResponse = await env.ASSETS.fetch(
@@ -1742,6 +1757,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     !isPlaygroundPagePath(url.pathname) &&
     !isPinboardPagePath(url.pathname) &&
     !isPastTrialPagePath(url.pathname) &&
+    !isStagesPagePath(url.pathname) &&
     assetResponse.status === 200 &&
     request.method === "GET" &&
     contentType.includes("text/html");
@@ -3139,6 +3155,18 @@ function isPinboardPagePath(pathname) {
 
 function isPastTrialPagePath(pathname) {
   return pathname === "/past" || pathname === "/past/" || pathname === "/past-trial" || pathname === "/past-trial.html";
+}
+
+function isStagesPagePath(pathname) {
+  return (
+    pathname === "/english" ||
+    pathname === "/english/" ||
+    pathname === "/humanities" ||
+    pathname === "/humanities/" ||
+    pathname === "/stages" ||
+    pathname === "/stages/" ||
+    pathname === "/stages.html"
+  );
 }
 
 async function getClassPageRedirect(env, url, loginId, featureId) {

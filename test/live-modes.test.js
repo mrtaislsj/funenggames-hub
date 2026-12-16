@@ -14,6 +14,7 @@ import {
   submitLiveAnswer,
   submitLiveModeAction
 } from "../lib/live.js";
+import { resetRateLimitStateForTests } from "../lib/rate-limit.js";
 import {
   CLIENT_BOSS_ROSTER,
   CLIENT_GAME_MODE_LIST
@@ -82,21 +83,27 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
   });
 
   beforeEach(async () => {
-    await env.DB.batch(
-      [
-        "score_logs",
-        "user_profiles",
-        "class_warfare",
-        "class_warfare_logs",
-        "class_warfare_contributors",
-        "class_warfare_seasons",
-        "live_question_sets",
-        "live_rooms",
-        "live_players",
-        "live_answers",
-        "live_votes"
-      ].map((t) => env.DB.prepare(`DROP TABLE IF EXISTS ${t}`))
-    );
+    resetRateLimitStateForTests();
+    for (const t of [
+      "score_logs",
+      "login_attempts",
+      "user_profiles",
+      "class_warfare",
+      "class_warfare_logs",
+      "class_warfare_contributors",
+      "class_warfare_seasons",
+      "live_question_sets",
+      "live_rooms",
+      "live_players",
+      "live_answers",
+      "live_votes"
+    ]) {
+      try {
+        await env.DB.prepare(`DELETE FROM ${t}`).run();
+      } catch {
+        // Table not created yet
+      }
+    }
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
       `INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points) VALUES
@@ -126,14 +133,22 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
     });
     expect(containsUnicodeEmoji(serialized)).toBe(false);
 
+    for (const mode of CLIENT_GAME_MODE_LIST) {
+      expect(["pixel32", "neon_volumetric", "painted_epic", "tactile_studio"]).toContain(mode.artStyle);
+      expect(mode.artBadge?.length).toBeGreaterThan(3);
+    }
+
     const newTextAssets = [
       "/live/live.css",
+      "/live/live-pixel-atlas.js",
+      "/live/live-diorama-preview.js",
       "/live/live-audio.js",
       "/live/live-vfx.js",
       "/live/live-stage.js",
       "/live/live-host.js",
       "/live/live-player.js",
       "/live/modes/index.js",
+      "/live/modes/classic-mode.js",
       "/live/modes/team-modes.js",
       "/live/modes/coop-modes.js",
       "/live/modes/solo-modes.js"
@@ -148,8 +163,11 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       expect(svgPattern.test(src), `SVG found in ${path}`).toBe(false);
     }
 
+    const teacherCookie = await loginAs("teacher1", "adminpass");
     for (const boss of LIVE_BOSS_ROSTER) {
-      const res = await exports.default.fetch(new Request(`${ORIGIN}${boss.sprite}`));
+      const res = await exports.default.fetch(
+        new Request(`${ORIGIN}${boss.sprite}`, { headers: { Cookie: teacherCookie } })
+      );
       expect(res.status, `Expected 200 for boss sprite ${boss.sprite}`).toBe(200);
       const buf = await res.arrayBuffer();
       expect(buf.byteLength).toBeGreaterThan(1000);

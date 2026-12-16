@@ -19,7 +19,7 @@ import {
   checkPadletContent,
   KIND_LANGUAGE_WARNING,
   PENALTY_ERROR_MESSAGE
-} from "./padlet-profanity.js?v=1";
+} from "./padlet-profanity.js?v=2";
 
 const PADLET_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
 const PADLET_ADMIN_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];

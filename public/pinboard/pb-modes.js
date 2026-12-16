@@ -116,7 +116,7 @@ export function computePinboardModeLayout(board, posts = []) {
 
     let maxColH = 680;
     buckets.forEach((list, cIdx) => {
-      let curY = 140;
+      let curY = 148;
       for (const p of list) {
         const dim = getNoteDimensions(p);
         targets.set(p.id, {
@@ -135,16 +135,36 @@ export function computePinboardModeLayout(board, posts = []) {
     const boardRect = { x: -boardW * 0.5, y: -maxColH * 0.5, w: boardW, h: maxColH };
     for (const t of targets.values()) t.y += boardRect.y;
 
+    const sectionAddBtns = [];
     sections.forEach((secTitle, cIdx) => {
+      const shX = boardRect.x + 60 + cIdx * actualColW + 10;
+      const shY = boardRect.y + 24;
+      const shW = actualColW - 20;
+      const shH = 42;
+      const btnCx = shX + shW * 0.5;
+      const btnCy = shY + shH + 26;
+      const btnR = 16;
+      const addPostBtn = {
+        sectionIndex: cIdx,
+        cx: btnCx,
+        cy: btnCy,
+        r: btnR,
+        x: btnCx - btnR - 4,
+        y: btnCy - btnR - 4,
+        w: (btnR + 4) * 2,
+        h: (btnR + 4) * 2
+      };
+      sectionAddBtns.push(addPostBtn);
       sectionHeaders.push({
         index: cIdx,
         title: secTitle,
-        x: boardRect.x + 60 + cIdx * actualColW + 10,
-        y: boardRect.y + 24,
-        w: actualColW - 20,
-        h: 42,
+        x: shX,
+        y: shY,
+        w: shW,
+        h: shH,
         dividerX: cIdx > 0 ? boardRect.x + 60 + cIdx * actualColW : null,
-        color: SECTION_COLORS[cIdx % SECTION_COLORS.length]
+        color: SECTION_COLORS[cIdx % SECTION_COLORS.length],
+        addPostBtn
       });
     });
 
@@ -156,7 +176,18 @@ export function computePinboardModeLayout(board, posts = []) {
         h: 38
       };
     }
-    return { mode, boardRect, targets, sections, sectionHeaders, timelineAxes, rowTracks, tableRows, addSectionBtn };
+    return {
+      mode,
+      boardRect,
+      targets,
+      sections,
+      sectionHeaders,
+      sectionAddBtns,
+      timelineAxes,
+      rowTracks,
+      tableRows,
+      addSectionBtn
+    };
   }
 
   if (mode === "grid") {
@@ -565,7 +596,14 @@ function formatShortTime(ms, fallbackIdx) {
  * Timeline dotted axes & milestone nodes, Freeform connectors, Table grid, or 2.5D Illustrated Maps).
  */
 export function drawModeSurfaceChrome(ctx, layout, board, springs, opts = {}) {
-  const { time = 0, darkUi = false, isAdmin = false, playingAudioPostId = 0, onImageLoad = null } = opts;
+  const {
+    time = 0,
+    darkUi = false,
+    isAdmin = false,
+    playingAudioPostId = 0,
+    onImageLoad = null,
+    hideInteractiveAddBtns = false
+  } = opts;
   if (!layout) return;
 
   ctx.save();
@@ -605,6 +643,40 @@ export function drawModeSurfaceChrome(ctx, layout, board, springs, opts = {}) {
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(String(sh.title || ""), sh.x + 20, sh.y + sh.h * 0.5);
+
+    // Little yellow circle plus button under each section title in Columns mode
+    if (!hideInteractiveAddBtns && sh.addPostBtn) {
+      const btn = sh.addPostBtn;
+      ctx.save();
+      ctx.shadowColor = "rgba(2, 6, 23, 0.36)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+
+      const grad = ctx.createLinearGradient(btn.cx, btn.cy - btn.r, btn.cx, btn.cy + btn.r);
+      grad.addColorStop(0, "#fde047");
+      grad.addColorStop(1, "#f59e0b");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(btn.cx, btn.cy, btn.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = "rgba(254, 249, 195, 0.88)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Crisp centered plus sign
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(btn.cx - 6.5, btn.cy);
+      ctx.lineTo(btn.cx + 6.5, btn.cy);
+      ctx.moveTo(btn.cx, btn.cy - 6.5);
+      ctx.lineTo(btn.cx, btn.cy + 6.5);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // Teacher "+ Add Section" button in Columns mode

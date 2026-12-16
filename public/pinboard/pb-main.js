@@ -8,7 +8,7 @@
 
 import { checkPadletContent, KIND_LANGUAGE_WARNING } from "/padlet/padlet-profanity.js?v=1";
 import { PinboardAudioEngine } from "./pb-audio.js?v=2";
-import { PinboardStageRenderer } from "./pb-stage.js?v=2";
+import { PinboardStageRenderer } from "./pb-stage.js?v=3";
 import { PINBOARD_THEME_CATALOG, getThemeMeta } from "./pb-themes.js?v=2";
 import {
   CARD_COLOR_SWATCHES,
@@ -24,7 +24,7 @@ import {
   PINBOARD_MODE_CATALOG,
   getEffectiveSections,
   normalizeModeId
-} from "./pb-modes.js?v=2";
+} from "./pb-modes.js?v=3";
 
 const REGULAR_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
 const ALL_ADMIN_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
@@ -92,6 +92,7 @@ const state = {
   mapPickReturnToComposer: false,
 
   // Composer draft state
+  draftSectionIndex: 0,
   draftFormat: "classic_sticky",
   draftColor: CARD_COLOR_SWATCHES[0].hex,
   draftFastener: "pin_ruby",
@@ -186,6 +187,10 @@ const stage = new PinboardStageRenderer(canvas, {
   onAddSection() {
     if (!state.isAdmin) return;
     void promptAndAddSectionColumn();
+  },
+  onAddNoteToSection(sectionIndex) {
+    audio.playUiClick();
+    openComposer({ sectionIndex });
   },
   onConnectorSourcePicked() {
     audio.playUiClick();
@@ -804,7 +809,7 @@ function syncComposerSelectionUi() {
   }
 }
 
-function openComposer({ openMediaModal = "" } = {}) {
+function openComposer({ openMediaModal = "", sectionIndex = null } = {}) {
   if (!state.boardId) {
     showToast(
       state.isAdmin
@@ -843,21 +848,54 @@ function openComposer({ openMediaModal = "" } = {}) {
   document.getElementById("pbNextClozeBlankBtn").hidden = true;
   document.getElementById("pbCharCounter").textContent = "0 / 600";
 
-  // Section / Column selector
+  // Section / Column selector (circle check-box radio buttons)
   const colWrap = document.getElementById("pbColumnPickerWrap");
-  const colSel = document.getElementById("pbComposerColumnSelect");
+  const colGroup = document.getElementById("pbComposerColumnGroup");
   const sections = getEffectiveSections(state.board);
-  if (sections.length > 0) {
-    colSel.innerHTML = "";
+  if (sections.length > 0 && colGroup) {
+    const initialIdx =
+      sectionIndex !== null && sectionIndex !== undefined && Number.isInteger(Number(sectionIndex))
+        ? Math.max(0, Math.min(sections.length - 1, Number(sectionIndex)))
+        : 0;
+    state.draftSectionIndex = initialIdx;
+    colGroup.innerHTML = "";
     sections.forEach((secName, idx) => {
-      const opt = document.createElement("option");
-      opt.value = String(idx);
-      opt.textContent = secName;
-      colSel.appendChild(opt);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pb-section-radio";
+      btn.setAttribute("role", "radio");
+      btn.dataset.sectionIndex = String(idx);
+      const isSelected = idx === initialIdx;
+      btn.classList.toggle("is-selected", isSelected);
+      btn.setAttribute("aria-checked", isSelected ? "true" : "false");
+
+      const circle = document.createElement("span");
+      circle.className = "pb-circle-check";
+      circle.setAttribute("aria-hidden", "true");
+
+      const label = document.createElement("span");
+      label.className = "pb-section-radio-label";
+      label.textContent = secName;
+
+      btn.appendChild(circle);
+      btn.appendChild(label);
+
+      btn.addEventListener("click", () => {
+        audio.playUiClick();
+        state.draftSectionIndex = idx;
+        for (const el of colGroup.querySelectorAll(".pb-section-radio")) {
+          const active = Number(el.dataset.sectionIndex) === idx;
+          el.classList.toggle("is-selected", active);
+          el.setAttribute("aria-checked", active ? "true" : "false");
+        }
+      });
+
+      colGroup.appendChild(btn);
     });
     colWrap.hidden = false;
   } else {
-    colWrap.hidden = true;
+    state.draftSectionIndex = 0;
+    if (colWrap) colWrap.hidden = true;
   }
 
   // Map mode coordinates box
@@ -1860,8 +1898,7 @@ async function submitNewNote() {
   submitBtn.disabled = true;
 
   const slot = stage.getNextOpenSlot();
-  const colSel = document.getElementById("pbComposerColumnSelect");
-  const sectionIndex = !document.getElementById("pbColumnPickerWrap").hidden ? Number(colSel?.value || 0) : 0;
+  const sectionIndex = !document.getElementById("pbColumnPickerWrap").hidden ? Number(state.draftSectionIndex || 0) : 0;
 
   const res = await apiJson("/api/padlet/post", {
     method: "POST",
@@ -2146,7 +2183,8 @@ async function updateTeacherSpotlight(postId) {
   if (state.board) {
     state.board.spotlight_post_id = data.spotlightPostId || 0;
   }
-  document.getElementById("pbClearSpotlightBtn").hidden = !(state.isAdmin && data.spotlightPostId > 0);
+  const clearSpotBtn = document.getElementById("pbClearSpotlightBtn");
+  if (clearSpotBtn) clearSpotBtn.hidden = !(state.isAdmin && data.spotlightPostId > 0);
   stage.syncBoardData({ board: state.board, posts: state.posts, isAdmin: state.isAdmin });
   if (state.inspectedPostId) openNoteInspector(state.inspectedPostId);
 }
@@ -2863,16 +2901,28 @@ function renderModerationQueue() {
     appBtn.type = "button";
     appBtn.className = "pb-btn pb-btn-small pb-btn-emerald";
     appBtn.textContent = "Approve";
-    appBtn.addEventListener("click", () => {
-      void moderateItem({ action: "approve_post", postId: p.id });
+    appBtn.addEventListener("click", async () => {
+      appBtn.disabled = true;
+      rejBtn.disabled = true;
+      const ok = await moderateItem({ action: "approve", postId: p.id });
+      if (!ok) {
+        appBtn.disabled = false;
+        rejBtn.disabled = false;
+      }
     });
 
     const rejBtn = document.createElement("button");
     rejBtn.type = "button";
     rejBtn.className = "pb-btn pb-btn-small pb-btn-danger";
     rejBtn.textContent = "Reject";
-    rejBtn.addEventListener("click", () => {
-      void moderateItem({ action: "reject_post", postId: p.id });
+    rejBtn.addEventListener("click", async () => {
+      appBtn.disabled = true;
+      rejBtn.disabled = true;
+      const ok = await moderateItem({ action: "reject", postId: p.id });
+      if (!ok) {
+        appBtn.disabled = false;
+        rejBtn.disabled = false;
+      }
     });
 
     actions.appendChild(appBtn);
@@ -2931,7 +2981,7 @@ async function moderateItem(payload) {
   });
   if (!ok) {
     showToast(data?.error || "Moderation action failed.");
-    return;
+    return false;
   }
   if (String(payload.action).startsWith("delete") || String(payload.action).startsWith("reject")) {
     audio.playDeleteDust();
@@ -2943,6 +2993,7 @@ async function moderateItem(payload) {
     audio.playPinNote("pin_brass");
   }
   await loadBoardSnapshot(state.boardId, { sync: true });
+  return true;
 }
 
 /* =========================================================
@@ -3028,7 +3079,8 @@ function updateBoardHeaderUi(fallbackClass = "") {
     syncTeacherThemeSelectionUi();
   }
 
-  document.getElementById("pbClearSpotlightBtn").hidden = !(state.isAdmin && Number(b?.spotlight_post_id) > 0);
+  const clearSpotBtn = document.getElementById("pbClearSpotlightBtn");
+  if (clearSpotBtn) clearSpotBtn.hidden = !(state.isAdmin && Number(b?.spotlight_post_id) > 0);
 }
 
 function updateClassroomSubbarUi() {

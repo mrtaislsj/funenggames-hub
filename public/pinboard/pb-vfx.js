@@ -36,6 +36,11 @@ export class CameraRig {
     this.minZoom = 0.45;
     this.maxZoom = 2.35;
 
+    this.minX = -2200;
+    this.maxX = 2200;
+    this.minY = -1500;
+    this.maxY = 1500;
+
     this.trauma = 0;
     this.shakeTime = 0;
     this.shakeOffsetX = 0;
@@ -80,17 +85,50 @@ export class CameraRig {
     this._clampBounds();
   }
 
-  resetView() {
+  setBounds(boardRect) {
+    if (!boardRect) return;
+    const padX = 520;
+    const padTop = 560;
+    const padBottom = 460;
+    this.minX = Math.min(-2200, boardRect.x - padX);
+    this.maxX = Math.max(2200, boardRect.x + boardRect.w + padX);
+    this.minY = Math.min(-1500, boardRect.y - padTop);
+    this.maxY = Math.max(1500, boardRect.y + boardRect.h + padBottom);
+    this._clampBounds();
+  }
+
+  frameTopOfBoard(boardRect, viewH = 800, { instant = false } = {}) {
+    if (!boardRect) return;
+    const topHudMargin = 136;
+    const desiredZoom = 1;
+    const topY = boardRect.y - 16 + (viewH * 0.5 - topHudMargin) / desiredZoom;
+    this.targetX = 0;
+    this.targetY = topY;
+    this.targetZoom = desiredZoom;
+    if (instant) {
+      this.x = this.targetX;
+      this.y = this.targetY;
+      this.zoom = this.targetZoom;
+    }
+    this._clampBounds();
+  }
+
+  resetView(boardRect = null, viewH = 800) {
+    if (boardRect) {
+      this.frameTopOfBoard(boardRect, viewH);
+      return;
+    }
     this.targetX = 0;
     this.targetY = 0;
     this.targetZoom = 1;
+    this._clampBounds();
   }
 
   _clampBounds() {
-    this.x = Math.max(-2200, Math.min(2200, this.x));
-    this.y = Math.max(-1500, Math.min(1500, this.y));
-    this.targetX = Math.max(-2200, Math.min(2200, this.targetX));
-    this.targetY = Math.max(-1500, Math.min(1500, this.targetY));
+    this.x = Math.max(this.minX, Math.min(this.maxX, this.x));
+    this.y = Math.max(this.minY, Math.min(this.maxY, this.y));
+    this.targetX = Math.max(this.minX, Math.min(this.maxX, this.targetX));
+    this.targetY = Math.max(this.minY, Math.min(this.maxY, this.targetY));
   }
 
   update(dt) {

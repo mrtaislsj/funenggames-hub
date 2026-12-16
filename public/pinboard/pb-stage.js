@@ -3,7 +3,7 @@
 // Freeform directional connectors, 2.5D Illustrated Maps, and High-DPI PNG Poster Export.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
 
-import { VFXEngine } from "./pb-vfx.js?v=2";
+import { VFXEngine } from "./pb-vfx.js?v=3";
 import { PinboardThemeRenderer, getThemeMeta } from "./pb-themes.js?v=2";
 import { drawNoteGlow, drawPinboardNote, getNoteDimensions } from "./pb-notes.js?v=2";
 import {
@@ -12,7 +12,7 @@ import {
   drawModeSurfaceChrome,
   normalizeModeId,
   resolveSectionFromDropX
-} from "./pb-modes.js?v=2";
+} from "./pb-modes.js?v=3";
 
 export class PinboardStageRenderer {
   constructor(canvas, callbacks = {}) {
@@ -26,6 +26,7 @@ export class PinboardStageRenderer {
     this.themeId = "cork_studio";
     this.modeId = "wall";
     this.board = null;
+    this.lastFramedBoardKey = "";
     this.posts = [];
     this.layout = null;
     this.isAdmin = false;
@@ -167,6 +168,14 @@ export class PinboardStageRenderer {
 
     this.layout = computePinboardModeLayout(this.board, this.posts);
     this.boardRect = this.layout.boardRect;
+    this.vfx.camera.setBounds(this.boardRect);
+
+    const frameKey = `${board?.id || 0}:${this.modeId}`;
+    if (board?.id && frameKey !== this.lastFramedBoardKey) {
+      const isInitial = !this.lastFramedBoardKey;
+      this.lastFramedBoardKey = frameKey;
+      this.vfx.camera.frameTopOfBoard(this.boardRect, this.viewH, { instant: isInitial });
+    }
 
     const activeIds = new Set();
     for (const p of this.posts) {
@@ -194,7 +203,7 @@ export class PinboardStageRenderer {
       if (this.modeId === "map") this.activeMapPopupPostId = this.spotlightPostId;
       this.focusOnPost(this.spotlightPostId, { burst: true });
     } else if (this.spotlightPostId === 0 && prevSpot > 0) {
-      this.vfx.camera.resetView();
+      this.vfx.camera.resetView(this.boardRect, this.viewH);
     }
   }
 
@@ -271,7 +280,8 @@ export class PinboardStageRenderer {
       time: this.time,
       darkUi: getThemeMeta(this.themeId).darkUi,
       isAdmin: false,
-      playingAudioPostId: 0
+      playingAudioPostId: 0,
+      hideInteractiveAddBtns: true
     });
 
     if (this.modeId === "map") {
@@ -473,7 +483,7 @@ export class PinboardStageRenderer {
 
     ctx.fillStyle = themeMeta.darkUi ? "#cbd5e1" : "#475569";
     ctx.font = "600 13.5px system-ui, -apple-system, sans-serif";
-    ctx.fillText("Tap New Note, Add Picture, Add Sketch, or Add Voice below to pin to the wall.", 0, 18);
+    ctx.fillText("Tap the yellow + button below to pin a note to the board.", 0, 18);
     ctx.restore();
   }
 
@@ -591,11 +601,19 @@ export class PinboardStageRenderer {
   }
 
   _hitTestWorld(wx, wy) {
-    // 1. Admin "+ Add Section" button in Columns mode
+    // 1. Admin "+ Add Section" button & per-column "+" buttons in Columns mode
     if (this.isAdmin && this.layout?.addSectionBtn) {
       const b = this.layout.addSectionBtn;
       if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
         return { kind: "add_section" };
+      }
+    }
+    if (Array.isArray(this.layout?.sectionAddBtns)) {
+      for (const b of this.layout.sectionAddBtns) {
+        const dist = Math.hypot(wx - b.cx, wy - b.cy);
+        if (dist <= b.r + 5) {
+          return { kind: "add_to_section", sectionIndex: b.sectionIndex };
+        }
       }
     }
 
@@ -717,9 +735,17 @@ export class PinboardStageRenderer {
 
     if (
       hit &&
-      ["stamp", "spotlight", "like_heart", "dot_vote", "cassette", "reveal_card", "add_section", "map_pin"].includes(
-        hit.kind
-      )
+      [
+        "stamp",
+        "spotlight",
+        "like_heart",
+        "dot_vote",
+        "cassette",
+        "reveal_card",
+        "add_section",
+        "add_to_section",
+        "map_pin"
+      ].includes(hit.kind)
     ) {
       this.gesture = {
         mode: "button",
@@ -884,6 +910,8 @@ export class PinboardStageRenderer {
         this.callbacks.onToggleSpotlight?.(g.hit.post);
       } else if (hk === "add_section") {
         this.callbacks.onAddSection?.();
+      } else if (hk === "add_to_section") {
+        this.callbacks.onAddNoteToSection?.(g.hit.sectionIndex);
       } else if (hk === "map_pin") {
         if (this.activeMapPopupPostId === g.hit.post.id) {
           this.callbacks.onSelectNote?.(g.hit.post);
@@ -922,8 +950,8 @@ export class PinboardStageRenderer {
   _onWheel(e) {
     e.preventDefault();
     const pt = this._pointerCoords(e);
-    if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
-      const factor = Math.exp(-e.deltaY * 0.0014);
+    if (e.ctrlKey || e.metaKey) {
+      const factor = Math.exp(-e.deltaY * 0.0022);
       const nextZoom = this.vfx.camera.zoom * factor;
       this.vfx.camera.zoomAtScreenPoint(nextZoom, pt.sx, pt.sy, this.viewW, this.viewH);
       this.callbacks.onZoomChanged?.(this.vfx.camera.zoom);

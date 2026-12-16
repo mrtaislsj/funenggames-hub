@@ -515,43 +515,127 @@ body.pb-crimson-shake {
   font-weight: 800;
 }
 
-/* Bottom Floating Studio Dock */
+/* Bottom Floating Big Yellow Circle Plus Button */
 .pb-bottom-bar {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  padding-bottom: 6px;
 }
 
-.pb-dock {
+.pb-fab-plus {
   pointer-events: auto;
+  position: relative;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(254, 249, 195, 0.88);
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.52), 0 0 22px rgba(250, 204, 21, 0.36);
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 10px;
-  border-radius: 16px;
-  background: var(--pb-glass-strong);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--pb-border);
-  box-shadow: var(--pb-shadow);
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.pb-fab-plus::before,
+.pb-fab-plus::after {
+  content: "";
+  position: absolute;
+  background: #0f172a;
+  border-radius: 999px;
+}
+
+.pb-fab-plus::before {
+  width: 28px;
+  height: 4.5px;
+}
+
+.pb-fab-plus::after {
+  width: 4.5px;
+  height: 28px;
+}
+
+.pb-fab-plus:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: 0 16px 34px rgba(2, 6, 23, 0.58), 0 0 28px rgba(250, 204, 21, 0.52);
+  filter: brightness(1.04);
+}
+
+.pb-fab-plus:active:not(:disabled) {
+  transform: translateY(1px) scale(0.96);
+}
+
+.pb-fab-plus:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: 0 8px 18px rgba(2, 6, 23, 0.36);
+}
+
+/* Composer Section / Column Circle Check-Box Selector */
+.pb-section-radio-group {
+  display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
 }
 
-.pb-dock-sep {
-  width: 1px;
-  height: 24px;
-  background: var(--pb-border);
-  margin: 0 2px;
-}
-
-.pb-zoom-readout {
-  min-width: 46px;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 800;
+.pb-section-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--pb-border);
+  background: rgba(15, 23, 42, 0.78);
   color: var(--pb-text-soft);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.pb-section-radio:hover {
+  border-color: rgba(253, 224, 71, 0.55);
+  color: #ffffff;
+}
+
+.pb-section-radio.is-selected {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.22);
+  color: #ffffff;
+}
+
+.pb-circle-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(148, 163, 184, 0.65);
+  background: rgba(15, 23, 42, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.pb-section-radio.is-selected .pb-circle-check {
+  border-color: #fde047;
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.45);
+}
+
+.pb-section-radio.is-selected .pb-circle-check::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  border-right: 2.2px solid #0f172a;
+  border-bottom: 2.2px solid #0f172a;
+  transform: rotate(42deg) translate(-0.5px, -1px);
 }
 
 /* Drawers & Modals */

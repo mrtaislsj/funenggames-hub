@@ -1386,14 +1386,31 @@ body.live-role-student .live-main {
   gap: clamp(8px, 1.3vh, 12px);
 }
 
+.live-mode-trigger-host {
+  width: 100%;
+  min-height: 0;
+}
+
+.live-mode-trigger-host:empty {
+  display: none;
+}
+
 .live-student-stage-frame.is-question-layout {
   grid-template-rows: minmax(0, 24%) minmax(0, 76%);
+}
+
+.live-student-stage-frame.is-question-layout.has-mode-trigger {
+  grid-template-rows: auto minmax(0, 22%) minmax(0, 1fr);
 }
 
 .live-student-stage-frame.is-center-layout {
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
   justify-items: center;
+}
+
+.live-student-stage-frame.is-center-layout.has-mode-trigger {
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 /* Top ~24% Header & Question Prompt Band inside 4:3 Stage */

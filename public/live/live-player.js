@@ -87,6 +87,7 @@ export function createLivePlayerController({
   };
 
   let modeTriggerHostEl = null;
+  let currentStageFrameEl = null;
 
   async function sendPlayerModeAction(actionPayload) {
     if (!state.pin) return null;
@@ -141,14 +142,20 @@ export function createLivePlayerController({
     container.innerHTML = "";
     ipadCountdownCanvas = null;
     modeTriggerHostEl = document.createElement("div");
-    modeTriggerHostEl.style.width = "100%";
+    modeTriggerHostEl.className = "live-mode-trigger-host";
     const frame = document.createElement("section");
     frame.className = `live-student-stage-frame ${layoutClass}`;
+    currentStageFrameEl = frame;
     frame.appendChild(modeTriggerHostEl);
     container.appendChild(frame);
     state.modeStripKey = "";
     syncModeTriggerStrip();
     return frame;
+  }
+
+  function setModeTriggerVisibility() {
+    if (!currentStageFrameEl || !modeTriggerHostEl) return;
+    currentStageFrameEl.classList.toggle("has-mode-trigger", modeTriggerHostEl.childElementCount > 0);
   }
 
   function syncModeTriggerStrip() {
@@ -159,6 +166,7 @@ export function createLivePlayerController({
     if (!room || gm === "classic" || room.phase === "podium" || room.phase === "ended") {
       modeTriggerHostEl.innerHTML = "";
       state.modeStripKey = "";
+      setModeTriggerVisibility();
       return;
     }
 
@@ -210,6 +218,7 @@ export function createLivePlayerController({
         if (e.detail === 0) queueShieldMashTap();
       });
       modeTriggerHostEl.appendChild(btn);
+      setModeTriggerVisibility();
       return;
     }
 
@@ -224,6 +233,7 @@ export function createLivePlayerController({
         sendPlayerModeAction({ action: "mega_yank" });
       });
       modeTriggerHostEl.appendChild(yankBtn);
+      setModeTriggerVisibility();
       return;
     }
 
@@ -277,6 +287,7 @@ export function createLivePlayerController({
 
       modeTriggerHostEl.appendChild(bar);
     }
+    setModeTriggerVisibility();
   }
 
   function showPenaltyModal(messageText) {
@@ -1132,8 +1143,9 @@ export function createLivePlayerController({
       form.style.minHeight = "0";
       form.style.display = "flex";
       form.style.flexDirection = "column";
-      form.style.justifyContent = "space-between";
-      form.style.gap = "8px";
+      form.style.justifyContent = maxLen > 30 ? "space-between" : "flex-start";
+      form.style.gap = "10px";
+      form.style.overflowY = "auto";
 
       const isMultiline = maxLen > 30;
       const inputEl = document.createElement(isMultiline ? "textarea" : "input");
@@ -1145,6 +1157,7 @@ export function createLivePlayerController({
         inputEl.style.fontSize = "clamp(14px, 2.1vh, 18px)";
       } else {
         inputEl.type = "text";
+        inputEl.enterKeyHint = "send";
         inputEl.className = "live-input";
         inputEl.style.fontSize = "clamp(16px, 2.6vh, 22px)";
         inputEl.style.padding = "12px 14px";
@@ -1176,13 +1189,27 @@ export function createLivePlayerController({
       sub.style.flex = "1";
       sub.textContent = "Submit Response";
 
+      const handleTextSubmit = () => {
+        const txt = inputEl.value.trim();
+        if (!txt) {
+          notify("Please type an answer first.");
+          inputEl.focus();
+          return;
+        }
+        submitAnswer({ text: txt });
+      };
+
+      // Prevent iPad virtual keyboard blur from swallowing Submit tap
+      sub.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        handleTextSubmit();
+      });
+
       footRow.append(countEl, sub);
       form.append(inputEl, footRow);
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        const txt = inputEl.value.trim();
-        if (!txt) return;
-        submitAnswer({ text: txt });
+        handleTextSubmit();
       });
       zoneEl.appendChild(form);
       return;

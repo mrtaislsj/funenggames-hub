@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=29" />
+  <link rel="stylesheet" href="/hub/neon.css?v=30" />
   <link rel="stylesheet" href="/hub/showroom.css?v=30" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
   <link rel="stylesheet" href="/safari/safari.css?v=2" />
@@ -335,6 +335,7 @@
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <button type="button" id="adminOpenPadletBtn" class="btn-cyan mini-btn">Class Pinboard</button>
+              <button type="button" id="adminUnlockAllLoginsBtn" class="btn-green mini-btn admin-unlock-logins-btn" title="Clear failed password lockouts for all students">Unlock All Logins</button>
               <button type="button" id="adminGuideToggleBtn" class="btn-ghost mini-btn">❔ Quick Guide</button>
               <button type="button" id="adminExportWeeklyBtn" class="btn-green mini-btn" title="Download 7-day activity CSV for the selected class">📥 Export Weekly Log</button>
               <button type="button" id="adminRefreshBtn" class="btn-cyan mini-btn">↻ Refresh</button>
@@ -665,7 +666,7 @@
 
   <script src="/session-guard.js?v=2"></script>
   <script src="/live/live-watchdog.js?v=2" defer></script>
-  <script type="module" src="/hub/app.js?v=66"></script>
+  <script type="module" src="/hub/app.js?v=67"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

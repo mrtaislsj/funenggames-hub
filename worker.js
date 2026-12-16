@@ -28,6 +28,7 @@ import {
   adminForceLogout,
   adminManageClassPet,
   adminSetAccountLock,
+  adminUnlockLogins,
   awardGamePoints,
   buildHouseOnPlot,
   bumpUserSessionVersion,
@@ -61,6 +62,7 @@ import {
   getAdminOverview,
   isFeatureLockedForUser,
   isGameLockedForUser,
+  isLoginLockoutExempt,
   recordFailedLogin,
   recordSafariCatch,
   recordStudentLoginEvent,
@@ -581,52 +583,53 @@ async function handleLogin(request, env, url) {
     return jsonResponse({ ok: false, error: "Please enter Login ID and Password." }, 400);
   }
 
-  const clientIp = getClientIp(request);
-  const lockout = await checkLoginLockout(env.DB, loginId, clientIp);
-  if (lockout.locked) {
-    const mins = Math.max(1, Math.ceil(lockout.retryAfterSeconds / 60));
-    console.log(JSON.stringify({ event: "login_locked", loginId, scope: lockout.scope }));
-    return jsonResponse(
-      {
-        ok: false,
-        locked: true,
-        retryAfterSeconds: lockout.retryAfterSeconds,
-        error:
-          lockout.scope === "ip"
-            ? `Too many failed logins from this network. Please wait ${mins} minute(s) and try again.`
-            : `Too many wrong password attempts. Account locked for ${mins} minute(s).`
-      },
-      429,
-      { "Retry-After": String(lockout.retryAfterSeconds) }
-    );
-  }
-
+  const normalizedLoginId = loginId.toLowerCase();
   const userRow = await env.DB.prepare(
     "SELECT login_id, password, display_name, full_name, class, class_number, role, points FROM users WHERE LOWER(login_id) = LOWER(?)"
   )
-    .bind(loginId)
+    .bind(normalizedLoginId)
     .first();
 
-  const check = userRow ? await verifyPassword(password, userRow.password) : { valid: false, needsRehash: false };
-
-  if (!userRow || !check.valid) {
-    const failStatus = await recordFailedLogin(env.DB, loginId, clientIp);
-    console.log(JSON.stringify({ event: "login_failed", loginId, locked: failStatus.locked }));
-    if (failStatus.locked) {
-      const mins = Math.max(1, Math.ceil(failStatus.retryAfterSeconds / 60));
+  const lockoutExempt = isLoginLockoutExempt(normalizedLoginId, userRow?.role);
+  if (!lockoutExempt) {
+    const lockout = await checkLoginLockout(env.DB, normalizedLoginId);
+    if (lockout.locked) {
+      const mins = Math.max(1, Math.ceil(lockout.retryAfterSeconds / 60));
+      console.log(JSON.stringify({ event: "login_locked", loginId: normalizedLoginId, scope: "account" }));
       return jsonResponse(
         {
           ok: false,
           locked: true,
-          retryAfterSeconds: failStatus.retryAfterSeconds,
-          error:
-            failStatus.scope === "ip"
-              ? `Too many failed logins from this network. Please wait ${mins} minute(s) and try again.`
-              : `Too many wrong password attempts. Account locked for ${mins} minute(s).`
+          retryAfterSeconds: lockout.retryAfterSeconds,
+          error: `Too many wrong password attempts. Account locked for ${mins} minute(s).`
         },
         429,
-        { "Retry-After": String(failStatus.retryAfterSeconds) }
+        { "Retry-After": String(lockout.retryAfterSeconds) }
       );
+    }
+  }
+
+  const check = userRow ? await verifyPassword(password, userRow.password) : { valid: false, needsRehash: false };
+
+  if (!userRow || !check.valid) {
+    if (!lockoutExempt) {
+      const failStatus = await recordFailedLogin(env.DB, normalizedLoginId);
+      console.log(JSON.stringify({ event: "login_failed", loginId: normalizedLoginId, locked: failStatus.locked }));
+      if (failStatus.locked) {
+        const mins = Math.max(1, Math.ceil(failStatus.retryAfterSeconds / 60));
+        return jsonResponse(
+          {
+            ok: false,
+            locked: true,
+            retryAfterSeconds: failStatus.retryAfterSeconds,
+            error: `Too many wrong password attempts. Account locked for ${mins} minute(s).`
+          },
+          429,
+          { "Retry-After": String(failStatus.retryAfterSeconds) }
+        );
+      }
+    } else {
+      console.log(JSON.stringify({ event: "login_failed", loginId: normalizedLoginId, locked: false, exempt: true }));
     }
     return jsonResponse({ ok: false, error: "Invalid Login ID or Password." }, 401);
   }
@@ -778,6 +781,38 @@ async function handleAdminAccountLock(request, env, url) {
         classPrefix: result.body.classPrefix || null,
         locked: result.body.locked,
         affectedCount: result.body.affectedCount
+      })
+    );
+  }
+  return jsonResponse(result.body, result.status);
+}
+
+async function handleAdminUnlockLogins(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) {
+    return errorResponse;
+  }
+  if (String(user?.role || "").trim().toLowerCase() !== "admin") {
+    return jsonResponse({ ok: false, error: "Admin access required." }, 403);
+  }
+  const body = await parseJsonBody(request);
+  if (!body) {
+    return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
+  }
+  const result = await adminUnlockLogins(env.DB, {
+    loginId: body?.login_id ?? body?.loginId,
+    unlockAll: body?.unlock_all === true || body?.unlockAll === true
+  });
+  if (result.body?.ok) {
+    console.log(
+      JSON.stringify({
+        event: "admin_unlock_logins",
+        scope: result.body.scope,
+        targetLoginId: result.body.login_id || null,
+        clearedCount: result.body.clearedCount
       })
     );
   }
@@ -3278,6 +3313,7 @@ const API_ROUTES = {
   "/api/admin/points": handleAdminPoints,
   "/api/admin/force-logout": handleAdminForceLogout,
   "/api/admin/account-lock": handleAdminAccountLock,
+  "/api/admin/unlock-logins": handleAdminUnlockLogins,
   "/api/admin/student-activity": handleAdminStudentActivity,
   "/api/admin/class-activity": handleAdminClassActivity,
   "/api/admin/weekly-export": handleAdminWeeklyExport,

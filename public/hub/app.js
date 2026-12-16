@@ -4292,6 +4292,32 @@ async function runAdminAccountLock({ loginId, classPrefix, locked, label }) {
   }
 }
 
+async function runAdminUnlockLogins({ loginId, unlockAll, label, button }) {
+  return withAdminButtonBusy(button, "Unlocking...", async () => {
+    audio.play("click");
+    const payload = unlockAll ? { unlock_all: true } : { login_id: loginId };
+    const res = await fetch("/api/admin/unlock-logins", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      audio.play("error");
+      showBanner(data.error || "Could not unlock login attempts.");
+      return;
+    }
+    audio.play("coin");
+    showBanner(
+      unlockAll
+        ? `Cleared all login lockouts (${data.clearedCount ?? 0} record(s)).`
+        : `Cleared login lockout for ${label || loginId}.`
+    );
+    await loadAdminOverview();
+  });
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -4659,6 +4685,13 @@ function renderAdminFeatureLocks() {
   document.getElementById("adminSummaryText").textContent =
     `Showing ${students.length} of ${classStudents.length} in ${classLabel} · ${lockedInClass} locked · ${data.games.filter((g) => g.pinned).length} stages pinned · ${data.games.filter((g) => g.locked).length} stages locked.`;
 
+  const unlockAllBtn = document.getElementById("adminUnlockAllLoginsBtn");
+  if (unlockAllBtn && !unlockAllBtn.disabled) {
+    const lockedLogins = Number(data.lockedLoginsCount ?? 0);
+    unlockAllBtn.textContent = lockedLogins > 0 ? `Unlock All Logins (${lockedLogins})` : "Unlock All Logins";
+    unlockAllBtn.classList.toggle("has-locked", lockedLogins > 0);
+  }
+
   const gameTitles = Object.fromEntries(data.games.map((g) => [g.folder, g.title]));
   const tbody = document.getElementById("adminStudentsBody");
   tbody.innerHTML = "";
@@ -4715,6 +4748,13 @@ function renderAdminFeatureLocks() {
       lockBadge.textContent = "🔒 LOCKED";
       nameMain.appendChild(lockBadge);
     }
+    if (s.login_locked) {
+      const loginLockBadge = document.createElement("span");
+      loginLockBadge.className = "admin-status-pill login-locked";
+      loginLockBadge.textContent = "LOGIN LOCKED";
+      loginLockBadge.title = `Password lockout (${s.login_lock_retry_seconds || 0}s left)`;
+      nameMain.appendChild(loginLockBadge);
+    }
     const nameSub = document.createElement("div");
     nameSub.className = "admin-student-name-sub";
     nameSub.textContent = `${s.full_name && s.full_name !== s.display_name ? `${s.full_name} · ` : ""}${s.login_id}`;
@@ -4765,7 +4805,22 @@ function renderAdminFeatureLocks() {
       })
     );
 
-    btnGroup.append(actBtn, timeoutBtn, lockBtn);
+    const unlockLoginBtn = document.createElement("button");
+    unlockLoginBtn.type = "button";
+    unlockLoginBtn.className = s.login_locked
+      ? "btn-green mini-btn admin-unlock-login-btn is-locked"
+      : "btn-ghost mini-btn admin-unlock-login-btn";
+    unlockLoginBtn.textContent = "Unlock";
+    unlockLoginBtn.title = "Clear failed password lockout for this student";
+    unlockLoginBtn.addEventListener("click", () =>
+      runAdminUnlockLogins({
+        loginId: s.login_id,
+        label: `${s.display_name} (${s.class} #${s.class_number ?? "—"})`,
+        button: unlockLoginBtn
+      })
+    );
+
+    btnGroup.append(actBtn, timeoutBtn, unlockLoginBtn, lockBtn);
     tdActions.appendChild(btnGroup);
 
     tr.append(tdClassNum, tdName, tdPoints, tdProgress, tdActions);
@@ -6076,6 +6131,10 @@ async function exportAdminWeeklyCsv(btn) {
     showBanner(`✅ Exported weekly CSV for ${data.class || cls} (${filename}).`);
   });
 }
+
+document.getElementById("adminUnlockAllLoginsBtn")?.addEventListener("click", (e) => {
+  void runAdminUnlockLogins({ unlockAll: true, button: e.currentTarget });
+});
 
 document.getElementById("adminGuideToggleBtn")?.addEventListener("click", () => {
   audio.play("click");

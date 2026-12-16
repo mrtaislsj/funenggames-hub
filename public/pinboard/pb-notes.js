@@ -49,6 +49,19 @@ export const REACTION_STAMPS = Object.freeze([
 const FORMAT_MAP = new Map(NOTE_FORMAT_CATALOG.map((f) => [f.id, f]));
 const FASTENER_MAP = new Map(FASTENER_CATALOG.map((f) => [f.id, f]));
 const _imageCache = new Map();
+let _measureCtx = null;
+
+function getMeasureContext() {
+  if (_measureCtx) return _measureCtx;
+  if (typeof document === "undefined") return null;
+  try {
+    const c = document.createElement("canvas");
+    _measureCtx = c.getContext("2d");
+  } catch {
+    _measureCtx = null;
+  }
+  return _measureCtx;
+}
 
 export function getCachedNoteImage(url, onLoadCallback) {
   if (!url) return null;
@@ -93,20 +106,82 @@ export function formatAuthorPlate(post) {
 }
 
 export function getNoteDimensions(post, widthMult = 1) {
-  const hasImg = Boolean(post?.image_url);
+  const hasImg = Boolean(post?.image_thumb_url || post?.image_url);
   const hasAudio = Boolean(post?.audio_url) || post?.media_type === "voice";
   const fmtId =
     hasImg && (!post?.note_format || post.note_format === "classic_sticky") && post?.media_type !== "sketch"
       ? "polaroid_frame"
       : post?.note_format || "classic_sticky";
   const meta = FORMAT_MAP.get(fmtId) || FORMAT_MAP.get("classic_sticky");
-  let extraH = 0;
-  if (hasImg && fmtId !== "polaroid_frame" && fmtId !== "ribbon_banner") extraH += 98;
-  if (hasAudio && fmtId !== "ribbon_banner") extraH += 82;
+  const w = Math.round(meta.defaultW * widthMult);
+
+  // Keep sealed / face-down cards at a neat compact height for the wax seal
+  if (post?.sealed || (post?.face_down && !post?.isOwn)) {
+    const sealedH = fmtId === "ribbon_banner" ? 132 : fmtId === "polaroid_frame" ? 260 : 186;
+    return { formatId: meta.id, w, h: sealedH };
+  }
+
+  let topH = 36;
+  let textMaxLines = fmtId === "ribbon_banner" ? 2 : 6;
+  if (fmtId === "polaroid_frame") {
+    topH = 190;
+    textMaxLines = 3;
+  } else if (hasImg && fmtId !== "ribbon_banner") {
+    topH = 144;
+    textMaxLines = 3;
+  } else if (fmtId === "kraft_tag") {
+    topH = 48;
+  } else if (fmtId === "ribbon_banner") {
+    topH = 30;
+  }
+
+  let titleH = 0;
+  if (post?.title_text && fmtId !== "ribbon_banner") {
+    titleH = 18;
+    textMaxLines = Math.max(2, textMaxLines - 1);
+  }
+
+  const padX = fmtId === "ruled_index" ? 34 : fmtId === "torn_notebook" ? 30 : 18;
+  const fontSize = fmtId === "ribbon_banner" ? 18 : fmtId === "polaroid_frame" ? 13 : 14;
+  const fontWeight = fmtId === "ribbon_banner" ? "800" : "600";
+  const lineH = fontSize * 1.35;
+  const maxTextW = Math.max(80, w - padX - 18);
+
+  let lineCount = 0;
+  const rawBody = String(post?.body_text || "").trim();
+  if (rawBody) {
+    const mctx = getMeasureContext();
+    if (mctx) {
+      mctx.font = `${fontWeight} ${fontSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      lineCount = wrapCanvasLines(mctx, rawBody, maxTextW, textMaxLines).length;
+    } else {
+      const approxCharsPerLine = Math.max(10, Math.floor(maxTextW / (fontSize * 0.62)));
+      lineCount = Math.min(textMaxLines, Math.max(1, Math.ceil(rawBody.length / approxCharsPerLine)));
+    }
+  }
+  const bodyH = lineCount > 0 ? Math.ceil(lineCount * lineH + 8) : 0;
+
+  const matchedVocab = Array.isArray(post?.matched_vocab) ? post.matched_vocab : [];
+  const vocabH = matchedVocab.length > 0 && fmtId !== "ribbon_banner" ? 22 : 0;
+  const audioH = hasAudio && fmtId !== "ribbon_banner" ? 76 : 0;
+  const footerH = fmtId === "ribbon_banner" ? 36 : fmtId === "speech_bubble" ? 78 : 68;
+
+  const minH =
+    fmtId === "ribbon_banner"
+      ? 104
+      : fmtId === "polaroid_frame"
+        ? 256
+        : fmtId === "kraft_tag"
+          ? 142
+          : fmtId === "speech_bubble"
+            ? 140
+            : 122;
+
+  const h = Math.max(minH, Math.ceil(topH + titleH + bodyH + vocabH + audioH + footerH));
   return {
     formatId: meta.id,
-    w: Math.round(meta.defaultW * widthMult),
-    h: meta.defaultH + extraH
+    w,
+    h
   };
 }
 
@@ -529,7 +604,7 @@ export function drawPinboardNote(ctx, post, state, opts = {}) {
 
   // 6. Content Layout: Photo / Sketch Well + Animated Cassette Tape + Title & Sentence
   let cursorY = -hh + 36;
-  let textMaxLines = formatId === "ribbon_banner" ? 2 : 5;
+  let textMaxLines = formatId === "ribbon_banner" ? 2 : 6;
   const imgUrl = post.image_thumb_url || post.image_url || "";
   const hasAudio = Boolean(post.audio_url) || post.media_type === "voice";
   let cassetteBtn = null;

@@ -18,7 +18,7 @@ import {
   drawAnimatedCassetteTape,
   formatAuthorPlate,
   paintPinboardIcon
-} from "./pb-notes.js?v=2";
+} from "./pb-notes.js?v=3";
 import {
   MAP_PRESET_CATALOG,
   PINBOARD_MODE_CATALOG,

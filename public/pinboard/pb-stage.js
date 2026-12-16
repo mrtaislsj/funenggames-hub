@@ -5,7 +5,7 @@
 
 import { VFXEngine } from "./pb-vfx.js?v=3";
 import { PinboardThemeRenderer, getThemeMeta } from "./pb-themes.js?v=2";
-import { drawNoteGlow, drawPinboardNote, getNoteDimensions } from "./pb-notes.js?v=2";
+import { drawNoteGlow, drawPinboardNote, getNoteDimensions } from "./pb-notes.js?v=3";
 import {
   computePinboardModeLayout,
   drawMapTeardropPin,

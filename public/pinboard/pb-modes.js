@@ -1,7 +1,7 @@
 // All Nine Pinboard Layout Modes, Section Engines, Animated Freeform Connectors & 2.5D Procedural Maps
 // Supports Wall, Columns, Grid, Table, Freeform, Rows, Timeline, Stream, and Map with zero-SVG / zero-emoji Canvas art.
 
-import { formatAuthorPlate, getCachedNoteImage, getNoteDimensions, drawProceduralGlyph } from "./pb-notes.js?v=2";
+import { formatAuthorPlate, getCachedNoteImage, getNoteDimensions, drawProceduralGlyph } from "./pb-notes.js?v=3";
 
 export const PINBOARD_MODE_CATALOG = Object.freeze([
   { id: "wall", label: "Wall", sectionsRule: "none", desc: "Compact brick masonry without sections" },

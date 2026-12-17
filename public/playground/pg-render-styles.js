@@ -9,11 +9,10 @@
 
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import {
   PLAYGROUND_ARENA_BY_ID,
   PLAYGROUND_QUALITY_PRESETS,
@@ -536,15 +535,34 @@ const DEPTH_STYLE_SHADER = {
 class DepthAwareStylePass extends ShaderPass {
   constructor() {
     super(DEPTH_STYLE_SHADER);
+    this.sourceRT = null;
+    this.needsSwap = true;
+    this.clear = true;
   }
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
-    if (readBuffer && readBuffer.depthTexture) {
-      this.uniforms.tDepth.value = readBuffer.depthTexture;
-      this.uniforms.uHasDepth.value = 1.0;
-    } else {
-      this.uniforms.uHasDepth.value = 0.0;
+    if (this.sourceRT) {
+      this.uniforms.tDiffuse.value = this.sourceRT.texture;
+      if (this.sourceRT.depthTexture) {
+        this.uniforms.tDepth.value = this.sourceRT.depthTexture;
+        this.uniforms.uHasDepth.value = 1.0;
+      } else {
+        this.uniforms.tDepth.value = null;
+        this.uniforms.uHasDepth.value = 0.0;
+      }
+      // Pass readBuffer=null so ShaderPass doesn't overwrite tDiffuse with composer's uninitialized ping-pong buffer
+      this.material.uniformsNeedUpdate = true;
+      if (this.renderToScreen) {
+        renderer.setRenderTarget(null);
+        this.fsQuad.render(renderer);
+      } else {
+        renderer.setRenderTarget(writeBuffer);
+        if (this.clear) renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+        this.fsQuad.render(renderer);
+      }
+      return;
     }
+    this.uniforms.uHasDepth.value = 0.0;
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
   }
 }
@@ -553,9 +571,20 @@ class DepthAwareStylePass extends ShaderPass {
 /* Multi-Light Procedural HDR Sky & Bounce IBL Builder                       */
 /* ========================================================================= */
 
-function createRenderTargetWithDepth(w, h) {
+function detectBestRTType(renderer) {
+  try {
+    const gl = renderer?.getContext?.();
+    if (!gl) return THREE.UnsignedByteType;
+    const isWebGL2 = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
+    if (isWebGL2 && gl.getExtension("EXT_color_buffer_float")) return THREE.HalfFloatType;
+    if (gl.getExtension("EXT_color_buffer_half_float")) return THREE.HalfFloatType;
+  } catch (_) {}
+  return THREE.UnsignedByteType;
+}
+
+function createSceneRenderTarget(w, h, rtType) {
   const rt = new THREE.WebGLRenderTarget(w, h, {
-    type: THREE.HalfFloatType,
+    type: rtType,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     depthBuffer: true,
@@ -589,13 +618,15 @@ export class PlaygroundRenderPipeline {
     this.width = 800;
     this.height = 600;
     this.dpr = 1;
+    this._rtType = detectBestRTType(renderer);
+    this._composerFailed = false;
 
+    this.sceneRT = null;
     this.composer = null;
-    this.renderPass = null;
     this.stylePass = null;
     this.bloomPass = null;
     this.outputPass = null;
-    this.smaaPass = null;
+    this.fxaaPass = null;
     this._iblCache = new Map();
     this._sunProjTmp = new THREE.Vector3();
 
@@ -610,22 +641,24 @@ export class PlaygroundRenderPipeline {
 
       const pw = Math.max(2, Math.floor(this.width * dpr));
       const ph = Math.max(2, Math.floor(this.height * dpr));
-      const rt1 = createRenderTargetWithDepth(pw, ph);
-      const composer = new EffectComposer(this.renderer, rt1);
-      // Attach an independent DepthTexture to renderTarget2 as well so ping-pong buffers never lack depth
-      try {
-        const dt2 = new THREE.DepthTexture(pw, ph);
-        dt2.type = THREE.UnsignedIntType;
-        dt2.minFilter = THREE.NearestFilter;
-        dt2.magFilter = THREE.NearestFilter;
-        composer.renderTarget2.depthTexture = dt2;
-      } catch (_) {}
 
+      // Dedicated scene render target with DepthTexture (never written to by post-FX -> zero WebGL2 feedback loop!)
+      this.sceneRT = createSceneRenderTarget(pw, ph, this._rtType);
+
+      // Clean, depth-free ping-pong targets for EffectComposer post-processing
+      const ppRT = new THREE.WebGLRenderTarget(pw, ph, {
+        type: this._rtType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        depthBuffer: false,
+        stencilBuffer: false
+      });
+      const composer = new EffectComposer(this.renderer, ppRT);
       composer.setPixelRatio(dpr);
       composer.setSize(this.width, this.height);
 
-      this.renderPass = new RenderPass(this.scene, this.camera);
       this.stylePass = new DepthAwareStylePass();
+      this.stylePass.sourceRT = this.sceneRT;
       this.stylePass.uniforms.uResolution.value.set(pw, ph);
       this.stylePass.uniforms.uCameraNear.value = this.camera.near;
       this.stylePass.uniforms.uCameraFar.value = this.camera.far;
@@ -637,17 +670,18 @@ export class PlaygroundRenderPipeline {
         1.12
       );
       this.outputPass = new OutputPass();
-      this.smaaPass = new SMAAPass(pw, ph);
+      this.fxaaPass = new ShaderPass(FXAAShader);
+      this.fxaaPass.uniforms.resolution.value.set(1 / pw, 1 / ph);
 
-      composer.addPass(this.renderPass);
       composer.addPass(this.stylePass);
       composer.addPass(this.bloomPass);
       composer.addPass(this.outputPass);
-      composer.addPass(this.smaaPass);
+      composer.addPass(this.fxaaPass);
 
       this.composer = composer;
       this._syncPipelineUniforms();
-    } catch (_) {
+    } catch (err) {
+      if (typeof console !== "undefined") console.error("[PlaygroundRenderPipeline] Composer init fallback:", err);
       this.composer = null;
     }
   }
@@ -725,6 +759,9 @@ export class PlaygroundRenderPipeline {
     this.renderer.setSize(this.width, this.height, false);
     const pw = Math.max(2, Math.floor(this.width * dpr));
     const ph = Math.max(2, Math.floor(this.height * dpr));
+    if (this.sceneRT) {
+      this.sceneRT.setSize(pw, ph);
+    }
     if (this.composer) {
       this.composer.setPixelRatio(dpr);
       this.composer.setSize(this.width, this.height);
@@ -738,8 +775,8 @@ export class PlaygroundRenderPipeline {
       const div = this.activeQuality === "balanced_ipad" ? 3 : 2;
       this.bloomPass.setSize(Math.max(1, Math.floor(this.width / div)), Math.max(1, Math.floor(this.height / div)));
     }
-    if (this.smaaPass) {
-      this.smaaPass.setSize(pw, ph);
+    if (this.fxaaPass) {
+      this.fxaaPass.uniforms.resolution.value.set(1 / pw, 1 / ph);
     }
   }
 
@@ -787,8 +824,8 @@ export class PlaygroundRenderPipeline {
       this.stylePass.uniforms.uStyleId.value = modeIdx;
       this.stylePass.uniforms.uQualityUltra.value = ultra ? 1.0 : 0.0;
     }
-    if (this.smaaPass) {
-      this.smaaPass.enabled = ultra;
+    if (this.fxaaPass) {
+      this.fxaaPass.enabled = ultra;
     }
   }
 
@@ -953,11 +990,21 @@ export class PlaygroundRenderPipeline {
   }
 
   render() {
-    if (this.composer) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
+    if (this.composer && this.sceneRT && !this._composerFailed) {
+      try {
+        this.renderer.setRenderTarget(this.sceneRT);
+        this.renderer.clear();
+        this.renderer.render(this.scene, this.camera);
+        this.renderer.setRenderTarget(null);
+        this.composer.render();
+        return;
+      } catch (err) {
+        this._composerFailed = true;
+        if (typeof console !== "undefined") console.error("[PlaygroundRenderPipeline] Post-FX fallback:", err);
+      }
     }
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
@@ -965,9 +1012,11 @@ export class PlaygroundRenderPipeline {
       if (rt?.dispose) rt.dispose();
     }
     this._iblCache.clear();
+    if (this.sceneRT) {
+      if (this.sceneRT.depthTexture) this.sceneRT.depthTexture.dispose();
+      this.sceneRT.dispose();
+    }
     if (this.composer) {
-      if (this.composer.renderTarget1?.depthTexture) this.composer.renderTarget1.depthTexture.dispose();
-      if (this.composer.renderTarget2?.depthTexture) this.composer.renderTarget2.depthTexture.dispose();
       this.composer.dispose();
     }
   }

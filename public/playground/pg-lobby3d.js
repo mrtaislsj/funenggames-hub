@@ -2159,11 +2159,29 @@ export class PlaygroundWorld3D {
       if (document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastT) / 1000));
       this.lastT = now;
-      this._step(dt);
-      if (this.renderPipeline) {
-        this.renderPipeline.render();
-      } else {
-        this.renderer.render(this.scene, this.camera);
+      try {
+        this._step(dt);
+      } catch (err) {
+        if (!this._loggedStepErr) {
+          this._loggedStepErr = true;
+          if (typeof console !== "undefined") console.error("[PlaygroundWorld3D] step error:", err);
+        }
+      }
+      try {
+        if (this.renderPipeline) {
+          this.renderPipeline.render();
+        } else {
+          this.renderer.render(this.scene, this.camera);
+        }
+      } catch (err) {
+        if (!this._loggedRenderErr) {
+          this._loggedRenderErr = true;
+          if (typeof console !== "undefined") console.error("[PlaygroundWorld3D] render error:", err);
+        }
+        try {
+          this.renderer.setRenderTarget(null);
+          this.renderer.render(this.scene, this.camera);
+        } catch (_) {}
       }
     };
     this.raf = requestAnimationFrame(tick);

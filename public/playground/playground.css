@@ -371,14 +371,21 @@ body {
   color: #fde68a;
 }
 
+.pg-match-select {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  max-width: 185px;
+}
+
 .pg-arena-banner {
   position: fixed;
-  top: max(172px, 23vh);
+  top: max(172px, 22vh);
   left: 50%;
   transform: translate(-50%, 0) scale(1);
-  width: min(560px, calc(100vw - 28px));
+  width: min(640px, calc(100vw - 28px));
   height: auto;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   z-index: 18;
   opacity: 1;
   filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.55));
@@ -460,23 +467,38 @@ body {
   gap: 8px;
 }
 
-/* Minimap Radar */
+/* Floor-Aware Corner Minimap */
 .pg-radar-wrap {
   position: fixed;
   top: calc(max(10px, env(safe-area-inset-top)) + 58px);
   left: max(12px, env(safe-area-inset-left));
   padding: 6px;
-  border-radius: 50%;
-  background: rgba(10, 17, 26, 0.82);
-  border: 1.5px solid rgba(212, 169, 76, 0.55);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  border-radius: 18px;
+  background: rgba(10, 17, 26, 0.88);
+  border: 1.5px solid rgba(212, 169, 76, 0.6);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
 }
 
 #pgRadarCanvas {
   display: block;
-  width: 124px;
-  height: 124px;
-  border-radius: 50%;
+  width: 138px;
+  height: 138px;
+  border-radius: 13px;
+}
+
+.pg-floor-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f59e0b, #b45309);
+  border: 1.5px solid #fef3c7;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
 }
 
 /* Hide-and-Seek Blindfold */
@@ -587,13 +609,40 @@ body {
   border-color: #fde68a;
 }
 
-/* Party & Classmates Drawer */
+.pg-action-btn.pg-action-interact {
+  border-color: #38bdf8;
+  background: rgba(12, 34, 54, 0.92);
+  color: #e0f2fe;
+}
+
+.pg-interact-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 12px);
+  transform: translateX(-50%);
+  z-index: 19;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(10, 24, 38, 0.92);
+  border: 1.5px solid #38bdf8;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  color: #e0f2fe;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pg-interact-prompt[hidden] {
+  display: none;
+}
+
+/* Party & Classmates Drawer — Wide Untruncated Layout */
 .pg-drawer {
   position: fixed;
   top: calc(max(10px, env(safe-area-inset-top)) + 54px);
   right: max(12px, env(safe-area-inset-right));
-  width: min(390px, calc(100vw - 24px));
-  max-height: calc(100vh - 150px);
+  width: min(468px, calc(100vw - 24px));
+  max-height: calc(100vh - 140px);
   overflow-y: auto;
   padding: 16px;
   border-radius: 16px;
@@ -638,8 +687,13 @@ body {
 
 .pg-form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
+}
+
+.pg-form-grid select.pg-select-full,
+.pg-select-full {
+  grid-column: 1 / -1;
 }
 
 .pg-input,

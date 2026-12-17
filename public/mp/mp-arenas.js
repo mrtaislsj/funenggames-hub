@@ -3,14 +3,15 @@
 // bursts across all 5 dedicated arena modules under public/mp/arenas/.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { createArenaLoop } from "./mp-canvas.js?v=5";
+import { createArenaLoop } from "./mp-canvas.js?v=6";
 import { createMpDeckAdapter } from "./mp-deck-adapter.js?v=2";
 import { paintProceduralAudioIcon } from "./mp-audio.js";
-import { createBossRaidArena } from "./arenas/arena-boss-raid.js?v=5";
-import { createGrandPrixArena } from "./arenas/arena-grand-prix.js?v=5";
-import { createGoldRushArena } from "./arenas/arena-gold-rush.js?v=5";
-import { createTerritoryArena } from "./arenas/arena-territory.js?v=5";
-import { createPetArena } from "./arenas/arena-pet-arena.js?v=5";
+import { MultiRenderHost } from "../live/engines/multi-render-host.js?v=1";
+import createBossRaidScene, { createBossRaidArena } from "./arenas/mp_boss_raid/index.js?v=1";
+import createGrandPrixScene, { createGrandPrixArena } from "./arenas/mp_grand_prix/index.js?v=1";
+import createGoldRushScene, { createGoldRushArena } from "./arenas/mp_gold_rush/index.js?v=1";
+import createTerritoryScene, { createTerritoryArena } from "./arenas/mp_territory/index.js?v=1";
+import createPetArenaScene, { createPetArena } from "./arenas/mp_pet_arena/index.js?v=1";
 
 const ARENA_ART_STYLE = Object.freeze({
   mp_boss_raid: "PIXEL_HD2D",
@@ -18,6 +19,14 @@ const ARENA_ART_STYLE = Object.freeze({
   mp_gold_rush: "NEON_HYPER_ARCADE",
   mp_territory: "PAINTERLY_STORYBOOK",
   mp_pet_arena: "PAINTERLY_STORYBOOK"
+});
+
+const MP_SCENE_FACTORIES = Object.freeze({
+  mp_boss_raid: createBossRaidScene,
+  mp_grand_prix: createGrandPrixScene,
+  mp_gold_rush: createGoldRushScene,
+  mp_territory: createTerritoryScene,
+  mp_pet_arena: createPetArenaScene
 });
 
 function buildArenaInstance(gameId, deps) {
@@ -119,18 +128,39 @@ export function createMpArenaController({
 
   const viewport = document.createElement("div");
   viewport.className = "mp-stage-viewport";
+  const multiRenderBg = document.createElement("div");
+  multiRenderBg.className = "mp-multirender-bg-layer";
   const canvas = document.createElement("canvas");
   canvas.className = "mp-arena-canvas";
+  canvas.style.position = "relative";
+  canvas.style.zIndex = "2";
   const phase2Controls = document.createElement("div");
   phase2Controls.className = "mp-phase2-controls";
   const questionOverlay = document.createElement("div");
   questionOverlay.className = "mp-question-overlay";
 
-  viewport.append(canvas, phase2Controls, questionOverlay);
+  viewport.append(multiRenderBg, canvas, phase2Controls, questionOverlay);
   frameBox.append(hud, viewport);
   stageEl.appendChild(frameBox);
 
   const activeGameId = latestState?.room?.game_id || "mp_boss_raid";
+  const sceneFactory = MP_SCENE_FACTORIES[activeGameId] || createBossRaidScene;
+  const sceneMod = sceneFactory();
+  let multiHost = null;
+  if (sceneMod.engine === "ENGINE_A_THREE_3D") {
+    multiHost = new MultiRenderHost(multiRenderBg, { audio, aspect: "4:3", isPreview: false });
+    multiHost.registerMode(activeGameId, sceneMod);
+    multiHost.setMode(activeGameId).then(() => {
+      if (multiHost?.activeEngineId === "ENGINE_A_THREE_3D") {
+        canvas.style.opacity = "0";
+      }
+    });
+    multiHost.updateSnapshot({
+      room: { game_mode: activeGameId, mode_state: latestState?.room?.arena_state || {} },
+      players: latestState?.players || []
+    });
+    multiHost.start();
+  }
   let arena = null;
   const loop = createArenaLoop(canvas, {
     artStyle: ARENA_ART_STYLE[activeGameId] || "pixel32",
@@ -252,12 +282,17 @@ export function createMpArenaController({
     updateState(nextState) {
       latestState = nextState;
       arena?.updateState?.(nextState);
+      multiHost?.updateSnapshot({
+        room: { game_mode: activeGameId, mode_state: nextState?.room?.arena_state || {} },
+        players: nextState?.players || []
+      });
       syncHud(nextState);
     },
     destroy() {
       destroyed = true;
       adapter.destroy();
       arena?.destroy?.();
+      multiHost?.dispose();
       loop.destroy();
     }
   };

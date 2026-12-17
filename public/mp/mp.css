@@ -24,8 +24,39 @@
   min-height: var(--mp-safe-vh);
   background: radial-gradient(circle at 20% 10%, #0f1d3d 0%, #050a18 65%, #02040a 100%);
   color: var(--mp-text);
-  font-family: "Nunito", system-ui, -apple-system, sans-serif;
+  font-family: "Plus Jakarta Sans", "Nunito", "Noto Sans TC", system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
+}
+
+.mp-multirender-bg-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.mp-preset-pills-row {
+  position: static !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.mp-preset-engine-pill {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(20, 32, 62, 0.96);
+  border: 1.2px solid rgba(94, 234, 212, 0.72);
+  color: #99f6e4;
 }
 
 .mp-app-shell {

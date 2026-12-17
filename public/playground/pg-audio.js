@@ -144,6 +144,16 @@ export function createPlaygroundAudio() {
     } else if (surface === "mud") {
       noise(0.12, 0.06 * v, "lowpass", 620 * jitter, 1.5, 0, 260);
       tone(140 * jitter, 0.07, "sine", 0.04 * v, 0, 82);
+    } else if (surface === "rug") {
+      tone(96 * jitter, 0.055, "sine", 0.05 * v, 0, 58);
+      noise(0.04, 0.025 * v, "lowpass", 420, 0.9);
+    } else if (surface === "crypt") {
+      tone(240 * jitter, 0.045, "triangle", 0.055 * v, 0, 145);
+      tone(235 * jitter, 0.075, "sine", 0.024 * v, 0.065, 130);
+      noise(0.035, 0.04 * v, "bandpass", 2100 * jitter, 1.4);
+    } else if (surface === "lava_rock") {
+      noise(0.065, 0.058 * v, "highpass", 1850 * jitter, 1.3, 0, 1100);
+      tone(155 * jitter, 0.042, "triangle", 0.05 * v, 0, 92);
     } else {
       // cobblestone / stone default
       tone(195 * jitter, 0.038, "triangle", 0.055 * v, 0, 115);
@@ -294,6 +304,13 @@ export function createPlaygroundAudio() {
         bedVol = 0.018;
         lfoHz = 0.24;
         lfoDepth = 240;
+      } else if (biomeId === "starlight_glade") {
+        filtType = "bandpass";
+        filtHz = 920;
+        filtQ = 1.6;
+        bedVol = 0.014;
+        lfoHz = 0.19;
+        lfoDepth = 260;
       }
 
       filt.type = filtType;
@@ -335,6 +352,16 @@ export function createPlaygroundAudio() {
           if (Math.random() < 0.55) {
             const f = 1560 + Math.random() * 620;
             tone(f, 0.07, "sine", 0.015, 0, f * 1.18);
+          }
+          if (biomeId === "riverbank_pasture" && Math.random() < 0.35) {
+            // Subtle wooden windmill sail creak
+            tone(118, 0.22, "sawtooth", 0.012, 0, 92);
+          }
+        } else if (biomeId === "starlight_glade") {
+          if (Math.random() < 0.7) {
+            const notes = [1046.5, 1318.5, 1567.98, 2093];
+            const n = notes[Math.floor(Math.random() * notes.length)];
+            tone(n, 0.28, "sine", 0.018, 0, n * 1.01);
           }
         }
       }, intervalMs);
@@ -394,6 +421,39 @@ export function createPlaygroundAudio() {
     tone(165, 0.12, "sine", 0.05, 0, 92);
   }
 
+  function playDoorSwing() {
+    tone(165, 0.18, "sawtooth", 0.045, 0, 235);
+    tone(110, 0.09, "triangle", 0.07, 0.14, 72);
+    noise(0.08, 0.035, "lowpass", 620, 1.1, 0.12);
+  }
+
+  function playLadderClack() {
+    [0, 0.09, 0.18, 0.27].forEach((d, idx) => {
+      tone(220 + idx * 24, 0.055, "triangle", 0.07, d, 140);
+      noise(0.035, 0.035, "bandpass", 1250, 1.2, d);
+    });
+  }
+
+  function playSecretWall() {
+    noise(0.55, 0.085, "lowpass", 320, 1.0, 0, 160);
+    tone(82, 0.48, "sawtooth", 0.06, 0, 54);
+  }
+
+  function playLeverClunk() {
+    tone(310, 0.07, "square", 0.065, 0, 160);
+    tone(620, 0.16, "triangle", 0.075, 0.07, 940);
+  }
+
+  function playZiplineWhoosh() {
+    noise(0.65, 0.07, "bandpass", 950, 1.4, 0, 2400);
+    tone(440, 0.55, "sine", 0.045, 0, 880);
+  }
+
+  function playFenceVault() {
+    tone(185, 0.14, "triangle", 0.08, 0, 420);
+    noise(0.12, 0.045, "bandpass", 1100, 1.1, 0, 1800);
+  }
+
   return {
     isMuted: () => muted,
     setMuted: (next) => {
@@ -435,6 +495,12 @@ export function createPlaygroundAudio() {
     playSandstormGust,
     playSlowSquish,
     playToadstoolBounce,
-    playLeafRustle
+    playLeafRustle,
+    playDoorSwing,
+    playLadderClack,
+    playSecretWall,
+    playLeverClunk,
+    playZiplineWhoosh,
+    playFenceVault
   };
 }

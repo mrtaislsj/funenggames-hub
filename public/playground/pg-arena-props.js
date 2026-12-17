@@ -872,11 +872,14 @@ export function buildUpgradedExteriorHorizon({
   farHex = "#6c879e",
   waterHex = null,
   snowPeaks = false,
-  biome = "default"
+  biome = "default",
+  innerRadius = 24
 } = {}) {
   const grp = new THREE.Group();
+  const scale = Math.max(1, innerRadius / 32);
+  const outerApron = Math.max(195, innerRadius + 230);
   const apron = new THREE.Mesh(
-    new THREE.RingGeometry(24, 195, 52).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(innerRadius, outerApron, 52).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({
       color: new THREE.Color(waterHex || groundHex),
       roughness: waterHex ? 0.16 : 0.92,
@@ -887,9 +890,11 @@ export function buildUpgradedExteriorHorizon({
   apron.receiveShadow = true;
   grp.add(apron);
 
+  const rNear = Math.max(46, innerRadius + 22);
+  const rFar = Math.max(86, innerRadius + 74);
   const layers = [
-    { r: 46, count: 18, hMin: 4.8, hMax: 9.2, col: ridgeHex, w: 12.5 },
-    { r: 86, count: 22, hMin: 10.5, hMax: 20.5, col: farHex, w: 20 }
+    { r: rNear, count: 20, hMin: 5.5 * scale, hMax: 10.5 * scale, col: ridgeHex, w: 13.5 * scale },
+    { r: rFar, count: 24, hMin: 11.5 * scale, hMax: 23.0 * scale, col: farHex, w: 22.0 * scale }
   ];
   layers.forEach((layer, li) => {
     const rng = makePropRng(409 + li * 77);
@@ -903,7 +908,7 @@ export function buildUpgradedExteriorHorizon({
       m.position.set(Math.cos(a) * layer.r, -1.2, Math.sin(a) * layer.r);
       m.rotation.y = a + rng() * 0.8;
       grp.add(m);
-      if (snowMat && li === 1 && h > 13.5) {
+      if (snowMat && li === 1 && h > 13.5 * scale) {
         const cap = new THREE.Mesh(makeDisplacedBoulderGeo(950 + i, layer.w * 0.45, h * 0.38, layer.w * 0.42, 2), snowMat);
         cap.position.set(Math.cos(a) * layer.r, h * 0.5, Math.sin(a) * layer.r);
         grp.add(cap);
@@ -913,33 +918,35 @@ export function buildUpgradedExteriorHorizon({
 
   // Biome-specific distant architectural & natural horizon landmarks
   const silMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(farHex).multiplyScalar(0.82), roughness: 0.88 });
+  const rLandmark = Math.max(68, innerRadius + 46);
   if (biome === "castle") {
     for (const ang of [0.55, 2.35, 4.15]) {
-      const cx = Math.cos(ang) * 68;
-      const cz = Math.sin(ang) * 68;
-      const keep = new THREE.Mesh(new THREE.BoxGeometry(7.5, 13, 7.5), silMat);
-      keep.position.set(cx, 6.5, cz);
+      const cx = Math.cos(ang) * rLandmark;
+      const cz = Math.sin(ang) * rLandmark;
+      const keep = new THREE.Mesh(new THREE.BoxGeometry(8 * scale, 14 * scale, 8 * scale), silMat);
+      keep.position.set(cx, 7 * scale, cz);
       grp.add(keep);
-      for (const [tx, tz] of [[-3.8, -3.8], [3.8, 3.8]]) {
-        const tur = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.5, 16, 10), silMat);
-        tur.position.set(cx + tx, 8, cz + tz);
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(1.85, 4.5, 10), silMat);
-        spire.position.set(cx + tx, 18.2, cz + tz);
+      for (const [tx, tz] of [[-4 * scale, -4 * scale], [4 * scale, 4 * scale]]) {
+        const tur = new THREE.Mesh(new THREE.CylinderGeometry(1.5 * scale, 1.6 * scale, 17 * scale, 10), silMat);
+        tur.position.set(cx + tx, 8.5 * scale, cz + tz);
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(2.0 * scale, 5.0 * scale, 10), silMat);
+        spire.position.set(cx + tx, 19.5 * scale, cz + tz);
         grp.add(tur, spire);
       }
     }
   } else if (biome === "volcano") {
     const volcMat = new THREE.MeshStandardMaterial({ color: 0x261816, roughness: 0.92 });
     const calderaMat = new THREE.MeshStandardMaterial({ color: 0xff6b1a, emissive: 0xff4500, emissiveIntensity: 2.2 });
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 34, 32, 20, 1), volcMat);
-    cone.position.set(-48, 14.5, -76);
-    const glowRim = new THREE.Mesh(new THREE.TorusGeometry(7.2, 1.1, 8, 20).rotateX(Math.PI / 2), calderaMat);
-    glowRim.position.set(-48, 30.6, -76);
+    const vDist = Math.max(88, innerRadius + 58);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(8 * scale, 36 * scale, 34 * scale, 20, 1), volcMat);
+    cone.position.set(-vDist * 0.55, 15.5 * scale, -vDist * 0.85);
+    const glowRim = new THREE.Mesh(new THREE.TorusGeometry(7.6 * scale, 1.2 * scale, 8, 20).rotateX(Math.PI / 2), calderaMat);
+    glowRim.position.set(-vDist * 0.55, 32.5 * scale, -vDist * 0.85);
     grp.add(cone, glowRim);
   } else if (biome === "abbey") {
     for (const ang of [1.1, 3.8]) {
-      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 2.8, 22, 6), silMat);
-      spire.position.set(Math.cos(ang) * 62, 10, Math.sin(ang) * 62);
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.45 * scale, 3.0 * scale, 24 * scale, 6), silMat);
+      spire.position.set(Math.cos(ang) * (rLandmark - 4), 11 * scale, Math.sin(ang) * (rLandmark - 4));
       grp.add(spire);
     }
   }

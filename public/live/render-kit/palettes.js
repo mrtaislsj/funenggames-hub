@@ -19,6 +19,12 @@ function clampChannel(v) {
   return Math.max(8, Math.min(252, Math.round(v)));
 }
 
+export function clamp(v, lo = 0, hi = 1) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return lo;
+  return Math.max(lo, Math.min(hi, n));
+}
+
 export function rgbToSafeHex(r, g, b) {
   const sr = clampChannel(r).toString(16).padStart(2, "0");
   const sg = clampChannel(g).toString(16).padStart(2, "0");

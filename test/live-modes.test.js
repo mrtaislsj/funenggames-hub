@@ -143,6 +143,16 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       "CINEMATIC_NOIR_VOLUMETRIC",
       "NEON_HYPER_ARCADE"
     ];
+    const validEngines = [
+      "ENGINE_A_THREE_3D",
+      "ENGINE_B_PIXI_GPU2D",
+      "ENGINE_C_WEBGL2_SHADER",
+      "ENGINE_D_PIXEL_HD2D",
+      "ENGINE_E_CANVAS_ART",
+      "ENGINE_F_CSS3D_HYBRID"
+    ];
+    const validEngineBadges = ["3D", "GPU 2D", "GLSL", "HD-2D", "ART 2D", "CSS 3D"];
+    const validReadabilitySurfaces = ["dark-frosted", "warm-parchment"];
     const validPills = ["PIXEL", "PAINTERLY", "PAPERCRAFT", "DIORAMA", "NOIR", "NEON"];
     const validRoles = ["TEAM VS. TEAM", "CO-OP", "SOLO", "EXTENDED"];
 
@@ -154,15 +164,34 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
     });
     expect(Object.keys(registeredModes).sort()).toEqual([...LIVE_GAME_MODE_IDS].sort());
 
+    const engineCounts = {};
     for (const mode of CLIENT_GAME_MODE_LIST) {
       expect(validPipelines).toContain(mode.pipeline);
       expect(validPipelines).toContain(mode.artStyle);
+      expect(validEngines).toContain(mode.engine);
+      expect(validEngines).toContain(mode.fallbackEngine);
+      expect(validEngineBadges).toContain(mode.engineBadge);
+      expect(validReadabilitySurfaces).toContain(mode.readabilitySurface);
+      expect(mode.modulePath).toBe(`/live/modes/${mode.id}/index.js`);
       expect(validPills).toContain(mode.stylePill);
       expect(validRoles).toContain(mode.rolePill);
+
+      engineCounts[mode.engine] = (engineCounts[mode.engine] || 0) + 1;
 
       const renderer = registeredModes[mode.id];
       expect(renderer, `Missing renderer for ${mode.id}`).toBeTruthy();
       expect(renderer.pipeline).toBe(mode.pipeline);
+      expect(renderer.engine).toBe(mode.engine);
+      expect(renderer.readabilitySurface).toBe(mode.readabilitySurface);
+      if (mode.engine === "ENGINE_A_THREE_3D") {
+        expect(typeof renderer.setup3D, `3D mode ${mode.id} missing setup3D`).toBe("function");
+        expect(typeof renderer.update3D, `3D mode ${mode.id} missing update3D`).toBe("function");
+      } else if (mode.engine === "ENGINE_C_WEBGL2_SHADER") {
+        expect(typeof renderer.fragmentShaderBody, `GLSL mode ${mode.id} missing fragmentShaderBody`).toBe("string");
+      } else if (mode.engine === "ENGINE_F_CSS3D_HYBRID") {
+        expect(typeof renderer.setupCss3D, `CSS3D mode ${mode.id} missing setupCss3D`).toBe("function");
+        expect(typeof renderer.updateCss3D, `CSS3D mode ${mode.id} missing updateCss3D`).toBe("function");
+      }
       for (let layer = 0; layer <= 9; layer += 1) {
         expect(
           typeof renderer[`renderLayer${layer}`],
@@ -170,10 +199,43 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
         ).toBe("function");
       }
     }
+    // Every single one of the 6 engines must be actively deployed across the 50 LIVE modes
+    for (const eng of validEngines) {
+      expect(engineCounts[eng] || 0, `Engine ${eng} has 0 assigned LIVE modes`).toBeGreaterThanOrEqual(5);
+    }
 
+    const dedicatedLiveModeAssets = LIVE_GAME_MODE_IDS.map((id) => `/live/modes/${id}/index.js`);
+    const dedicatedMpArenaAssets = [
+      "/mp/arenas/mp_boss_raid/index.js",
+      "/mp/arenas/mp_grand_prix/index.js",
+      "/mp/arenas/mp_gold_rush/index.js",
+      "/mp/arenas/mp_territory/index.js",
+      "/mp/arenas/mp_pet_arena/index.js",
+      "/mp/arenas/arena-boss-raid.js",
+      "/mp/arenas/arena-grand-prix.js",
+      "/mp/arenas/arena-gold-rush.js",
+      "/mp/arenas/arena-territory.js",
+      "/mp/arenas/arena-pet-arena.js"
+    ];
+    const engineInfraAssets = [
+      "/live/textures/pbr-baker.js",
+      "/live/shaders/volumetric-glsl.js",
+      "/live/audio/foley-synth.js",
+      "/live/engines/three-kit.js",
+      "/live/engines/readability-plane.js",
+      "/live/engines/engine-three-3d.js",
+      "/live/engines/engine-pixi-gpu2d.js",
+      "/live/engines/engine-webgl-shader.js",
+      "/live/engines/engine-pixel-hd2d.js",
+      "/live/engines/engine-canvas-art.js",
+      "/live/engines/engine-css3d-hybrid.js",
+      "/live/engines/multi-render-host.js"
+    ];
     const newTextAssets = [
       "/live.html",
+      "/mp.html",
       "/live/live.css",
+      "/mp/mp.css",
       "/live/render-kit/palettes.js",
       "/live/render-kit/textures.js",
       "/live/render-kit/pipelines.js",
@@ -186,20 +248,9 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       "/live/live-player.js",
       "/live/live-player-batch-b.js",
       "/live/modes/index.js",
-      "/live/modes/classic-mode.js",
-      "/live/modes/team-modes.js",
-      "/live/modes/coop-modes.js",
-      "/live/modes/solo-modes.js",
-      "/live/modes/batch-a-team.js",
-      "/live/modes/batch-a-coop.js",
-      "/live/modes/batch-a-solo.js",
-      "/live/modes/batch-b-strategy.js",
-      "/live/modes/batch-b-social.js",
-      "/mp/arenas/arena-boss-raid.js",
-      "/mp/arenas/arena-grand-prix.js",
-      "/mp/arenas/arena-gold-rush.js",
-      "/mp/arenas/arena-territory.js",
-      "/mp/arenas/arena-pet-arena.js"
+      ...engineInfraAssets,
+      ...dedicatedLiveModeAssets,
+      ...dedicatedMpArenaAssets
     ];
     const strictPaletteAssets = new Set([
       "/live/render-kit/palettes.js",
@@ -207,20 +258,9 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       "/live/render-kit/pipelines.js",
       "/live/live-vfx.js",
       "/live/live-stage.js",
-      "/live/modes/classic-mode.js",
-      "/live/modes/team-modes.js",
-      "/live/modes/coop-modes.js",
-      "/live/modes/solo-modes.js",
-      "/live/modes/batch-a-team.js",
-      "/live/modes/batch-a-coop.js",
-      "/live/modes/batch-a-solo.js",
-      "/live/modes/batch-b-strategy.js",
-      "/live/modes/batch-b-social.js",
-      "/mp/arenas/arena-boss-raid.js",
-      "/mp/arenas/arena-grand-prix.js",
-      "/mp/arenas/arena-gold-rush.js",
-      "/mp/arenas/arena-territory.js",
-      "/mp/arenas/arena-pet-arena.js"
+      ...engineInfraAssets,
+      ...dedicatedLiveModeAssets,
+      ...dedicatedMpArenaAssets
     ]);
     const svgPattern = new RegExp("<\\s*/?\\s*s" + "vg\\b|image/s" + "vg\\+xml", "i");
     const pureBwPattern = /['"]#(?:000000|ffffff|000|fff)['"]/i;

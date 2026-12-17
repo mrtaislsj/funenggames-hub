@@ -16,6 +16,7 @@ import {
   resolvePlaygroundClass,
   tickPlaygroundMatch
 } from "../lib/playground.js";
+import { ensureHubTables } from "../lib/db.js";
 import { resetRateLimitStateForTests } from "../lib/rate-limit.js";
 
 const ORIGIN = "https://funenggames-hub.example.workers.dev";
@@ -47,11 +48,12 @@ async function get(path, cookie) {
 }
 
 describe("Class Playground catalog & pure rules", () => {
-  it("defines 5 party game modes, 11 unique arenas, and minimal coin rewards", () => {
+  it("defines 5 party game modes, 12 unique multi-level arenas (including Starlight Mushroom Glade), and minimal coin rewards", () => {
     expect(PLAYGROUND_MODES).toHaveLength(5);
-    expect(PLAYGROUND_ARENAS).toHaveLength(11);
-    expect(new Set(PLAYGROUND_ARENAS.map((a) => a.id)).size).toBe(11);
-    expect(PLAYGROUND_ARENAS.some((a) => a.id === "starlight_glade")).toBe(false);
+    expect(PLAYGROUND_ARENAS).toHaveLength(12);
+    expect(new Set(PLAYGROUND_ARENAS.map((a) => a.id)).size).toBe(12);
+    expect(PLAYGROUND_ARENAS.some((a) => a.id === "starlight_glade")).toBe(true);
+    expect(PLAYGROUND_ARENAS.every((a) => a.boundsHalf >= 55 && Boolean(a.defaultRenderer))).toBe(true);
     expect(PG_COIN_REWARDS).toEqual({ first: 3, podium: 2, complete: 1 });
     expect(PG_DAILY_REWARD_CAP).toBe(3);
   });
@@ -78,11 +80,14 @@ describe("Class Playground D1, isolate tick sync & compliance", () => {
   beforeEach(async () => {
     resetRateLimitStateForTests();
     resetPlaygroundRuntimeForTests();
+    await ensureHubTables(env.DB);
+    await ensurePlaygroundTables(env.DB);
     await env.DB.prepare("DELETE FROM users").run();
     await env.DB.prepare(
       `INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points) VALUES
        ('slsj23002', '20160512', 'Chan Tai Man', 'Chan Tai Man', '4A', 12, 'student', 100),
        ('slsj23004', '20160708', 'Chloe', 'Chloe Wong', '4A', 18, 'student', 50),
+       ('slsj23006', '20160910', 'Leo', 'Leo Chan', '4A', 21, 'student', 40),
        ('slsj3a01', '20170101', 'Benny', 'Benny Lam', '3A', 5, 'student', 20),
        ('ts1', 'test4d', 'Tester One', 'Tester One', '4D', 1, 'student', 0),
        ('ts2', 'test4d2', 'Tester Two', 'Tester Two', '4D', 2, 'student', 0),
@@ -169,6 +174,7 @@ describe("Class Playground D1, isolate tick sync & compliance", () => {
 
     // Join second player and start
     await post("/api/playground/party/join", chloe, { partyId });
+    resetRateLimitStateForTests();
     const started = await post("/api/playground/start", alice, { partyId });
     expect(started.status).toBe(200);
     const startData = await started.json();
@@ -193,24 +199,24 @@ describe("Class Playground D1, isolate tick sync & compliance", () => {
   it("simulates all 5 game modes authoritatively (Tag, Hide-and-Seek, Zombie Run, Freeze Tag, Crown Keep-Away)", async () => {
     const aliceUser = { login_id: "slsj23002", display_name: "Chan Tai Man", class_number: 12, role: "student", class: "4A", points: 100 };
     const chloeUser = { login_id: "slsj23004", display_name: "Chloe", class_number: 18, role: "student", class: "4A", points: 50 };
-    const ts1User = { login_id: "ts1", display_name: "Tester One", class_number: 1, role: "student", class: "4A", points: 0 };
+    const leoUser = { login_id: "slsj23006", display_name: "Leo", class_number: 21, role: "student", class: "4A", points: 40 };
 
     const makeMatch = async (mode, extraUser = false) => {
+      resetRateLimitStateForTests();
       const aliceCookie = await loginAs("slsj23002", "20160512");
       const chloeCookie = await loginAs("slsj23004", "20160708");
       const created = await (await post("/api/playground/party/create", aliceCookie, { mode, arenaId: "cobblestone_square" })).json();
       const partyId = created.party.partyId;
       await post("/api/playground/party/join", chloeCookie, { partyId });
       if (extraUser) {
-        await env.DB.prepare("UPDATE users SET class = '4A' WHERE login_id = 'ts1'").run();
-        const ts1Cookie = await loginAs("ts1", "test4d");
-        await post("/api/playground/party/join", ts1Cookie, { partyId });
+        const leoCookie = await loginAs("slsj23006", "20160910");
+        await post("/api/playground/party/join", leoCookie, { partyId });
       }
       const started = await (await post("/api/playground/start", aliceCookie, { partyId })).json();
       return { partyId, started };
     };
 
-    // 1. Tag: It transfers after 2s immunity when within 1.6m
+    // 1. Tag: It transfers after 2s immunity when within 1.6m ON THE SAME FLOOR (and not across B1 vs 1F floors), across expanded >= 55m bounds
     {
       const { partyId, started } = await makeMatch("tag");
       const t0 = started.match.serverMs;
@@ -218,8 +224,14 @@ describe("Class Playground D1, isolate tick sync & compliance", () => {
       const runnerP = started.match.players.find((p) => p.roleState !== "it");
       const itUser = itP.loginId === "slsj23002" ? aliceUser : chloeUser;
       const runUser = runnerP.loginId === "slsj23002" ? aliceUser : chloeUser;
-      await tickPlaygroundMatch(env.DB, itUser, { partyId, hasTransform: true, x: 0, z: 0 }, t0 + PG_TAG_IMMUNITY_MS + 100);
-      const res = await tickPlaygroundMatch(env.DB, runUser, { partyId, hasTransform: true, x: 0.5, z: 0 }, t0 + PG_TAG_IMMUNITY_MS + 200);
+      // Runner in B1 basement (-4.2m) at outer district x=52 cannot be tagged by It standing overhead on 1F (y=0)
+      await tickPlaygroundMatch(env.DB, itUser, { partyId, hasTransform: true, x: 52, y: 0, z: 0 }, t0 + PG_TAG_IMMUNITY_MS + 50);
+      const crossFloor = await tickPlaygroundMatch(env.DB, runUser, { partyId, hasTransform: true, x: 52.3, y: -4.2, z: 0 }, t0 + PG_TAG_IMMUNITY_MS + 100);
+      expect(crossFloor.body.match.players.find((p) => p.loginId === runUser.login_id).x).toBeCloseTo(52.3, 1);
+      expect(crossFloor.body.match.players.find((p) => p.roleState === "it").loginId).toBe(itP.loginId);
+      // Once It descends to B1 (-4.2m), tag transfers cleanly!
+      await tickPlaygroundMatch(env.DB, itUser, { partyId, hasTransform: true, x: 52, y: -4.2, z: 0 }, t0 + PG_TAG_IMMUNITY_MS + 150);
+      const res = await tickPlaygroundMatch(env.DB, runUser, { partyId, hasTransform: true, x: 52.4, y: -4.2, z: 0 }, t0 + PG_TAG_IMMUNITY_MS + 200);
       const afterIt = res.body.match.players.find((p) => p.roleState === "it");
       expect(afterIt.loginId).toBe(runnerP.loginId);
     }
@@ -266,7 +278,7 @@ describe("Class Playground D1, isolate tick sync & compliance", () => {
       const t0 = started.match.serverMs;
       const tagger = started.match.players.find((p) => p.roleState === "tagger");
       const runners = started.match.players.filter((p) => p.roleState === "runner");
-      const mapU = { slsj23002: aliceUser, slsj23004: chloeUser, ts1: ts1User };
+      const mapU = { slsj23002: aliceUser, slsj23004: chloeUser, slsj23006: leoUser };
 
       await tickPlaygroundMatch(env.DB, mapU[runners[0].loginId], { partyId, hasTransform: true, x: 0, z: 0 }, t0 + 200);
       await tickPlaygroundMatch(env.DB, mapU[runners[1].loginId], { partyId, hasTransform: true, x: 10, z: 0 }, t0 + 250);
@@ -305,6 +317,7 @@ describe("Class Playground D1, isolate tick sync & compliance", () => {
     const chloeUser = { login_id: "slsj23004", display_name: "Chloe", class_number: 18, role: "student", class: "4A", points: 50 };
 
     const playAndFinish = async (idx) => {
+      resetRateLimitStateForTests();
       const aliceCookie = await loginAs("slsj23002", "20160512");
       const chloeCookie = await loginAs("slsj23004", "20160708");
       const created = await (await post("/api/playground/party/create", aliceCookie, { mode: "tag", arenaId: "cobblestone_square" })).json();
@@ -368,6 +381,10 @@ describe("Class Playground D1, isolate tick sync & compliance", () => {
       "/playground/pg-modes.js",
       "/playground/pg-audio.js",
       "/playground/pg-net.js",
+      "/playground/pg-render-styles.js",
+      "/playground/pg-interiors3d.js",
+      "/playground/pg-arenas-world-a.js",
+      "/playground/pg-arenas-world-b.js",
       "/playground/pg-arenas3d.js",
       "/playground/pg-lobby3d.js",
       "/playground/pg-main.js"

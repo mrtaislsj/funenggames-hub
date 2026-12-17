@@ -4,7 +4,7 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
-import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=5";
+import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=6";
 import { getSharedLiveAudio } from "../live/live-audio.js?v=5";
 
 const PUBLIC_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
@@ -15,41 +15,56 @@ export const MP_PRESET_CATALOG = Object.freeze([
     id: "mp_boss_raid",
     title: "OSRS Dragon & Titan Raid",
     mechanicPill: "CO-OP BOSS RAID",
+    engine: "ENGINE_D_PIXEL_HD2D",
+    engineBadge: "HD-2D",
     artStyle: "PIXEL_HD2D",
     artBadge: "PIXEL",
+    readabilitySurface: "dark-frosted",
     rule: "Volcanic basalt bridge, knight slashes/bolts/heals, Fire Dragon & Stone Titan, treasure chest clear."
   },
   {
     id: "mp_grand_prix",
     title: "Skyway & Circuit Grand Prix",
-    mechanicPill: "CIRCUIT RACE",
+    mechanicPill: "3D CIRCUIT RACE",
+    engine: "ENGINE_A_THREE_3D",
+    engineBadge: "3D",
     artStyle: "NEON_HYPER_ARCADE",
-    artBadge: "NEON",
-    rule: "Twilight neon-cloud circuit, glowing chevron pads, leaning hover-karts with flame trails & laser gate."
+    artBadge: "NEON 3D",
+    readabilitySurface: "dark-frosted",
+    rule: "3D elevated twilight neon-cloud circuit, banked boost pads, leaning 3D hover-karts & laser gate."
   },
   {
     id: "mp_gold_rush",
     title: "Crystal Cavern Gold Rush",
-    mechanicPill: "MINING RUSH",
+    mechanicPill: "GPU MINING RUSH",
+    engine: "ENGINE_B_PIXI_GPU2D",
+    engineBadge: "GPU 2D",
     artStyle: "NEON_HYPER_ARCADE",
-    artBadge: "NEON",
-    rule: "Deep indigo cavern, pulsing amethyst/emerald/sapphire/gold clusters, miners & overflowing nugget carts."
+    artBadge: "BIOLUM",
+    readabilitySurface: "dark-frosted",
+    rule: "Deep indigo crystal cavern, pulsing faceted gem clusters, miners & overflowing nugget carts."
   },
   {
     id: "mp_territory",
     title: "Four-Banner Kingdom Siege",
     mechanicPill: "4-BANNER SIEGE",
+    engine: "ENGINE_E_CANVAS_ART",
+    engineBadge: "ART 2D",
     artStyle: "PAINTERLY_STORYBOOK",
     artBadge: "PAINTERLY",
+    readabilitySurface: "warm-parchment",
     rule: "Sunlit alpine valley, Crimson/Cobalt/Emerald/Gold stone towers, flaming volleys & golden horn waves."
   },
   {
     id: "mp_pet_arena",
     title: "Safari Companion Showdown",
-    mechanicPill: "CREATURE DUEL",
+    mechanicPill: "3D CREATURE DUEL",
+    engine: "ENGINE_A_THREE_3D",
+    engineBadge: "3D",
     artStyle: "PAINTERLY_STORYBOOK",
-    artBadge: "PAINTERLY",
-    rule: "Golden-hour savanna ruins, wind-rippled grass, expressive wildlife companions & elemental charge beams."
+    artBadge: "CEL 3D",
+    readabilitySurface: "warm-parchment",
+    rule: "3D golden-hour savanna ruins, wind-swaying grass, sculpted 3D wildlife companions & star-lit podium."
   }
 ]);
 
@@ -518,12 +533,15 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
         const rolePill = document.createElement("span");
         rolePill.className = "mp-preset-role-pill";
         rolePill.textContent = preset.mechanicPill;
+        const enginePill = document.createElement("span");
+        enginePill.className = "mp-preset-engine-pill";
+        enginePill.textContent = preset.engineBadge || "3D";
         const artPill = document.createElement("span");
         artPill.className = `mp-preset-art-pill art-${preset.artStyle}`;
         artPill.textContent = preset.artBadge;
-        pillsRow.append(rolePill, artPill);
+        pillsRow.append(rolePill, enginePill, artPill);
 
-        bannerWrap.append(cvs, pillsRow);
+        bannerWrap.append(cvs);
         presetDioramaMgr.register(cvs, preset.id);
 
         const body = document.createElement("div");
@@ -534,7 +552,7 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
         const ruleEl = document.createElement("div");
         ruleEl.className = "mp-preset-card-rule";
         ruleEl.textContent = preset.rule;
-        body.append(titleEl, ruleEl);
+        body.append(pillsRow, titleEl, ruleEl);
 
         card.append(bannerWrap, body);
         card.addEventListener("click", () => {

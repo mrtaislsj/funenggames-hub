@@ -11,8 +11,11 @@ import {
   PLAYGROUND_ARENAS,
   PLAYGROUND_ARENA_BY_ID,
   PLAYGROUND_MODES,
-  PLAYGROUND_MODE_BY_ID
+  PLAYGROUND_MODE_BY_ID,
+  PLAYGROUND_QUALITY_PRESETS,
+  PLAYGROUND_RENDER_STYLES
 } from "./pg-modes.js";
+import { floorLabelFromY } from "./pg-interiors3d.js";
 import { createPlaygroundAudio } from "./pg-audio.js";
 import {
   PeerInterpolator,
@@ -272,51 +275,122 @@ function drawGuideCompassIcon(canvas) {
   x.restore();
 }
 
-function paintRadar(canvas, self, peers, matchState) {
+function drawActionIcon(canvas) {
+  if (!canvas) return;
+  const x = prep(canvas);
+  x.strokeStyle = "#38bdf8";
+  x.lineWidth = 4;
+  x.beginPath();
+  x.arc(26, 26, 12, 0, Math.PI * 2);
+  x.stroke();
+  x.beginPath();
+  x.moveTo(35, 35);
+  x.lineTo(52, 52);
+  x.lineTo(52, 43);
+  x.moveTo(45, 45);
+  x.lineTo(40, 50);
+  x.stroke();
+  x.fillStyle = "#fde68a";
+  x.beginPath();
+  x.arc(26, 26, 4.5, 0, Math.PI * 2);
+  x.fill();
+  x.restore();
+}
+
+function paintRadar(canvas, self, peers, matchState, minimapData = null, floorLabel = "1F") {
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const W = canvas.width;
   const H = canvas.height;
-  const R = W * 0.48;
+  const pad = 6;
   const cx = W * 0.5;
   const cy = H * 0.5;
+  const halfBox = W * 0.5 - pad;
   ctx.clearRect(0, 0, W, H);
 
   ctx.save();
   ctx.beginPath();
-  ctx.arc(cx, cy, R, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(10, 18, 28, 0.86)";
+  ctx.roundRect(pad, pad, W - pad * 2, H - pad * 2, 18);
+  ctx.fillStyle = floorLabel === "B1" ? "rgba(12, 14, 24, 0.92)" : "rgba(10, 18, 28, 0.88)";
   ctx.fill();
   ctx.clip();
 
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+  const arenaHalf = minimapData?.boundsHalf || PG_ARENA_HALF;
+  const viewHalf = Math.min(arenaHalf, 44);
+  const scale = halfBox / viewHalf;
+  const toRadar = (wx, wz, clampRim = false) => {
+    let rx = cx + (wx - self.x) * scale;
+    let ry = cy + (wz - self.z) * scale;
+    if (clampRim) {
+      rx = Math.max(pad + 6, Math.min(W - pad - 6, rx));
+      ry = Math.max(pad + 6, Math.min(H - pad - 6, ry));
+    }
+    return [rx, ry];
+  };
+
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(cx, cy, R * 0.5, 0, Math.PI * 2);
+  ctx.arc(cx, cy, halfBox * 0.55, 0, Math.PI * 2);
   ctx.stroke();
 
-  const scale = R / (PG_ARENA_HALF + 1);
-  const toRadar = (wx, wz) => [cx + wx * scale, cy + wz * scale];
+  const [bMinX, bMinY] = toRadar(-arenaHalf, -arenaHalf);
+  const [bMaxX, bMaxY] = toRadar(arenaHalf, arenaHalf);
+  ctx.strokeStyle = "rgba(212, 169, 76, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(bMinX, bMinY, bMaxX - bMinX, bMaxY - bMinY);
 
-  // Sonar pulse ripples
+  if (minimapData?.walls) {
+    ctx.fillStyle = floorLabel === "B1" ? "rgba(148, 163, 184, 0.44)" : "rgba(203, 213, 225, 0.38)";
+    for (const w of minimapData.walls) {
+      if (w.floor !== floorLabel) continue;
+      const [x0, y0] = toRadar(w.minX, w.minZ);
+      const [x1, y1] = toRadar(w.maxX, w.maxZ);
+      const rw = Math.max(2, x1 - x0);
+      const rh = Math.max(2, y1 - y0);
+      if (x1 < 0 || x0 > W || y1 < 0 || y0 > H) continue;
+      ctx.fillRect(x0, y0, rw, rh);
+    }
+  }
+
+  if (minimapData?.markers) {
+    for (const mk of minimapData.markers) {
+      if (mk.floor !== floorLabel) continue;
+      const [mx, my] = toRadar(mk.x, mk.z);
+      if (mx < pad || mx > W - pad || my < pad || my > H - pad) continue;
+      if (mk.kind === "door") {
+        ctx.fillStyle = "#34d399";
+        ctx.fillRect(mx - 2.2, my - 2.2, 4.4, 4.4);
+      } else if (mk.kind === "stairs" || mk.kind === "ladder") {
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(mx - 3, my - 3, 6, 6);
+      } else {
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
   for (const pl of matchState?.pulses || []) {
-    const [px, py] = toRadar(pl.x, pl.z);
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.72)";
+    const [px, py] = toRadar(pl.x, pl.z, true);
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.78)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(px, py, 14, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Loose crown dot
   if (matchState?.crown && !matchState.crown.carrierId) {
-    const [kx, ky] = toRadar(matchState.crown.x, matchState.crown.z);
+    const [kx, ky] = toRadar(matchState.crown.x, matchState.crown.z, true);
     ctx.fillStyle = "#facc15";
     ctx.beginPath();
-    ctx.arc(kx, ky, 4.5, 0, Math.PI * 2);
+    ctx.arc(kx, ky, 5, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Peers
   for (const p of peers || []) {
     const isHiddenHider =
       matchState?.mode === "hide_seek" &&
@@ -324,8 +398,9 @@ function paintRadar(canvas, self, peers, matchState) {
       p.roleState === "hider" &&
       !p.revealed;
     if (isHiddenHider) continue;
-    const [px, py] = toRadar(p.x, p.z);
-    ctx.fillStyle = p.frozen
+    const [px, py] = toRadar(p.x, p.z, true);
+    const sameFl = floorLabelFromY(p.y || 0) === floorLabel;
+    const col = p.frozen
       ? "#67e8f9"
       : p.hasCrown
         ? "#facc15"
@@ -334,21 +409,28 @@ function paintRadar(canvas, self, peers, matchState) {
           : p.roleState === "shadow"
             ? "#a855f7"
             : "#4ade80";
-    ctx.beginPath();
-    ctx.arc(px, py, 3.6, 0, Math.PI * 2);
-    ctx.fill();
+    if (sameFl) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
-  // Self directional arrow
-  const [sx, sy] = toRadar(self.x, self.z);
   ctx.save();
-  ctx.translate(sx, sy);
+  ctx.translate(cx, cy);
   ctx.rotate(-self.yaw);
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.moveTo(0, 5.5);
-  ctx.lineTo(-4, -4);
-  ctx.lineTo(4, -4);
+  ctx.moveTo(0, 6.5);
+  ctx.lineTo(-4.6, -4.6);
+  ctx.lineTo(4.6, -4.6);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -373,6 +455,12 @@ const state = {
   draftMode: "tag",
   draftArena: "cobblestone_square",
   draftMax: 8,
+  renderStyle: (() => {
+    try { return localStorage.getItem("pg_render_style") || "auto"; } catch (_) { return "auto"; }
+  })(),
+  qualityPreset: (() => {
+    try { return localStorage.getItem("pg_quality_preset") || "auto"; } catch (_) { return "auto"; }
+  })(),
   seenEvents: new Set(),
   seenInvites: new Set(),
   lastCountdownSec: -1,
@@ -472,26 +560,46 @@ function showArenaEntryBanner(arenaMeta, modeMeta) {
   ctx.lineTo(W - 110, 86);
   ctx.stroke();
 
-  const modeLabel = modeMeta ? `${modeMeta.name.toUpperCase()}  \u00b7  ` : "";
-  const sub = `${modeLabel}${arenaMeta?.subtitle || "Tactical Multi-Lane Courtyard Arena"}`;
-  let sSize = 16;
+  const levels = arenaMeta?.floorCount || 3;
+  const activeRenderer = world3d ? world3d.getActiveRenderStyleLabel() : "Physical PBR Ultra";
+  const modePart = modeMeta ? `  \u00b7  ${modeMeta.name}` : "";
+  const sub = `${levels} Levels  \u00b7  ${activeRenderer}${modePart}  (Tap or Space to Skip)`;
+  let sSize = 15.5;
   do {
-    ctx.font = `700 ${sSize}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+    ctx.font = `800 ${sSize}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
     if (ctx.measureText(sub).width <= W - 108) break;
-    sSize -= 1;
-  } while (sSize > 11);
+    sSize -= 0.8;
+  } while (sSize > 10.5);
   ctx.fillStyle = "#bae6fd";
-  ctx.fillText(sub, W / 2, 111);
+  ctx.fillText(sub, W / 2, 114);
 
   cvs.classList.remove("fade-out");
   cvs.hidden = false;
   bannerTimers.push(
-    setTimeout(() => cvs.classList.add("fade-out"), 2050),
+    setTimeout(() => cvs.classList.add("fade-out"), 2150),
     setTimeout(() => {
       cvs.hidden = true;
       cvs.classList.remove("fade-out");
-    }, 2550)
+    }, 2650)
   );
+}
+
+function applyRenderPreferences({ announce = false } = {}) {
+  try {
+    localStorage.setItem("pg_render_style", state.renderStyle);
+    localStorage.setItem("pg_quality_preset", state.qualityPreset);
+  } catch (_) {}
+  if (world3d) {
+    world3d.setQualityPreset(state.qualityPreset);
+    world3d.setRenderStyle(state.renderStyle);
+  }
+  const liveStyle = $("pgLiveStyleSelect");
+  if (liveStyle && document.activeElement !== liveStyle) liveStyle.value = state.renderStyle;
+  const liveQual = $("pgLiveQualitySelect");
+  if (liveQual && document.activeElement !== liveQual) liveQual.value = state.qualityPreset;
+  if (announce && world3d) {
+    showTicker(`3D Renderer: ${world3d.getActiveRenderStyleLabel()}`);
+  }
 }
 
 function computeLobbyDataSig() {
@@ -516,7 +624,7 @@ function computeLobbyDataSig() {
   const matesSig = (lobby.classmates || [])
     .map((c) => `${c.loginId}:${c.onlineInLobby ? 1 : 0}`)
     .join(",");
-  return `${lobby.className}|${lobby.canSoloPreview ? 1 : 0}|${lobby.self?.loginId || ""}|${partySig}|${openSig}|${matesSig}`;
+  return `${lobby.className}|${lobby.canSoloPreview ? 1 : 0}|${lobby.self?.loginId || ""}|${partySig}|${openSig}|${matesSig}|${state.renderStyle}|${state.qualityPreset}`;
 }
 
 function isFormControlBusy(container) {
@@ -678,12 +786,41 @@ function renderPartyDrawer({ force = false } = {}) {
     ])
   );
 
+  // 3D Renderer & Quality Switcher
+  const canSwitchRenderer = Boolean(lobby.canSoloPreview || !party || isHost);
+  const styleSelectEl = h("select", {
+    class: "pg-select-full",
+    disabled: !canSwitchRenderer,
+    onchange: (e) => {
+      state.renderStyle = e.target.value;
+      applyRenderPreferences({ announce: true });
+    }
+  }, PLAYGROUND_RENDER_STYLES.map((s) => h("option", { value: s.id, text: `3D Renderer: ${s.name}`, selected: state.renderStyle === s.id })));
+
+  const qualitySelectEl = h("select", {
+    class: "pg-select-full",
+    onchange: (e) => {
+      state.qualityPreset = e.target.value;
+      applyRenderPreferences({ announce: false });
+      showTicker(PLAYGROUND_QUALITY_PRESETS.find((q) => q.id === state.qualityPreset)?.name || "Quality Updated");
+    }
+  }, PLAYGROUND_QUALITY_PRESETS.map((q) => h("option", { value: q.id, text: q.name, selected: state.qualityPreset === q.id })));
+
+  drawer.appendChild(
+    h("div", { class: "pg-section", style: { marginTop: "4px" } }, [
+      h("div", { class: "pg-section-label", text: "3D Renderer & Graphics Quality" }),
+      h("div", { class: "pg-form-grid" }, [styleSelectEl, qualitySelectEl])
+    ])
+  );
+
   // Admin Solo Arena Preview
   if (lobby.canSoloPreview) {
     const prevModeSel = h("select", {
+      class: "pg-select-full",
       onchange: (e) => { state.draftMode = e.target.value; }
     }, PLAYGROUND_MODES.map((m) => h("option", { value: m.id, text: m.name, selected: state.draftMode === m.id })));
     const prevArenaSel = h("select", {
+      class: "pg-select-full",
       onchange: (e) => { state.draftArena = e.target.value; }
     }, PLAYGROUND_ARENAS.map((a) => h("option", { value: a.id, text: a.name, selected: state.draftArena === a.id })));
 
@@ -725,6 +862,7 @@ function renderPartyDrawer({ force = false } = {}) {
       ...PLAYGROUND_MODES.map((m) => h("option", { value: m.id, text: m.name, selected: state.draftMode === m.id }))
     ]);
     const arenaSel = h("select", {
+      class: "pg-select-full",
       onchange: (e) => { state.draftArena = e.target.value; }
     }, [
       h("option", { value: "random", text: "Random Arena", selected: state.draftArena === "random" }),
@@ -745,7 +883,7 @@ function renderPartyDrawer({ force = false } = {}) {
     drawer.appendChild(
       h("div", { class: "pg-section" }, [
         h("div", { class: "pg-section-label", text: `Create Party (${lobby.className})` }),
-        h("div", { class: "pg-form-grid" }, [modeSel, arenaSel, maxSel]),
+        h("div", { class: "pg-form-grid" }, [arenaSel, modeSel, maxSel]),
         h("div", { style: { marginTop: "8px" } }, [
           h("button", {
             type: "button",
@@ -841,6 +979,7 @@ function renderPartyDrawer({ force = false } = {}) {
 
   if (isHost) {
     const mSel = h("select", {
+      class: "pg-select-full",
       onchange: async (e) => {
         const res = await updatePartyReady({ partyId: party.partyId, mode: e.target.value }).catch((err) => showTicker(err.message));
         if (res?.party) { state.currentParty = res.party; renderPartyDrawer({ force: true }); }
@@ -850,6 +989,7 @@ function renderPartyDrawer({ force = false } = {}) {
       ...PLAYGROUND_MODES.map((m) => h("option", { value: m.id, text: m.name, selected: party.mode === m.id }))
     ]);
     const aSel = h("select", {
+      class: "pg-select-full",
       onchange: async (e) => {
         const res = await updatePartyReady({ partyId: party.partyId, arenaId: e.target.value }).catch((err) => showTicker(err.message));
         if (res?.party) { state.currentParty = res.party; renderPartyDrawer({ force: true }); }
@@ -1077,6 +1217,7 @@ function renderGuideModal({ force = false } = {}) {
     ]);
 
     const arenaSel = h("select", {
+      class: "pg-select-full",
       onchange: (e) => { state.draftArena = e.target.value; }
     }, [
       h("option", { value: "random", text: "Random Arena", selected: state.draftArena === "random" }),
@@ -1290,6 +1431,13 @@ function enterMatchState(match) {
   $("pgRuleBanner").hidden = false;
   $("pgRuleBanner").textContent = modeMeta ? modeMeta.shortRule : "";
   $("pgExitPreviewBtn").hidden = !match.isPreview;
+  const isHostMatch = Boolean(
+    match.isPreview ||
+    state.lobby?.canSoloPreview ||
+    (state.currentParty && state.lobby?.self && state.currentParty.hostLoginId.toLowerCase() === state.lobby.self.loginId.toLowerCase())
+  );
+  if ($("pgLiveStyleSelect")) $("pgLiveStyleSelect").hidden = !isHostMatch;
+  applyRenderPreferences({ announce: false });
   showArenaEntryBanner(arenaMeta, modeMeta);
   audio.setBiomeAmbience(match.arenaId);
   renderPartyDrawer({ force: true });
@@ -1538,6 +1686,7 @@ async function boot() {
   drawSprintIcon($("pgSprintIcon"));
   drawCrouchIcon($("pgCrouchIcon"));
   drawPulseIcon($("pgPulseIcon"), 0);
+  drawActionIcon($("pgActionIcon"));
   drawGuideCompassIcon($("pgGuidePromptIcon"));
   updateMuteButton();
 
@@ -1554,6 +1703,44 @@ async function boot() {
     $("pgFallback").textContent = "WebGL 3D view is unavailable on this device.";
     return;
   }
+
+  const liveStyleSel = $("pgLiveStyleSelect");
+  if (liveStyleSel) {
+    PLAYGROUND_RENDER_STYLES.forEach((s) => {
+      liveStyleSel.appendChild(h("option", { value: s.id, text: s.name, selected: state.renderStyle === s.id }));
+    });
+    liveStyleSel.addEventListener("change", (e) => {
+      state.renderStyle = e.target.value;
+      applyRenderPreferences({ announce: true });
+    });
+  }
+  const liveQualSel = $("pgLiveQualitySelect");
+  if (liveQualSel) {
+    PLAYGROUND_QUALITY_PRESETS.forEach((q) => {
+      liveQualSel.appendChild(h("option", { value: q.id, text: q.name, selected: state.qualityPreset === q.id }));
+    });
+    liveQualSel.addEventListener("change", (e) => {
+      state.qualityPreset = e.target.value;
+      applyRenderPreferences({ announce: false });
+      showTicker(PLAYGROUND_QUALITY_PRESETS.find((q) => q.id === state.qualityPreset)?.name || "Quality Updated");
+    });
+  }
+  applyRenderPreferences({ announce: false });
+
+  $("pgArenaBanner")?.addEventListener("click", () => {
+    world3d.skipIntroFlyover();
+    hideArenaEntryBanner();
+  });
+  $("pgActionBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    world3d.triggerContextAction();
+  });
+  $("pgInteractPrompt")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    world3d.triggerContextAction();
+  });
 
   $("pgMuteBtn")?.addEventListener("click", () => {
     audio.unlock();
@@ -1636,9 +1823,86 @@ async function boot() {
     else if (fxSfx === "boost") audio.playSpeedBoost();
     else if (fxSfx === "slow") audio.playSlowSquish();
     else if (fxSfx === "rustle") audio.playLeafRustle();
+    else if (fxSfx === "door") audio.playDoorSwing();
+    else if (fxSfx === "ladder") audio.playLadderClack();
+    else if (fxSfx === "secret") audio.playSecretWall();
+    else if (fxSfx === "lever") audio.playLeverClunk();
+    else if (fxSfx === "zipline") audio.playZiplineWhoosh();
+    else if (fxSfx === "vault") audio.playFenceVault();
+
+    const actMsg = world3d.consumeActionMessage();
+    if (actMsg) showTicker(actMsg);
+
+    const nearPrompt = world3d.getNearestInteractPrompt();
+    const actBtn = $("pgActionBtn");
+    const promptPill = $("pgInteractPrompt");
+    if (actBtn) {
+      actBtn.hidden = !nearPrompt;
+      if (nearPrompt) {
+        const shortLbl = nearPrompt.kind === "door"
+          ? "Door"
+          : nearPrompt.kind === "ladder" || nearPrompt.kind === "rope" || nearPrompt.kind === "trapdoor"
+            ? "Climb"
+            : nearPrompt.kind === "zipline"
+              ? "Zip"
+              : nearPrompt.kind === "vault"
+                ? "Vault"
+                : "Use";
+        const span = $("pgActionLabel");
+        if (span && span.textContent !== shortLbl) span.textContent = shortLbl;
+      }
+    }
+    if (promptPill) {
+      if (nearPrompt && nearPrompt.label) {
+        promptPill.hidden = false;
+        if (promptPill.textContent !== nearPrompt.label) promptPill.textContent = nearPrompt.label;
+      } else if (!promptPill.hidden) {
+        promptPill.hidden = true;
+      }
+    }
 
     if (state.inMatch && state.match) {
-      paintRadar($("pgRadarCanvas"), world3d.selfPlayer, Array.from(peersMap.values()), state.match);
+      const floorLbl = world3d.getCurrentFloorLabel();
+      const flEl = $("pgFloorBadge");
+      if (flEl && flEl.textContent !== floorLbl) flEl.textContent = floorLbl;
+      const peerArr = Array.from(peersMap.values());
+      paintRadar($("pgRadarCanvas"), world3d.selfPlayer, peerArr, state.match, world3d.getMinimapData(), floorLbl);
+
+      // Final-20s directional compass indicator toward "It" / Crown / nearby Seekers
+      const remMs = Number(state.match.remainingMs) || 99999;
+      if (remMs <= 20000 && remMs > 0) {
+        let compTarget = null;
+        let compHex = 0xfacc15;
+        const selfRole = world3d.selfPlayer.roleState;
+        if (state.match.mode === "crown_keep" && state.match.crown) {
+          if (!state.match.crown.carrierId) {
+            compTarget = state.match.crown;
+          } else if (state.match.crown.carrierId.toLowerCase() !== (world3d.selfPlayer.loginId || "").toLowerCase()) {
+            compTarget = peerArr.find((p) => p.hasCrown) || state.match.crown;
+          }
+          compHex = 0xfacc15;
+        } else {
+          const chaserRoles = new Set(["it", "seeker", "shadow", "tagger"]);
+          const amChaser = chaserRoles.has(selfRole);
+          let bestD = Infinity;
+          for (const p of peerArr) {
+            const pIsChaser = chaserRoles.has(p.roleState);
+            if (amChaser === pIsChaser) continue;
+            if (state.match.mode === "hide_seek" && amChaser && !p.revealed) continue;
+            const d = Math.hypot(p.x - world3d.selfPlayer.x, p.z - world3d.selfPlayer.z);
+            if (d < bestD) {
+              bestD = d;
+              compTarget = p;
+            }
+          }
+          compHex = amChaser ? 0x38bdf8 : 0xf97316;
+        }
+        world3d.setCompassTarget(compTarget, compHex);
+      } else {
+        world3d.setCompassTarget(null);
+      }
+    } else {
+      world3d.setCompassTarget(null);
     }
     const promptEl = $("pgGuidePrompt");
     if (promptEl) {

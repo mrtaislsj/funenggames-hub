@@ -86,9 +86,22 @@ function createBuffer(w, h, alpha = true) {
 }
 
 export class StageRenderer {
-  constructor(canvas, { audio = null, aspect = "16:9", isPreview = false } = {}) {
+  constructor(
+    canvas,
+    {
+      audio = null,
+      aspect = "16:9",
+      isPreview = false,
+      suppressHudText = false,
+      transparentBackdrop = false
+    } = {}
+  ) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext("2d", { alpha: false });
+    this.transparentBackdrop = Boolean(transparentBackdrop);
+    this.suppressHudText = Boolean(suppressHudText);
+    this.revealCalm = 0;
+    this.latestHudOverlayItems = [];
+    this.ctx = canvas.getContext("2d", { alpha: this.transparentBackdrop });
     if (this.ctx) this.ctx.imageSmoothingEnabled = false;
     this.audio = audio;
     this.vfx = new VFXEngine();
@@ -104,8 +117,8 @@ export class StageRenderer {
     this.bufW = this.isPreview ? PREVIEW_W : this.virtW;
     this.bufH = this.isPreview ? PREVIEW_H : this.virtH;
 
-    // 1. Primary Crisp Integer Pixel World Buffer
-    const mainBuf = createBuffer(this.bufW, this.bufH, false);
+    // 1. Primary Crisp Integer / Native-DPR World Buffer
+    const mainBuf = createBuffer(this.bufW, this.bufH, this.transparentBackdrop);
     this.pixelCanvas = mainBuf.cvs;
     this.pixelCtx = mainBuf.ctx;
 
@@ -235,6 +248,14 @@ export class StageRenderer {
     this.lastTs = now;
     this._frame(rawDt);
     this.rafId = requestAnimationFrame(this._tickBound);
+  }
+
+  registerMode(id, impl) {
+    if (!id || !impl) return;
+    this.modeRegistry.set(id, impl);
+    if (this.modeId === id) {
+      this.modeRenderer = impl;
+    }
   }
 
   registerModes(modeMap) {
@@ -484,8 +505,12 @@ export class StageRenderer {
 
     pCtx.setTransform(1, 0, 0, 1, 0, 0);
     pCtx.imageSmoothingEnabled = !isPix;
-    pCtx.fillStyle = "#0d0b1c";
-    pCtx.fillRect(0, 0, this.bufW, this.bufH);
+    if (this.transparentBackdrop) {
+      pCtx.clearRect(0, 0, this.bufW, this.bufH);
+    } else {
+      pCtx.fillStyle = "#0d0b1c";
+      pCtx.fillRect(0, 0, this.bufW, this.bufH);
+    }
 
     gCtx.setTransform(1, 0, 0, 1, 0, 0);
     gCtx.imageSmoothingEnabled = !isPix;
@@ -546,11 +571,13 @@ export class StageRenderer {
 
     if (has10Layer) {
       // MANDATORY 10-LAYER MULTI-STYLE COMPOSITING STACK
-      // L0: Atmospheric Dome
+      // L0: Atmospheric Dome (skipped when transparent WebGL2 GLSL shader backdrop is active underneath)
       setParallax(0.06);
-      if (r.renderLayer0) r.renderLayer0(rc);
-      else if (isPix) drawBayerBackdrop(pCtx, vw, vh, BIOME_PALETTES.colosseum.sky, tension);
-      else drawNativePipelineDome(pCtx, vw, vh, pipeId, null, tension, this.time);
+      if (!this.transparentBackdrop) {
+        if (r.renderLayer0) r.renderLayer0(rc);
+        else if (isPix) drawBayerBackdrop(pCtx, vw, vh, BIOME_PALETTES.colosseum.sky, tension);
+        else drawNativePipelineDome(pCtx, vw, vh, pipeId, null, tension, this.time);
+      }
 
       // L1: Far Horizon Landmarks
       setParallax(0.18);
@@ -609,7 +636,9 @@ export class StageRenderer {
     }
 
     // L9A: Composite Subtractive Ambient Darkness Lightmap punched open by Dynamic Point Lights
-    this._applyDynamicLightmap(vw, vh);
+    if (!this.transparentBackdrop) {
+      this._applyDynamicLightmap(vw, vh);
+    }
 
     // Composite Scene Buffer onto Physical Display Canvas (Nearest-Neighbor ONLY for PIXEL_HD2D)
     const outCtx = this.ctx;
@@ -617,8 +646,12 @@ export class StageRenderer {
     const ph = this.canvas.height;
     outCtx.setTransform(1, 0, 0, 1, 0, 0);
     outCtx.imageSmoothingEnabled = !isPix;
-    outCtx.fillStyle = "#0d0b1c";
-    outCtx.fillRect(0, 0, pw, ph);
+    if (this.transparentBackdrop) {
+      outCtx.clearRect(0, 0, pw, ph);
+    } else {
+      outCtx.fillStyle = "#0d0b1c";
+      outCtx.fillRect(0, 0, pw, ph);
+    }
 
     const fitScale = Math.max(pw / this.bufW, ph / this.bufH);
     const dstW = Math.round(this.bufW * fitScale);
@@ -628,7 +661,9 @@ export class StageRenderer {
     outCtx.drawImage(this.pixelCanvas, dstX, dstY, dstW, dstH);
 
     // L9A-2: Baked Paper / Washi / Brushed-Metal / Marble / Circuit Surface Overlay
-    applyPipelineSurfaceOverlay(outCtx, pw, ph, this.pipeline);
+    if (!this.transparentBackdrop) {
+      applyPipelineSurfaceOverlay(outCtx, pw, ph, this.pipeline);
+    }
 
     // L9B: Downsampled Additive Bloom Composite
     this.bloomBlurCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -668,40 +703,43 @@ export class StageRenderer {
 
     if (this.vfx.flashAlpha > 0.01) {
       outCtx.save();
-      outCtx.globalAlpha = this.vfx.flashAlpha;
+      outCtx.globalAlpha = this.vfx.flashAlpha * (1 - (this.revealCalm || 0) * 0.65);
       outCtx.fillStyle = this.vfx.flashColor;
       outCtx.fillRect(0, 0, pw, ph);
       outCtx.restore();
     }
 
     // L9D: Optional Faint Scanline Sheen (strictly <= 0.036 on retro/arcade modes) & Edge Vignette
-    const scanAlpha = this.pipeline?.scanlineAlpha ?? 0;
-    if (!this.isPreview && scanAlpha > 0.005) {
-      drawPainterlyGrainOverlay(outCtx, pw, ph, Math.min(0.04, scanAlpha));
+    if (!this.transparentBackdrop) {
+      const scanAlpha = this.pipeline?.scanlineAlpha ?? 0;
+      if (!this.isPreview && scanAlpha > 0.005) {
+        drawPainterlyGrainOverlay(outCtx, pw, ph, Math.min(0.04, scanAlpha));
+      }
+
+      const vigAlpha = this.pipeline?.vignetteAlpha ?? 0.44;
+      const vig = outCtx.createRadialGradient(
+        pw * 0.5,
+        ph * 0.5,
+        Math.min(pw, ph) * 0.36,
+        pw * 0.5,
+        ph * 0.5,
+        Math.max(pw, ph) * 0.78
+      );
+      vig.addColorStop(0, "rgba(13, 11, 28, 0)");
+      vig.addColorStop(1, `rgba(11, 9, 24, ${vigAlpha.toFixed(2)})`);
+      outCtx.fillStyle = vig;
+      outCtx.fillRect(0, 0, pw, ph);
     }
 
-    const vigAlpha = this.pipeline?.vignetteAlpha ?? 0.44;
-    const vig = outCtx.createRadialGradient(
-      pw * 0.5,
-      ph * 0.5,
-      Math.min(pw, ph) * 0.36,
-      pw * 0.5,
-      ph * 0.5,
-      Math.max(pw, ph) * 0.78
-    );
-    vig.addColorStop(0, "rgba(13, 11, 28, 0)");
-    vig.addColorStop(1, `rgba(11, 9, 24, ${vigAlpha.toFixed(2)})`);
-    outCtx.fillStyle = vig;
-    outCtx.fillRect(0, 0, pw, ph);
-
-    // Layer 10: Razor-Sharp High-DPI Native Typography Overlay (Nameplates, Gauge Labels, Callouts, Hitsplats)
+    // Layer 10: Razor-Sharp High-DPI Native Typography Overlay (Stationary — ZERO camera shake on readable text!)
+    this.latestHudOverlayItems = this._hiDpiQueue.slice();
     if (!this.isPreview && this._hiDpiQueue.length > 0) {
-      this._flushHiDpiOverlays(outCtx, { pw, ph, dstX, dstY, dstW, dstH, vw, vh, zoom, camX, camY });
+      this._flushHiDpiOverlays(outCtx, { pw, ph, dstX, dstY, dstW, dstH, vw, vh, zoom: 1, camX: 0, camY: 0 });
     }
 
-    // Climax Victory / Defeat Pixel Banner
+    // Climax Victory / Defeat Banner (only drawn on canvas when standalone; DOM Readability Plane renders it when suppressHudText is active)
     const winner = rc.modeState?.climax_winner;
-    if (winner && !this.isPreview) {
+    if (winner && !this.isPreview && !this.suppressHudText) {
       drawClimaxPixelBanner(outCtx, pw, ph, rc.modeState, this.time);
     }
   }

@@ -187,6 +187,8 @@ export function getTextureTile(id) {
   return _texCache.get(id) || null;
 }
 
+export const getProceduralTexture = getTextureTile;
+
 export function getTexturePattern(ctx, id) {
   const tile = getTextureTile(id);
   if (!tile || !ctx || typeof ctx.createPattern !== "function") return null;

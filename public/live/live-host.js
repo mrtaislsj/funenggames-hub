@@ -16,16 +16,17 @@ import {
   renderWordCloudCanvas
 } from "./live-canvas.js?v=7";
 import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=5";
-import { StageRenderer, createModeCrestCanvas } from "./live-stage.js?v=5";
-import { DioramaPreviewManager } from "./live-diorama-preview.js?v=5";
+import { createModeCrestCanvas } from "./live-stage.js?v=6";
+import { MultiRenderHost } from "./engines/multi-render-host.js?v=1";
+import { DioramaPreviewManager } from "./live-diorama-preview.js?v=6";
 import {
   CLIENT_BOSS_ROSTER,
   CLIENT_GAME_MODE_LIST,
   getClientModeMeta,
   registerAllLiveModeRenderers
-} from "./modes/index.js?v=5";
+} from "./modes/index.js?v=6";
 import { createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=9";
-import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=7";
+import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=8";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const BRAINSTORM_GROUPS = ["", "Group A", "Group B", "Group C", "Group D"];
@@ -90,7 +91,7 @@ export function createLiveHostController({
     autoTimerTriggeredFor: ""
   };
 
-  // Persistent 5-Layer AAA StageRenderer Shell (survives polling & phase updates without resetting VFX)
+  // Persistent Multi-Renderer Host Shell (6 Engines + Stationary Classroom Readability Plane)
   const theaterShell = document.createElement("div");
   theaterShell.className = "live-theater-shell";
   const theaterTopSlot = document.createElement("div");
@@ -99,14 +100,14 @@ export function createLiveHostController({
   theaterCanvasWrap.className = "live-theater-canvas-wrap";
   const theaterRibbon = document.createElement("div");
   theaterRibbon.className = "live-theater-mode-ribbon";
-  const theaterCanvas = document.createElement("canvas");
-  theaterCanvas.className = "live-theater-canvas";
-  theaterCanvasWrap.append(theaterRibbon, theaterCanvas);
+  const theaterHostMount = document.createElement("div");
+  theaterHostMount.className = "live-multirender-host-mount";
+  theaterCanvasWrap.append(theaterRibbon, theaterHostMount);
   const theaterHudSlot = document.createElement("div");
   theaterHudSlot.className = "live-theater-hud-slot";
   theaterShell.append(theaterTopSlot, theaterCanvasWrap, theaterHudSlot);
 
-  const stageRenderer = new StageRenderer(theaterCanvas, { audio });
+  const stageRenderer = new MultiRenderHost(theaterHostMount, { audio, aspect: "16:9", isPreview: false });
   registerAllLiveModeRenderers(stageRenderer);
   let stageTopMountEl = container;
   let stageMountEl = container;
@@ -146,10 +147,11 @@ export function createLiveHostController({
       theaterRibbon.innerHTML = "";
       theaterRibbon.appendChild(createModeCrestCanvas(meta.icon, 20, meta.primary, meta.accent));
       const lbl = document.createElement("span");
-      lbl.textContent = `${meta.name.toUpperCase()} // ${meta.categoryLabel.toUpperCase()} // ${meta.artBadge || "AAA STAGE"}`;
+      lbl.textContent = `${meta.name.toUpperCase()} // ${meta.engineBadge || "3D"} // ${meta.stylePill || meta.artBadge || "AAA STAGE"}`;
       theaterRibbon.appendChild(lbl);
     }
 
+    stageRenderer.setMode(gm);
     stageRenderer.updateSnapshot(state.snapshot);
     stageRenderer.start();
     stageTopMountEl = theaterTopSlot;
@@ -716,7 +718,7 @@ export function createLiveHostController({
 
     function syncSelectedReadout() {
       const activeMeta = getClientModeMeta(state.gameMode);
-      selectedReadout.textContent = `ACTIVE: ${activeMeta.name.toUpperCase()} [${activeMeta.stylePill || activeMeta.artBadge || "PIXEL"}]`;
+      selectedReadout.textContent = `ACTIVE: ${activeMeta.name.toUpperCase()} [${activeMeta.engineBadge || "3D"} / ${activeMeta.stylePill || activeMeta.artBadge || "PIXEL"}]`;
     }
 
     function renderModeSubOptions() {
@@ -800,13 +802,16 @@ export function createLiveHostController({
         const catTag = document.createElement("span");
         catTag.className = "live-mode-cat-tag";
         catTag.textContent = m.rolePill || (m.categoryLabel || "SOLO").toUpperCase();
+        const engineTag = document.createElement("span");
+        engineTag.className = "live-mode-engine-tag";
+        engineTag.textContent = m.engineBadge || "ART 2D";
         const artTag = document.createElement("span");
         const styleKey = m.pipeline || m.artStyle || "PIXEL_HD2D";
         artTag.className = `live-mode-art-tag art-${styleKey}`;
         artTag.textContent = m.stylePill || m.artBadge || "PIXEL";
-        badgeBar.append(catTag, artTag);
+        badgeBar.append(catTag, engineTag, artTag);
 
-        bannerWrap.append(dioramaCanvas, badgeBar);
+        bannerWrap.append(dioramaCanvas);
         dioramaManager.register(dioramaCanvas, m.id);
 
         const body = document.createElement("div");
@@ -823,7 +828,7 @@ export function createLiveHostController({
         const descEl = document.createElement("div");
         descEl.className = "live-mode-card-desc";
         descEl.textContent = m.desc;
-        body.append(titleRow, descEl);
+        body.append(badgeBar, titleRow, descEl);
 
         card.append(bannerWrap, body);
         card.addEventListener("click", () => {
@@ -1090,7 +1095,7 @@ export function createLiveHostController({
       state.snapshot = data;
       setTheme(data.room.theme_id);
 
-      if (data.room.game_mode && data.room.game_mode !== "classic") {
+      if (data.room.game_mode) {
         stageRenderer.updateSnapshot(data);
         const winner = data.room?.mode_state?.climax_winner;
         const cKey = winner ? `${data.room.pin}:${winner}` : "";

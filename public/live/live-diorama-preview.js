@@ -5,13 +5,13 @@
 // Uses IntersectionObserver + pooled live preview workers so offscreen cards consume ZERO CPU/GPU.
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
-import { PREVIEW_H, PREVIEW_W, StageRenderer } from "./live-stage.js?v=5";
-import { registerAllLiveModeRenderers } from "./modes/index.js?v=5";
-import { createMpBossRaidSceneRenderer } from "../mp/arenas/arena-boss-raid.js?v=5";
-import { createMpGrandPrixSceneRenderer } from "../mp/arenas/arena-grand-prix.js?v=5";
-import { createMpGoldRushSceneRenderer } from "../mp/arenas/arena-gold-rush.js?v=5";
-import { createMpTerritorySceneRenderer } from "../mp/arenas/arena-territory.js?v=5";
-import { createMpPetArenaSceneRenderer } from "../mp/arenas/arena-pet-arena.js?v=5";
+import { PREVIEW_H, PREVIEW_W, StageRenderer } from "./live-stage.js?v=6";
+import { registerAllLiveModeRenderers } from "./modes/index.js?v=6";
+import createMpBossRaidScene from "../mp/arenas/mp_boss_raid/index.js?v=1";
+import createMpGrandPrixScene from "../mp/arenas/mp_grand_prix/index.js?v=1";
+import createMpGoldRushScene from "../mp/arenas/mp_gold_rush/index.js?v=1";
+import createMpTerritoryScene from "../mp/arenas/mp_territory/index.js?v=1";
+import createMpPetArenaScene from "../mp/arenas/mp_pet_arena/index.js?v=1";
 
 const DEMO_PLAYERS = Object.freeze([
   { login_id: "p1", display_name: "ALEX", class_number: 4, score: 1450, streak: 4, team: "A", role_class: "striker" },
@@ -23,11 +23,11 @@ const DEMO_PLAYERS = Object.freeze([
 function registerAllPreviewRenderers(stage) {
   registerAllLiveModeRenderers(stage);
   stage.registerModes({
-    mp_boss_raid: createMpBossRaidSceneRenderer(),
-    mp_grand_prix: createMpGrandPrixSceneRenderer(),
-    mp_gold_rush: createMpGoldRushSceneRenderer(),
-    mp_territory: createMpTerritorySceneRenderer(),
-    mp_pet_arena: createMpPetArenaSceneRenderer()
+    mp_boss_raid: createMpBossRaidScene(),
+    mp_grand_prix: createMpGrandPrixScene(),
+    mp_gold_rush: createMpGoldRushScene(),
+    mp_territory: createMpTerritoryScene(),
+    mp_pet_arena: createMpPetArenaScene()
   });
 }
 

@@ -7,8 +7,9 @@
 :root {
   --hud-h: 52px;
   --safe-vh: 100dvh;
+  --live-readable-sans: 'Plus Jakarta Sans', 'Nunito', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
   --live-font-display: 'Chakra Petch', 'Arial Narrow', system-ui, sans-serif;
-  --live-font-body: 'Chakra Petch', 'Noto Sans TC', system-ui, sans-serif;
+  --live-font-body: 'Plus Jakarta Sans', 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
   --live-font-num: 'Chakra Petch', ui-monospace, monospace;
   --live-display-scale: 1;
   --live-display-tracking: 0.06em;
@@ -814,28 +815,46 @@ body[data-live-scene="urgent"] .live-topbar {
   cursor: pointer;
 }
 
-/* Projector Question Header Plaque */
+/* Projector Question Header Plaque — Dedicated High-Contrast Stationary Readability Card */
 .live-question-banner {
   position: relative;
+  z-index: 24;
   text-align: center;
-  padding: 20px 24px;
+  padding: clamp(18px, 2.2vh, 26px) clamp(20px, 2.8vw, 32px);
   border-radius: 16px;
-  background: var(--live-panel-grad);
+  background: rgba(12, 16, 28, 0.91);
+  backdrop-filter: blur(10px);
   border: 2.5px solid var(--live-border);
   border-bottom: 6px solid var(--live-border-lip);
   box-shadow:
     inset 0 1px 0 var(--live-specular),
-    0 16px 38px rgba(0, 0, 0, 0.65);
+    0 16px 38px rgba(4, 8, 20, 0.68);
 }
 
 .live-question-prompt {
-  margin: 6px 0 0;
-  font-family: var(--live-font-body);
-  font-size: clamp(22px, 3.2vw, 38px);
-  font-weight: 900;
-  line-height: 1.28;
-  color: var(--live-text);
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  margin: 8px 0 0;
+  font-family: var(--live-readable-sans);
+  font-size: clamp(22px, 2.9vw, 36px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.42;
+  color: #f4f7fb;
+  text-shadow: none;
+  overflow-wrap: break-word;
+}
+
+body[data-live-readability="warm-parchment"] .live-question-banner {
+  background: rgba(250, 246, 236, 0.95);
+  border-color: #b5823b;
+  border-bottom-color: #6e4718;
+  box-shadow:
+    inset 0 1px 0 rgba(252, 250, 245, 0.8),
+    0 16px 36px rgba(16, 14, 24, 0.48);
+}
+
+body[data-live-readability="warm-parchment"] .live-question-prompt {
+  color: #141926;
+  text-shadow: none;
 }
 
 /* Theme-Specific Plaque & HUD Geometry Overrides (All 8 Themes) */
@@ -875,7 +894,6 @@ body[data-live-scene="urgent"] .live-topbar {
 }
 
 [data-live-theme="space"] .live-panel,
-[data-live-theme="space"] .live-question-banner,
 [data-live-theme="space"] .live-lobby-hero,
 [data-live-theme="space"] .live-student-stage-frame {
   --chamfer: 14px;
@@ -891,15 +909,7 @@ body[data-live-scene="urgent"] .live-topbar {
     0 calc(100% - var(--chamfer)),
     0 var(--chamfer)
   );
-  background-image:
-    repeating-linear-gradient(
-      0deg,
-      rgba(56, 189, 248, 0.04) 0px,
-      rgba(56, 189, 248, 0.04) 1px,
-      transparent 1px,
-      transparent 4px
-    ),
-    var(--live-panel-grad);
+  background-image: var(--live-panel-grad);
 }
 
 [data-live-theme="gameshow"] .live-panel,
@@ -975,10 +985,12 @@ body[data-live-scene="urgent"] .live-topbar {
     var(--pad-mid, #2563eb) 42%,
     var(--pad-bot, #1d4ed8) 100%
   );
-  color: var(--pad-text, #ffffff);
-  font-family: var(--live-font-body);
-  font-size: clamp(16px, 2.1vw, 22px);
-  font-weight: 900;
+  color: var(--pad-text, #f8fafc);
+  font-family: var(--live-readable-sans);
+  font-size: clamp(16px, 2.0vw, 23px);
+  font-weight: 800;
+  line-height: 1.38;
+  letter-spacing: 0.01em;
   text-align: left;
   text-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.56);
   cursor: pointer;
@@ -1934,42 +1946,52 @@ body.live-role-student .live-main {
 }
 
 .live-mode-diorama-badges {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 7px;
-  z-index: 3;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  pointer-events: none;
+  margin-bottom: 2px;
 }
 
 .live-mode-cat-tag {
   display: inline-block;
-  padding: 2.5px 7px;
-  border-radius: 5px;
-  font-size: 9.5px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: var(--live-readable-sans);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  background: rgba(6, 12, 28, 0.88);
-  border: 1px solid rgba(125, 211, 252, 0.45);
-  color: #bae6fd;
+  background: rgba(10, 18, 38, 0.94);
+  border: 1px solid rgba(125, 211, 252, 0.48);
+  color: #cdeafe;
+}
+
+.live-mode-engine-tag {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: var(--live-readable-sans);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(20, 32, 62, 0.96);
+  border: 1.2px solid rgba(94, 234, 212, 0.72);
+  color: #99f6e4;
 }
 
 .live-mode-art-tag {
   display: inline-block;
-  padding: 2.5px 7px;
-  border-radius: 5px;
-  font-family: var(--live-font-display);
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: var(--live-readable-sans);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  background: rgba(15, 23, 42, 0.92);
-  border: 1px solid rgba(250, 204, 21, 0.65);
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(250, 204, 21, 0.68);
   color: #fef08a;
 }
 
@@ -2008,10 +2030,11 @@ body.live-role-student .live-main {
 }
 
 .live-mode-card-body {
-  padding: 10px 13px 12px;
+  padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+  background: rgba(10, 16, 34, 0.97);
 }
 
 .live-mode-card-title-row {
@@ -2021,17 +2044,18 @@ body.live-role-student .live-main {
 }
 
 .live-mode-card-title {
-  font-family: var(--live-font-display);
-  font-weight: 900;
-  font-size: 13.5px;
-  line-height: 1.2;
-  color: #f8fafc;
+  font-family: var(--live-readable-sans);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.28;
+  color: #f4f7fb;
 }
 
 .live-mode-card-desc {
-  font-size: 11.5px;
-  color: var(--live-muted);
-  line-height: 1.38;
+  font-family: var(--live-readable-sans);
+  font-size: 12.5px;
+  color: #cbd5e6;
+  line-height: 1.44;
 }
 
 .live-mode-subopts {
@@ -2087,20 +2111,138 @@ body.live-role-student .live-main {
   position: absolute;
   top: 10px;
   left: 12px;
-  z-index: 4;
+  z-index: 25;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(6, 10, 22, 0.82);
-  border: 1.5px solid rgba(148, 163, 184, 0.4);
-  font-family: var(--live-font-display);
-  font-size: 11.5px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  color: #fef08a;
+  background: rgba(12, 16, 28, 0.90);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(148, 197, 255, 0.46);
+  font-family: var(--live-readable-sans);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fae69e;
   pointer-events: none;
+}
+
+.live-multirender-host-mount {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Stationary Native-DPR Classroom Readability Plane strictly above all 6 scene engines */
+.live-stage-readability-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 14px;
+}
+
+.live-readability-top-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-readability-status-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(12, 16, 28, 0.90);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(148, 197, 255, 0.48);
+  color: #f4f7fb;
+  font-family: var(--live-readable-sans);
+  font-size: clamp(12.5px, 1.35vw, 16px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 18px rgba(6, 10, 22, 0.55);
+}
+
+.live-stage-readability-overlay[data-readability-surface="warm-parchment"] .live-readability-status-pill {
+  background: rgba(250, 246, 236, 0.95);
+  border-color: rgba(168, 122, 56, 0.62);
+  color: #141926;
+}
+
+.live-readability-nameplate-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.live-readability-nameplate-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(12, 16, 28, 0.91);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(148, 197, 255, 0.46);
+  color: #f4f7fb;
+  font-family: var(--live-readable-sans);
+  font-size: clamp(12px, 1.18vw, 15px);
+  font-weight: 800;
+  line-height: 1.3;
+  box-shadow: 0 4px 12px rgba(6, 10, 22, 0.5);
+}
+
+.live-readability-nameplate-pill[data-team="A"] {
+  border-color: #f87171;
+}
+
+.live-readability-nameplate-pill[data-team="B"] {
+  border-color: #60a5fa;
+}
+
+.live-stage-readability-overlay[data-readability-surface="warm-parchment"] .live-readability-nameplate-pill {
+  background: rgba(250, 246, 236, 0.95);
+  border-color: rgba(168, 122, 56, 0.58);
+  color: #141926;
+}
+
+.live-readability-climax-card {
+  align-self: center;
+  padding: 14px 26px;
+  border-radius: 14px;
+  background: rgba(12, 16, 28, 0.93);
+  backdrop-filter: blur(10px);
+  border: 2.5px solid #fae27a;
+  text-align: center;
+  box-shadow: 0 14px 36px rgba(6, 10, 22, 0.75);
+}
+
+.live-readability-climax-card[data-outcome="loss"] {
+  border-color: #f87171;
+}
+
+.live-readability-climax-title {
+  font-family: var(--live-readable-sans);
+  font-size: clamp(18px, 2.4vw, 28px);
+  font-weight: 900;
+  color: #fae27a;
+  letter-spacing: 0.04em;
+}
+
+.live-readability-climax-sub {
+  margin-top: 4px;
+  font-family: var(--live-readable-sans);
+  font-size: clamp(13.5px, 1.5vw, 18px);
+  font-weight: 700;
+  color: #f4f7fb;
+  line-height: 1.38;
 }
 
 .live-theater-hud-slot {

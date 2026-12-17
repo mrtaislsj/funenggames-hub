@@ -4,10 +4,6 @@
 // Strictly ZERO emojis, ZERO SVG, and ZERO external trademarked game references.
 
 import * as THREE from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
   PG_BASE_SPEED,
   PG_CROUCH_SPEED_MULT,
@@ -29,6 +25,8 @@ import {
   createAnimatedWaterMaterial,
   getArenaMaterial
 } from "./pg-arenas3d.js";
+import { PlaygroundRenderPipeline, attachPlaygroundStyleShader } from "./pg-render-styles.js";
+import { floorLabelFromY } from "./pg-interiors3d.js";
 
 function clamp(v, a, b) {
   return v < a ? a : v > b ? b : v;
@@ -256,6 +254,7 @@ function figMat(hex, opts = {}) {
     const extra = grain ? { bumpMap: getMicroBump(grain), bumpScale: 0.08 } : {};
     const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.6, metalness: 0.05, ...extra, ...rest });
     m.userData.shared = true;
+    attachPlaygroundStyleShader(m);
     figMats.set(key, m);
   }
   return figMats.get(key);
@@ -736,25 +735,46 @@ function updateExplorerAvatar(fig, state, dt, t) {
   fig.lean += (targetLean - fig.lean) * Math.min(1, dt * 7);
 
   const crouchKnee = fig.crouchBlend * 0.55;
-  fig.legL.hip.rotation.x += (stride - crouchKnee * 0.5 - fig.legL.hip.rotation.x) * lerp;
-  fig.legR.hip.rotation.x += (-stride - crouchKnee * 0.5 - fig.legR.hip.rotation.x) * lerp;
-  const kneeL = (Math.max(0, Math.sin(w + 0.7)) * 0.65 * amp) + crouchKnee;
-  const kneeR = (Math.max(0, Math.sin(w + Math.PI + 0.7)) * 0.65 * amp) + crouchKnee;
-  fig.legL.knee.rotation.x += (kneeL - fig.legL.knee.rotation.x) * lerp;
-  fig.legR.knee.rotation.x += (kneeR - fig.legR.knee.rotation.x) * lerp;
-
-  const idleArmSway = moving ? 0 : Math.sin(t * 1.35 + ph) * 0.045;
-  fig.armL.shoulder.rotation.x += ((-stride * 0.75 + idleArmSway) - fig.armL.shoulder.rotation.x) * lerp;
-  fig.armL.elbow.rotation.x += (-0.22 - Math.max(0, -stride) * 0.35 - fig.armL.elbow.rotation.x) * lerp;
-  if (state.waving && !moving) {
-    const waveOsc = Math.sin(t * 6.8) * 0.28;
-    fig.armR.shoulder.rotation.x += (-2.35 - fig.armR.shoulder.rotation.x) * Math.min(1, dt * 10);
-    fig.armR.shoulder.rotation.z += (-0.34 + waveOsc * 0.45 - fig.armR.shoulder.rotation.z) * Math.min(1, dt * 12);
-    fig.armR.elbow.rotation.x += (-0.42 - fig.armR.elbow.rotation.x) * Math.min(1, dt * 10);
+  if (state.climbing) {
+    const cOsc = Math.sin(t * 11.0);
+    fig.legL.hip.rotation.x = -0.55 + cOsc * 0.42;
+    fig.legR.hip.rotation.x = -0.55 - cOsc * 0.42;
+    fig.legL.knee.rotation.x = 0.85;
+    fig.legR.knee.rotation.x = 0.85;
+    fig.armL.shoulder.rotation.x = -2.45 - cOsc * 0.38;
+    fig.armR.shoulder.rotation.x = -2.45 + cOsc * 0.38;
+    fig.armL.elbow.rotation.x = -0.35;
+    fig.armR.elbow.rotation.x = -0.35;
+  } else if (state.ziplining) {
+    fig.legL.hip.rotation.x = 0.22;
+    fig.legR.hip.rotation.x = 0.14;
+    fig.legL.knee.rotation.x = 0.45;
+    fig.legR.knee.rotation.x = 0.52;
+    fig.armL.shoulder.rotation.x = -2.85;
+    fig.armR.shoulder.rotation.x = -2.85;
+    fig.armL.elbow.rotation.x = -0.18;
+    fig.armR.elbow.rotation.x = -0.18;
   } else {
-    fig.armR.shoulder.rotation.x += ((stride * 0.75 - idleArmSway) - fig.armR.shoulder.rotation.x) * lerp;
-    fig.armR.shoulder.rotation.z += (0 - fig.armR.shoulder.rotation.z) * lerp;
-    fig.armR.elbow.rotation.x += (-0.22 - Math.max(0, stride) * 0.35 - fig.armR.elbow.rotation.x) * lerp;
+    fig.legL.hip.rotation.x += (stride - crouchKnee * 0.5 - fig.legL.hip.rotation.x) * lerp;
+    fig.legR.hip.rotation.x += (-stride - crouchKnee * 0.5 - fig.legR.hip.rotation.x) * lerp;
+    const kneeL = (Math.max(0, Math.sin(w + 0.7)) * 0.65 * amp) + crouchKnee;
+    const kneeR = (Math.max(0, Math.sin(w + Math.PI + 0.7)) * 0.65 * amp) + crouchKnee;
+    fig.legL.knee.rotation.x += (kneeL - fig.legL.knee.rotation.x) * lerp;
+    fig.legR.knee.rotation.x += (kneeR - fig.legR.knee.rotation.x) * lerp;
+
+    const idleArmSway = moving ? 0 : Math.sin(t * 1.35 + ph) * 0.045;
+    fig.armL.shoulder.rotation.x += ((-stride * 0.75 + idleArmSway) - fig.armL.shoulder.rotation.x) * lerp;
+    fig.armL.elbow.rotation.x += (-0.22 - Math.max(0, -stride) * 0.35 - fig.armL.elbow.rotation.x) * lerp;
+    if (state.waving && !moving) {
+      const waveOsc = Math.sin(t * 6.8) * 0.28;
+      fig.armR.shoulder.rotation.x += (-2.35 - fig.armR.shoulder.rotation.x) * Math.min(1, dt * 10);
+      fig.armR.shoulder.rotation.z += (-0.34 + waveOsc * 0.45 - fig.armR.shoulder.rotation.z) * Math.min(1, dt * 12);
+      fig.armR.elbow.rotation.x += (-0.42 - fig.armR.elbow.rotation.x) * Math.min(1, dt * 10);
+    } else {
+      fig.armR.shoulder.rotation.x += ((stride * 0.75 - idleArmSway) - fig.armR.shoulder.rotation.x) * lerp;
+      fig.armR.shoulder.rotation.z += (0 - fig.armR.shoulder.rotation.z) * lerp;
+      fig.armR.elbow.rotation.x += (-0.22 - Math.max(0, stride) * 0.35 - fig.armR.elbow.rotation.x) * lerp;
+    }
   }
 
   const bob = moving ? Math.abs(Math.sin(w)) * 0.055 * amp : breath * 0.008;
@@ -864,6 +884,7 @@ uniform float uTime;
 uniform float uCloudOpacity;
 uniform float uStars;
 uniform float uAurora;
+uniform float uScatterBoost;
 varying vec3 vDir;
 
 float pgHash21(vec2 p) {
@@ -905,8 +926,8 @@ void main() {
 
   // Warm atmospheric Mie scatter & crisp solar/lunar disc
   float sd = max(dot(d, sDir), 0.0);
-  float horizonGlow = exp(-abs(h) * 5.2) * pow(max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), normalize(vec3(sDir.x, 0.0, sDir.z) + 1e-4)), 0.0), 3.0);
-  col += uSunCol * (pow(sd, 780.0) * 5.4 + pow(sd, 34.0) * 0.42 + pow(sd, 6.0) * 0.2 + horizonGlow * 0.14);
+  float horizonGlow = exp(-abs(h) * 4.8) * pow(max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), normalize(vec3(sDir.x, 0.0, sDir.z) + 1e-4)), 0.0), 2.6);
+  col += uSunCol * (pow(sd, 780.0) * 5.4 + (pow(sd, 32.0) * 0.45 + pow(sd, 5.5) * 0.22 + horizonGlow * 0.18) * uScatterBoost);
 
   if (h > 0.01) {
     // Twinkling procedural night starfield (visible on twilight / nocturnal maps)
@@ -1110,6 +1131,15 @@ function buildMiniArenaDiorama(arenaId, accentHex = "#38bdf8") {
     const gear = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 6, 12), brass);
     gear.position.set(0, 0.38, 0.16);
     turntable.add(tower, spire, gear);
+  } else if (arenaId === "starlight_glade") {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.42, 10), getArenaMaterial("marble"));
+    stem.position.y = 0.21;
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.45 })
+    );
+    cap.position.y = 0.42;
+    turntable.add(stem, cap);
   } else {
     const tL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.56, 8), stone);
     tL.position.set(-0.22, 0.28, 0);
@@ -1500,54 +1530,16 @@ export class PlaygroundWorld3D {
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xcce0ee, 0.0075);
-    this.camera = new THREE.PerspectiveCamera(54, 1, 0.1, 320);
-
-    // Half-resolution selective UnrealBloomPass calibrated so ONLY true emissives bloom (never sunlit white stone/snow!)
-    this.composer = null;
-    this.bloomPass = null;
-    try {
-      const initW = Math.max(2, canvas.clientWidth || window.innerWidth || 800);
-      const initH = Math.max(2, canvas.clientHeight || window.innerHeight || 600);
-      const composer = new EffectComposer(this.renderer);
-      composer.addPass(new RenderPass(this.scene, this.camera));
-      const bloom = new UnrealBloomPass(
-        new THREE.Vector2(Math.max(1, Math.floor(initW / 2)), Math.max(1, Math.floor(initH / 2))),
-        0.26,
-        0.42,
-        1.16
-      );
-      composer.addPass(bloom);
-      composer.addPass(new OutputPass());
-      this.composer = composer;
-      this.bloomPass = bloom;
-    } catch (_) {
-      this.composer = null;
-      this.bloomPass = null;
-    }
-
-    // Procedural PMREM environment reflections
-    try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      const envScene = new THREE.Scene();
-      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 20, 12), new THREE.MeshBasicMaterial({ color: 0xbde0ff, side: THREE.BackSide })));
-      const sunPanel = new THREE.Mesh(new THREE.BoxGeometry(8, 0.5, 8), new THREE.MeshBasicMaterial({ color: 0xfff6dd }));
-      sunPanel.position.set(5, 13, 4);
-      const groundPanel = new THREE.Mesh(new THREE.BoxGeometry(18, 0.5, 18), new THREE.MeshBasicMaterial({ color: 0x768566 }));
-      groundPanel.position.set(0, -6, 0);
-      envScene.add(sunPanel, groundPanel);
-      this.scene.environment = pmrem.fromScene(envScene, 0.035).texture;
-      envScene.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) o.material.dispose();
-      });
-      pmrem.dispose();
-    } catch (_) {
-      this.scene.environment = null;
-    }
-    this.scene.environmentIntensity = 0.75;
+    this.camera = new THREE.PerspectiveCamera(54, 1, 0.1, 540);
 
     this._buildLights();
     this._buildSky();
+
+    this.renderPipeline = new PlaygroundRenderPipeline({
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera
+    });
 
     this.clock = 0;
     this.running = false;
@@ -1612,6 +1604,33 @@ export class PlaygroundWorld3D {
     this.fxParticles = [];
     this._lastSplashAt = 0;
     this._lastRustleAt = 0;
+    this._lastDustAt = 0;
+    this._prevSpeed = 0;
+    this.currentFloorLabel = "1F";
+    this.isIndoors = false;
+    this.inBasement = false;
+    this.nearestPrompt = null;
+    this.pendingActionMsg = "";
+    this.flyover = { active: false, elapsed: 0, duration: 2.5, arenaHalf: 65 };
+
+    // Final-20s subtle glowing directional compass ring around selfPlayer
+    this.compassGrp = new THREE.Group();
+    const compRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.66, 0.74, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+    );
+    const compArrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.18, 0.36, 4).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    compArrow.position.set(0, 0.04, 0.92);
+    this.compassRingMat = compRing.material;
+    this.compassArrowMat = compArrow.material;
+    this.compassGrp.add(compRing, compArrow);
+    this.compassGrp.visible = false;
+    this.scene.add(this.compassGrp);
+    this.compassTarget = null;
+
     this.worldCrown = createGoldenCrownMesh();
     this.worldCrown.scale.setScalar(1.35);
     this.worldCrown.visible = false;
@@ -1646,8 +1665,8 @@ export class PlaygroundWorld3D {
     const isTouch = typeof navigator !== "undefined" && ((navigator.maxTouchPoints || 0) > 1 || /iPad|iPhone|Android/i.test(navigator.userAgent || ""));
     const mapRes = isTouch ? 1024 : 1536;
     this.sun.shadow.mapSize.set(mapRes, mapRes);
-    const d = 18;
-    Object.assign(this.sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 85 });
+    const d = 28;
+    Object.assign(this.sun.shadow.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: 120 });
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.028;
     this.sunDir = new THREE.Vector3(0.42, 0.82, 0.36).normalize();
@@ -1664,7 +1683,8 @@ export class PlaygroundWorld3D {
       uTime: { value: 0 },
       uCloudOpacity: { value: 0.38 },
       uStars: { value: 0.0 },
-      uAurora: { value: 0.0 }
+      uAurora: { value: 0.0 },
+      uScatterBoost: { value: 1.0 }
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.skyUniforms,
@@ -1674,7 +1694,7 @@ export class PlaygroundWorld3D {
       depthWrite: false,
       fog: false
     });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(260, 28, 16), mat);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(470, 28, 16), mat);
     this.sky.renderOrder = -10;
     this.scene.add(this.sky);
   }
@@ -1696,13 +1716,19 @@ export class PlaygroundWorld3D {
     this.hemi.groundColor.set(m.hemiBot);
     this.hemi.intensity = m.hemiI;
     this.renderer.toneMappingExposure = m.exposure ?? 0.93;
-    if (this.bloomPass) {
-      this.bloomPass.strength = m.bloomStrength ?? 0.26;
-      this.bloomPass.threshold = m.bloomThreshold ?? 1.16;
+    if (this.renderPipeline) {
+      this.renderPipeline.configureWorld({
+        arenaId: this.activeWorld?.arenaId || "",
+        mood: m,
+        worldGroup: this.activeWorld?.group || null,
+        sunLight: this.sun,
+        hemiLight: this.hemi,
+        skyUniforms: this.skyUniforms
+      });
     }
   }
 
-  _swapWorld(worldObj, spawn = { x: 0, y: 0, z: 7, yaw: Math.PI }) {
+  _swapWorld(worldObj, spawn = { x: 0, y: 0, z: 7, yaw: Math.PI }, { playFlyover = false } = {}) {
     if (this.activeWorld) {
       this.scene.remove(this.activeWorld.group);
       this.activeWorld.dispose();
@@ -1725,11 +1751,152 @@ export class PlaygroundWorld3D {
     this.selfPlayer.burnt = false;
     this.selfPlayer.boosted = false;
     this.selfPlayer.speed = 0;
+    this.selfPlayer.climbAnim = null;
+    this.selfPlayer.ziplineAnim = null;
+    this.selfPlayer.squashTimer = 0;
     this.activeEffectHud = { label: "", kind: "" };
     this.pendingEffectSfx = "";
+    this.pendingActionMsg = "";
+    this.nearestPrompt = null;
+    this.compassTarget = null;
+    this.compassGrp.visible = false;
     this.selfAvatar.group.position.set(this.selfPlayer.x, this.selfPlayer.y, this.selfPlayer.z);
     this.selfAvatar.group.rotation.y = this.selfPlayer.yaw;
+    this.selfAvatar.group.scale.set(1, 1, 1);
     this.worldCrown.visible = false;
+
+    if (playFlyover) {
+      this.flyover = {
+        active: true,
+        elapsed: 0,
+        duration: 2.5,
+        arenaHalf: worldObj.boundsHalf || 65
+      };
+    } else {
+      this.flyover.active = false;
+    }
+  }
+
+  setRenderStyle(styleId = "auto") {
+    return this.renderPipeline ? this.renderPipeline.setRenderStyle(styleId) : "pbr_ultra";
+  }
+
+  setQualityPreset(qualityId = "auto") {
+    return this.renderPipeline ? this.renderPipeline.setQualityPreset(qualityId) : "ultra";
+  }
+
+  getActiveRenderStyleId() {
+    return this.renderPipeline ? this.renderPipeline.getActiveStyleId() : "pbr_ultra";
+  }
+
+  getActiveRenderStyleLabel() {
+    return this.renderPipeline ? this.renderPipeline.getActiveStyleLabel() : "Physical PBR Ultra";
+  }
+
+  getCurrentFloorLabel() {
+    return this.currentFloorLabel || "1F";
+  }
+
+  getMinimapData() {
+    return this.activeWorld?.minimapData || null;
+  }
+
+  getNearestInteractPrompt() {
+    return this.nearestPrompt;
+  }
+
+  consumeActionMessage() {
+    const m = this.pendingActionMsg;
+    this.pendingActionMsg = "";
+    return m;
+  }
+
+  skipIntroFlyover() {
+    if (this.flyover.active) {
+      this.flyover.active = false;
+      return true;
+    }
+    return false;
+  }
+
+  isFlyoverActive() {
+    return Boolean(this.flyover.active);
+  }
+
+  setCompassTarget(target, colorHex = 0xfacc15) {
+    this.compassTarget = target || null;
+    if (this.compassTarget) {
+      this.compassRingMat.color.setHex(colorHex);
+      this.compassArrowMat.color.setHex(colorHex);
+    } else {
+      this.compassGrp.visible = false;
+    }
+  }
+
+  triggerContextAction() {
+    if (this.flyover.active) {
+      this.flyover.active = false;
+      return true;
+    }
+    if (this.isNearGuide(4.0)) {
+      this.onGuideInteract();
+      return true;
+    }
+    const sp = this.selfPlayer;
+    if (sp.frozen || sp.blindfolded || sp.burnt || sp.climbAnim || sp.ziplineAnim) return false;
+    const hit = this.activeWorld?.findNearestInteractable
+      ? this.activeWorld.findNearestInteractable(sp.x, sp.y + sp.hopOffset, sp.z, this.clock)
+      : null;
+    if (!hit || !hit.item?.onTrigger) return false;
+    const res = hit.item.onTrigger(sp, this.clock) || {};
+    if (res.sfx) this.pendingEffectSfx = res.sfx;
+    if (res.msg) this.pendingActionMsg = res.msg;
+
+    if (res.climbTo) {
+      sp.climbAnim = {
+        elapsed: 0,
+        duration: 0.46,
+        x0: sp.x,
+        y0: sp.y + sp.hopOffset,
+        z0: sp.z,
+        ladderX: res.climbTo.ladderX,
+        ladderZ: res.climbTo.ladderZ,
+        destX: res.climbTo.x,
+        destY: res.climbTo.y,
+        destZ: res.climbTo.z
+      };
+      sp.hopOffset = 0;
+      sp.vy = 0;
+    } else if (res.ziplineTo) {
+      sp.ziplineAnim = {
+        elapsed: 0,
+        duration: res.ziplineTo.duration || 1.15,
+        ...res.ziplineTo
+      };
+      sp.hopOffset = 0;
+      sp.vy = 0;
+    } else if (res.vaultTo) {
+      sp.x = res.vaultTo.x;
+      sp.y = res.vaultTo.y;
+      sp.z = res.vaultTo.z;
+      sp.vy = res.vaultTo.jumpVel || 5.2;
+      sp.hopOffset = 0.12;
+      sp.squashTimer = 0.36;
+      if (res.boostMult) {
+        sp.boostUntil = Math.max(sp.boostUntil, this.clock + (res.boostDur || 1.8));
+        sp.boostMult = Math.max(sp.boostMult, res.boostMult);
+        sp.boostLabel = "AGILITY SHORTCUT BOOST!";
+      }
+    } else if (res.teleportTo) {
+      this.spawnSplashRipple(sp.x, sp.y + 0.08, sp.z, 0x38bdf8, 3.2, 0.55);
+      sp.x = res.teleportTo.x;
+      sp.y = res.teleportTo.y;
+      sp.z = res.teleportTo.z;
+      sp.hopOffset = 0;
+      sp.vy = 0;
+      this.spawnSplashRipple(sp.x, sp.y + 0.08, sp.z, 0xfacc15, 3.4, 0.6);
+    }
+    return true;
   }
 
   getActiveEffectState() {
@@ -1737,6 +1904,10 @@ export class PlaygroundWorld3D {
   }
 
   consumeEffectSfx() {
+    if (this.activeWorld?.consumeWorldSfx) {
+      const ws = this.activeWorld.consumeWorldSfx();
+      if (ws && !this.pendingEffectSfx) this.pendingEffectSfx = ws;
+    }
     const ev = this.pendingEffectSfx;
     this.pendingEffectSfx = "";
     return ev;
@@ -1744,12 +1915,12 @@ export class PlaygroundWorld3D {
 
   enterCourtyardLobby() {
     if (this.guideAvatar) this.guideAvatar.group.visible = true;
-    this._swapWorld(buildCourtyardLobbyScene(), { x: 0, y: 0, z: 7, yaw: Math.PI });
+    this._swapWorld(buildCourtyardLobbyScene(), { x: 0, y: 0, z: 7, yaw: Math.PI }, { playFlyover: false });
   }
 
   enterArena(arenaId, spawn = { x: 0, y: 0, z: 12, yaw: Math.PI }) {
     if (this.guideAvatar) this.guideAvatar.group.visible = false;
-    this._swapWorld(buildArenaScene(arenaId), spawn);
+    this._swapWorld(buildArenaScene(arenaId), spawn, { playFlyover: true });
   }
 
   setSelfIdentity(loginId, label) {
@@ -1900,8 +2071,11 @@ export class PlaygroundWorld3D {
       this.keys.add(k);
       if (k === "shift") this.sprinting = true;
       if (k === "c" || k === "control") this.crouching = true;
-      if (k === "e" && !e.repeat && this.isNearGuide(4.0)) {
-        this.onGuideInteract();
+      if ((k === " " || k === "escape") && this.flyover.active) {
+        this.flyover.active = false;
+      }
+      if (k === "e" && !e.repeat) {
+        this.triggerContextAction();
       }
     };
     this._onKeyUp = (e) => {
@@ -1966,14 +2140,12 @@ export class PlaygroundWorld3D {
   _resize() {
     const w = Math.max(2, this.canvas.clientWidth || window.innerWidth || 800);
     const h = Math.max(2, this.canvas.clientHeight || window.innerHeight || 600);
-    this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    if (this.composer) {
-      this.composer.setSize(w, h);
-      if (this.bloomPass) {
-        this.bloomPass.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
-      }
+    if (this.renderPipeline) {
+      this.renderPipeline.setSize(w, h);
+    } else {
+      this.renderer.setSize(w, h, false);
     }
   }
 
@@ -1988,8 +2160,8 @@ export class PlaygroundWorld3D {
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastT) / 1000));
       this.lastT = now;
       this._step(dt);
-      if (this.composer) {
-        this.composer.render();
+      if (this.renderPipeline) {
+        this.renderPipeline.render();
       } else {
         this.renderer.render(this.scene, this.camera);
       }
@@ -2055,6 +2227,7 @@ export class PlaygroundWorld3D {
     }
     if (fx?.triggerHop && sp.hopOffset <= 0.08 && !sp.frozen && this.clock >= sp.burnStunUntil) {
       sp.vy = fx.jumpVel || 5.4;
+      sp.squashTimer = 0.42;
       this.pendingEffectSfx = fx.triggerBounce ? "bounce" : "hop";
     }
     if (fx?.triggerSlow && !this._wasInSlow) {
@@ -2076,7 +2249,49 @@ export class PlaygroundWorld3D {
       this.activeEffectHud = { label: "", kind: "" };
     }
 
-    const lockedMove = Boolean(sp.frozen || sp.blindfolded || sp.burnt);
+    // Skippable flyover skips immediately if player pushes stick/WASD after 0.35s grace
+    if (this.flyover.active) {
+      this.flyover.elapsed += dt;
+      if ((len > 0.25 && this.flyover.elapsed > 0.35) || this.flyover.elapsed >= this.flyover.duration) {
+        this.flyover.active = false;
+      }
+    }
+
+    // Special vertical kinematics: Ladder/Rope Climbing & Ziplining override standard XZ walk
+    let isClimbing = false;
+    let isZiplining = false;
+    if (sp.climbAnim) {
+      isClimbing = true;
+      sp.climbAnim.elapsed += dt;
+      const u = clamp(sp.climbAnim.elapsed / sp.climbAnim.duration, 0, 1);
+      const smooth = u * u * (3 - 2 * u);
+      sp.x = sp.climbAnim.ladderX + (sp.climbAnim.destX - sp.climbAnim.ladderX) * Math.pow(u, 3);
+      sp.z = sp.climbAnim.ladderZ + (sp.climbAnim.destZ - sp.climbAnim.ladderZ) * Math.pow(u, 3);
+      sp.y = sp.climbAnim.y0 + (sp.climbAnim.destY - sp.climbAnim.y0) * smooth;
+      sp.vx = 0;
+      sp.vz = 0;
+      sp.speed = 0;
+      if (u >= 1) sp.climbAnim = null;
+    } else if (sp.ziplineAnim) {
+      isZiplining = true;
+      sp.ziplineAnim.elapsed += dt;
+      const u = clamp(sp.ziplineAnim.elapsed / sp.ziplineAnim.duration, 0, 1);
+      const sag = Math.sin(u * Math.PI) * 0.45;
+      sp.x = sp.ziplineAnim.x0 + (sp.ziplineAnim.x1 - sp.ziplineAnim.x0) * u;
+      sp.z = sp.ziplineAnim.z0 + (sp.ziplineAnim.z1 - sp.ziplineAnim.z0) * u;
+      sp.y = sp.ziplineAnim.y0 + (sp.ziplineAnim.y1 - sp.ziplineAnim.y0) * u - sag + 0.3 * (1 - u);
+      sp.yaw = Math.atan2(sp.ziplineAnim.x1 - sp.ziplineAnim.x0, sp.ziplineAnim.z1 - sp.ziplineAnim.z0);
+      sp.vx = 0;
+      sp.vz = 0;
+      sp.speed = PG_SPRINT_SPEED;
+      if (u >= 1) {
+        sp.y = sp.ziplineAnim.y1;
+        sp.ziplineAnim = null;
+        sp.squashTimer = 0.3;
+      }
+    }
+
+    const lockedMove = Boolean(sp.frozen || sp.blindfolded || sp.burnt || isClimbing || isZiplining);
     if (lockedMove) {
       ix = 0;
       iz = 0;
@@ -2140,35 +2355,47 @@ export class PlaygroundWorld3D {
 
     // Vertical spring-hop, toadstool launch & ledge drop gravity integration
     const prevHop = sp.hopOffset;
-    if (sp.hopOffset > 0 || sp.vy !== 0) {
+    if (!isClimbing && !isZiplining && (sp.hopOffset > 0 || sp.vy !== 0)) {
       sp.hopOffset += sp.vy * dt;
       sp.vy -= 14.5 * dt;
       if (sp.hopOffset <= 0) {
         sp.hopOffset = 0;
         sp.vy = 0;
         if (prevHop > 0.08) {
+          sp.squashTimer = 0.28;
           this.spawnSplashRipple(sp.x, sp.y + 0.04, sp.z, 0xfef3c7, 2.2, 0.45);
         }
       }
     }
 
+    // Skid-stop dust puff when braking sharply from a sprint
+    if (this._prevSpeed > 6.8 && sp.speed < 2.2 && sp.hopOffset < 0.08 && this.clock - this._lastDustAt > 0.45) {
+      this._lastDustAt = this.clock;
+      this.spawnSplashRipple(sp.x, sp.y + 0.035, sp.z, 0xe2e8f0, 1.8, 0.42);
+    }
+    this._prevSpeed = sp.speed;
+
     const moveMag = Math.hypot(totVx, totVz);
-    if (this.activeWorld && moveMag > 0.03) {
+    if (this.activeWorld && !isClimbing && !isZiplining && moveMag > 0.03) {
+      const prevY = sp.y;
       const prevTotalY = sp.y + sp.hopOffset;
       const probe = { ...sp, y: prevTotalY };
       const next = this.activeWorld.resolveMovement(probe, { x: sp.x + totVx * dt, y: prevTotalY, z: sp.z + totVz * dt }, 0.38);
       sp.x = next.x;
       sp.z = next.z;
       if (next.y > sp.y + 0.35 && sp.hopOffset > 0.1) {
-        // Landed onto an elevated platform during a hop/bounce!
         sp.y = next.y;
         sp.hopOffset = Math.max(0, prevTotalY - next.y);
       } else if (sp.y - next.y > 0.55) {
-        // Stepped off a high ledge — fall smoothly via gravity instead of snapping!
         sp.hopOffset += sp.y - next.y;
         sp.y = next.y;
       } else {
         sp.y += (next.y - sp.y) * Math.min(1, dt * 15);
+      }
+      // Subtle stair footstep puff when ascending/descending staircases
+      if (Math.abs(next.y - prevY) > 0.03 && this.clock - this._lastDustAt > 0.34) {
+        this._lastDustAt = this.clock;
+        this.spawnSplashRipple(sp.x, sp.y + 0.03, sp.z, 0xf1f5f9, 1.35, 0.35);
       }
 
       const surf = this.activeWorld.getSurfaceAt(sp.x, sp.z, sp.y);
@@ -2195,7 +2422,7 @@ export class PlaygroundWorld3D {
           this.onFootstep(surf, sprintNow);
         }
       }
-    } else if (this.activeWorld) {
+    } else if (this.activeWorld && !isClimbing && !isZiplining) {
       const ground = this.activeWorld.getGroundY ? this.activeWorld.getGroundY(sp.x, sp.z, sp.y + sp.hopOffset) : 0;
       if (sp.y - ground > 0.55) {
         sp.hopOffset += sp.y - ground;
@@ -2205,9 +2432,52 @@ export class PlaygroundWorld3D {
       }
     }
 
-    this.selfAvatar.group.position.set(sp.x, sp.y + sp.hopOffset, sp.z);
+    // Automatic Roof & Upper-Story Cutaway + Basement/Sight-Radius Visibility Culling
+    const totalSelfY = sp.y + sp.hopOffset;
+    if (this.activeWorld?.updateVisibilityAndCutaways) {
+      const vis = this.activeWorld.updateVisibilityAndCutaways(sp.x, totalSelfY, sp.z);
+      this.isIndoors = vis.isIndoors;
+      this.inBasement = vis.inBasement;
+      this.currentFloorLabel = vis.floorLabel;
+    } else {
+      this.isIndoors = false;
+      this.inBasement = false;
+      this.currentFloorLabel = floorLabelFromY(totalSelfY);
+    }
+
+    this.nearestPrompt = this.activeWorld?.findNearestInteractable
+      ? this.activeWorld.findNearestInteractable(sp.x, totalSelfY, sp.z, this.clock)
+      : null;
+
+    // Squash-and-stretch bounce feedback
+    if (sp.squashTimer > 0) {
+      sp.squashTimer = Math.max(0, sp.squashTimer - dt);
+      const w = Math.sin(sp.squashTimer * Math.PI * 6.0) * (sp.squashTimer / 0.42);
+      this.selfAvatar.group.scale.set(1 - w * 0.16, 1 + w * 0.24, 1 - w * 0.16);
+    } else {
+      this.selfAvatar.group.scale.set(1, 1, 1);
+    }
+
+    this.selfAvatar.group.position.set(sp.x, totalSelfY, sp.z);
     this.selfAvatar.group.rotation.y = sp.yaw;
-    updateExplorerAvatar(this.selfAvatar, { ...sp, turnRate, hideNameplate: false }, dt, this.clock);
+    updateExplorerAvatar(
+      this.selfAvatar,
+      { ...sp, turnRate, climbing: isClimbing, ziplining: isZiplining, hideNameplate: false },
+      dt,
+      this.clock
+    );
+
+    // Update final-20s directional compass ring toward target
+    if (this.compassTarget) {
+      const cdx = this.compassTarget.x - sp.x;
+      const cdz = this.compassTarget.z - sp.z;
+      const cDist = Math.hypot(cdx, cdz);
+      this.compassGrp.visible = cDist > 2.2;
+      if (this.compassGrp.visible) {
+        this.compassGrp.position.set(sp.x, totalSelfY + 0.04, sp.z);
+        this.compassGrp.rotation.y = Math.atan2(cdx, cdz);
+      }
+    }
 
     // 2. Courtyard Party Guide Helper NPC, remote avatars & active world animations
     if (this.guideAvatar && this.guideAvatar.group.visible) {
@@ -2234,7 +2504,9 @@ export class PlaygroundWorld3D {
       );
     }
     for (const entry of this.remoteAvatars.values()) {
-      if (entry.state) updateExplorerAvatar(entry.av, entry.state, dt, this.clock);
+      const peerInBasement = (entry.state?.y ?? 0) < -1.35;
+      entry.av.group.visible = peerInBasement === this.inBasement;
+      if (entry.state && entry.av.group.visible) updateExplorerAvatar(entry.av, entry.state, dt, this.clock);
     }
     if (this.activeWorld) this.activeWorld.update(dt, this.clock);
 
@@ -2273,19 +2545,78 @@ export class PlaygroundWorld3D {
       }
     }
 
-    // 4. Camera follow & tight player-tracking shadow frustum
-    const horiz = Math.cos(this.camPitch) * this.camDist;
-    const vert = Math.sin(this.camPitch) * this.camDist + 1.3;
-    const desiredCam = new THREE.Vector3(sp.x + Math.sin(this.camYaw) * horiz, sp.y + vert, sp.z + Math.cos(this.camYaw) * horiz);
-    this.camPos.lerp(desiredCam, Math.min(1, dt * 10));
-    const desiredLook = new THREE.Vector3(sp.x, sp.y + 1.15 - (sp.crouching ? 0.2 : 0), sp.z);
-    this.camLook.lerp(desiredLook, Math.min(1, dt * 12));
+    // 4. Camera follow (with indoor pull-in, wall collision avoidance & skippable 2.5s Flyover Intro!)
+    const targetDist = this.isIndoors ? Math.min(this.camDist, 5.4) : this.camDist;
+    const horiz = Math.cos(this.camPitch) * targetDist;
+    const vert = Math.sin(this.camPitch) * targetDist + (this.isIndoors ? 1.05 : 1.3);
+    const pivotY = totalSelfY + 1.15 - (sp.crouching ? 0.2 : 0);
+    let camDestX = sp.x + Math.sin(this.camYaw) * horiz;
+    let camDestY = totalSelfY + vert;
+    let camDestZ = sp.z + Math.cos(this.camYaw) * horiz;
+
+    // Lightweight 2D ray-vs-AABB camera wall avoidance against current-floor walls when indoors
+    if (this.isIndoors && this.activeWorld?.colliders) {
+      const rdx = camDestX - sp.x;
+      const rdz = camDestZ - sp.z;
+      let minHitT = 1.0;
+      for (const c of this.activeWorld.colliders) {
+        if (c.disabled) continue;
+        if (totalSelfY >= c.maxY - 0.3) continue;
+        if (c.minY !== undefined && totalSelfY + 1.4 <= c.minY) continue;
+        // Slab intersection in XZ
+        const invX = Math.abs(rdx) > 1e-5 ? 1 / rdx : 1e5;
+        const invZ = Math.abs(rdz) > 1e-5 ? 1 / rdz : 1e5;
+        const tx1 = (c.minX - sp.x) * invX;
+        const tx2 = (c.maxX - sp.x) * invX;
+        const tz1 = (c.minZ - sp.z) * invZ;
+        const tz2 = (c.maxZ - sp.z) * invZ;
+        const tEnter = Math.max(Math.min(tx1, tx2), Math.min(tz1, tz2));
+        const tExit = Math.min(Math.max(tx1, tx2), Math.max(tz1, tz2));
+        if (tExit >= Math.max(0.08, tEnter) && tEnter > 0.08 && tEnter < minHitT) {
+          minHitT = tEnter;
+        }
+      }
+      if (minHitT < 1.0) {
+        const pull = Math.max(0.28, minHitT * 0.85);
+        camDestX = sp.x + rdx * pull;
+        camDestZ = sp.z + rdz * pull;
+        camDestY = pivotY + (camDestY - pivotY) * Math.max(0.55, pull);
+      }
+    }
+
+    const desiredCam = new THREE.Vector3(camDestX, camDestY, camDestZ);
+    const desiredLook = new THREE.Vector3(sp.x, pivotY, sp.z);
+
+    if (this.flyover.active) {
+      const u = clamp(this.flyover.elapsed / this.flyover.duration, 0, 1);
+      const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      const orbitAng = this.camYaw + (1 - ease) * 0.95;
+      const rFly = this.flyover.arenaHalf * 0.58 * (1 - ease) + targetDist * ease;
+      const yFly = 23.0 * (1 - ease) + camDestY * ease;
+      this.camPos.set(
+        sp.x * ease + Math.sin(orbitAng) * rFly,
+        yFly,
+        sp.z * ease + Math.cos(orbitAng) * rFly
+      );
+      this.camLook.set(sp.x * ease, 3.2 * (1 - ease) + pivotY * ease, (sp.z - 6 * (1 - ease)) * ease);
+    } else {
+      this.camPos.lerp(desiredCam, Math.min(1, dt * 11));
+      this.camLook.lerp(desiredLook, Math.min(1, dt * 13));
+    }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
 
-    this.sun.target.position.set(sp.x, sp.y, sp.z);
-    this.sun.position.set(sp.x + this.sunDir.x * 36, sp.y + this.sunDir.y * 36, sp.z + this.sunDir.z * 36);
-    this.sky.position.set(sp.x, sp.y, sp.z);
+    this.sun.target.position.set(sp.x, totalSelfY, sp.z);
+    this.sun.position.set(sp.x + this.sunDir.x * 42, totalSelfY + this.sunDir.y * 42, sp.z + this.sunDir.z * 42);
+    this.sky.position.set(sp.x, totalSelfY, sp.z);
+
+    if (this.renderPipeline) {
+      this.renderPipeline.updateFrame({
+        clock: this.clock,
+        focusPos: desiredLook,
+        sunDir: this.sunDir
+      });
+    }
   }
 
   dispose() {
@@ -2295,6 +2626,7 @@ export class PlaygroundWorld3D {
     window.removeEventListener("keyup", this._onKeyUp);
     document.removeEventListener("visibilitychange", this._onVis);
     if (this.activeWorld) this.activeWorld.dispose();
+    if (this.renderPipeline) this.renderPipeline.dispose();
     this.renderer.dispose();
   }
 }

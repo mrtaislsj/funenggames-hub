@@ -50,6 +50,7 @@ import {
   makeSmoothFoliageGeo,
   makeTaperedCurveTrunkGeo
 } from "./pg-arenas3d.js";
+import { addFlagstonePathRibbon } from "./pg-world-assets.js";
 
 /* ========================================================================= */
 /* 1. Grand Cobblestone Square (130m x 130m | Default: pbr_ultra)            */
@@ -551,13 +552,14 @@ export function buildRiverbankPasture(b) {
   addClimbableLadder(b, castle.storyGroups["2F"], { x: -26.4, z: -12.4, yBottom: 3.9, yTop: 7.7, rotY: 0 });
   addClimbableLadder(b, null, { x: -41.5, z: 5.5, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Kitchen Cellar Trapdoor (E)" });
 
-  // Secret B1 Cellar Tunnel leading from Castle Cellar (-23, -3) out to Riverside Exit (-8, -12)!
+  // Secret B1 Cellar Tunnel leading from Castle Cellar (-23, -3) out to Riverside Exit (-8.2, -10.2)!
   const tunnelGrp = new THREE.Group();
   b.registerBasementGroup(tunnelGrp);
-  const tunFloor = new THREE.Mesh(b.track(b.makeBeveledBox(17, 0.25, 4.2, 0.02, 1.8)), getArenaMaterial("cobble"));
-  tunFloor.position.set(-15.0, -4.32, -7.5);
+  const tunFloor = new THREE.Mesh(b.track(b.makeBeveledBox(17.5, 0.25, 12.0, 0.02, 1.8)), getArenaMaterial("cobble"));
+  tunFloor.position.set(-14.5, -4.32, -6.5);
   tunnelGrp.add(tunFloor);
-  b.addFlatPlatform(-15.0, -7.5, 8.8, 4.8, -4.2, "crypt");
+  b.addBasementBoxWalls(tunnelGrp, -14.5, -6.5, 17.2, 11.8, -4.2, 3.8, "manorStone", { openWest: true, lightHex: "#f59e0b" });
+  b.addFlatPlatform(-14.5, -6.5, 8.8, 5.9, -4.2, "crypt");
   addSecretRotatingWall(b, tunnelGrp, { x: -23.0, y: -4.2, z: -3.0, width: 2.5, height: 3.4, rotY: Math.PI / 2, label: "Push Loose Cellar Wall (E)", floorLabel: "B1" });
   addClimbableLadder(b, null, { x: -8.2, z: -10.2, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Secret Riverbank Hatch (E)" });
 
@@ -683,6 +685,9 @@ export function buildRiverbankPasture(b) {
     b.addCollider(tx, tz, 0.65, 0.65, 5);
     b.addFoliageZone(tx, tz, kind === "willow" ? 3.8 : 2.6);
   }
+  addFlagstonePathRibbon(b, [[-22, -3], [-4, 0], [18, 0], [18, 13]], { matName: "cobble", width: 2.8 });
+  addFlagstonePathRibbon(b, [[-14, -3], [-14, -22], [-42, -34]], { matName: "cobble", width: 2.5 });
+  addFlagstonePathRibbon(b, [[-14, -3], [-24, 25]], { matName: "cobble", width: 2.5 });
   addInstancedFoliageField(b, { count: 240, areaHalf: 60, seed: 202, avoidFn: (x, z) => Math.abs(x - riverX) < 6.5 || (x < -20 && Math.abs(z + 3) < 15) });
   b.addWildflowerField(120, 205, (x, z) => Math.abs(x - riverX) < 7);
   b.addAmbientWildlife({ kind: "butterflies", count: 14, radius: 34, yMin: 0.9, yMax: 3.4, colorHex: "#fef08a", secondaryHex: "#f472b6", seed: 22 });
@@ -790,23 +795,23 @@ export function buildTwilightAbbey(b) {
     ]
   });
   addClimbableLadder(b, null, { x: -38.2, z: 9.2, yBottom: -4.2, yTop: 0.2, trapdoor: true, label: "Inn Smuggler Trapdoor (E)" });
-  // Secret B1 tunnel from Inn to South Swamp Boat Dock!
+  // Secret B1 tunnel from Inn (z = 13) to South Swamp Boat Dock (-3.5, 47.5)!
   const dockTun = new THREE.Group();
   b.registerBasementGroup(dockTun);
-  const tunMesh = new THREE.Mesh(b.track(b.makeBeveledBox(38, 0.25, 4.4, 0.02, 1.8)), getArenaMaterial("cobble"));
-  tunMesh.position.set(-19, -4.32, 30);
-  tunMesh.rotation.y = -0.62;
+  const tunMesh = new THREE.Mesh(b.track(b.makeBeveledBox(42, 0.26, 38, 0.02, 1.8)), getArenaMaterial("cobble"));
+  tunMesh.position.set(-21, -4.32, 32);
   dockTun.add(tunMesh);
-  b.addFlatPlatform(-19, 30, 22, 20, -4.2, "crypt");
+  b.addBasementBoxWalls(dockTun, -21, 32, 41.8, 37.8, -4.2, 3.8, "manorStone", { openNorth: true, lightHex: "#38bdf8" });
+  b.addFlatPlatform(-21, 32, 20.8, 18.8, -4.2, "crypt");
   addClimbableLadder(b, null, { x: -3.5, z: 47.5, yBottom: -4.2, yTop: 0.2, trapdoor: true, label: "Boat Dock Secret Hatch (E)" });
   furnishInterior(b, swampInn.interiorGroups["1F"], [
     { kind: "hearth", x: -35, y: 0.2, z: 11.8, rotY: Math.PI },
     { kind: "feast_table", x: -33.5, y: 0.2, z: 5.2, w: 4.8 }
   ]);
 
-  // Hollow-Tree Nature Grotto (cx = 26, cz = -4)
-  const grottoDome = new THREE.Mesh(b.track(makeSmoothFoliageGeo(309, 6.2, 4.8, 6.2, 18, 12)), getArenaMaterial("oakBark"));
-  grottoDome.position.set(26, 1.8, -4);
+  // Hollow-Tree Nature Grotto (cx = 26, cz = -4) anchored cleanly to ground
+  const grottoDome = new THREE.Mesh(b.track(makeSmoothFoliageGeo(309, 6.2, 4.4, 6.2, 18, 12)), getArenaMaterial("oakBark"));
+  grottoDome.position.set(26, 0.05, -4);
   b.group.add(grottoDome);
   b.addFlatPlatform(26, -4, 5.2, 5.2, 0.24, "grass");
   b.addSpeedRunePad(26, -4, "#4ade80", "NATURE GROTTO BLESSING!");
@@ -818,6 +823,7 @@ export function buildTwilightAbbey(b) {
     mound.position.set(mx, 0.4, mz);
     mound.receiveShadow = true;
     b.group.add(mound);
+    b.addRadialHill(mx, mz, 3.4, 7.4, 2.35, "grass");
     b.addFlatPlatform(mx, mz, 3.4, 3.4, 2.35, "grass");
     addGrandStaircase(b, b.group, { cx: mx, cz: mz - 5.2, width: 2.2, length: 4.2, y0: 0.1, y1: 2.35, axis: "z", dir: 1, matName: "manorStone" });
 
@@ -855,11 +861,11 @@ export function buildTwilightAbbey(b) {
     bottom: "#111827",
     fog: "#1c263b",
     fogDensity: 0.0058,
-    sunCol: "#bfd9ff",
-    sunI: 1.18,
-    hemiTop: "#64748b",
-    hemiBot: "#1e293b",
-    hemiI: 0.62,
+    sunCol: "#cfe2ff",
+    sunI: 1.56,
+    hemiTop: "#89a3c4",
+    hemiBot: "#2b3952",
+    hemiI: 0.92,
     exposure: 0.92,
     bloomStrength: 0.34,
     bloomThreshold: 0.96,
@@ -880,18 +886,24 @@ export function buildFrontierMonastery(b) {
   const charred = getArenaMaterial("charredAshlar");
   const wood = getArenaMaterial("timberPlank");
 
-  // Wide East-West Frontier Dry Ditch at z = -8 (depth y = -1.25) spanned by 3 Timber Plank Crossings!
-  const ditchTrench = new THREE.Mesh(b.track(b.makeBeveledBox(118, 0.3, 6.8, 0.04, 2.0)), getArenaMaterial("mudSludge"));
-  ditchTrench.position.set(0, -1.35, -8);
+  // Wide East-West Frontier Dry Ditch at z = -8 (visible shallow mud trench + stone curbs, never sinking under ground!)
+  const ditchTrench = new THREE.Mesh(b.track(b.makeBeveledBox(118, 0.14, 6.4, 0.03, 2.0)), getArenaMaterial("mudSludge"));
+  ditchTrench.position.set(0, -0.02, -8);
+  ditchTrench.receiveShadow = true;
   b.group.add(ditchTrench);
-  b.addDepthRect(0, -8, 58, 3.4, -1.22, 0.9);
+  for (const czCurb of [-11.35, -4.65]) {
+    const curb = new THREE.Mesh(b.track(b.makeBeveledBox(118, 0.32, 0.45, 0.03, 1.8)), charred);
+    curb.position.set(0, 0.14, czCurb);
+    b.group.add(curb);
+  }
+  b.addDepthRect(0, -8, 58, 3.0, -0.06, 0.5);
   b.addSurfaceZone(0, -8, 58, 3.2, "mud");
   for (const px of [-32, 0, 32]) {
     const plankSpan = new THREE.Mesh(b.track(b.makeBeveledBox(4.2, 0.24, 8.6, 0.03, 1.5)), wood);
-    plankSpan.position.set(px, 0.08, -8);
+    plankSpan.position.set(px, 0.12, -8);
     plankSpan.castShadow = true;
     b.group.add(plankSpan);
-    b.addFlatPlatform(px, -8, 2.1, 4.3, 0.2, "timber");
+    b.addFlatPlatform(px, -8, 2.1, 4.3, 0.24, "timber");
   }
 
   // DISTRICT 1 (SE): Sunlit 2-Floor Monastery, Cloister Arches & Herb Garden!
@@ -955,6 +967,7 @@ export function buildFrontierMonastery(b) {
   celFloor.position.set(-14, -4.32, -2);
   celFloor.rotation.y = -0.78;
   cellarGrp.add(celFloor);
+  b.addBasementBoxWalls(cellarGrp, -14, -2, 50, 50, -4.2, 3.8, "charredAshlar", { lightHex: "#f59e0b" });
   b.addFlatPlatform(-14, -2, 26, 26, -4.2, "crypt");
   addClimbableLadder(b, null, { x: -34.2, z: -24.2, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Gatehouse Cellar Trapdoor (E)" });
   addClimbableLadder(b, null, { x: 6.0, z: 18.0, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Cloister Cellar Trapdoor (E)" });
@@ -1051,6 +1064,7 @@ export function buildVolcanicJungle(b) {
   const calderaPit = new THREE.Mesh(b.track(new THREE.CylinderGeometry(5.5, 4.2, 0.35, 20)), getArenaMaterial("lavaCrust"));
   calderaPit.position.set(craterX, 2.7, craterZ);
   b.group.add(rimTerrace, calderaPit);
+  b.addRadialHill(craterX, craterZ, 14.5, 22.0, 2.8, "lava_rock");
   b.addFlatPlatform(craterX, craterZ, 13.5, 13.5, 2.8, "lava_rock");
   addGrandStaircase(b, b.group, { cx: craterX, cz: craterZ + 17.5, width: 4.2, length: 8.2, y0: 0, y1: 2.8, axis: "z", dir: -1, matName: "basalt" });
   addGrandStaircase(b, b.group, { cx: craterX + 17.5, cz: craterZ, width: 3.6, length: 8.2, y0: 0, y1: 2.8, axis: "x", dir: -1, matName: "basalt" });
@@ -1082,11 +1096,8 @@ export function buildVolcanicJungle(b) {
   dungeon.add(cavFloor);
   b.addFlatPlatform(-10, -4, cavW * 0.5, cavD * 0.5, -4.6, "lava_rock");
 
-  // Subterranean Cavern Perimeter Rock Walls
-  b.addFloorCollider(-10, -28, 27, 0.8, -4.7, -0.8, "B1");
-  b.addFloorCollider(-10, 20, 27, 0.8, -4.7, -0.8, "B1");
-  b.addFloorCollider(-37, -4, 0.8, 24, -4.7, -0.8, "B1");
-  b.addFloorCollider(17, -4, 0.8, 24, -4.7, -0.8, "B1");
+  // Subterranean Cavern Perimeter Rock Walls + Magma Sconces
+  b.addBasementBoxWalls(dungeon, -10, -4, cavW, cavD, -4.6, 4.2, "basalt", { lightHex: "#f97316" });
 
   // Flowing Underground Molten Lava River + Bouncy Basalt Stepping Stones!
   const lavaBase = getArenaMaterial("lavaCrust");
@@ -1138,6 +1149,8 @@ export function buildVolcanicJungle(b) {
   addSecretRotatingWall(b, dungeon, { x: -34, y: -4.6, z: 14, width: 2.6, height: 3.4, wallMatName: "basalt", label: "Push Loose Cavern Rock (E)", floorLabel: "B1" });
   addClimbableLadder(b, null, { x: -35, z: 17.5, yBottom: -4.6, yTop: 0, rope: true, label: "Waterfall Cavern Rope (E)" });
 
+  addFlagstonePathRibbon(b, [[42, 31], [14, 18], [-6, -2]], { matName: "basalt", width: 2.6 });
+  addFlagstonePathRibbon(b, [[-6, 18], [-34, 18]], { matName: "basalt", width: 2.4 });
   addInstancedFoliageField(b, { kind: "fern", count: 160, areaHalf: 56, seed: 505, avoidFn: (x, z) => z > 38 || Math.hypot(x - craterX, z - craterZ) < 23 });
   b.addBiomeParticles({ kind: "embers", count: 130, colorHex: "#fb923c", secondaryHex: "#fde047", yMin: 0.2, yMax: 8.5, size: 0.18 });
 
@@ -1237,8 +1250,8 @@ export function buildCanopyVillage(b) {
     { kind: "rug", x: 0, y: 4.5, z: -6, w: 8, d: 8 }
   ]);
 
-  // DISTRICT 2: 4 Satellite Canopy Treehouses (y = 4.5) linked by Swaying Rope-and-Plank Bridges + Bouncy Giant Mushrooms!
-  const satCoords = [[-32, -6], [32, -6], [-26, -34], [26, -34]];
+  // DISTRICT 2: 4 Orthogonal Satellite Canopy Treehouses (y = 4.5) linked by Walkable Rope-and-Plank Bridges!
+  const satCoords = [[-32, -6], [32, -6], [-32, -34], [32, -34]];
   for (const [tx, tz] of satCoords) {
     const trunk = new THREE.Mesh(b.track(new THREE.CylinderGeometry(2.4, 3.4, 4.5, 12)), bark);
     trunk.position.set(tx, 2.25, tz);
@@ -1250,38 +1263,44 @@ export function buildCanopyVillage(b) {
       wallMatName: "timberPlank", trimMatName: "nordicTimber", roofMatName: "topiaryHedge", plinth: false,
       stories: [{
         floorY: 4.5, height: 3.5, floorLabel: "2F",
-        openSides: { east: tx < 0, west: tx > 0, south: tz < -15 }
+        openSides: { east: tx < 0, west: tx > 0, north: tz > -15, south: tz < -15 }
       }]
     });
   }
 
-  // Rope-and-Plank Bridges linking Grand Tree 2F <-> East/West Treehouses <-> North Treehouses
+  // Orthogonal Rope-and-Plank Bridges with Safe Side-Rail Colliders
   const buildRopeBridge = (x0, z0, x1, z1, y = 4.5) => {
     const dx = x1 - x0;
     const dz = z1 - z0;
     const len = Math.hypot(dx, dz);
     const cx = (x0 + x1) * 0.5;
     const cz = (z0 + z1) * 0.5;
-    const yaw = Math.atan2(dx, dz);
-    const span = new THREE.Mesh(b.track(b.makeBeveledBox(2.6, 0.18, len, 0.02, 1.5)), plank);
+    const alongX = Math.abs(dx) >= Math.abs(dz);
+    const yaw = alongX ? Math.PI / 2 : 0;
+    const span = new THREE.Mesh(b.track(b.makeBeveledBox(3.0, 0.18, len + 0.4, 0.02, 1.5)), plank);
     span.position.set(cx, y - 0.08, cz);
     span.rotation.y = yaw;
     span.castShadow = true;
-    for (const sx of [-1.25, 1.25]) {
-      const rope = new THREE.Mesh(b.track(b.makeBeveledBox(0.08, 0.95, len, 0.01, 1.2)), darkWood);
-      rope.position.set(cx + Math.cos(yaw) * sx, y + 0.45, cz - Math.sin(yaw) * sx);
+    b.group.add(span);
+    for (const side of [-1.42, 1.42]) {
+      const rx = alongX ? cx : cx + side;
+      const rz = alongX ? cz + side : cz;
+      const rope = new THREE.Mesh(b.track(b.makeBeveledBox(0.1, 0.95, len + 0.2, 0.01, 1.2)), darkWood);
+      rope.position.set(rx, y + 0.48, rz);
       rope.rotation.y = yaw;
       b.group.add(rope);
+      b.addFloorCollider(rx, rz, alongX ? len * 0.5 : 0.14, alongX ? 0.14 : len * 0.5, y, y + 1.05, "2F", { minimap: false });
     }
-    b.group.add(span);
-    const alongX = Math.abs(dx) >= Math.abs(dz);
-    b.addFlatPlatform(cx, cz, alongX ? len * 0.5 : 1.35, alongX ? 1.35 : len * 0.5, y, "timber");
+    b.addFlatPlatform(cx, cz, alongX ? len * 0.5 + 0.3 : 1.4, alongX ? 1.4 : len * 0.5 + 0.3, y, "timber");
   };
   buildRopeBridge(-9, -6, -27, -6, 4.5);
   buildRopeBridge(9, -6, 27, -6, 4.5);
-  buildRopeBridge(-30, -11, -27, -29, 4.5);
-  buildRopeBridge(30, -11, 27, -29, 4.5);
-  buildRopeBridge(-21, -34, 21, -34, 4.5);
+  buildRopeBridge(-32, -11, -32, -29, 4.5);
+  buildRopeBridge(32, -11, 32, -29, 4.5);
+  buildRopeBridge(-27, -34, 27, -34, 4.5);
+
+  addFlagstonePathRibbon(b, [[0, 3], [0, 24]], { matName: "timberPlank", width: 2.8 });
+  addFlagstonePathRibbon(b, [[-18, 4], [0, 8], [18, 4]], { matName: "timberPlank", width: 2.4 });
 
   // Giant Spotted Red Bouncy Mushrooms launching from 1F straight up to 2F Treehouse Decks!
   for (const [mx, mz] of [[-18, 4], [18, 4], [-38, -18], [38, -18], [0, -24]]) {

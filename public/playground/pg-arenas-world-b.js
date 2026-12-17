@@ -39,6 +39,7 @@ import {
   getArenaMaterial,
   makeDisplacedBoulderGeo
 } from "./pg-arenas3d.js";
+import { addFlagstonePathRibbon } from "./pg-world-assets.js";
 
 /* ========================================================================= */
 /* 7. White-Stone Hedge Citadel (140m x 140m | Default: aaa_cel_toon)        */
@@ -159,7 +160,8 @@ export function buildWhitestoneCitadel(b) {
   const mineFloor = new THREE.Mesh(b.track(b.makeBeveledBox(40, 0.3, 18, 0.03, 2.0)), getArenaMaterial("craggyRock"));
   mineFloor.position.set(38, -4.35, 12);
   mineGrp.add(mineFloor);
-  b.addFlatPlatform(38, 12, 20, 9, -4.2, "crypt");
+  b.addBasementBoxWalls(mineGrp, 38, 12, 39.8, 17.8, -4.2, 3.8, "craggyRock", { lightHex: "#fbbf24" });
+  b.addFlatPlatform(38, 12, 19.8, 8.8, -4.2, "crypt");
   furnishInterior(b, mineGrp, [{ kind: "treasure_chest", x: 38, y: -4.2, z: 14 }]);
   addClimbableLadder(b, null, { x: 22, z: 18, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Dwarven Mine Ladder (E)" });
   addClimbableLadder(b, null, { x: 54, z: 6, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Outer Mine Shaft Ladder (E)" });
@@ -300,13 +302,15 @@ export function buildSunstoneOasis(b) {
   // Secret B1 Quicksand Cave Tunnel from West Dunes (-40, -18) -> Oasis Well (36, 12)!
   const sandCave = new THREE.Group();
   b.registerBasementGroup(sandCave);
-  const caveFloor = new THREE.Mesh(b.track(b.makeBeveledBox(82, 0.3, 6.5, 0.03, 2.0)), sandstone);
+  const caveFloor = new THREE.Mesh(b.track(b.makeBeveledBox(84, 0.3, 38, 0.03, 2.0)), sandstone);
   caveFloor.position.set(-2, -4.35, -3);
-  caveFloor.rotation.y = -0.36;
   sandCave.add(caveFloor);
-  b.addFlatPlatform(-2, -3, 42, 20, -4.2, "sand");
+  b.addBasementBoxWalls(sandCave, -2, -3, 83.8, 37.8, -4.2, 3.8, "sandstone", { lightHex: "#38bdf8" });
+  b.addFlatPlatform(-2, -3, 41.8, 18.8, -4.2, "sand");
   addClimbableLadder(b, null, { x: -40, z: -18, yBottom: -4.2, yTop: 0, rope: true, label: "Quicksand Cave Rope (E)" });
   addClimbableLadder(b, null, { x: 36, z: 12, yBottom: -4.2, yTop: 0, rope: true, label: "Oasis Well Ladder (E)" });
+  addFlagstonePathRibbon(b, [[0, 46], [0, -30]], { matName: "sandstone", width: 3.2 });
+  addFlagstonePathRibbon(b, [[-30, 26], [0, 18], [26, 22]], { matName: "sandstone", width: 2.6 });
 
   b.addBiomeParticles({ kind: "pollen", count: 110, colorHex: "#fde68a", secondaryHex: "#fed7aa", yMin: 0.2, yMax: 5.5, size: 0.15 });
 
@@ -420,13 +424,14 @@ export function buildWillowManor(b) {
     { kind: "bookshelf", x: -8.5, y: 8.0, z: -18.0, w: 4.4, rotY: Math.PI / 2 }
   ]);
 
-  // Separate Basement #1 (WEST): Lever-Gated Secret Cellar Maze -> Escapes to Compost Garden (-38, 0)!
+  // Separate Basement #1 (WEST): Lever-Gated Secret Cellar Maze -> Escapes to Compost Garden (-38, -4.5)!
   const westB1 = new THREE.Group();
   b.registerBasementGroup(westB1);
-  const wFloor = new THREE.Mesh(b.track(b.makeBeveledBox(34, 0.28, 18, 0.03, 1.8)), getArenaMaterial("cobble"));
-  wFloor.position.set(-24, -4.34, -12);
+  const wFloor = new THREE.Mesh(b.track(b.makeBeveledBox(36, 0.28, 26, 0.03, 1.8)), getArenaMaterial("cobble"));
+  wFloor.position.set(-24, -4.34, -14);
   westB1.add(wFloor);
-  b.addFlatPlatform(-24, -12, 17, 9, -4.2, "crypt");
+  b.addBasementBoxWalls(westB1, -24, -14, 35.8, 25.8, -4.2, 3.8, "manorStone", { lightHex: "#a7f3d0" });
+  b.addFlatPlatform(-24, -14, 17.8, 12.8, -4.2, "crypt");
   addClimbableLadder(b, null, { x: -9.8, z: -23.5, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Secret Study Cellar Ladder (E)" });
   addClimbableLadder(b, null, { x: -38.0, z: -4.5, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Compost Garden Escape Hatch (E)" });
   addTeleportLever(b, { x: -20, y: -4.2, z: -14, destX: 0, destY: 8.0, destZ: -16, label: "Pull Attic Warp Lever (E)" });
@@ -437,8 +442,10 @@ export function buildWillowManor(b) {
   const eFloor = new THREE.Mesh(b.track(b.makeBeveledBox(14, 0.28, 14, 0.03, 1.8)), manorStone);
   eFloor.position.set(10, -4.34, -14);
   eastB1.add(eFloor);
-  b.addFlatPlatform(10, -14, 7, 7, -4.2, "crypt");
-  b.addFloorCollider(3.0, -14, 0.4, 7.0, -4.3, -0.5, "B1");
+  b.addBasementBoxWalls(eastB1, 10, -14, 13.8, 13.8, -4.2, 3.8, "manorStone", { lightHex: "#c084fc" });
+  b.addFlatPlatform(10, -14, 6.8, 6.8, -4.2, "crypt");
+  addFlagstonePathRibbon(b, [[0, 42], [0, -6]], { matName: "cobble", width: 3.0 });
+  addFlagstonePathRibbon(b, [[-30, 26], [0, 16], [30, 12]], { matName: "cobble", width: 2.5 });
   addClimbableLadder(b, null, { x: 9.5, z: -11.5, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Vampire Crypt Stairs (E)" });
   furnishInterior(b, eastB1, [
     { kind: "sarcophagus", x: 11, y: -4.2, z: -16.5 },
@@ -458,12 +465,12 @@ export function buildWillowManor(b) {
     bottom: "#111827",
     fog: "#212d3d",
     fogDensity: 0.0056,
-    sunCol: "#c7d2fe",
-    sunI: 1.22,
-    hemiTop: "#64748b",
-    hemiBot: "#1e293b",
-    hemiI: 0.64,
-    exposure: 0.92,
+    sunCol: "#dbeafe",
+    sunI: 1.56,
+    hemiTop: "#89a3c4",
+    hemiBot: "#2b3952",
+    hemiI: 0.90,
+    exposure: 0.96,
     bloomStrength: 0.34,
     bloomThreshold: 0.95,
     stars: 0.88
@@ -505,19 +512,20 @@ export function buildFrostfjordHarbor(b) {
     });
   }
 
-  // 3 Extended Frosted Timber Piers (x = -28, 0, 28)
+  // 3 Extended Frosted Timber Piers (x = -28, 0, 28) at walkable dock height y = 0.48 with pilings
   for (const px of [-28, 0, 28]) {
-    const pier = new THREE.Mesh(b.track(b.makeBeveledBox(5.6, 0.26, 26, 0.03, 1.6)), plank);
-    pier.position.set(px, 0.72, 27);
+    const pier = new THREE.Mesh(b.track(b.makeBeveledBox(5.6, 0.24, 26, 0.03, 1.6)), plank);
+    pier.position.set(px, 0.36, 27);
     pier.castShadow = true;
+    pier.receiveShadow = true;
     b.group.add(pier);
-    b.addFlatPlatform(px, 27, 2.8, 13, 0.85, "timber");
-    b.addRamp(px - 2.6, px + 2.6, 10.5, 14.5, "z", 0, 0.85, "timber");
+    b.addFlatPlatform(px, 27, 2.8, 13, 0.48, "timber");
+    b.addRamp(px - 2.6, px + 2.6, 11.5, 14.5, "z", 0, 0.48, "timber");
   }
 
   // 2 Full-Scale Moored Viking Dragon Longships (walkable decks, shield gunwales & climbable 2F Crow's Nests!)
-  addBoardableVikingLongship(b, { cx: -16, cz: 34, deckY: 1.15, rotY: 0, pierX: -25.2, pierZ: 31, pierY: 0.85, sailStripe: "stripedWarm" });
-  addBoardableVikingLongship(b, { cx: 16, cz: 34, deckY: 1.15, rotY: 0, pierX: 25.2, pierZ: 31, pierY: 0.85, sailStripe: "stripedCool" });
+  addBoardableVikingLongship(b, { cx: -16, cz: 34, deckY: 0.95, rotY: 0, pierX: -25.2, pierZ: 31, pierY: 0.48, sailStripe: "stripedWarm" });
+  addBoardableVikingLongship(b, { cx: 16, cz: 34, deckY: 0.95, rotY: 0, pierX: 25.2, pierZ: 31, pierY: 0.48, sailStripe: "stripedCool" });
 
   // Fish Market Stalls & Crackling Shoreline Bonfires
   b.addMarketStall(-14, 10, 0.2, "stripedCool");
@@ -584,6 +592,9 @@ export function buildFrostfjordHarbor(b) {
     b.addCollider(px, pz, 0.6, 0.6, 5);
     b.addCover(px, pz, 2.5);
   }
+  addFlagstonePathRibbon(b, [[0, -14], [0, 12]], { matName: "cobble", width: 3.2 });
+  addFlagstonePathRibbon(b, [[-28, 12], [28, 12]], { matName: "cobble", width: 2.8 });
+  addFlagstonePathRibbon(b, [[-28, -22], [0, -10], [28, -22]], { matName: "cobble", width: 2.5 });
   b.addBiomeParticles({ kind: "snow", count: 150, colorHex: "#f8fafc", secondaryHex: "#bae6fd", yMin: 0.2, yMax: 7.5, size: 0.19 });
 
   return b.buildResult({
@@ -767,10 +778,11 @@ export function buildClockworkCourtyard(b) {
   // B1 Damp Stone Gear-Crypt Tunnel beneath the Canal to Market Square (16, -14)!
   const cryptTun = new THREE.Group();
   b.registerBasementGroup(cryptTun);
-  const cFloor = new THREE.Mesh(b.track(b.makeBeveledBox(8, 0.28, 48, 0.03, 1.8)), stone);
-  cFloor.position.set(16, -4.34, 10);
+  const cFloor = new THREE.Mesh(b.track(b.makeBeveledBox(8.4, 0.28, 45, 0.03, 1.8)), stone);
+  cFloor.position.set(16, -4.34, 6.8);
   cryptTun.add(cFloor);
-  b.addFlatPlatform(16, 10, 4.0, 24, -4.2, "crypt");
+  b.addBasementBoxWalls(cryptTun, 16, 6.8, 8.2, 44.6, -4.2, 3.8, "manorStone", { openSouth: true, lightHex: "#f59e0b" });
+  b.addFlatPlatform(16, 6.8, 4.0, 22.4, -4.2, "crypt");
   addClimbableLadder(b, null, { x: 16, z: -13, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Market Square Canal Crypt Hatch (E)" });
 
   b.addSteamGeyser(6, 28, { brassCollar: true });
@@ -919,6 +931,7 @@ export function buildStarlightGlade(b) {
   const gFloor = new THREE.Mesh(b.track(b.makeBeveledBox(22, 0.3, 56, 0.03, 2.0)), stone);
   gFloor.position.set(23, -4.35, 1);
   geodeGrotto.add(gFloor);
+  b.addBasementBoxWalls(geodeGrotto, 23, 1, 22.2, 56.2, -4.2, 3.8, "manorStone", { lightHex: "#38bdf8" });
   b.addFlatPlatform(23, 1, 11, 28, -4.2, "crypt");
   for (let gi = 0; gi < 10; gi += 1) {
     const gz = -22 + gi * 5.2;
@@ -931,6 +944,8 @@ export function buildStarlightGlade(b) {
   addClimbableLadder(b, null, { x: 28, z: -24, yBottom: -4.2, yTop: 0, trapdoor: true, label: "Crystal Geode Grotto Stairs (E)" });
   addClimbableLadder(b, null, { x: 18, z: 26, yBottom: -4.2, yTop: 0, trapdoor: true, label: "South Geode Grotto Hatch (E)" });
 
+  addFlagstonePathRibbon(b, [[0, 4.5], [0, 8], [-26, 8], [-28, -15]], { matName: "marble", width: 2.5 });
+  addFlagstonePathRibbon(b, [[0, 8], [26, 8], [28, -16]], { matName: "marble", width: 2.5 });
   b.addGroundMist({ count: 20, areaHalf: 48, y: 0.24, colorHex: "#38bdf8", opacity: 0.2, seed: 1212 });
   b.addAmbientWildlife({ kind: "butterflies", count: 16, radius: 34, yMin: 1.0, yMax: 4.5, colorHex: "#67e8f9", secondaryHex: "#f0abfc", seed: 120 });
   b.addBiomeParticles({ kind: "fireflies", count: 140, colorHex: "#38bdf8", secondaryHex: "#e879f9", yMin: 0.3, yMax: 6.8, size: 0.21 });

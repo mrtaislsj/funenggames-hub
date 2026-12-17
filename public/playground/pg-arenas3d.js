@@ -30,6 +30,23 @@ import {
 import { attachPlaygroundStyleShader } from "./pg-render-styles.js";
 import { floorLabelFromY } from "./pg-interiors3d.js";
 import {
+  addAmphoraBazaarCluster,
+  addArcheryRange,
+  addBlacksmithForgeProps,
+  addCampfireRing,
+  addClockworkStreetLamp,
+  addCrystalToadstoolCluster,
+  addFlowerPergola,
+  addGothicMemorialCryptlet,
+  addHeroStatueMonument,
+  addLogChoppingStation,
+  addNordicFishRack,
+  addParkGazebo,
+  addSupplyWagon,
+  addWayfinderSignpost,
+  addWishingWell
+} from "./pg-world-assets.js";
+import {
   buildCanopyVillage,
   buildCobblestoneSquare,
   buildFrontierMonastery,
@@ -1218,7 +1235,7 @@ export function makeDisplacedBoulderGeo(seed = 1, rx = 1, ry = 0.75, rz = 0.9, d
     if (v.y < -ry * 0.35) v.y = -ry * 0.35;
     pos.setXYZ(i, v.x, v.y, v.z);
   }
-  const nonIdx = g.toNonIndexed();
+  const nonIdx = (g.index ? g.toNonIndexed() : g);
   g.dispose();
   nonIdx.computeVertexNormals();
   return applyWorldBoxUVs(nonIdx, 1.5);
@@ -1263,7 +1280,7 @@ export function buildCrystalClusterGeo(seed = 1, count = 5, scale = 1) {
     const tip = (main ? 0.32 : 0.14 + rng() * 0.16) * scale;
     const shaft = new THREE.CylinderGeometry(rad * 0.82, rad, sh, 6, 1, false).translate(0, sh * 0.5, 0);
     const cone = new THREE.ConeGeometry(rad * 0.82, tip, 6, 1, false).translate(0, sh + tip * 0.5, 0);
-    const merged = mergeGeometries([shaft.toNonIndexed(), cone.toNonIndexed()], false);
+    const merged = mergeGeometries([(shaft.index ? shaft.toNonIndexed() : shaft), (cone.index ? cone.toNonIndexed() : cone)], false);
     shaft.dispose();
     cone.dispose();
     const ang = (i / Math.max(1, count - 1)) * Math.PI * 2 + rng() * 0.4;
@@ -1618,6 +1635,327 @@ class ArenaBuilder {
     this.addSurfaceZone((minX + maxX) * 0.5, (minZ + maxZ) * 0.5, (maxX - minX) * 0.5, (maxZ - minZ) * 0.5, surface, (y0 + y1) * 0.5);
   }
 
+  addRadialHill(cx, cz, innerR, outerR, topY, surface = "cobblestone") {
+    this.platforms.push({
+      minX: cx - outerR,
+      maxX: cx + outerR,
+      minZ: cz - outerR,
+      maxZ: cz + outerR,
+      radialHill: { cx, cz, innerR, outerR, topY }
+    });
+    this.addSurfaceZone(cx, cz, outerR, outerR, surface, topY * 0.5);
+  }
+
+  addBasementBoxWalls(grp, cx, cz, w, d, floorY = -4.2, height = 3.8, wallMatName = "manorStone", {
+    lightHex = "#fbbf24", openNorth = false, openSouth = false, openWest = false, openEast = false
+  } = {}) {
+    const mat = getArenaMaterial(wallMatName);
+    const t = 0.55;
+    const midY = floorY + height * 0.5;
+    const walls = [];
+    if (!openNorth) walls.push([w, height, t, cx, midY, cz - d * 0.5]);
+    if (!openSouth) walls.push([w, height, t, cx, midY, cz + d * 0.5]);
+    if (!openWest) walls.push([t, height, d, cx - w * 0.5, midY, cz]);
+    if (!openEast) walls.push([t, height, d, cx + w * 0.5, midY, cz]);
+    for (const [ww, wh, wd, wx, wy, wz] of walls) {
+      const m = new THREE.Mesh(this.track(this.makeBeveledBox(ww, wh, wd, 0.03, 1.8)), mat);
+      m.position.set(wx, wy, wz);
+      m.receiveShadow = true;
+      grp.add(m);
+      this.addFloorCollider(wx, wz, ww * 0.5, wd * 0.5, floorY, floorY + height, "B1", { minimap: true });
+    }
+    const glowMat = this.track(new THREE.MeshBasicMaterial({ color: new THREE.Color(lightHex) }));
+    const sconceGeo = this.track(new THREE.SphereGeometry(0.18, 8, 6));
+    const sconcePts = [
+      [cx - w * 0.42, floorY + 2.3, cz - d * 0.32],
+      [cx + w * 0.42, floorY + 2.3, cz - d * 0.32],
+      [cx - w * 0.42, floorY + 2.3, cz + d * 0.32],
+      [cx + w * 0.42, floorY + 2.3, cz + d * 0.32]
+    ];
+    for (const [sx, sy, sz] of sconcePts) {
+      const orb = new THREE.Mesh(sconceGeo, glowMat);
+      orb.position.set(sx, sy, sz);
+      grp.add(orb);
+    }
+    const pLight = new THREE.PointLight(new THREE.Color(lightHex), 1.65, Math.max(w, d) * 0.9, 1.4);
+    pLight.position.set(cx, floorY + height - 0.5, cz);
+    grp.add(pLight);
+  }
+
+  populateRichEnvironment() {
+    const id = this.meta?.id || "cobblestone_square";
+    let seed = 1337;
+    for (let i = 0; i < id.length; i += 1) seed = (Math.imul(seed, 31) + id.charCodeAt(i)) >>> 0;
+    const rng = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+
+    const biomeTreeKind = {
+      cobblestone_square: "oak",
+      riverbank_pasture: "oak",
+      twilight_abbey: "willow",
+      frontier_monastery: "oak",
+      volcanic_jungle: "palm",
+      canopy_village: "oak",
+      whitestone_citadel: "oak",
+      sunstone_oasis: "palm",
+      willow_manor: "willow",
+      frostfjord_harbor: "pine",
+      clockwork_courtyard: "oak",
+      starlight_glade: "willow"
+    }[id] || "oak";
+
+    const isSnow = id === "frostfjord_harbor";
+    const isDesert = id === "sunstone_oasis";
+    const isVolcano = id === "volcanic_jungle";
+    const isGothic = id === "twilight_abbey" || id === "willow_manor";
+    const isGlade = id === "starlight_glade";
+    const isNight = isGothic || isGlade;
+    const isTown = id === "cobblestone_square" || id === "whitestone_citadel" || id === "clockwork_courtyard";
+    const rockMat = getArenaMaterial(isVolcano ? "basalt" : isDesert ? "sandstone" : isNight ? "manorStone" : "craggyRock");
+
+    const placed = [];
+    const maxR = this.arenaHalf - 5.5;
+
+    const isMarsh = id === "twilight_abbey";
+    const getBaseY = (x, z) => {
+      if (!isMarsh) return 0;
+      let y = 0;
+      for (const dzFn of this.depthZones) {
+        const dy = dzFn(x, z);
+        if (dy !== null && dy < y) y = dy;
+      }
+      return y;
+    };
+
+    const isSpotClear = (x, z, pad = 3.2, allowShallowBog = isMarsh) => {
+      if (Math.abs(x) > maxR || Math.abs(z) > maxR) return false;
+      if (Math.hypot(x, z) < 7.2) return false;
+      for (const sp of this.meta?.spawns || []) {
+        const sx = sp.x ?? sp[0] ?? 0;
+        const sz = sp.z ?? sp[1] ?? 0;
+        if (Math.hypot(x - sx, z - sz) < 4.6) return false;
+      }
+      if (!allowShallowBog) {
+        for (const dzFn of this.depthZones) {
+          const dy = dzFn(x, z);
+          if (dy !== null && dy < -0.04) return false;
+        }
+      }
+      for (const it of this.interactables) {
+        if (Math.abs((it.y || 0)) < 1.5 && Math.hypot(x - it.x, z - it.z) < 4.8) return false;
+      }
+      for (const p of this.platforms) {
+        if ((p.topY ?? 0) < -1.0) continue;
+        if (x >= p.minX - 1.8 && x <= p.maxX + 1.8 && z >= p.minZ - 1.8 && z <= p.maxZ + 1.8) return false;
+      }
+      for (const c of this.colliders) {
+        if (c.minY !== undefined && c.minY > 1.2) continue;
+        if (c.maxY !== undefined && c.maxY < -0.5) continue;
+        if (x >= c.minX - pad && x <= c.maxX + pad && z >= c.minZ - pad && z <= c.maxZ + pad) return false;
+      }
+      for (const q of placed) {
+        if (Math.hypot(x - q.x, z - q.z) < pad + q.r) return false;
+      }
+      return true;
+    };
+
+    const tryPlaceFeature = (pad, fn) => {
+      for (let k = 0; k < 45; k += 1) {
+        const fx = (rng() * 2 - 1) * (maxR - 2);
+        const fz = (rng() * 2 - 1) * (maxR - 2);
+        if (isSpotClear(fx, fz, pad)) {
+          fn(fx, fz, rng() * Math.PI * 2);
+          placed.push({ x: fx, z: fz, r: pad });
+          return true;
+        }
+      }
+      return false;
+    };
+
+    // 1. Place 14–18 Signature Multi-Part Hero Landmarks tailored to each arena's biome!
+    if (isTown || id === "frontier_monastery" || id === "riverbank_pasture") {
+      tryPlaceFeature(4.2, (x, z) => addParkGazebo(this, x, z, { stoneMatName: id === "whitestone_citadel" ? "whiteLimestone" : "limestone" }));
+      tryPlaceFeature(3.4, (x, z) => addWishingWell(this, x, z));
+      tryPlaceFeature(3.4, (x, z, ry) => addHeroStatueMonument(this, x, z, ry));
+      tryPlaceFeature(3.4, (x, z, ry) => addHeroStatueMonument(this, x, z, ry));
+      tryPlaceFeature(3.6, (x, z, ry) => addSupplyWagon(this, x, z, ry, { covered: true, clothName: "stripedWarm" }));
+      tryPlaceFeature(3.6, (x, z, ry) => addSupplyWagon(this, x, z, ry, { covered: false }));
+      tryPlaceFeature(3.4, (x, z, ry) => addArcheryRange(this, x, z, ry));
+      tryPlaceFeature(3.2, (x, z, ry) => addBlacksmithForgeProps(this, x, z, ry));
+      tryPlaceFeature(3.6, (x, z, ry) => addFlowerPergola(this, x, z, ry));
+      tryPlaceFeature(3.6, (x, z, ry) => addFlowerPergola(this, x, z, ry));
+      tryPlaceFeature(3.0, (x, z, ry) => addLogChoppingStation(this, x, z, ry));
+      tryPlaceFeature(2.8, (x, z, ry) => addAmphoraBazaarCluster(this, x, z, ry));
+      if (id === "clockwork_courtyard") {
+        for (let k = 0; k < 5; k += 1) tryPlaceFeature(2.4, (x, z, ry) => addClockworkStreetLamp(this, x, z, ry));
+      }
+    } else if (isDesert) {
+      tryPlaceFeature(3.4, (x, z) => addWishingWell(this, x, z, { stoneMatName: "sandstone", roofMatName: "stripedWarm" }));
+      tryPlaceFeature(3.4, (x, z, ry) => addHeroStatueMonument(this, x, z, ry, { stoneMatName: "sandstone", obelisk: true, glowHex: "#f59e0b" }));
+      tryPlaceFeature(3.4, (x, z, ry) => addHeroStatueMonument(this, x, z, ry, { stoneMatName: "sandstone", obelisk: true, glowHex: "#38bdf8" }));
+      for (let k = 0; k < 4; k += 1) tryPlaceFeature(3.2, (x, z, ry) => addAmphoraBazaarCluster(this, x, z, ry));
+      for (let k = 0; k < 3; k += 1) tryPlaceFeature(3.6, (x, z, ry) => addSupplyWagon(this, x, z, ry, { covered: true, clothName: k % 2 ? "stripedCool" : "stripedWarm" }));
+      tryPlaceFeature(3.4, (x, z) => addCampfireRing(this, x, z));
+      tryPlaceFeature(3.2, (x, z, ry) => addArcheryRange(this, x, z, ry));
+    } else if (isSnow) {
+      for (let k = 0; k < 4; k += 1) tryPlaceFeature(3.2, (x, z, ry) => addNordicFishRack(this, x, z, ry));
+      for (let k = 0; k < 3; k += 1) tryPlaceFeature(3.5, (x, z) => addCampfireRing(this, x, z, { snow: true }));
+      for (let k = 0; k < 2; k += 1) tryPlaceFeature(3.0, (x, z, ry) => addLogChoppingStation(this, x, z, ry));
+      tryPlaceFeature(3.6, (x, z, ry) => addSupplyWagon(this, x, z, ry, { covered: false }));
+      tryPlaceFeature(3.2, (x, z, ry) => addBlacksmithForgeProps(this, x, z, ry));
+      tryPlaceFeature(3.4, (x, z, ry) => addHeroStatueMonument(this, x, z, ry, { stoneMatName: "manorStone", obelisk: true, glowHex: "#38bdf8" }));
+    } else if (isGothic) {
+      for (let k = 0; k < 5; k += 1) tryPlaceFeature(3.0, (x, z, ry) => addGothicMemorialCryptlet(this, x, z, ry));
+      tryPlaceFeature(3.4, (x, z) => addWishingWell(this, x, z, { stoneMatName: "manorStone", roofMatName: "nordicTimber" }));
+      tryPlaceFeature(3.6, (x, z, ry) => addSupplyWagon(this, x, z, ry, { covered: false }));
+      tryPlaceFeature(3.4, (x, z) => addCampfireRing(this, x, z));
+      tryPlaceFeature(3.0, (x, z, ry) => addLogChoppingStation(this, x, z, ry));
+      tryPlaceFeature(4.0, (x, z) => addParkGazebo(this, x, z, { stoneMatName: "manorStone", roofMatName: "manorStone" }));
+    } else if (isVolcano) {
+      for (let k = 0; k < 3; k += 1) tryPlaceFeature(3.4, (x, z) => addCampfireRing(this, x, z));
+      for (let k = 0; k < 2; k += 1) tryPlaceFeature(3.4, (x, z, ry) => addHeroStatueMonument(this, x, z, ry, { stoneMatName: "basalt", obelisk: true, glowHex: "#f97316" }));
+      for (let k = 0; k < 2; k += 1) tryPlaceFeature(3.0, (x, z, ry) => addLogChoppingStation(this, x, z, ry));
+      for (let k = 0; k < 2; k += 1) tryPlaceFeature(3.0, (x, z, ry) => addAmphoraBazaarCluster(this, x, z, ry));
+      tryPlaceFeature(3.2, (x, z, ry) => addArcheryRange(this, x, z, ry));
+    } else if (isGlade || id === "canopy_village") {
+      for (let k = 0; k < 6; k += 1) tryPlaceFeature(2.8, (x, z) => addCrystalToadstoolCluster(this, x, z, k + 1));
+      for (let k = 0; k < 2; k += 1) tryPlaceFeature(3.6, (x, z, ry) => addFlowerPergola(this, x, z, ry));
+      tryPlaceFeature(4.0, (x, z) => addParkGazebo(this, x, z, { stoneMatName: "marble", roofMatName: "gladeMoss" }));
+      tryPlaceFeature(3.4, (x, z) => addCampfireRing(this, x, z));
+      tryPlaceFeature(3.4, (x, z, ry) => addArcheryRange(this, x, z, ry));
+    }
+
+    // Add 4 Wooden Wayfinder Signposts near crossroads in every arena!
+    for (let k = 0; k < 4; k += 1) {
+      tryPlaceFeature(2.4, (x, z, ry) => addWayfinderSignpost(this, x, z, ry));
+    }
+
+    // 2. Fill remaining open plazas, courtyards & lanes with 56 varied trees, hedges, boulders, market stalls, crates & lamps!
+    let placedCount = 0;
+    for (let attempt = 0; attempt < 420 && placedCount < 56; attempt += 1) {
+      const gx = (rng() * 2 - 1) * maxR;
+      const gz = (rng() * 2 - 1) * maxR;
+      const roll = rng();
+
+      if (roll < 0.28) {
+        if (!isSpotClear(gx, gz, 3.5)) continue;
+        const by = getBaseY(gx, gz);
+        const tKind = isGothic && rng() > 0.5 ? "dead" : biomeTreeKind;
+        const tr = buildUpgradedSplineTree({ kind: tKind, seed: Math.floor(rng() * 9000), height: 4.8 + rng() * 2.3, snowCap: isSnow });
+        tr.group.position.set(gx, by, gz);
+        this.group.add(tr.group);
+        this.addCollider(gx, gz, 0.65, 0.65, 4.6);
+        this.addFoliageZone(gx, gz, 2.8);
+        placed.push({ x: gx, z: gz, r: 3.3 });
+        placedCount += 1;
+      } else if (roll < 0.44) {
+        if (!isSpotClear(gx, gz, 2.8, false)) continue;
+        this.addBarrelCrateCluster(gx, gz, rng() * Math.PI * 2);
+        placed.push({ x: gx, z: gz, r: 2.5 });
+        placedCount += 1;
+      } else if (roll < 0.60) {
+        if (!isSpotClear(gx, gz, 3.0)) continue;
+        const by = getBaseY(gx, gz);
+        const bw = 1.5 + rng() * 1.4;
+        const bh = 1.1 + rng() * 1.2;
+        const bd = 1.4 + rng() * 1.3;
+        const boulder = new THREE.Mesh(this.track(makeDisplacedBoulderGeo(attempt + 71, bw, bh, bd, 1)), rockMat);
+        boulder.position.set(gx, by + bh * 0.44, gz);
+        boulder.rotation.y = rng() * Math.PI * 2;
+        boulder.castShadow = true;
+        boulder.receiveShadow = true;
+        this.group.add(boulder);
+        this.addCollider(gx, gz, bw * 0.72, bd * 0.72, bh + 0.5);
+        this.addCover(gx, gz, Math.max(bw, bd) + 1.2);
+        placed.push({ x: gx, z: gz, r: 2.7 });
+        placedCount += 1;
+      } else if (roll < 0.75) {
+        if (!isSpotClear(gx, gz, 3.4)) continue;
+        if (!isDesert && !isVolcano && !isSnow) {
+          this.addSculptedHedge(gx, gz, 3.4 + rng() * 2.2, 1.35, 1.4, { flowers: !isNight });
+        } else if (isDesert) {
+          addAmphoraBazaarCluster(this, gx, gz, rng() * Math.PI * 2);
+        } else if (isSnow) {
+          addNordicFishRack(this, gx, gz, rng() * Math.PI * 2);
+        } else {
+          addCrystalToadstoolCluster(this, gx, gz, attempt);
+        }
+        placed.push({ x: gx, z: gz, r: 3.0 });
+        placedCount += 1;
+      } else if (roll < 0.88) {
+        if (!isSpotClear(gx, gz, 3.5)) continue;
+        if (isTown || isDesert) {
+          this.addMarketStall(gx, gz, rng() * Math.PI * 2, rng() > 0.5 ? "stripedWarm" : "stripedCool");
+        } else if (isGlade) {
+          addCrystalToadstoolCluster(this, gx, gz, attempt + 30);
+        } else if (isGothic) {
+          addGothicMemorialCryptlet(this, gx, gz, rng() * Math.PI * 2);
+        } else {
+          addLogChoppingStation(this, gx, gz, rng() * Math.PI * 2);
+        }
+        placed.push({ x: gx, z: gz, r: 3.2 });
+        placedCount += 1;
+      } else {
+        if (!isSpotClear(gx, gz, 3.0)) continue;
+        this.addLanternPost(gx, gz, { iron: isNight || isTown });
+        placed.push({ x: gx, z: gz, r: 2.8 });
+        placedCount += 1;
+      }
+    }
+
+    // 3. Scatter 220 instanced low ground tufts / pebbles / wildflowers to break up any flat ground
+    const tuftGeo = this.track(new THREE.ConeGeometry(0.18, 0.34, 5));
+    tuftGeo.translate(0, 0.16, 0);
+    const tuftColor = isSnow ? 0xe0f2fe : isDesert ? 0xd4a373 : isVolcano ? 0x57534e : isGlade ? 0x38bdf8 : isNight ? 0x2d4a3e : 0x4d7c3f;
+    const tuftMat = this.track(new THREE.MeshStandardMaterial({
+      color: tuftColor,
+      roughness: 0.85,
+      ...(isGlade ? { emissive: 0x0ea5e9, emissiveIntensity: 0.7 } : {})
+    }));
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 220; i += 1) {
+      const tx = (rng() * 2 - 1) * (this.arenaHalf - 3);
+      const tz = (rng() * 2 - 1) * (this.arenaHalf - 3);
+      let blocked = false;
+      for (const dzFn of this.depthZones) {
+        const dy = dzFn(tx, tz);
+        if (dy !== null && dy < -0.05) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      dummy.position.set(tx, 0, tz);
+      dummy.rotation.set(0, rng() * Math.PI * 2, (rng() - 0.5) * 0.25);
+      const sc = 0.65 + rng() * 0.95;
+      dummy.scale.set(sc, sc * (0.7 + rng() * 0.6), sc);
+      dummy.updateMatrix();
+      this.addInstanced("autoGroundTufts", tuftGeo, tuftMat, dummy.matrix, { castShadow: false, receiveShadow: true });
+    }
+  }
+
+  carveGroundBasins() {
+    if (!this._groundMesh || !this.depthZones.length) return;
+    const geo = this._groundMesh.geometry;
+    const pos = geo.attributes.position;
+    if (!pos) return;
+    const baseTop = this._groundYTop ?? 0;
+    let modified = false;
+    for (let i = 0; i < pos.count; i += 1) {
+      const vx = pos.getX(i);
+      const vz = pos.getZ(i);
+      let y = baseTop;
+      for (const dzFn of this.depthZones) {
+        const dy = dzFn(vx, vz);
+        if (dy !== null && dy < y) y = dy;
+      }
+      if (y !== baseTop) {
+        pos.setY(i, y - baseTop);
+        modified = true;
+      }
+    }
+    if (modified) {
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+  }
+
   addBoxProp(w, h, d, mat, x, y, z, { collide = true, cover = false, bevel = 0.04, meters = 1.6, rotY = 0, castShadow = true } = {}) {
     const geo = makeBeveledBoxGeo(w, h, d, bevel, meters);
     this.track(geo);
@@ -1660,16 +1998,33 @@ class ArenaBuilder {
   }
 
   buildGround(matName, { half = this.arenaHalf + 3, meters = 2.6, yTop = 0, warmHex = "#fff5d6", coolHex = "#cbd5e1", macroStrength = 0.16 } = {}) {
-    const geo = applyWorldBoxUVs(new THREE.BoxGeometry(half * 2, 0.6, half * 2), meters);
-    this.track(geo);
+    const segs = 92;
+    const planeGeo = new THREE.PlaneGeometry(half * 2, half * 2, segs, segs);
+    planeGeo.rotateX(-Math.PI / 2);
+    const pos = planeGeo.attributes.position;
+    const uv = planeGeo.attributes.uv;
+    const inv = 1 / Math.max(0.05, meters);
+    for (let i = 0; i < pos.count; i += 1) {
+      uv.setXY(i, pos.getX(i) * inv, pos.getZ(i) * inv);
+    }
+    this.track(planeGeo);
     const baseMat = getArenaMaterial(matName);
     const mat = macroStrength > 0
       ? createMacroVariedGroundMaterial(baseMat, { warmHex, coolHex, strength: macroStrength, track: (o) => this.track(o) })
       : baseMat;
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = yTop - 0.3;
+    const mesh = new THREE.Mesh(planeGeo, mat);
+    mesh.position.y = yTop;
     mesh.receiveShadow = true;
     this.group.add(mesh);
+
+    // Sub-crust bedrock box safely below all river/fjord/ocean basins (-0.85m)
+    const crustGeo = this.track(new THREE.BoxGeometry(half * 2, 0.5, half * 2));
+    const crust = new THREE.Mesh(crustGeo, baseMat);
+    crust.position.y = yTop - 1.1;
+    this.group.add(crust);
+
+    this._groundMesh = mesh;
+    this._groundYTop = yTop;
     return mesh;
   }
 
@@ -2893,6 +3248,8 @@ class ArenaBuilder {
   }
 
   buildResult(mood) {
+    this.carveGroundBasins();
+    this.populateRichEnvironment();
     this.finalizeInstances();
     const bound = this.arenaHalf - 0.85;
     const defaultSurface = this.meta?.surface || "cobblestone";
@@ -2924,7 +3281,13 @@ class ArenaBuilder {
           if (inHole) continue;
         }
         let y = p.topY ?? 0;
-        if (p.rampAxis === "x") {
+        if (p.radialHill) {
+          const rh = p.radialHill;
+          const dist = Math.hypot(x - rh.cx, z - rh.cz);
+          if (dist >= rh.outerR) continue;
+          if (dist <= rh.innerR) y = rh.topY;
+          else y = rh.topY * (1 - (dist - rh.innerR) / Math.max(0.05, rh.outerR - rh.innerR));
+        } else if (p.rampAxis === "x") {
           const t = Math.max(0, Math.min(1, (x - p.minX) / Math.max(0.01, p.maxX - p.minX)));
           y = p.y0 + (p.y1 - p.y0) * t;
         } else if (p.rampAxis === "z") {
@@ -2933,13 +3296,13 @@ class ArenaBuilder {
         }
         if (y < -1.2) hasBasementSlabHere = true;
         if (y < lowest) lowest = y;
-        if (y <= curY + 1.05 && (best === null || y > best)) {
+        if (y <= curY + 1.2 && (best === null || y > best)) {
           best = y;
         }
       }
 
       if (!(curY < -1.25 && hasBasementSlabHere)) {
-        if (terrainY <= curY + 1.05 && (best === null || terrainY > best)) {
+        if (terrainY <= curY + 1.2 && (best === null || terrainY > best)) {
           best = terrainY;
         }
       }

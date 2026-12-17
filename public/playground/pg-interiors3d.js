@@ -23,19 +23,12 @@ export function getOpticalGlassMaterial(colorHex = "#93c5fd", { stained = false,
   const key = `${colorHex}|${stained ? 1 : 0}|${emissiveIntensity}`;
   if (glassMatCache.has(key)) return glassMatCache.get(key);
   const col = new THREE.Color(colorHex);
-  const mat = new THREE.MeshPhysicalMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     color: col,
     emissive: col,
-    emissiveIntensity: stained ? emissiveIntensity + 0.25 : emissiveIntensity,
-    roughness: stained ? 0.14 : 0.06,
-    metalness: 0.04,
-    transmission: stained ? 0.62 : 0.82,
-    ior: 1.5,
-    thickness: 0.45,
-    iridescence: stained ? 0.82 : 0.38,
-    iridescenceIOR: 1.35,
-    clearcoat: 0.96,
-    clearcoatRoughness: 0.08,
+    emissiveIntensity: stained ? emissiveIntensity + 0.3 : emissiveIntensity + 0.12,
+    roughness: stained ? 0.16 : 0.08,
+    metalness: 0.12,
     transparent: true,
     opacity: stained ? 0.86 : 0.72,
     side: THREE.DoubleSide
@@ -390,9 +383,10 @@ export function addEnterableBuilding(b, {
   const sortedStories = [...stories].sort((a, c) => a.floorY - c.floorY);
   const lowestAboveGround = sortedStories.find((s) => s.floorY >= -0.3) || sortedStories[0];
   if (plinth && lowestAboveGround && lowestAboveGround.floorY >= -0.1) {
-    const pH = Math.max(0.24, lowestAboveGround.floorY + 0.16);
+    const topPlinthY = lowestAboveGround.floorY - 0.006;
+    const pH = Math.max(0.24, topPlinthY + 0.24);
     const plinthMesh = new THREE.Mesh(b.track(b.makeBeveledBox(w + 0.44, pH, d + 0.44, 0.04, 1.8)), wallMat);
-    plinthMesh.position.set(cx, pH * 0.5 - 0.12, cz);
+    plinthMesh.position.set(cx, topPlinthY - pH * 0.5, cz);
     plinthMesh.receiveShadow = true;
     buildingRoot.add(plinthMesh);
   }
@@ -461,9 +455,9 @@ export function addEnterableBuilding(b, {
         }
       }
     } else {
-      // Thin interior floorboards/tile overlay at y = 0.02
-      const overlay = new THREE.Mesh(b.track(b.makeBeveledBox(w - 0.3, 0.06, d - 0.3, 0.01, 1.8)), sMat);
-      overlay.position.set(cx, st.floorY + 0.01, cz);
+      // Crisp interior floorboards/tile overlay sitting cleanly above ground & foundation plinth
+      const overlay = new THREE.Mesh(b.track(b.makeBeveledBox(w - 0.3, 0.03, d - 0.3, 0.008, 1.8)), sMat);
+      overlay.position.set(cx, st.floorY + 0.012, cz);
       overlay.receiveShadow = true;
       sGrp.add(overlay);
     }
@@ -535,10 +529,10 @@ export function addEnterableBuilding(b, {
         colorHex: st.lightHex || "#ffbf69",
         radius: Math.min(w, d) * 0.42,
         opacity: 0.24,
-        y: st.floorY + 0.025,
+        y: st.floorY + 0.042,
         track: (o) => b.track(o)
       });
-      pool.mesh.position.set(cx, st.floorY + 0.025, cz);
+      pool.mesh.position.set(cx, st.floorY + 0.042, cz);
       furnGrp.add(pool.mesh);
     }
 
@@ -899,12 +893,61 @@ export function addClimbableLadder(b, parent, {
 
   const performClimb = (sp, goingUp) => {
     const destY = goingUp ? yTop : yBottom;
-    const push = goingUp ? -exitOffset : exitOffset;
+    const d1 = Math.max(exitOffset, 1.48);
+    const d2 = d1 + 0.55;
+    const sign = goingUp ? -1 : 1;
+    const candidates = [
+      [x + fwdX * sign * d1, z + fwdZ * sign * d1],
+      [x - fwdX * sign * d1, z - fwdZ * sign * d1],
+      [x + fwdZ * d1, z - fwdX * d1],
+      [x - fwdZ * d1, z + fwdX * d1],
+      [x + fwdX * sign * d2, z + fwdZ * sign * d2],
+      [x - fwdX * sign * d2, z - fwdZ * sign * d2],
+      [x + fwdZ * d2, z - fwdX * d2],
+      [x - fwdZ * d2, z + fwdX * d2]
+    ];
+
+    const hasFloorAt = (tx, tz) => {
+      if (Math.abs(destY) <= 0.55) return true;
+      for (const p of b.platforms || []) {
+        if (p.topY === undefined || Math.abs(p.topY - destY) > 0.45) continue;
+        if (tx < p.minX + 0.25 || tx > p.maxX - 0.25 || tz < p.minZ + 0.25 || tz > p.maxZ - 0.25) continue;
+        let inHole = false;
+        for (const h of p.holes || []) {
+          if (tx >= h.minX - 0.05 && tx <= h.maxX + 0.05 && tz >= h.minZ - 0.05 && tz <= h.maxZ + 0.05) {
+            inHole = true;
+            break;
+          }
+        }
+        if (!inHole) return true;
+      }
+      return false;
+    };
+
+    let bestX = candidates[0][0];
+    let bestZ = candidates[0][1];
+    for (const [cxTry, czTry] of candidates) {
+      let blocked = false;
+      for (const c of b.colliders || []) {
+        if (c.disabled) continue;
+        if (destY >= c.maxY - 0.15) continue;
+        if (c.minY !== undefined && destY + 1.5 <= c.minY) continue;
+        if (cxTry >= c.minX - 0.36 && cxTry <= c.maxX + 0.36 && czTry >= c.minZ - 0.36 && czTry <= c.maxZ + 0.36) {
+          blocked = true;
+          break;
+        }
+      }
+      if (!blocked && hasFloorAt(cxTry, czTry)) {
+        bestX = cxTry;
+        bestZ = czTry;
+        break;
+      }
+    }
     return {
       climbTo: {
-        x: x + fwdX * push,
+        x: bestX,
         y: destY,
-        z: z + fwdZ * push,
+        z: bestZ,
         fromY: sp.y,
         ladderX: x,
         ladderZ: z
@@ -994,6 +1037,19 @@ export function addVaultShortcut(b, {
     grp.add(c);
   }
 
+  const cosV = Math.abs(Math.cos(rotY));
+  const sinV = Math.abs(Math.sin(rotY));
+  b.addFloorCollider(
+    x,
+    z,
+    cosV * (width * 0.48) + sinV * 0.2,
+    sinV * (width * 0.48) + cosV * 0.2,
+    y,
+    y + 0.92,
+    floorLabelFromY(y),
+    { minimap: false }
+  );
+
   const fwdX = Math.sin(rotY);
   const fwdZ = Math.cos(rotY);
   b.addInteractable({
@@ -1030,7 +1086,7 @@ export function addTeleportLever(b, {
   const grp = new THREE.Group();
   grp.position.set(x, y, z);
   grp.rotation.y = rotY;
-  b.group.add(grp);
+  (y < -1.2 && b.basementRoot ? b.basementRoot : b.group).add(grp);
 
   const stone = b.mat("limestone");
   const iron = b.mat("wroughtIron");
@@ -1177,13 +1233,12 @@ export function addBouncyMushroomPad(b, {
   const grp = new THREE.Group();
   grp.position.set(x, y, z);
   const stemMat = b.track(new THREE.MeshStandardMaterial({ color: 0xf5ebd6, roughness: 0.72 }));
-  const capMat = new THREE.MeshPhysicalMaterial({
+  const capMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(capHex),
     emissive: new THREE.Color(glowHex),
-    emissiveIntensity: 0.42,
-    roughness: 0.26,
-    clearcoat: 0.82,
-    iridescence: 0.65
+    emissiveIntensity: 0.45,
+    roughness: 0.24,
+    metalness: 0.06
   });
   capMat.userData.pgSurfaceKind = "crystal";
   b.track(capMat);
@@ -1409,8 +1464,8 @@ export function furnishInterior(b, parent, items = []) {
     if (it.kind === "rug") {
       const rw = it.w || 4.2;
       const rd = it.d || 3.0;
-      const rug = new THREE.Mesh(b.track(b.makeBeveledBox(rw, 0.045, rd, 0.01, 2.2)), carpet);
-      rug.position.y = 0.025;
+      const rug = new THREE.Mesh(b.track(b.makeBeveledBox(rw, 0.036, rd, 0.01, 2.2)), carpet);
+      rug.position.y = 0.044;
       rug.receiveShadow = true;
       g.add(rug);
       b.addSurfaceZone(x, z, rw * 0.5, rd * 0.5, "rug", y);
@@ -1591,7 +1646,7 @@ export function furnishInterior(b, parent, items = []) {
       b.addFloorCollider(x, z, cos * pw * 0.5 + sin * 0.34, sin * pw * 0.5 + cos * 0.34, y, y + 1.05, fLabel);
       b.addCover(x, z, pw * 0.5 + 0.8);
     } else if (it.kind === "armor_rack") {
-      const steel = new THREE.MeshPhysicalMaterial({ color: 0xdbe4ee, metalness: 0.92, roughness: 0.2, anisotropy: 0.7, clearcoat: 0.4 });
+      const steel = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, metalness: 0.9, roughness: 0.22 });
       steel.userData.pgSurfaceKind = "metal";
       b.track(steel);
       const stand = new THREE.Mesh(b.track(new THREE.CylinderGeometry(0.06, 0.28, 1.85, 8)), darkWood);

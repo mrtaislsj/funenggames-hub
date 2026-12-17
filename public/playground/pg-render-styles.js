@@ -313,6 +313,9 @@ void main() {
   float cDepth = readLinDepth( vUv );
   if ( uHasDepth > 0.5 ) {
     float coc = clamp( ( abs( cDepth - uFocusDist ) - 5.2 ) / ( cDepth < uFocusDist ? 5.5 : 32.0 ), 0.0, 1.0 ) * uBokehStrength;
+    // Keep player avatar & overhead nameplate sprites razor-sharp in the center gameplay zone
+    float centerSafe = smoothstep( 0.16, 0.34, length( vUv - vec2( 0.5, 0.46 ) ) );
+    coc *= centerSafe;
     if ( coc > 0.03 ) {
       float rad = mix( 3.5, 6.5, uQualityUltra ) * coc;
       vec3 acc = col * 1.4;

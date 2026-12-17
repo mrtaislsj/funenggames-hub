@@ -383,6 +383,7 @@ describe("Class Playground D1, isolate tick sync & compliance", () => {
       "/playground/pg-net.js",
       "/playground/pg-render-styles.js",
       "/playground/pg-interiors3d.js",
+      "/playground/pg-world-assets.js",
       "/playground/pg-arenas-world-a.js",
       "/playground/pg-arenas-world-b.js",
       "/playground/pg-arenas3d.js",

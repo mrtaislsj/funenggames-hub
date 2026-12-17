@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#120e26" />
+  <title>Spelling Boss Raid — SLSJ English Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Orbitron:wght@700;800;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/spell/spell.css?v=1" />
+  <script src="/session-guard.js?v=2"></script>
+  <script src="/live/live-watchdog.js?v=3" defer></script>
+</head>
+<body>
+  <main id="spellAppRoot" class="spell-app-root">
+    <!-- =================================================================
+         1. TWIN ARCADE MARQUEE PICKER (/spell LAUNCH SCREEN)
+         ================================================================= -->
+    <section id="spellLaunchView" class="spell-launch-view" aria-label="Spelling Boss Raid Campaign Picker">
+      <div class="spell-launch-topbar">
+        <a href="/" class="spell-hub-link">RETURN TO ARCADE HUB</a>
+        <div id="spellUserBadge" class="spell-user-pill">AUTHENTICATING RAIDER...</div>
+      </div>
+
+      <header class="spell-marquee-header">
+        <div class="spell-marquee-kicker">HD-2D 32-BIT CLASSROOM CO-OP RAID</div>
+        <h1 class="spell-marquee-title">SPELLING BOSS RAID</h1>
+        <p class="spell-marquee-sub">Strictly isolated P.3 &amp; P.4 campaigns · Striker, Medic &amp; Tank co-op roles · Guided Chunks, Trap-Letter Focus &amp; Full Spell Strike</p>
+      </header>
+
+      <div class="spell-cartridge-grid" role="group" aria-label="Select Isolated Grade Cartridge">
+        <!-- P.3 CARTRIDGE -->
+        <button type="button" id="spellCardP3" class="spell-cartridge-card is-selected" data-grade="p3" aria-pressed="true">
+          <div class="spell-card-top">
+            <span class="spell-grade-lock-pill">P.3 ONLY</span>
+            <span class="spell-coop-tag">CO-OP RAID &middot; P.3</span>
+          </div>
+          <div class="spell-preview-bezel">
+            <canvas id="spellPreviewP3" width="160" height="90" class="spell-preview-canvas" aria-hidden="true"></canvas>
+          </div>
+          <div class="spell-card-title-row">
+            <canvas id="spellCrestP3" width="26" height="26" data-css-size="26" aria-hidden="true"></canvas>
+            <div>
+              <h2 class="spell-card-title">The Obsidian Banquet</h2>
+              <div class="spell-card-boss">Boss: Arch-Warden Malakor</div>
+            </div>
+          </div>
+          <div class="spell-card-phases">
+            Phase 1: The Pantry Gate (C/U, a/an, -s/-es) &middot; Phase 2: Clockwork Calendar (1st-31st, Months, Events, on/from...to) &middot; Phase 3: Recipe Forge (Verbs, it/them, into portions)
+          </div>
+        </button>
+
+        <!-- P.4 CARTRIDGE -->
+        <button type="button" id="spellCardP4" class="spell-cartridge-card" data-grade="p4" aria-pressed="false">
+          <div class="spell-card-top">
+            <span class="spell-grade-lock-pill">P.4 ONLY</span>
+            <span class="spell-coop-tag">CO-OP RAID &middot; P.4</span>
+          </div>
+          <div class="spell-preview-bezel">
+            <canvas id="spellPreviewP4" width="160" height="90" class="spell-preview-canvas" aria-hidden="true"></canvas>
+          </div>
+          <div class="spell-card-title-row">
+            <canvas id="spellCrestP4" width="26" height="26" data-css-size="26" aria-hidden="true"></canvas>
+            <div>
+              <h2 class="spell-card-title">The Neon Nostalgia Citadel</h2>
+              <div class="spell-card-boss">Boss: Grand Curator Chronos</div>
+            </div>
+          </div>
+          <div class="spell-card-phases">
+            Phase 1: Harbour Market (Containers &amp; HK$) &middot; Phase 2: Imperial Kitchen (Dishes &amp; good/bad) &middot; Phase 3: Retro-Future Gallery (Venues, Gadgets &amp; Was/Were) &middot; Phase 4: Mirror Stairwell (Self-Reliance &amp; by Reflexives)
+          </div>
+        </button>
+      </div>
+
+      <!-- LAUNCH CONFIGURATION CONSOLE -->
+      <div class="spell-console-panel">
+        <div class="spell-control-row">
+          <span class="spell-control-label">LAUNCH MODE</span>
+          <div class="spell-segmented">
+            <button type="button" id="spellModeSoloBtn" class="spell-seg-btn is-active">Solo Practice (iPad)</button>
+            <button type="button" id="spellModeRaidBtn" class="spell-seg-btn">Classroom Raid (Room Sync)</button>
+          </div>
+        </div>
+
+        <div id="spellRoomControlsRow" class="spell-room-inputs" hidden>
+          <label for="spellRoomCodeInput" class="spell-control-label">ROOM CODE</label>
+          <input
+            type="text"
+            id="spellRoomCodeInput"
+            class="spell-pin-input"
+            maxlength="6"
+            placeholder="6-CHAR PIN"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+          />
+          <div id="spellHostRoomWrap" class="spell-host-wrap" hidden>
+            <select id="spellClassFilterSelect" class="spell-class-select" aria-label="Target Class Filter">
+              <option value="">All Standard Classes</option>
+              <option value="3A">Class 3A</option>
+              <option value="3B">Class 3B</option>
+              <option value="3C">Class 3C</option>
+              <option value="3D">Class 3D</option>
+              <option value="4A">Class 4A</option>
+              <option value="4B">Class 4B</option>
+              <option value="4C">Class 4C</option>
+            </select>
+            <button type="button" id="spellHostCreateBtn" class="spell-host-btn">OPEN HOST PROJECTOR ROOM</button>
+          </div>
+        </div>
+
+        <div class="spell-control-row">
+          <span class="spell-control-label">DIFFICULTY TIER</span>
+          <div class="spell-segmented">
+            <button type="button" class="spell-seg-btn" data-spell-tier="1">Tier 1: Guided Chunks</button>
+            <button type="button" class="spell-seg-btn is-active" data-spell-tier="2">Tier 2: Trap-Letter Focus</button>
+            <button type="button" class="spell-seg-btn" data-spell-tier="3">Tier 3: Full Spell Strike (1.5x)</button>
+          </div>
+        </div>
+
+        <div id="spellLaunchError" class="spell-error-banner" hidden role="alert"></div>
+
+        <button type="button" id="spellLaunchStartBtn" class="spell-primary-btn">
+          LAUNCH P.3 SOLO RAID — THE OBSIDIAN BANQUET
+        </button>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         2. LIVE RAID STAGE (16:9 HOST PROJECTOR & 4:3 STUDENT IPAD)
+         ================================================================= -->
+    <section id="spellRaidView" class="spell-raid-view" hidden aria-label="Active Spelling Boss Raid">
+      <header class="spell-raid-hud-top">
+        <div class="spell-hud-group">
+          <span id="spellHudGradeTag" class="spell-hud-tag" data-grade="p3">P.3 ONLY</span>
+          <span id="spellHudPhaseTitle" class="spell-hud-phase">PHASE 1/3: THE PANTRY GATE</span>
+          <span id="spellHudBossHpText" class="spell-hud-hp">Arch-Warden Malakor</span>
+          <span id="spellHudRoomPill" class="spell-hud-room-pill" hidden>ROOM ------</span>
+        </div>
+
+        <div class="spell-hud-group">
+          <div class="spell-role-badge">
+            <canvas id="spellHudRoleCrest" width="16" height="16" data-css-size="16" aria-hidden="true"></canvas>
+            <span id="spellHudRoleName">STRIKER</span>
+          </div>
+          <span id="spellHudPlayerTag" class="spell-hud-hp">RAIDER</span>
+          <span class="spell-role-badge">STREAK <strong id="spellHudStreakVal">0</strong></span>
+          <div class="spell-audio-ctrl">
+            <button type="button" id="spellMuteBtn" class="spell-icon-btn" aria-label="Toggle Sound">
+              <canvas id="spellMuteCanvas" width="20" height="20" data-css-size="20"></canvas>
+            </button>
+            <input type="range" id="spellVolSlider" class="spell-vol-slider" min="0" max="100" value="76" aria-label="Master Volume" />
+          </div>
+          <button type="button" id="spellExitRaidBtn" class="spell-mini-btn">EXIT</button>
+        </div>
+      </header>
+
+      <div id="spellTelegraphBanner" class="spell-telegraph-banner" hidden role="status" aria-live="assertive"></div>
+
+      <div id="spellStageShell" class="spell-stage-shell">
+        <canvas id="spellStageCanvas" class="spell-stage-canvas" width="480" height="360"></canvas>
+      </div>
+
+      <!-- HOST PROJECTOR CONSOLE (16:9) -->
+      <footer id="spellHostDock" class="spell-host-dock" hidden>
+        <div class="spell-host-bar">
+          <div class="spell-host-pin-box">
+            <span>JOIN AT /spell &middot; ROOM</span>
+            <span id="spellHostPinBig" class="spell-host-pin-code">------</span>
+            <span id="spellHostPhaseFocus" class="spell-hud-hp"></span>
+          </div>
+          <div class="spell-hud-group">
+            <button type="button" class="spell-seg-btn" data-host-tier="1">Tier 1</button>
+            <button type="button" class="spell-seg-btn is-active" data-host-tier="2">Tier 2</button>
+            <button type="button" class="spell-seg-btn" data-host-tier="3">Tier 3</button>
+            <button type="button" id="spellHostChargeBtn" class="spell-mini-btn">Trigger 5s Boss Charge</button>
+            <button type="button" id="spellHostResetBtn" class="spell-mini-btn">Reset Boss HP</button>
+          </div>
+        </div>
+        <div id="spellHostRosterList" class="spell-roster-strip" aria-label="Connected Classroom Raiders"></div>
+      </footer>
+
+      <!-- STUDENT IPAD / SOLO DOCK (4:3 visualViewport-safe) -->
+      <footer id="spellPlayDock" class="spell-play-dock">
+        <div class="spell-prompt-card">
+          <div class="spell-prompt-copy">
+            <div class="spell-badge-strip">
+              <span id="spellHazardBadge" class="spell-meta-badge">TIER 2</span>
+              <span id="spellPriceBadge" class="spell-meta-badge is-price" hidden>ANSWER IN WORDS</span>
+            </div>
+            <div id="spellPromptText" class="spell-prompt-text">Loading raid prompt...</div>
+            <div id="spellCueText" class="spell-cue-text"></div>
+          </div>
+          <canvas id="spellReflexiveCanvas" width="52" height="44" hidden aria-label="Student Count Cue"></canvas>
+        </div>
+
+        <div id="spellFeedbackBar" class="spell-feedback-bar" hidden role="status" aria-live="polite"></div>
+
+        <div id="spellWorkspace" class="spell-workspace"></div>
+
+        <div class="spell-submit-row">
+          <button type="button" id="spellSubmitBtn" class="spell-primary-btn spell-submit-btn">STRIKE BOSS</button>
+        </div>
+
+        <div id="spellVictoryPanel" class="spell-victory-panel" hidden>
+          <strong class="spell-hud-phase">CAMPAIGN BOSS DEFEATED!</strong>
+          <div id="spellVictorySummary" class="spell-hud-hp"></div>
+          <button type="button" id="spellVictoryReplayBtn" class="spell-primary-btn">RAID AGAIN</button>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <script type="module" src="/spell/spell-engine.js?v=1"></script>
+</body>
+</html>

@@ -228,6 +228,14 @@ import {
   getPastTrialLeaderboard,
   submitPastTrialRun
 } from "./lib/past-trial.js";
+import {
+  controlSpellRoom,
+  createSpellRoom,
+  getSharedSpellRoomSnapshot,
+  joinSpellRoom,
+  personalizeSpellRoomState,
+  submitSpellRoomAttempt
+} from "./lib/spell.js";
 
 export { createSessionToken, hashPassword, verifyPassword, verifySessionToken };
 
@@ -249,6 +257,8 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/live/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/mp/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/past-trial/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/shared/pixel32/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/spell/") && (pathname.endsWith(".js") || pathname.endsWith(".css") || pathname.endsWith(".json"))) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
 const USER_SELECT_SQL =
@@ -1601,6 +1611,10 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       const ptRedirect = await getPastTrialPageRedirect(env, url, session.sub);
       if (ptRedirect) return ptRedirect;
     }
+    if (!targetGame && isSpellPagePath(url.pathname) && isPageNavigation(request, url.pathname)) {
+      const spRedirect = await getSpellPageRedirect(env, url, session.sub);
+      if (spRedirect) return spRedirect;
+    }
     if (targetGame) {
       const userRow = await env.DB.prepare("SELECT role, class FROM users WHERE LOWER(login_id) = LOWER(?)")
         .bind(session.sub)
@@ -1718,13 +1732,19 @@ async function serveProtectedOrPublicAsset(request, env, url) {
                 method: request.method,
                 headers: request.headers
               })
-            : request;
+            : isSpellPagePath(url.pathname) && url.pathname !== "/spell/index.html"
+              ? new Request(new URL(`/spell/index.html${url.search}`, url.origin).toString(), {
+                  method: request.method,
+                  headers: request.headers
+                })
+              : request;
   let assetResponse = await env.ASSETS.fetch(assetFetchRequest);
   if (
     isPinboardPagePath(url.pathname) ||
     isSafariPagePath(url.pathname) ||
     isPastTrialPagePath(url.pathname) ||
-    isStagesPagePath(url.pathname)
+    isStagesPagePath(url.pathname) ||
+    isSpellPagePath(url.pathname)
   ) {
     const triedPaths = new Set([new URL(assetFetchRequest.url).pathname]);
     while ([301, 302, 307, 308].includes(assetResponse.status)) {
@@ -1741,13 +1761,15 @@ async function serveProtectedOrPublicAsset(request, env, url) {
         })
       );
     }
-    const fallbackHtml = isStagesPagePath(url.pathname)
-      ? "/stages.html"
-      : isPastTrialPagePath(url.pathname)
-        ? "/past-trial.html"
-        : isSafariPagePath(url.pathname)
-          ? "/safari.html"
-          : "/pinboard.html";
+    const fallbackHtml = isSpellPagePath(url.pathname)
+      ? "/spell/index.html"
+      : isStagesPagePath(url.pathname)
+        ? "/stages.html"
+        : isPastTrialPagePath(url.pathname)
+          ? "/past-trial.html"
+          : isSafariPagePath(url.pathname)
+            ? "/safari.html"
+            : "/pinboard.html";
     if (assetResponse.status === 404 && !triedPaths.has(fallbackHtml)) {
       if (assetResponse.body) await assetResponse.body.cancel();
       assetResponse = await env.ASSETS.fetch(
@@ -1775,6 +1797,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     !isSafariPagePath(url.pathname) &&
     !isPastTrialPagePath(url.pathname) &&
     !isStagesPagePath(url.pathname) &&
+    !isSpellPagePath(url.pathname) &&
     assetResponse.status === 200 &&
     request.method === "GET" &&
     contentType.includes("text/html");
@@ -1797,6 +1820,8 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     url.pathname.startsWith("/live/") ||
     url.pathname.startsWith("/mp/") ||
     url.pathname.startsWith("/past-trial/") ||
+    url.pathname.startsWith("/shared/pixel32/") ||
+    url.pathname.startsWith("/spell/") ||
     url.pathname.startsWith("/sprites/") ||
     url.pathname === "/session-guard.js" ||
     url.pathname === "/shop-sprites.js"
@@ -3179,6 +3204,10 @@ function isPastTrialPagePath(pathname) {
   return pathname === "/past" || pathname === "/past/" || pathname === "/past-trial" || pathname === "/past-trial.html";
 }
 
+function isSpellPagePath(pathname) {
+  return pathname === "/spell" || pathname === "/spell/" || pathname === "/spell/index.html" || pathname === "/spell.html";
+}
+
 function isStagesPagePath(pathname) {
   return (
     pathname === "/english" ||
@@ -3250,6 +3279,87 @@ async function getSafariPageRedirect(env, url, loginId) {
 
 async function getPastTrialPageRedirect(env, url, loginId) {
   return getClassPageRedirect(env, url, loginId, "past-trial");
+}
+
+async function getSpellPageRedirect(env, url, loginId) {
+  return getClassPageRedirect(env, url, loginId, "spell");
+}
+
+function spellRoomCachePath(code) {
+  return `/shared/spell/state?code=${encodeURIComponent(String(code || "").trim().toUpperCase())}`;
+}
+
+async function handleSpellRoomCreate(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const res = await createSpellRoom(env.DB, user, body);
+  if (res.body?.ok && res.body.room?.code) {
+    await purgeSharedEdgeCache(spellRoomCachePath(res.body.room.code));
+  }
+  return jsonResponse(res.body, res.status);
+}
+
+async function handleSpellRoomJoin(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const res = await joinSpellRoom(env.DB, user, body);
+  if (res.body?.ok && res.body.room?.code && !res.body.isHost) {
+    await purgeSharedEdgeCache(spellRoomCachePath(res.body.room.code));
+  }
+  return jsonResponse(res.body, res.status);
+}
+
+async function handleSpellRoomState(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const code = (url.searchParams.get("room") || url.searchParams.get("code") || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) {
+    return jsonResponse({ ok: false, error: "Missing or invalid 6-character Room Code." }, 400);
+  }
+  const shared = await withSharedEdgeCache(spellRoomCachePath(code), 1, () =>
+    getSharedSpellRoomSnapshot(env.DB, code)
+  );
+  const personalized = personalizeSpellRoomState(shared, user);
+  return jsonResponse(personalized.body, personalized.status);
+}
+
+async function handleSpellRoomSubmit(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const res = await submitSpellRoomAttempt(env.DB, user, body);
+  if (res.body?.ok && body.code) {
+    await purgeSharedEdgeCache(spellRoomCachePath(body.code));
+  }
+  return jsonResponse(res.body, res.status);
+}
+
+async function handleSpellRoomControl(request, env, url) {
+  if (request.method !== "POST") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+  }
+  const { user, errorResponse } = await requireAdminUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const body = (await parseJsonBody(request)) || {};
+  const res = await controlSpellRoom(env.DB, user, body);
+  if (res.body?.ok && body.code) {
+    await purgeSharedEdgeCache(spellRoomCachePath(body.code));
+  }
+  return jsonResponse(res.body, res.status);
 }
 
 async function handlePastTrialLeaderboard(request, env, url) {
@@ -3542,7 +3652,12 @@ const API_ROUTES = {
   "/api/past-trial/leaderboard": handlePastTrialLeaderboard,
   "/api/past-trial/summary": handlePastTrialSummary,
   "/api/past-trial/submit": handlePastTrialSubmit,
-  "/api/past-trial/export": handlePastTrialExport
+  "/api/past-trial/export": handlePastTrialExport,
+  "/api/spell/room/create": handleSpellRoomCreate,
+  "/api/spell/room/join": handleSpellRoomJoin,
+  "/api/spell/room/state": handleSpellRoomState,
+  "/api/spell/room/submit": handleSpellRoomSubmit,
+  "/api/spell/room/control": handleSpellRoomControl
 };
 
 async function finalizeApiDedupeCache(request, response) {

@@ -101,20 +101,20 @@ body {
 .pt-back-link {
   display: inline-flex;
   align-items: center;
-  padding: 5px 10px;
-  border-radius: 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
   background: rgba(250, 245, 232, 0.12);
   border: 1px solid rgba(245, 198, 96, 0.45);
   color: var(--pt-gold-bright);
   text-decoration: none;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
 
 .pt-crest-canvas {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
 }
 
@@ -125,7 +125,7 @@ body {
 .pt-brand-title {
   margin: 0;
   font-family: "Cinzel", Georgia, serif;
-  font-size: clamp(12px, 1.4vw, 16px);
+  font-size: clamp(14px, 1.75vw, 19px);
   font-weight: 900;
   color: var(--pt-gold-bright);
   letter-spacing: 0.03em;
@@ -135,7 +135,7 @@ body {
 }
 
 .pt-brand-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: #e7d7bc;
   display: flex;
   gap: 6px;
@@ -158,15 +158,15 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 3px 9px;
-  border-radius: 8px;
-  background: rgba(12, 8, 5, 0.65);
-  border: 1px solid rgba(245, 198, 96, 0.35);
-  min-width: 64px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(12, 8, 5, 0.72);
+  border: 1px solid rgba(245, 198, 96, 0.4);
+  min-width: 72px;
 }
 
 .pt-readout-lbl {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #d6c29f;
@@ -174,7 +174,7 @@ body {
 
 .pt-readout-val {
   font-family: "Orbitron", monospace;
-  font-size: 14px;
+  font-size: clamp(15px, 1.8vw, 19px);
   color: #fffbeb;
 }
 
@@ -191,8 +191,8 @@ body {
 .pt-mult-badge {
   font-family: "Orbitron", monospace;
   font-weight: 900;
-  font-size: 14px;
-  padding: 5px 10px;
+  font-size: 16px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: linear-gradient(135deg, #78350f, #b45309);
   border: 1.5px solid #fde047;
@@ -240,9 +240,9 @@ body {
 .pt-btn {
   font-family: "Cinzel", Georgia, serif;
   font-weight: 800;
-  font-size: 12px;
-  padding: 7px 14px;
-  border-radius: 9px;
+  font-size: 13px;
+  padding: 8px 15px;
+  border-radius: 6px;
   border: 1.5px solid transparent;
   cursor: pointer;
   letter-spacing: 0.04em;
@@ -307,25 +307,25 @@ body {
 
 .pt-menu-kicker {
   font-family: "Orbitron", sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   color: #fbbf24;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 
 .pt-menu-heading {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-family: "Cinzel", Georgia, serif;
-  font-size: clamp(20px, 2.6vw, 28px);
+  font-size: clamp(24px, 3.2vw, 34px);
   color: #fffbeb;
 }
 
 .pt-menu-sub {
-  margin: 0 auto 16px;
-  max-width: 720px;
-  font-size: 13px;
+  margin: 0 auto 18px;
+  max-width: 760px;
+  font-size: 15px;
   color: #e7d7bc;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .pt-mode-grid {
@@ -367,10 +367,10 @@ body {
 }
 
 .pt-mode-rank-tag {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   text-transform: uppercase;
-  padding: 3px 8px;
+  padding: 4px 9px;
   border-radius: 999px;
   background: #78350f;
   color: #fef3c7;
@@ -378,35 +378,35 @@ body {
 
 .pt-mode-title {
   font-family: "Cinzel", Georgia, serif;
-  font-size: 16px;
+  font-size: clamp(17px, 2vw, 20px);
   font-weight: 900;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 
 .pt-mode-desc {
-  font-size: 12px;
-  line-height: 1.35;
+  font-size: 14px;
+  line-height: 1.38;
   color: #4a3525;
   flex: 1;
   margin-bottom: 10px;
 }
 
 .pt-mode-pb {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   color: #92400e;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .pt-mode-cta {
   text-align: center;
-  padding: 7px 10px;
-  border-radius: 8px;
+  padding: 9px 12px;
+  border-radius: 6px;
   background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
   color: #fffbeb;
   font-family: "Cinzel", Georgia, serif;
   font-weight: 900;
-  font-size: 12px;
+  font-size: 14px;
   letter-spacing: 0.06em;
 }
 
@@ -424,13 +424,13 @@ body {
 }
 
 .pt-wave-pill {
-  padding: 5px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(22, 58, 112, 0.88);
+  background: rgba(22, 58, 112, 0.9);
   border: 1.5px solid #fde047;
   color: #fffbeb;
   font-family: "Orbitron", sans-serif;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.06em;
 }
@@ -472,40 +472,41 @@ body {
 .pt-speak-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
+  gap: 6px;
+  padding: 5px 12px;
   border-radius: 999px;
   background: #1e293b;
   color: #fef08a;
   border: 1.5px solid #d97706;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
 }
 
 .pt-prompt-word {
   font-family: "Cinzel", Georgia, serif;
-  font-size: clamp(28px, 4.4vw, 44px);
+  font-size: clamp(36px, 5.6vw, 58px);
   font-weight: 900;
   letter-spacing: 0.06em;
   color: #1c120b;
-  line-height: 1.1;
+  line-height: 1.08;
+  margin: 2px 0;
 }
 
 .pt-prompt-sub {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 800;
   color: #78350f;
 }
 
 .pt-correction-bar {
-  padding: 8px 18px;
-  border-radius: 10px;
+  padding: 10px 20px;
+  border-radius: 8px;
   background: linear-gradient(180deg, #7f1d1d 0%, #450a0a 100%);
   border: 2px solid #fca5a5;
   color: #fef2f2;
   font-family: "Cinzel", Georgia, serif;
-  font-size: 15px;
+  font-size: clamp(17px, 2.2vw, 22px);
   font-weight: 900;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
 }
@@ -521,8 +522,8 @@ body {
 .pt-mc-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 15px;
+  gap: 14px;
+  padding: 14px 18px;
   border-radius: 3px;
   background: #f4ede0;
   color: #140d0a;
@@ -536,7 +537,7 @@ body {
     0 6px 0 #140d0a;
   cursor: pointer;
   font-family: "Nunito", sans-serif;
-  font-size: clamp(17px, 2.1vw, 21px);
+  font-size: clamp(21px, 2.8vw, 28px);
   font-weight: 900;
   transition: none;
 }
@@ -553,8 +554,8 @@ body {
 }
 
 .pt-mc-idx {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border-radius: 2px;
   background: #9a5820;
   border: 2px solid #140d0a;
@@ -564,7 +565,7 @@ body {
   align-items: center;
   justify-content: center;
   font-family: "Cinzel", serif;
-  font-size: 13px;
+  font-size: 15px;
   flex-shrink: 0;
 }
 
@@ -591,8 +592,8 @@ body {
 }
 
 .pt-rune-slot {
-  width: 28px;
-  height: 32px;
+  width: 36px;
+  height: 40px;
   border-radius: 2px;
   background: #2b1d14;
   border: 2px solid #5c4a38;
@@ -600,7 +601,7 @@ body {
   align-items: center;
   justify-content: center;
   font-family: "Cinzel", Georgia, serif;
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 900;
   color: #fde047;
 }
@@ -637,8 +638,8 @@ body {
 
 .pt-key-btn {
   flex: 1 1 0;
-  max-width: 68px;
-  height: 42px;
+  max-width: 72px;
+  height: 48px;
   border-radius: 2px;
   background: #f4ede0;
   color: #140d0a;
@@ -651,7 +652,7 @@ body {
     0 3px 0 #5c4a38,
     0 5px 0 #140d0a;
   font-family: "Cinzel", Georgia, serif;
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 900;
   cursor: pointer;
   transition: none;
@@ -670,7 +671,7 @@ body {
 }
 
 .pt-key-del {
-  max-width: 90px;
+  max-width: 96px;
   background: #b91c1c;
   color: #fffdf7;
   box-shadow:
@@ -678,11 +679,11 @@ body {
     inset 0 -3px 0 #7f1d1d,
     0 3px 0 #450a0a,
     0 5px 0 #140d0a;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .pt-key-enter {
-  max-width: 106px;
+  max-width: 112px;
   background: #f59e0b;
   color: #140d0a;
   box-shadow:
@@ -690,7 +691,7 @@ body {
     inset 0 -3px 0 #b45309,
     0 3px 0 #78350f,
     0 5px 0 #140d0a;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 /* RESULT PODIUM */
@@ -727,7 +728,7 @@ body {
 .pt-result-title {
   margin: 0 0 12px;
   font-family: "Cinzel", Georgia, serif;
-  font-size: 24px;
+  font-size: 28px;
   color: #fef08a;
 }
 
@@ -739,21 +740,21 @@ body {
 }
 
 .pt-stat-box {
-  padding: 8px;
-  border-radius: 10px;
+  padding: 10px 8px;
+  border-radius: 8px;
   background: rgba(250, 245, 232, 0.08);
   border: 1px solid rgba(245, 198, 96, 0.35);
 }
 
 .pt-stat-box span {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: #d6c29f;
 }
 
 .pt-stat-box strong {
   font-family: "Orbitron", monospace;
-  font-size: 15px;
+  font-size: 19px;
   color: #fffbeb;
 }
 
@@ -761,30 +762,30 @@ body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .pt-reward-chip {
-  padding: 8px;
-  border-radius: 10px;
+  padding: 10px 8px;
+  border-radius: 8px;
   background: linear-gradient(180deg, rgba(217, 119, 6, 0.25), rgba(120, 53, 15, 0.35));
   border: 1px solid #f59e0b;
 }
 
 .pt-reward-chip span {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: #fde68a;
 }
 
 .pt-reward-chip strong {
-  font-size: 13px;
+  font-size: 16px;
   color: #fffbeb;
 }
 
 .pt-result-msg {
   margin: 0 0 14px;
-  font-size: 12px;
+  font-size: 14px;
   color: #e7d7bc;
 }
 
@@ -827,7 +828,7 @@ body {
 }
 
 .pt-lb-kicker {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   color: #fbbf24;
   letter-spacing: 0.08em;
@@ -836,7 +837,7 @@ body {
 .pt-lb-title {
   margin: 0;
   font-family: "Cinzel", Georgia, serif;
-  font-size: 20px;
+  font-size: 24px;
   color: #fffbeb;
 }
 
@@ -853,12 +854,12 @@ body {
 }
 
 .pt-tab-btn {
-  padding: 5px 11px;
-  border-radius: 8px;
+  padding: 6px 13px;
+  border-radius: 6px;
   background: rgba(250, 245, 232, 0.08);
   color: #e7d7bc;
   border: 1px solid rgba(245, 198, 96, 0.35);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -872,19 +873,20 @@ body {
 .pt-admin-class-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 8px;
-  font-size: 11px;
+  font-size: 13px;
   color: #fde68a;
 }
 
 .pt-mini-pill {
-  padding: 3px 8px;
+  padding: 4px 10px;
   border-radius: 6px;
   background: rgba(250, 245, 232, 0.1);
   border: 1px solid rgba(245, 198, 96, 0.4);
   color: #fffbeb;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -892,6 +894,26 @@ body {
 .pt-mini-pill.active {
   background: #f59e0b;
   color: #1f140c;
+}
+
+.pt-my-pb-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1.5px solid #fde047;
+  font-size: 14px;
+  color: #fef3c7;
+}
+
+.pt-my-pb-strip strong {
+  font-family: "Orbitron", monospace;
+  color: #fde047;
+  font-size: 15px;
 }
 
 .pt-lb-body {
@@ -913,13 +935,13 @@ body {
 .pt-campaign-head {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 14px;
   margin-bottom: 6px;
   color: #fef08a;
 }
 
 .pt-meter-track {
-  height: 10px;
+  height: 11px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.45);
   overflow: hidden;
@@ -932,58 +954,53 @@ body {
 }
 
 .pt-campaign-sub {
-  font-size: 11px;
+  font-size: 13px;
   color: #e7d7bc;
 }
 
 .pt-subhead {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-family: "Cinzel", Georgia, serif;
-  font-size: 13px;
+  font-size: 15px;
   color: #fde68a;
 }
 
 .pt-cup-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
   gap: 8px;
 }
 
 .pt-cup-card {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
   background: rgba(250, 245, 232, 0.08);
   border: 1px solid rgba(245, 198, 96, 0.35);
 }
 
-.pt-cup-card.home-school {
-  border-color: #fde047;
-  background: rgba(245, 158, 11, 0.16);
-}
-
 .pt-medal-canvas {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
 }
 
 .pt-cup-name {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
   color: #fffbeb;
 }
 
 .pt-cup-stat {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   color: #fde047;
 }
 
 .pt-cup-sub {
-  font-size: 10px;
+  font-size: 12px;
   color: #d6c29f;
 }
 
@@ -994,20 +1011,20 @@ body {
 .pt-lb-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .pt-lb-table th {
   text-align: left;
-  padding: 6px 8px;
+  padding: 8px 10px;
   color: #fde68a;
   border-bottom: 1.5px solid rgba(245, 198, 96, 0.4);
   font-family: "Cinzel", Georgia, serif;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .pt-lb-table td {
-  padding: 6px 8px;
+  padding: 8px 10px;
   border-bottom: 1px solid rgba(250, 245, 232, 0.1);
   color: #f8f4e8;
 }
@@ -1022,8 +1039,8 @@ body {
 }
 
 .pt-rank-canvas {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   display: block;
 }
 
@@ -1032,40 +1049,5 @@ body {
   padding: 24px;
   text-align: center;
   color: #d6c29f;
-  font-size: 13px;
-}
-
-.pt-admin-school-form {
-  margin-top: 10px;
-  padding: 10px;
-  border-radius: 10px;
-  background: rgba(250, 245, 232, 0.06);
-  border: 1px dashed rgba(245, 198, 96, 0.45);
-}
-
-.pt-school-inputs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.pt-school-inputs input {
-  padding: 5px 8px;
-  border-radius: 7px;
-  border: 1px solid rgba(245, 198, 96, 0.45);
-  background: #140e0a;
-  color: #fffbeb;
-  font-size: 11px;
-  width: 130px;
-}
-
-.pt-mini-del {
-  margin-left: auto;
-  padding: 3px 7px;
-  border-radius: 6px;
-  border: 1px solid #f87171;
-  background: rgba(153, 27, 27, 0.5);
-  color: #fef2f2;
-  font-size: 10px;
-  cursor: pointer;
+  font-size: 15px;
 }

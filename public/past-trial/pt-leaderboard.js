@@ -148,7 +148,7 @@ export class TrialLeaderboardController {
       const lbl = document.createElement("span");
       lbl.textContent = "Inspect Class:";
       bar.appendChild(lbl);
-      ["3A", "3B", "3C", "4A", "4B", "4C", "4D"].forEach((cls) => {
+      ["3A", "3B", "3C", "4A", "4B", "4C", "4D", "STAFF"].forEach((cls) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = `pt-mini-pill${d.target_class === cls ? " active" : ""}`;
@@ -164,6 +164,19 @@ export class TrialLeaderboardController {
 
     const body = document.createElement("div");
     body.className = "pt-lb-body";
+
+    // Personal Best summary strip for current mode
+    const myPb = d.my_bests?.[this.modeId];
+    if (myPb) {
+      const pbStrip = document.createElement("div");
+      pbStrip.className = "pt-my-pb-strip";
+      pbStrip.innerHTML = `
+        <span>Your Personal Best (${myPb.nameplate}):</span>
+        <strong>${formatPrimaryMetric(this.modeId, myPb)}</strong>
+        <span>${Number(myPb.best_accuracy || 0).toFixed(1)}% Accuracy \u00b7 ${myPb.runs_count || 1} runs</span>
+      `;
+      body.appendChild(pbStrip);
+    }
 
     // Tier 1: Class Campaign Milestone Meter
     if (this.scope === "class" && d.class_campaign) {

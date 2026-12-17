@@ -4,8 +4,8 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
-import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=3";
-import { getSharedLiveAudio } from "../live/live-audio.js?v=2";
+import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=5";
+import { getSharedLiveAudio } from "../live/live-audio.js?v=5";
 
 const PUBLIC_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
 const ADMIN_CLASSES = [...PUBLIC_CLASSES, "4D"];
@@ -15,41 +15,41 @@ export const MP_PRESET_CATALOG = Object.freeze([
     id: "mp_boss_raid",
     title: "OSRS Dragon & Titan Raid",
     mechanicPill: "CO-OP BOSS RAID",
-    artStyle: "pixel32",
-    artBadge: "HD-2D 32-BIT",
-    rule: "Answer to unleash rune-blade crits & shield parries against volcanic Dragon & Stone Titan bosses."
+    artStyle: "PIXEL_HD2D",
+    artBadge: "PIXEL",
+    rule: "Volcanic basalt bridge, knight slashes/bolts/heals, Fire Dragon & Stone Titan, treasure chest clear."
   },
   {
     id: "mp_grand_prix",
     title: "Skyway & Circuit Grand Prix",
     mechanicPill: "CIRCUIT RACE",
-    artStyle: "pixel32",
-    artBadge: "HD-2D 32-BIT",
-    rule: "Steer anti-gravity pods across 3 neon skyway lanes, hit boost pads, and ignite fast-answer turbo surges."
+    artStyle: "NEON_HYPER_ARCADE",
+    artBadge: "NEON",
+    rule: "Twilight neon-cloud circuit, glowing chevron pads, leaning hover-karts with flame trails & laser gate."
   },
   {
     id: "mp_gold_rush",
     title: "Crystal Cavern Gold Rush",
     mechanicPill: "MINING RUSH",
-    artStyle: "pixel32",
-    artBadge: "HD-2D 32-BIT",
-    rule: "Swing pickaxes at glowing crystal boulders and crack iron chests for 2x/3x gold showers or 15% steals."
+    artStyle: "NEON_HYPER_ARCADE",
+    artBadge: "NEON",
+    rule: "Deep indigo cavern, pulsing amethyst/emerald/sapphire/gold clusters, miners & overflowing nugget carts."
   },
   {
     id: "mp_territory",
     title: "Four-Banner Kingdom Siege",
     mechanicPill: "4-BANNER SIEGE",
-    artStyle: "pixel32",
-    artBadge: "HD-2D 32-BIT",
-    rule: "Command Crimson, Cobalt, Emerald, or Gold banner towers to capture hexes and fire siege volleys."
+    artStyle: "PAINTERLY_STORYBOOK",
+    artBadge: "PAINTERLY",
+    rule: "Sunlit alpine valley, Crimson/Cobalt/Emerald/Gold stone towers, flaming volleys & golden horn waves."
   },
   {
     id: "mp_pet_arena",
     title: "Safari Companion Showdown",
     mechanicPill: "CREATURE DUEL",
-    artStyle: "pixel32",
-    artBadge: "HD-2D 32-BIT",
-    rule: "Team up with animated wildlife companions to charge streak harmony beams in a golden-hour stadium."
+    artStyle: "PAINTERLY_STORYBOOK",
+    artBadge: "PAINTERLY",
+    rule: "Golden-hour savanna ruins, wind-rippled grass, expressive wildlife companions & elemental charge beams."
   }
 ]);
 

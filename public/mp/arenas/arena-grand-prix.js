@@ -1,93 +1,157 @@
-// Arena 2: Skyway & Circuit Grand Prix (mp_grand_prix) — HD-2D 10-Layer 32-Bit Pixel-Art Overhaul
-// Twilight Neon Skyway Circuit: Bayer synth-dusk sky + pixel scanline sun, parallax megacity skyline
-// with twinkling amber/cyan pixel windows, cloud sea, sweeping searchlights, cheering grandstand wave,
-// tiled wet-asphalt 3-lane perspective skyway with scanline pod reflections, 6-frame anti-gravity
-// racing pods with dynamic thruster light pools, turbo boost pads, and overhead steel truss gantry.
-// Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
+// Arena 2: Skyway & Circuit Grand Prix (mp_grand_prix) — 10-Layer NEON_HYPER_ARCADE Overhaul
+// Elevated twilight neon-cloud track over distant megacity skyline, glowing chevron boost pads,
+// checkered laser checkpoint arches, leaning chrome hover-karts with plasma flame trails, speed-lines.
+// Strictly ZERO Unicode emojis, ZERO SVG elements, ZERO aliased pixel mixing, ZERO pure #000000/#FFFFFF.
 
 import {
-  BIOME_PALETTES,
   createSpring,
-  drawBayerBackdrop,
-  drawDitheredShadow,
-  drawPixelCallout,
-  drawPixelCrowdWave,
-  drawPixelGear,
-  drawPixelSprite,
-  drawVolumetricLightShafts,
-  fillTiledRect
-} from "../mp-canvas.js?v=4";
-import { drawPixelCloudBank } from "../../live/live-pixel-atlas.js?v=4";
-import { drawForegroundFrame } from "../../live/live-stage.js?v=4";
+  drawVolumetricLightShafts
+} from "../mp-canvas.js?v=5";
+import {
+  drawForegroundFrame,
+  drawNativePipelineDome,
+  drawTexturedBevelPanel,
+  hexAlpha,
+  lerpHex,
+  traceRoundRect
+} from "../../live/live-stage.js?v=5";
 import { mpSprites } from "../mp-sprites.js";
 
-const POD_SPRITES = ["racing_pod", "racing_pod_blue", "racing_pod", "racing_pod_blue"];
-const POD_LIGHTS = ["#ff598c", "#5ce1ff", "#ffd54a", "#52e085", "#ff9b42"];
+const POD_LIGHTS = ["#ff4d8d", "#14c2e8", "#fad02c", "#5be0a6", "#ff9b42"];
 
-function drawPixelPod(ctx, rc, x, y, scaleInt, spriteKey, flameLevel, glowColor, label, f6) {
-  const ix = Math.round(x);
-  const iy = Math.round(y);
-  drawDitheredShadow(ctx, ix, iy + 11 * scaleInt, 14 * scaleInt, 4 * scaleInt);
+function drawHoverKart(ctx, glowCtx, rc, x, y, sc, lean, flameLevel, glowColor, label, time) {
+  ctx.save();
+  // Grounded hover shadow
+  ctx.fillStyle = "rgba(11, 9, 30, 0.44)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + 11 * sc, 13 * sc, 4 * sc, 0, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Twin rear pixel plasma thruster plumes
-  const plumeH = Math.max(4, Math.round((6 + flameLevel * 10) * scaleInt * 0.55));
-  for (const ox of [-5 * scaleInt, 5 * scaleInt]) {
-    ctx.fillStyle = glowColor;
-    ctx.fillRect(ix + ox - 2, iy + 5 * scaleInt, 4, plumeH);
-    ctx.fillStyle = "#fdf6e2";
-    ctx.fillRect(ix + ox - 1, iy + 5 * scaleInt, 2, Math.max(2, Math.round(plumeH * 0.5)));
+  ctx.translate(x, y);
+  ctx.rotate(lean);
+
+  // Twin velocity plasma flame ribbons
+  const plumeH = (8 + flameLevel * 14) * sc * (0.88 + Math.sin(time * 24) * 0.12);
+  for (const ox of [-5.2 * sc, 5.2 * sc]) {
+    const fg = ctx.createLinearGradient(ox, 4 * sc, ox, 4 * sc + plumeH);
+    fg.addColorStop(0, "#fdf6e2");
+    fg.addColorStop(0.45, glowColor);
+    fg.addColorStop(1, hexAlpha(glowColor, 0));
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(ox - 2.4 * sc, 4 * sc);
+    ctx.lineTo(ox + 2.4 * sc, 4 * sc);
+    ctx.lineTo(ox, 4 * sc + plumeH);
+    ctx.closePath();
+    ctx.fill();
   }
 
-  drawPixelSprite(ctx, spriteKey, f6, ix, iy, scaleInt, false);
-  rc.addLight(ix, iy + 6 * scaleInt, 28 + flameLevel * 22, glowColor, 0.56 + flameLevel * 0.22, 0.1);
+  // Sleek Chrome-and-Neon Hover-Kart Chassis
+  const bodyGrad = ctx.createLinearGradient(-11 * sc, -9 * sc, 11 * sc, 7 * sc);
+  bodyGrad.addColorStop(0, "#eef8fc");
+  bodyGrad.addColorStop(0.42, lerpHex(glowColor, "#3c4f80", 0.45));
+  bodyGrad.addColorStop(1, "#171338");
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = glowColor;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(0, -11 * sc);
+  ctx.lineTo(10.5 * sc, 3 * sc);
+  ctx.lineTo(7 * sc, 7 * sc);
+  ctx.lineTo(-7 * sc, 7 * sc);
+  ctx.lineTo(-10.5 * sc, 3 * sc);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 
-  if (label) {
-    drawPixelCallout(ctx, ix, iy - 12 * scaleInt, label.slice(0, 11), "#fdf6e2", 0.85);
+  // Holographic Canopy Visor
+  ctx.fillStyle = "#fad02c";
+  ctx.beginPath();
+  ctx.ellipse(0, -2 * sc, 3.2 * sc, 4.8 * sc, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  if (glowCtx) {
+    glowCtx.fillStyle = hexAlpha(glowColor, 0.48);
+    glowCtx.beginPath();
+    glowCtx.arc(x, y + 4 * sc, 14 * sc, 0, Math.PI * 2);
+    glowCtx.fill();
+  }
+  rc.addLight(x, y + 6 * sc, 28 + flameLevel * 22, glowColor, 0.58 + flameLevel * 0.22, 0.08);
+
+  if (label && !ctx.__isPreview && !ctx.__isReflection && ctx.__hiDpiQueue) {
+    ctx.__hiDpiQueue.push({
+      kind: "nameplate",
+      x,
+      y: y - 13 * sc,
+      text: label.slice(0, 14),
+      textColor: "#fdf6e2",
+      borderColor: glowColor,
+      row: 0
+    });
   }
 }
 
-const SKYWAY_SKY = ["#0c0921", "#26124d", "#6e1d5c", "#c93b76"];
-
 function drawGrandPrixLayers(ctxState) {
   return {
-    renderLayer0(rc) {
-      const { ctx, W, H, tension } = rc;
-      rc.setAmbient("#110a26", 0.25);
-      drawBayerBackdrop(ctx, W, H, SKYWAY_SKY, tension);
+    pipeline: "NEON_HYPER_ARCADE",
 
-      // Pixelated Synthwave Horizon Sun with horizontal dither scan-stripes
-      const sunX = Math.round(W * 0.5);
-      const sunY = Math.round(H * 0.34);
-      const r = 34;
-      for (let dy = -r; dy <= 4; dy += 2) {
-        if (dy > -10 && Math.abs(dy) % 4 === 0) continue;
-        const span = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)));
-        ctx.fillStyle = dy < -16 ? "#fff0a6" : dy < -4 ? "#ff9b42" : "#e8488a";
-        ctx.fillRect(sunX - span, sunY + dy, span * 2, 2);
+    renderLayer0(rc) {
+      const { ctx, glowCtx, W, H, tension, time } = rc;
+      rc.setAmbient("#110a26", 0.22);
+      drawNativePipelineDome(ctx, W, H, "NEON_HYPER_ARCADE", ["#0c0921", "#281352", "#8f226b"], tension, time);
+
+      // Sleek Segmented Synthwave Horizon Sun
+      const sunX = W * 0.5;
+      const sunY = H * 0.34;
+      const sg = ctx.createLinearGradient(sunX, sunY - 36, sunX, sunY + 12);
+      sg.addColorStop(0, "#fdf6e2");
+      sg.addColorStop(0.5, "#ff9b42");
+      sg.addColorStop(1, "#f02e7e");
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 35, Math.PI, 0);
+      ctx.fillStyle = sg;
+      ctx.fill();
+      ctx.restore();
+      if (glowCtx) {
+        glowCtx.fillStyle = "rgba(240, 46, 126, 0.42)";
+        glowCtx.beginPath();
+        glowCtx.arc(sunX, sunY - 6, 48, 0, Math.PI * 2);
+        glowCtx.fill();
       }
-      rc.addLight(sunX, sunY - 8, 96, "#ff598c", 0.52, 0.04);
+      rc.addLight(sunX, sunY - 8, 96, "#ff4d8d", 0.52, 0.04);
     },
 
     renderLayer1(rc) {
       const { ctx, W, H, time } = rc;
-      drawPixelCloudBank(ctx, W, Math.round(H * 0.24), time, "#f5a3c8", "#7a3478", "#3b1b54", 5);
+      // Neon-Lit Cloud Ribbons & Megacity Skyline Towers
+      const horizonY = H * 0.38;
+      ctx.fillStyle = "rgba(138, 62, 145, 0.26)";
+      for (let c = 0; c < 5; c += 1) {
+        const cx = ((c * 108 + time * 12) % (W + 80)) - 40;
+        ctx.beginPath();
+        ctx.ellipse(cx, H * 0.23 + (c % 2) * 8, 48, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // Distant Megacity Skyline Towers with lit amber/cyan pixel window grids
-      const horizonY = Math.round(H * 0.38);
       for (let i = 0; i < 14; i += 1) {
         const bw = 24 + (i % 3) * 8;
-        const bh = 22 + ((i * 19) % 44);
-        const bx = Math.round(i * (W / 13.4) - 6);
+        const bh = 24 + ((i * 19) % 46);
+        const bx = i * (W / 13.4) - 6;
         const by = horizonY - bh;
-        fillTiledRect(ctx, "corrugated_hangar", bx, by, bw, bh, {
-          topTrim: "#5e4385",
-          borderInk: true
+        drawTexturedBevelPanel(ctx, bx, by, bw, bh, {
+          baseColor: "#18143b",
+          litColor: "#48357d",
+          textureId: "neon_circuit",
+          radius: 2,
+          rivets: false
         });
         for (let wy = by + 5; wy < horizonY - 4; wy += 6) {
           for (let wx = bx + 4; wx < bx + bw - 4; wx += 5) {
-            if ((wx + wy + i) % 3 !== 0) {
-              ctx.fillStyle = (wx + i) % 2 === 0 ? "#ffd54a" : "#5ce1ff";
-              ctx.fillRect(wx, wy, 2, 3);
+            if ((Math.floor(wx + wy) + i) % 3 !== 0) {
+              ctx.fillStyle = (Math.floor(wx) + i) % 2 === 0 ? "#fad02c" : "#14c2e8";
+              ctx.fillRect(wx, wy, 2.2, 2.8);
             }
           }
         }
@@ -96,191 +160,204 @@ function drawGrandPrixLayers(ctxState) {
 
     renderLayer2(rc) {
       const { ctx, W, H } = rc;
-      const horizonY = Math.round(H * 0.38);
-      // Mid-far elevated monorail viaduct & suspension cable pylons
-      fillTiledRect(ctx, "riveted_steel", 0, horizonY - 6, W, 8, {
-        topTrim: "#6be2ff",
-        borderInk: true
-      });
-      for (const px of [Math.round(W * 0.16), Math.round(W * 0.84)]) {
-        fillTiledRect(ctx, "riveted_steel", px - 8, horizonY - 38, 16, 38, {
-          topTrim: "#8ca3c4",
-          borderInk: true
-        });
-        ctx.fillStyle = "#ff598c";
-        ctx.fillRect(px - 2, horizonY - 42, 4, 4);
+      const horizonY = H * 0.38;
+      drawTexturedBevelPanel(ctx, 0, horizonY - 6, W, 8, { baseColor: "#242c5c", litColor: "#9bf8ff", radius: 0 });
+      for (const px of [W * 0.16, W * 0.84]) {
+        drawTexturedBevelPanel(ctx, px - 8, horizonY - 38, 16, 38, { baseColor: "#232a52", radius: 2 });
       }
     },
 
     renderLayer3(rc) {
       const { ctx, W, H, time, dt, vfx } = rc;
       const st = ctxState();
-      drawVolumetricLightShafts(ctx, W, H, time, { count: 3, color: "#5ce1ff", alpha: 0.13 });
+      drawVolumetricLightShafts(ctx, W, H, time, { count: 3, color: "#14c2e8", alpha: 0.14 });
       if (Math.random() < dt * (rc.isPreview ? 4 : 10 * st.speedMul)) {
-        vfx.spawnSpeedLines(W, H, -1, 2, "#5ce1ff");
+        vfx.spawnSpeedLines(W, H, -1, 2, "#9bf8ff");
       }
     },
 
     renderLayer4(rc) {
-      const { ctx, W, H, time } = rc;
-      const horizonY = Math.round(H * 0.38);
-      // Skyway Grandstand Crowd Waves flanking the track entry
-      drawPixelCrowdWave(ctx, 8, horizonY + 8, Math.round(W * 0.2), 10, time, true, "#5ce1ff");
-      drawPixelCrowdWave(ctx, Math.round(W * 0.78), horizonY + 8, Math.round(W * 0.2), 10, time + 0.5, true, "#ff598c");
-
-      // Rotating holographic telemetry gears on finish gantry towers
-      drawPixelGear(ctx, Math.round(W * 0.26), horizonY - 14, 9, 8, time * 1.8, "#6be2ff", "#24304d");
-      drawPixelGear(ctx, Math.round(W * 0.74), horizonY - 14, 9, 8, -time * 1.8, "#ff598c", "#24304d");
-
-      // Checkered Neon Finish Gantry Arch
-      fillTiledRect(ctx, "riveted_steel", Math.round(W * 0.27), horizonY - 22, Math.round(W * 0.46), 12, {
-        topTrim: "#8cf2ff",
-        borderInk: true
+      const { ctx, glowCtx, W, H, time } = rc;
+      const horizonY = H * 0.38;
+      // Checkered Laser Checkpoint Gate Arch
+      drawTexturedBevelPanel(ctx, W * 0.27, horizonY - 22, W * 0.46, 12, {
+        baseColor: "#1f2652",
+        litColor: "#9bf8ff",
+        radius: 3
       });
       const checks = 14;
-      const cellW = Math.floor((W * 0.44) / checks);
-      const startX = Math.round(W * 0.28);
+      const cellW = (W * 0.44) / checks;
+      const startX = W * 0.28;
       for (let c = 0; c < checks; c += 1) {
-        ctx.fillStyle = (c + Math.floor(time * 7)) % 2 === 0 ? "#ffd54a" : "#1c284d";
+        ctx.fillStyle = (c + Math.floor(time * 7)) % 2 === 0 ? "#fad02c" : "#181d42";
         ctx.fillRect(startX + c * cellW, horizonY - 19, cellW - 1, 6);
       }
-      rc.addLight(Math.round(W * 0.5), horizonY - 16, 72, "#5ce1ff", 0.52, 0.08);
+      if (glowCtx) {
+        glowCtx.strokeStyle = "rgba(20, 194, 232, 0.55)";
+        glowCtx.lineWidth = 3;
+        glowCtx.strokeRect(W * 0.27, horizonY - 22, W * 0.46, 12);
+      }
+      rc.addLight(W * 0.5, horizonY - 16, 72, "#14c2e8", 0.54, 0.08);
     },
 
     renderLayer5(rc) {
-      const { ctx, W, H } = rc;
+      const { ctx, glowCtx, W, H } = rc;
       const st = ctxState();
-      const horizonY = Math.round(H * 0.38);
+      const horizonY = H * 0.38;
       const roadH = H - horizonY;
+      const topHalf = W * 0.21;
+      const botHalf = W * 0.47;
 
-      // Pixel-stepped 3-lane perspective wet-asphalt & vault-tile skyway deck
-      const bandH = 8;
-      for (let ry = 0; ry < roadH; ry += bandH) {
-        const u = ry / roadH;
-        const halfW = Math.round(W * (0.21 + u * 0.26));
-        const rx = Math.round(W * 0.5 - halfW);
-        const y = horizonY + ry;
-        fillTiledRect(ctx, "vault_tile", rx, y, halfW * 2, bandH + 1, {
-          bevelTop: false
-        });
-        // Neon cyan/magenta stepped curb trim
-        const scrollBit = Math.floor((ry + st.trackScroll) / 12) % 2 === 0;
-        ctx.fillStyle = scrollBit ? "#5ce1ff" : "#ff598c";
-        ctx.fillRect(rx - 3, y, 4, bandH);
-        ctx.fillRect(rx + halfW * 2 - 1, y, 4, bandH);
+      // Smooth Perspective Glossy Skyway Deck
+      const roadGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+      roadGrad.addColorStop(0, "#15183b");
+      roadGrad.addColorStop(0.5, "#1b214d");
+      roadGrad.addColorStop(1, "#101430");
+      ctx.fillStyle = roadGrad;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - topHalf, horizonY);
+      ctx.lineTo(W * 0.5 + topHalf, horizonY);
+      ctx.lineTo(W * 0.5 + botHalf, H);
+      ctx.lineTo(W * 0.5 - botHalf, H);
+      ctx.closePath();
+      ctx.fill();
 
-        // Scrolling golden lane divider dashes
-        if (Math.floor((ry + st.trackScroll) / 14) % 2 === 0) {
-          const l1 = Math.round(W * 0.5 - halfW * 0.34);
-          const l2 = Math.round(W * 0.5 + halfW * 0.34);
-          ctx.fillStyle = "#ffd54a";
-          ctx.fillRect(l1 - 1, y + 1, 3, bandH - 2);
-          ctx.fillRect(l2 - 1, y + 1, 3, bandH - 2);
-        }
+      // Glowing Neon Curbs & Perspective Lane Lines
+      const drawEdge = (c, lw) => {
+        c.beginPath();
+        c.moveTo(W * 0.5 - topHalf, horizonY);
+        c.lineTo(W * 0.5 - botHalf, H);
+        c.moveTo(W * 0.5 + topHalf, horizonY);
+        c.lineTo(W * 0.5 + botHalf, H);
+        c.lineWidth = lw;
+        c.stroke();
+      };
+      ctx.strokeStyle = "#14c2e8";
+      drawEdge(ctx, 2.6);
+      if (glowCtx) {
+        glowCtx.strokeStyle = "#14c2e8";
+        drawEdge(glowCtx, 6);
       }
+
+      // Scrolling Perspective Dashes
+      ctx.strokeStyle = "#fad02c";
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([10, 10]);
+      ctx.lineDashOffset = -st.trackScroll * 1.4;
+      for (const frac of [-0.34, 0.34]) {
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 + topHalf * frac, horizonY);
+        ctx.lineTo(W * 0.5 + botHalf * frac, H);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
     },
 
     renderLayer6(rc) {
       const { W, H, time } = rc;
       const st = ctxState();
-      const f6 = Math.floor(time * 9) % 6;
-      const reflectY = Math.round(H * 0.79);
-      const px = Math.round(W * (0.26 + st.laneValue * 0.24));
-
-      // Scanline-rippled wet-asphalt reflection beneath local racing pod
-      rc.drawScanlineReflection(reflectY, 36, 0.24, 1.5, (rCtx) => {
-        drawPixelSprite(rCtx, "racing_pod", f6, px, reflectY - 14, 2, false);
+      const reflectY = H * 0.79;
+      const px = W * (0.26 + st.laneValue * 0.24);
+      rc.drawScanlineReflection(reflectY, 34, 0.24, 1.3, (rCtx) => {
+        drawHoverKart(rCtx, null, rc, px, reflectY - 14, 1.6, 0, 0.4, "#14c2e8", "", time);
       });
     },
 
     renderLayer7(rc) {
-      const { ctx, W, H, time } = rc;
+      const { ctx, glowCtx, W, H, time } = rc;
       const st = ctxState();
-      const horizonY = Math.round(H * 0.38);
-      const f6 = Math.floor(time * 10) % 6;
+      const horizonY = H * 0.38;
 
-      // Track Boost Pads & Laser Barrier Hazards
+      // Glowing Chevron Boost Pads & Plasma Barriers
       for (const obj of st.trackObjects) {
         if (obj.yNorm < 0 || obj.yNorm > 1.05 || obj.hit) continue;
         const depth = Math.max(0.15, obj.yNorm);
         const laneRatio = (obj.lane - 1) * 0.24 * (0.42 + depth * 0.58);
-        const ox = Math.round(W * (0.5 + laneRatio));
-        const oy = Math.round(horizonY + depth * (H - horizonY));
-        const hw = Math.round(10 + depth * 16);
-        const hh = Math.max(5, Math.round(hw * 0.42));
+        const ox = W * (0.5 + laneRatio);
+        const oy = horizonY + depth * (H - horizonY);
+        const hw = 10 + depth * 16;
+        const hh = Math.max(5, hw * 0.42);
 
         if (obj.kind === "turbo") {
-          ctx.fillStyle = "#0d0b1c";
-          ctx.fillRect(ox - hw - 1, oy - hh - 1, hw * 2 + 2, hh * 2 + 2);
-          ctx.fillStyle = "#1c6b94";
-          ctx.fillRect(ox - hw, oy - hh, hw * 2, hh * 2);
-          ctx.fillStyle = (Math.floor(time * 10) % 2 === 0) ? "#8cf2ff" : "#ffd54a";
-          ctx.fillRect(ox - hw + 3, oy - hh + 2, hw * 2 - 6, 3);
-          rc.addLight(ox, oy, hw * 1.8, "#5ce1ff", 0.62, 0.1);
-        } else {
-          ctx.fillStyle = "#0d0b1c";
-          ctx.fillRect(ox - hw - 1, oy - hh - 1, hw * 2 + 2, hh * 2 + 2);
-          ctx.fillStyle = "#c92a3b";
-          ctx.fillRect(ox - hw, oy - hh, hw * 2, hh * 2);
-          ctx.fillStyle = "#ffd54a";
-          for (let sx = ox - hw + 2; sx < ox + hw - 3; sx += 6) {
-            ctx.fillRect(sx, oy - hh + 1, 3, hh * 2 - 2);
+          ctx.strokeStyle = "#9bf8ff";
+          ctx.lineWidth = 2.2;
+          for (let c = -1; c <= 1; c += 1) {
+            ctx.beginPath();
+            ctx.moveTo(ox - hw * 0.65, oy + c * 3 + 3);
+            ctx.lineTo(ox, oy + c * 3 - 2);
+            ctx.lineTo(ox + hw * 0.65, oy + c * 3 + 3);
+            ctx.stroke();
           }
-          rc.addLight(ox, oy, hw * 1.5, "#ff5964", 0.55, 0.12);
+          rc.addLight(ox, oy, hw * 1.8, "#14c2e8", 0.62, 0.1);
+        } else {
+          traceRoundRect(ctx, ox - hw, oy - hh, hw * 2, hh * 2, 3);
+          ctx.fillStyle = "#d9264e";
+          ctx.fill();
+          ctx.strokeStyle = "#fad02c";
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          rc.addLight(ox, oy, hw * 1.5, "#ff4d8d", 0.55, 0.12);
         }
       }
 
-      // Rival Anti-Gravity Racing Pods
+      // Rival Hover-Karts
       st.rivals.forEach((rv, i) => {
         const diff = (Number(rv.progress_value) || 0) - st.myProg;
-        const ry = Math.round(Math.max(horizonY + 22, Math.min(H * 0.85, H * 0.58 - diff * 0.25)));
+        const ry = Math.max(horizonY + 22, Math.min(H * 0.85, H * 0.58 - diff * 0.25));
         const depth = (ry - horizonY) / (H - horizonY);
         const laneOffset = ((i % 3) - 1) * 0.22 * (0.4 + depth * 0.6);
-        const rx = Math.round(W * (0.5 + laneOffset));
-        const sc = depth > 0.52 ? 2 : 1;
-        drawPixelPod(
+        const rx = W * (0.5 + laneOffset);
+        const sc = 0.9 + depth * 0.95;
+        drawHoverKart(
           ctx,
+          glowCtx,
           rc,
           rx,
           ry,
           sc,
-          POD_SPRITES[(i + 1) % POD_SPRITES.length],
-          0.25,
+          Math.sin(time * 2 + i) * 0.06,
+          0.3,
           POD_LIGHTS[(i + 1) % POD_LIGHTS.length],
           rc.isPreview ? "" : rv.display_name || "",
-          (f6 + i) % 6
+          time + i
         );
       });
 
-      // Local Player Anti-Gravity Racing Pod + Turbo Surge
-      const px = Math.round(W * (0.26 + st.laneValue * 0.24));
-      const py = Math.round(H * 0.76 + (st.nitroUsed ? Math.sin(time * 26) * 2 : Math.sin(time * 7) * 1.5));
-      drawPixelPod(
+      // Local Player Hover-Kart
+      const px = W * (0.26 + st.laneValue * 0.24);
+      const py = H * 0.76 + (st.nitroUsed ? Math.sin(time * 26) * 1.8 : Math.sin(time * 7) * 1.4);
+      const lean = (st.laneValue - 1) * 0.12;
+      drawHoverKart(
         ctx,
+        glowCtx,
         rc,
         px,
         py,
-        2,
-        "racing_pod",
-        Math.max(st.nitroUsed ? 1 : 0.3, st.turboSurge),
-        "#5ce1ff",
+        1.85,
+        lean,
+        Math.max(st.nitroUsed ? 1 : 0.35, st.turboSurge),
+        "#14c2e8",
         rc.isPreview ? "" : st.myLabel,
-        f6
+        time
       );
 
-      if (!rc.isPreview && st.actionActive) {
+      if (!rc.isPreview && st.actionActive && ctx.__hiDpiQueue) {
         const rem = Math.max(0, (st.actionDeadlineMs - performance.now()) / 1000).toFixed(1);
-        drawPixelCallout(ctx, Math.round(W * 0.5), 20, `STEER & NITRO! ${rem}S`, "#fff0a6", 1.1);
+        ctx.__hiDpiQueue.push({
+          kind: "callout",
+          x: W * 0.5,
+          y: 22,
+          text: `STEER & NITRO! ${rem}S`,
+          color: "#fad02c",
+          scale: 1.1,
+          pill: true
+        });
       }
     },
 
     renderLayer8(rc) {
-      const { ctx, W, H } = rc;
-      drawForegroundFrame(ctx, W, H, "#0e0c22");
-      // Overhead steel skyway girder beam
-      fillTiledRect(ctx, "riveted_steel", 0, 0, W, 10, {
-        borderInk: true
-      });
+      const { ctx, W, H, time } = rc;
+      drawForegroundFrame(ctx, W, H, time, "girders");
     }
   };
 }

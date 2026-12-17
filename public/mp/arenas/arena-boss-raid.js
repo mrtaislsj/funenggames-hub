@@ -17,8 +17,8 @@ import {
   drawPixelSprite,
   drawVolumetricLightShafts,
   fillTiledRect
-} from "../mp-canvas.js?v=4";
-import { drawForegroundFrame } from "../../live/live-stage.js?v=4";
+} from "../mp-canvas.js?v=5";
+import { drawForegroundFrame } from "../../live/live-stage.js?v=5";
 import { mpSprites } from "../mp-sprites.js";
 
 const WEAPONS = [
@@ -33,6 +33,7 @@ const KNIGHT_SPRITES = ["knight_rune", "knight_striker", "knight_tank", "knight_
 
 function drawBossRaidLayers(ctxState) {
   return {
+    pipeline: "PIXEL_HD2D",
     renderLayer0(rc) {
       const { ctx, W, H, tension } = rc;
       const st = ctxState();

@@ -3,21 +3,21 @@
 // bursts across all 5 dedicated arena modules under public/mp/arenas/.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { createArenaLoop } from "./mp-canvas.js?v=4";
+import { createArenaLoop } from "./mp-canvas.js?v=5";
 import { createMpDeckAdapter } from "./mp-deck-adapter.js?v=2";
 import { paintProceduralAudioIcon } from "./mp-audio.js";
-import { createBossRaidArena } from "./arenas/arena-boss-raid.js?v=4";
-import { createGrandPrixArena } from "./arenas/arena-grand-prix.js?v=4";
-import { createGoldRushArena } from "./arenas/arena-gold-rush.js?v=4";
-import { createTerritoryArena } from "./arenas/arena-territory.js?v=4";
-import { createPetArena } from "./arenas/arena-pet-arena.js?v=4";
+import { createBossRaidArena } from "./arenas/arena-boss-raid.js?v=5";
+import { createGrandPrixArena } from "./arenas/arena-grand-prix.js?v=5";
+import { createGoldRushArena } from "./arenas/arena-gold-rush.js?v=5";
+import { createTerritoryArena } from "./arenas/arena-territory.js?v=5";
+import { createPetArena } from "./arenas/arena-pet-arena.js?v=5";
 
 const ARENA_ART_STYLE = Object.freeze({
-  mp_boss_raid: "pixel32",
-  mp_grand_prix: "pixel32",
-  mp_gold_rush: "pixel32",
-  mp_territory: "pixel32",
-  mp_pet_arena: "pixel32"
+  mp_boss_raid: "PIXEL_HD2D",
+  mp_grand_prix: "NEON_HYPER_ARCADE",
+  mp_gold_rush: "NEON_HYPER_ARCADE",
+  mp_territory: "PAINTERLY_STORYBOOK",
+  mp_pet_arena: "PAINTERLY_STORYBOOK"
 });
 
 function buildArenaInstance(gameId, deps) {

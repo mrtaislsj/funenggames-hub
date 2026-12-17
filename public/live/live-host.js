@@ -15,17 +15,17 @@ import {
   renderPodiumCanvas,
   renderWordCloudCanvas
 } from "./live-canvas.js?v=7";
-import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=2";
-import { StageRenderer, createModeCrestCanvas } from "./live-stage.js?v=4";
-import { DioramaPreviewManager } from "./live-diorama-preview.js?v=4";
+import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=5";
+import { StageRenderer, createModeCrestCanvas } from "./live-stage.js?v=5";
+import { DioramaPreviewManager } from "./live-diorama-preview.js?v=5";
 import {
   CLIENT_BOSS_ROSTER,
   CLIENT_GAME_MODE_LIST,
   getClientModeMeta,
   registerAllLiveModeRenderers
-} from "./modes/index.js?v=4";
+} from "./modes/index.js?v=5";
 import { createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=9";
-import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=6";
+import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=7";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const BRAINSTORM_GROUPS = ["", "Group A", "Group B", "Group C", "Group D"];
@@ -72,6 +72,7 @@ export function createLiveHostController({
     selectedClasses: [], // empty = All Classes
     themeId: "stadium",
     gameMode: "classic",
+    modeFilterTab: "all",
     teamCount: 2,
     bossId: "kbd",
     sceneState: "lobby",
@@ -668,21 +669,55 @@ export function createLiveHostController({
     );
     setupCard.appendChild(optSec);
 
-    // 3B. LIVE Room Game Mode Selector (Compact List + Selected Mode Preview)
+    // 3B. Categorized Tabbed 32-Bit / Arcade Marquee Mode Selector (ALL 50 / TEAM / CO-OP / SOLO / PARTY & STRATEGY)
     const modeSec = document.createElement("div");
-    modeSec.style.marginBottom = "18px";
-    modeSec.innerHTML = `<label class="live-field-label">3. Select LIVE Room Game Mode (Click a Mode to Preview)</label>`;
+    modeSec.className = "live-marquee-selector-section";
 
-    const splitWrap = document.createElement("div");
-    splitWrap.className = "live-mode-split-layout";
+    const headerRow = document.createElement("div");
+    headerRow.className = "live-marquee-header-row";
+    const headLbl = document.createElement("label");
+    headLbl.className = "live-field-label";
+    headLbl.style.marginBottom = "0";
+    headLbl.textContent = `3. SELECT LIVE ROOM GAME MODE (${CLIENT_GAME_MODE_LIST.length} LIVE DIORAMAS)`;
+    const selectedReadout = document.createElement("span");
+    selectedReadout.className = "live-marquee-selected-pill";
+    headerRow.append(headLbl, selectedReadout);
+    modeSec.appendChild(headerRow);
 
-    const modeListEl = document.createElement("div");
-    modeListEl.className = "live-mode-list";
+    const TABS = [
+      { id: "all", label: `ALL ${CLIENT_GAME_MODE_LIST.length}` },
+      { id: "team", label: "TEAM VS. TEAM" },
+      { id: "coop", label: "CO-OP" },
+      { id: "solo", label: "SOLO" },
+      { id: "extended", label: "PARTY & STRATEGY" }
+    ];
 
-    const previewPane = document.createElement("div");
-    previewPane.className = "live-mode-preview-pane";
+    const tabBar = document.createElement("div");
+    tabBar.className = "live-marquee-tabs";
+    tabBar.setAttribute("role", "tablist");
+    modeSec.appendChild(tabBar);
 
     const subOptsHost = document.createElement("div");
+    modeSec.appendChild(subOptsHost);
+
+    const gridViewport = document.createElement("div");
+    gridViewport.className = "live-marquee-grid-viewport";
+    const cardsGrid = document.createElement("div");
+    cardsGrid.className = "live-mode-picker-grid live-marquee-cards-grid";
+    gridViewport.appendChild(cardsGrid);
+    modeSec.appendChild(gridViewport);
+
+    function matchesModeTab(m, tabId) {
+      if (tabId === "all") return true;
+      if (tabId === "extended") return m.category === "extended" || m.batch === "B";
+      if (tabId === "solo") return (m.category === "solo" || m.category === "classic") && m.batch !== "B";
+      return m.category === tabId && m.batch !== "B";
+    }
+
+    function syncSelectedReadout() {
+      const activeMeta = getClientModeMeta(state.gameMode);
+      selectedReadout.textContent = `ACTIVE: ${activeMeta.name.toUpperCase()} [${activeMeta.stylePill || activeMeta.artBadge || "PIXEL"}]`;
+    }
 
     function renderModeSubOptions() {
       subOptsHost.innerHTML = "";
@@ -715,7 +750,7 @@ export function createLiveHostController({
         lbl.style.fontFamily = "var(--live-font-display)";
         lbl.style.fontSize = "12px";
         lbl.style.color = "#fde047";
-        lbl.textContent = "DRAGON BOAT RIVER LANES:";
+        lbl.textContent = "TEAM SQUAD LANES:";
         bar.appendChild(lbl);
         [2, 3, 4].forEach((cnt) => {
           const btn = document.createElement("button");
@@ -732,100 +767,104 @@ export function createLiveHostController({
       }
     }
 
-    function renderSelectedModePreview() {
-      if (dioramaManager) {
-        dioramaManager.destroy();
-        dioramaManager = null;
-      }
-      previewPane.innerHTML = "";
-      const m = getClientModeMeta(state.gameMode);
+    const cardElMap = new Map();
 
-      const card = document.createElement("div");
-      card.className = "live-mode-card is-selected live-mode-preview-card";
-      card.dataset.artStyle = m.artStyle || "neon_volumetric";
-
-      ["tl", "tr", "bl", "br"].forEach((pos) => {
-        const rivet = document.createElement("span");
-        rivet.className = `live-card-rivet rivet-${pos}`;
-        rivet.setAttribute("aria-hidden", "true");
-        card.appendChild(rivet);
-      });
-
-      const bannerWrap = document.createElement("div");
-      bannerWrap.className = "live-mode-diorama-wrap";
-      const dioramaCanvas = document.createElement("canvas");
-      dioramaCanvas.className = "live-mode-diorama-canvas";
-      dioramaCanvas.setAttribute("aria-hidden", "true");
-
-      const badgeBar = document.createElement("div");
-      badgeBar.className = "live-mode-diorama-badges";
-      const catTag = document.createElement("span");
-      catTag.className = "live-mode-cat-tag";
-      catTag.textContent = m.categoryLabel;
-      const artTag = document.createElement("span");
-      artTag.className = `live-mode-art-tag art-${m.artStyle || "neon_volumetric"}`;
-      artTag.textContent = m.artBadge || "AAA STAGE";
-      badgeBar.append(catTag, artTag);
-
-      bannerWrap.append(dioramaCanvas, badgeBar);
+    function renderMarqueeGrid() {
+      teardownDioramaPreviews();
+      cardsGrid.innerHTML = "";
+      cardElMap.clear();
       dioramaManager = new DioramaPreviewManager();
-      dioramaManager.register(dioramaCanvas, m.id);
 
-      const body = document.createElement("div");
-      body.className = "live-mode-card-body";
-      const titleRow = document.createElement("div");
-      titleRow.className = "live-mode-card-title-row";
-      const crest = createModeCrestCanvas(m.icon, 28, m.primary, m.accent);
-      crest.style.flexShrink = "0";
-      const titleEl = document.createElement("div");
-      titleEl.className = "live-mode-card-title";
-      titleEl.textContent = m.name;
-      titleRow.append(crest, titleEl);
+      const filtered = CLIENT_GAME_MODE_LIST.filter((m) => matchesModeTab(m, state.modeFilterTab));
+      filtered.forEach((m) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = `live-mode-card ${state.gameMode === m.id ? "is-selected" : ""}`;
+        card.dataset.artStyle = m.pipeline || m.artStyle || "PIXEL_HD2D";
 
-      const descEl = document.createElement("div");
-      descEl.className = "live-mode-card-desc";
-      descEl.textContent = m.desc;
-      body.append(titleRow, descEl);
+        ["tl", "tr", "bl", "br"].forEach((pos) => {
+          const rivet = document.createElement("span");
+          rivet.className = `live-card-rivet rivet-${pos}`;
+          rivet.setAttribute("aria-hidden", "true");
+          card.appendChild(rivet);
+        });
 
-      card.append(bannerWrap, body);
-      previewPane.append(card, subOptsHost);
-      renderModeSubOptions();
+        const bannerWrap = document.createElement("div");
+        bannerWrap.className = "live-mode-diorama-wrap";
+        const dioramaCanvas = document.createElement("canvas");
+        dioramaCanvas.className = "live-mode-diorama-canvas";
+        dioramaCanvas.setAttribute("aria-hidden", "true");
+
+        const badgeBar = document.createElement("div");
+        badgeBar.className = "live-mode-diorama-badges";
+        const catTag = document.createElement("span");
+        catTag.className = "live-mode-cat-tag";
+        catTag.textContent = m.rolePill || (m.categoryLabel || "SOLO").toUpperCase();
+        const artTag = document.createElement("span");
+        const styleKey = m.pipeline || m.artStyle || "PIXEL_HD2D";
+        artTag.className = `live-mode-art-tag art-${styleKey}`;
+        artTag.textContent = m.stylePill || m.artBadge || "PIXEL";
+        badgeBar.append(catTag, artTag);
+
+        bannerWrap.append(dioramaCanvas, badgeBar);
+        dioramaManager.register(dioramaCanvas, m.id);
+
+        const body = document.createElement("div");
+        body.className = "live-mode-card-body";
+        const titleRow = document.createElement("div");
+        titleRow.className = "live-mode-card-title-row";
+        const crest = createModeCrestCanvas(m.icon, 24, m.primary, m.accent);
+        crest.style.flexShrink = "0";
+        const titleEl = document.createElement("div");
+        titleEl.className = "live-mode-card-title";
+        titleEl.textContent = m.name;
+        titleRow.append(crest, titleEl);
+
+        const descEl = document.createElement("div");
+        descEl.className = "live-mode-card-desc";
+        descEl.textContent = m.desc;
+        body.append(titleRow, descEl);
+
+        card.append(bannerWrap, body);
+        card.addEventListener("click", () => {
+          state.gameMode = m.id;
+          audio.play("lock_in");
+          cardElMap.forEach((el, key) => el.classList.toggle("is-selected", key === m.id));
+          syncSelectedReadout();
+          renderModeSubOptions();
+        });
+        cardElMap.set(m.id, card);
+        cardsGrid.appendChild(card);
+      });
     }
 
-    const modeRowMap = new Map();
-    CLIENT_GAME_MODE_LIST.forEach((m) => {
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = `live-mode-list-row ${state.gameMode === m.id ? "is-selected" : ""}`;
-
-      const left = document.createElement("span");
-      left.className = "live-mode-list-left";
-      const crest = createModeCrestCanvas(m.icon, 22, m.primary, m.accent);
-      crest.style.flexShrink = "0";
-      const nameEl = document.createElement("span");
-      nameEl.className = "live-mode-list-name";
-      nameEl.textContent = m.name;
-      left.append(crest, nameEl);
-
-      const catTag = document.createElement("span");
-      catTag.className = "live-mode-cat-tag";
-      catTag.textContent = m.categoryLabel;
-
-      row.append(left, catTag);
-      row.addEventListener("click", () => {
-        state.gameMode = m.id;
-        audio.play("lock_in");
-        modeRowMap.forEach((el, idKey) => el.classList.toggle("is-selected", idKey === m.id));
-        renderSelectedModePreview();
+    function renderTabButtons() {
+      tabBar.innerHTML = "";
+      TABS.forEach((tab) => {
+        const count = CLIENT_GAME_MODE_LIST.filter((m) => matchesModeTab(m, tab.id)).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("role", "tab");
+        const active = state.modeFilterTab === tab.id;
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        btn.className = `live-marquee-tab ${active ? "is-active" : ""}`;
+        btn.textContent = tab.id === "all" ? `ALL ${count}` : `${tab.label} (${count})`;
+        btn.addEventListener("click", () => {
+          if (state.modeFilterTab === tab.id) return;
+          state.modeFilterTab = tab.id;
+          audio.play("lock_in");
+          renderTabButtons();
+          renderMarqueeGrid();
+        });
+        tabBar.appendChild(btn);
       });
-      modeRowMap.set(m.id, row);
-      modeListEl.appendChild(row);
-    });
+    }
 
-    splitWrap.append(modeListEl, previewPane);
-    modeSec.appendChild(splitWrap);
     setupCard.appendChild(modeSec);
-    renderSelectedModePreview();
+    syncSelectedReadout();
+    renderTabButtons();
+    renderModeSubOptions();
+    renderMarqueeGrid();
 
     // 4. Question Sets List
     const listHead = document.createElement("label");

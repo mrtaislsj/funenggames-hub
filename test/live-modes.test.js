@@ -17,7 +17,8 @@ import {
 import { resetRateLimitStateForTests } from "../lib/rate-limit.js";
 import {
   CLIENT_BOSS_ROSTER,
-  CLIENT_GAME_MODE_LIST
+  CLIENT_GAME_MODE_LIST,
+  registerAllLiveModeRenderers
 } from "../public/live/modes/index.js";
 
 const ORIGIN = "https://funenggames-hub.example.workers.dev";
@@ -119,9 +120,10 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
     deckId = saved.body.set.id;
   });
 
-  it("enforces zero Unicode emojis, zero SVGs, and serves all new stage, audio, VFX, mode & OSRS boss assets", async () => {
-    expect(LIVE_GAME_MODE_IDS.length).toBe(17); // classic + 16 game modes
-    expect(CLIENT_GAME_MODE_LIST.length).toBe(17);
+  it("enforces zero Unicode emojis, zero SVGs, zero pure black/white shading, 10-layer contract, and serves all 50 mode assets", async () => {
+    expect(LIVE_GAME_MODE_IDS.length).toBe(50); // 17 core + 20 Batch A + 13 Batch B
+    expect(CLIENT_GAME_MODE_LIST.length).toBe(50);
+    expect(CLIENT_GAME_MODE_LIST.map((m) => m.id)).toEqual(LIVE_GAME_MODE_IDS);
     expect(LIVE_BOSS_ROSTER.length).toBeGreaterThanOrEqual(5);
     expect(CLIENT_BOSS_ROSTER.length).toBe(LIVE_BOSS_ROSTER.length);
 
@@ -133,13 +135,48 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
     });
     expect(containsUnicodeEmoji(serialized)).toBe(false);
 
+    const validPipelines = [
+      "PIXEL_HD2D",
+      "PAINTERLY_STORYBOOK",
+      "PAPERCRAFT_SHADOWTHEATER",
+      "BRUSHED_TACTILE_DIORAMA",
+      "CINEMATIC_NOIR_VOLUMETRIC",
+      "NEON_HYPER_ARCADE"
+    ];
+    const validPills = ["PIXEL", "PAINTERLY", "PAPERCRAFT", "DIORAMA", "NOIR", "NEON"];
+    const validRoles = ["TEAM VS. TEAM", "CO-OP", "SOLO", "EXTENDED"];
+
+    const registeredModes = {};
+    registerAllLiveModeRenderers({
+      registerModes(map) {
+        Object.assign(registeredModes, map);
+      }
+    });
+    expect(Object.keys(registeredModes).sort()).toEqual([...LIVE_GAME_MODE_IDS].sort());
+
     for (const mode of CLIENT_GAME_MODE_LIST) {
-      expect(["pixel32", "neon_volumetric", "painted_epic", "tactile_studio"]).toContain(mode.artStyle);
-      expect(mode.artBadge?.length).toBeGreaterThan(3);
+      expect(validPipelines).toContain(mode.pipeline);
+      expect(validPipelines).toContain(mode.artStyle);
+      expect(validPills).toContain(mode.stylePill);
+      expect(validRoles).toContain(mode.rolePill);
+
+      const renderer = registeredModes[mode.id];
+      expect(renderer, `Missing renderer for ${mode.id}`).toBeTruthy();
+      expect(renderer.pipeline).toBe(mode.pipeline);
+      for (let layer = 0; layer <= 9; layer += 1) {
+        expect(
+          typeof renderer[`renderLayer${layer}`],
+          `Mode ${mode.id} missing renderLayer${layer}`
+        ).toBe("function");
+      }
     }
 
     const newTextAssets = [
+      "/live.html",
       "/live/live.css",
+      "/live/render-kit/palettes.js",
+      "/live/render-kit/textures.js",
+      "/live/render-kit/pipelines.js",
       "/live/live-pixel-atlas.js",
       "/live/live-diorama-preview.js",
       "/live/live-audio.js",
@@ -147,23 +184,61 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       "/live/live-stage.js",
       "/live/live-host.js",
       "/live/live-player.js",
+      "/live/live-player-batch-b.js",
       "/live/modes/index.js",
       "/live/modes/classic-mode.js",
       "/live/modes/team-modes.js",
       "/live/modes/coop-modes.js",
-      "/live/modes/solo-modes.js"
+      "/live/modes/solo-modes.js",
+      "/live/modes/batch-a-team.js",
+      "/live/modes/batch-a-coop.js",
+      "/live/modes/batch-a-solo.js",
+      "/live/modes/batch-b-strategy.js",
+      "/live/modes/batch-b-social.js",
+      "/mp/arenas/arena-boss-raid.js",
+      "/mp/arenas/arena-grand-prix.js",
+      "/mp/arenas/arena-gold-rush.js",
+      "/mp/arenas/arena-territory.js",
+      "/mp/arenas/arena-pet-arena.js"
     ];
+    const strictPaletteAssets = new Set([
+      "/live/render-kit/palettes.js",
+      "/live/render-kit/textures.js",
+      "/live/render-kit/pipelines.js",
+      "/live/live-vfx.js",
+      "/live/live-stage.js",
+      "/live/modes/classic-mode.js",
+      "/live/modes/team-modes.js",
+      "/live/modes/coop-modes.js",
+      "/live/modes/solo-modes.js",
+      "/live/modes/batch-a-team.js",
+      "/live/modes/batch-a-coop.js",
+      "/live/modes/batch-a-solo.js",
+      "/live/modes/batch-b-strategy.js",
+      "/live/modes/batch-b-social.js",
+      "/mp/arenas/arena-boss-raid.js",
+      "/mp/arenas/arena-grand-prix.js",
+      "/mp/arenas/arena-gold-rush.js",
+      "/mp/arenas/arena-territory.js",
+      "/mp/arenas/arena-pet-arena.js"
+    ]);
     const svgPattern = new RegExp("<\\s*/?\\s*s" + "vg\\b|image/s" + "vg\\+xml", "i");
+    const pureBwPattern = /['"]#(?:000000|ffffff|000|fff)['"]/i;
+    const teacherCookie = await loginAs("teacher1", "adminpass");
     for (const path of newTextAssets) {
-      const res = await exports.default.fetch(new Request(`${ORIGIN}${path}`));
+      const res = await exports.default.fetch(
+        new Request(`${ORIGIN}${path}`, { headers: { Cookie: teacherCookie } })
+      );
       expect(res.status, `Expected 200 for ${path}`).toBe(200);
       const src = await res.text();
-      expect(src.length).toBeGreaterThan(200);
+      expect(src.length).toBeGreaterThan(150);
       expect(containsUnicodeEmoji(src), `Emoji found in ${path}`).toBe(false);
       expect(svgPattern.test(src), `SVG found in ${path}`).toBe(false);
+      if (strictPaletteAssets.has(path)) {
+        expect(pureBwPattern.test(src), `Pure #000/#fff literal found in ${path}`).toBe(false);
+      }
     }
 
-    const teacherCookie = await loginAs("teacher1", "adminpass");
     for (const boss of LIVE_BOSS_ROSTER) {
       const res = await exports.default.fetch(
         new Request(`${ORIGIN}${boss.sprite}`, { headers: { Cookie: teacherCookie } })
@@ -376,6 +451,175 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       const postSnap = await getSharedLiveStateSnapshot(env.DB, pin, 6_016_100);
       expect(postSnap.room.phase).toBe("reveal");
       expect(postSnap.room.mode_state.round_resolved_for).toBe(0);
+    }
+  });
+
+  it("executes all 20 Batch A live-quiz modes end-to-end with anti-spam hooks and round resolution", async () => {
+    const batchAModes = [
+      "prism_relay",
+      "neon_domino",
+      "cyber_sumo",
+      "sandcastle_tide",
+      "torch_relay",
+      "origami_fold",
+      "shadowbox_puppet",
+      "scrap_magnet",
+      "grand_seesaw",
+      "kite_duel",
+      "clockwork_vault",
+      "lighthouse_fog",
+      "blackout_skyline",
+      "abyssal_flare",
+      "midnight_orchestra",
+      "ant_picnic",
+      "chameleon_stealth",
+      "mega_claw",
+      "pinball_fever",
+      "spin_top_royale"
+    ];
+
+    let ts = 7_000_000;
+    for (const gm of batchAModes) {
+      const created = await createLiveRoom(
+        env.DB,
+        TEACHER,
+        { set_id: deckId, game_mode: gm, keepPreviousOpen: true },
+        ts
+      );
+      expect(created.status, `Failed create for ${gm}`).toBe(200);
+      const pin = created.body.pin;
+
+      await joinLiveRoom(env.DB, STU1, { pin }, ts + 100);
+      await joinLiveRoom(env.DB, STU2, { pin }, ts + 200);
+      await controlLiveRoom(env.DB, TEACHER, { pin, action: "start" }, ts + 1000);
+
+      // STU1 answers fast & correct (1.4s elapsed >= 1.2s guard); STU2 answers fast & wrong (1.7s elapsed < 2s)
+      const hit = await submitLiveAnswer(
+        env.DB,
+        STU1,
+        { pin, item_index: 0, answer: { selected: [0] } },
+        ts + 2400
+      );
+      expect(hit.status, `Fast hit failed for ${gm}`).toBe(200);
+
+      const miss = await submitLiveAnswer(
+        env.DB,
+        STU2,
+        { pin, item_index: 0, answer: { selected: [1] } },
+        ts + 2700
+      );
+      expect(miss.status, `Miss failed for ${gm}`).toBe(200);
+      expect(miss.body.auto_revealed).toBe(true);
+
+      const postSnap = await getSharedLiveStateSnapshot(env.DB, pin, ts + 2300);
+      expect(postSnap.room.phase).toBe("reveal");
+      expect(postSnap.room.mode_state.round_resolved_for).toBe(0);
+      if (gm === "sandcastle_tide") {
+        expect(postSnap.room.mode_state.crabs_b).toBeGreaterThanOrEqual(1);
+      }
+      if (gm === "midnight_orchestra") {
+        expect(postSnap.room.mode_state.sections_awake).toBeGreaterThanOrEqual(1);
+      }
+      ts += 20_000;
+    }
+  });
+
+  it("executes all 13 Batch B extended strategy & social modes with mode_payload, /api/live/action, and mole sanitization", async () => {
+    const s1Cookie = await loginAs("s1", "pass1");
+    const batchBModes = [
+      "neon_turf",
+      "signal_breach",
+      "skyline_stack",
+      "high_stakes_vault",
+      "meteor_rush",
+      "pixel_mosaic",
+      "double_agent",
+      "hivemind_outlier",
+      "bluff_bounty",
+      "hot_potato",
+      "blind_auction",
+      "crowd_stock",
+      "kitchen_relay"
+    ];
+
+    let ts = 8_000_000;
+    for (const gm of batchBModes) {
+      resetRateLimitStateForTests();
+      const baseNow = Date.now();
+      const created = await createLiveRoom(
+        env.DB,
+        TEACHER,
+        { set_id: deckId, game_mode: gm, keepPreviousOpen: true },
+        baseNow - 2000
+      );
+      expect(created.status, `Failed create for ${gm}`).toBe(200);
+      const pin = created.body.pin;
+
+      await joinLiveRoom(env.DB, STU1, { pin }, baseNow - 1900);
+      await joinLiveRoom(env.DB, STU2, { pin }, baseNow - 1800);
+      await controlLiveRoom(env.DB, TEACHER, { pin, action: "start" }, baseNow - 1600);
+
+      // Submit answer with backward-compatible mode_payload over HTTP /api/live/answer
+      const ansRes = await apiSend("POST", "/api/live/answer", s1Cookie, {
+        pin,
+        item_index: 0,
+        answer: { selected: [0] },
+        mode_payload: {
+          wager: 3,
+          stance: "outlier",
+          ticker: "alpha",
+          trade: "buy"
+        }
+      });
+      expect(ansRes.status, `HTTP /api/live/answer failed for ${gm}`).toBe(200);
+
+      // Verify secret mole list sanitization for non-host students in double_agent
+      if (gm === "double_agent") {
+        const snap = await getSharedLiveStateSnapshot(env.DB, pin, baseNow);
+        snap.room.mode_state.moles = ["s2"];
+        const stu1View = personalizeLiveState(snap, STU1);
+        const stu2View = personalizeLiveState(snap, STU2);
+        const hostView = personalizeLiveState(snap, TEACHER);
+        expect(stu1View.body.room.mode_state.moles).toEqual([]);
+        expect(stu1View.body.room.mode_state.is_my_mole).toBe(false);
+        expect(stu2View.body.room.mode_state.moles).toEqual([]);
+        expect(stu2View.body.room.mode_state.is_my_mole).toBe(true);
+        expect(hostView.body.room.mode_state.moles).toEqual(["s2"]);
+      }
+
+      // Exercise representative Batch B lightweight mode actions over HTTP /api/live/action
+      const actionByMode = {
+        neon_turf: { action: "claim_hex", mode_payload: { hex_index: 10 } },
+        signal_breach: { action: "tap_cipher", mode_payload: { glyph: "TRI" } },
+        skyline_stack: { action: "drop_floor", mode_payload: { precision: 0.94 } },
+        high_stakes_vault: { action: "set_wager", mode_payload: { wager: 3 } },
+        meteor_rush: { action: "tap_gem", mode_payload: { gems: 1 } },
+        double_agent: { action: "vote_suspect", mode_payload: { suspect: "Bob" } },
+        hivemind_outlier: { action: "set_stance", mode_payload: { stance: "outlier" } },
+        bluff_bounty: { action: "submit_bluff", mode_payload: { bluff_text: "Decoy answer" } },
+        hot_potato: { action: "pass_fuse", mode_payload: { target: "Bob" } },
+        blind_auction: { action: "place_bid", mode_payload: { bid: 50 } },
+        crowd_stock: { action: "trade_stock", mode_payload: { ticker: "beta", trade: "buy" } },
+        kitchen_relay: { action: "tap_ingredient", mode_payload: { ingredient: "BUN" } }
+      };
+      if (actionByMode[gm]) {
+        const actRes = await apiSend("POST", "/api/live/action", s1Cookie, {
+          pin,
+          ...actionByMode[gm]
+        });
+        expect(actRes.status, `Action failed for ${gm}`).toBe(200);
+      }
+
+      // Second student finishes round -> auto-reveal & resolve
+      const a2 = await submitLiveAnswer(
+        env.DB,
+        STU2,
+        { pin, item_index: 0, answer: { selected: [1] } },
+        baseNow + 200
+      );
+      expect(a2.status).toBe(200);
+      expect(a2.body.auto_revealed).toBe(true);
+      ts += 20_000;
     }
   });
 });

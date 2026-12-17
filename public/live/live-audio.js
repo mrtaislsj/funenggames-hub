@@ -29,6 +29,23 @@ export class LiveAudioEngine {
 
     this.volume = savedVol;
     this.muted = savedMute;
+
+    // Quantized 6-Stem Live Synchronized Sequencer State
+    this.stemGains = null;
+    this.stemLevels = {
+      percussion: 0,
+      bass: 0,
+      woodwinds: 0,
+      strings: 0,
+      brass: 0,
+      lead: 0
+    };
+    this.stemRunning = false;
+    this.stemBpm = 114;
+    this.stemStep = 0;
+    this.stemNextTime = 0;
+    this.stemTimer = null;
+
     this._unlockBound = () => this.unlock();
     if (typeof window !== "undefined") {
       window.addEventListener("pointerdown", this._unlockBound, { passive: true });
@@ -70,6 +87,19 @@ export class LiveAudioEngine {
     this.masterGain.connect(ac.destination);
 
     this.noiseBuffer = this._createNoiseBuffer(ac, 1.8);
+
+    this.stemGains = {};
+    for (const stem of ["percussion", "bass", "woodwinds", "strings", "brass", "lead"]) {
+      const g = ac.createGain();
+      g.gain.setValueAtTime(this.stemLevels[stem] || 0, ac.currentTime);
+      g.connect(this.dryBus);
+      const rev = ac.createGain();
+      rev.gain.setValueAtTime(stem === "percussion" || stem === "bass" ? 0.14 : 0.34, ac.currentTime);
+      g.connect(rev);
+      rev.connect(this.reverbSend);
+      this.stemGains[stem] = g;
+    }
+
     return ac;
   }
 
@@ -687,9 +717,328 @@ export class LiveAudioEngine {
         this._osc({ type: "sine", freq: 720 * j, endFreq: 1320 * j, dur: 0.26, delay: 0.035, gain: 0.1, wet: 0.4, pan });
         break;
 
+      // --- EXTENDED 50-MODE PROCEDURAL FOLEY LIBRARY ---
+      case "crowd_cheer":
+        this._noise({ dur: 0.65, attack: 0.08, gain: 0.14, filterType: "bandpass", filterFreq: 950, filterEndFreq: 1650, q: 0.85, wet: 0.45, pan });
+        this._noise({ dur: 0.55, attack: 0.12, delay: 0.05, gain: 0.1, filterType: "bandpass", filterFreq: 1850, filterEndFreq: 1200, q: 1.1, wet: 0.45, pan: -pan });
+        break;
+
+      case "glass_harp": {
+        const chord = [587.33, 739.99, 880, 1174.66, 1479.98];
+        chord.forEach((f, idx) => {
+          this._osc({ type: "sine", freq: f * j, dur: 0.42, attack: 0.015, delay: idx * 0.055, gain: 0.08, wet: 0.55, pan: (idx - 2) * 0.18 });
+          this._fmClang({ carrier: f * 2, modRatio: 1.5, modIndex: 75, dur: 0.24, delay: idx * 0.055, gain: 0.035, wet: 0.5 });
+        });
+        break;
+      }
+
+      case "domino_clack": {
+        const stepPitch = Math.min(16, Math.max(0, Number(opts.step) || 0));
+        const f = (420 + stepPitch * 46) * j;
+        this._fmClang({ carrier: f, modRatio: 2.38, modIndex: 190, dur: 0.09, gain: 0.1, wet: 0.22, pan });
+        this._noise({ dur: 0.03, gain: 0.07, filterType: "bandpass", filterFreq: 1600 + stepPitch * 90, wet: 0.1, pan });
+        break;
+      }
+
+      case "domino_gong":
+        this._fmClang({ carrier: 130.81, modRatio: 1.414, modIndex: 320, dur: 1.15, gain: 0.22, wet: 0.62, pan });
+        this._fmClang({ carrier: 261.63, modRatio: 2.828, modIndex: 210, dur: 0.9, delay: 0.02, gain: 0.12, wet: 0.58, pan });
+        this._osc({ type: "sine", freq: 65.4, endFreq: 58, dur: 0.95, gain: 0.24, wet: 0.35 });
+        break;
+
+      case "paper_fold":
+        this._noise({ dur: 0.13, attack: 0.01, gain: 0.12, filterType: "bandpass", filterFreq: 2100 * j, filterEndFreq: 3800, q: 1.6, wet: 0.16, pan });
+        this._osc({ type: "triangle", freq: 660 * j, endFreq: 880 * j, dur: 0.09, delay: 0.04, gain: 0.07, wet: 0.22, pan });
+        break;
+
+      case "puppet_clack":
+      case "pentatonic_pluck": {
+        const pent = [392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
+        const note = pent[Math.floor(Math.random() * pent.length)];
+        this._fmClang({ carrier: 820 * j, modRatio: 2.9, modIndex: 140, dur: 0.055, gain: 0.09, wet: 0.14, pan });
+        this._osc({ type: "triangle", freq: note * j, endFreq: note * 0.992, dur: 0.26, attack: 0.003, gain: 0.11, filterFreq: 2800, filterEndFreq: 800, wet: 0.34, pan });
+        break;
+      }
+
+      case "magnet_clink": {
+        const mass = Math.max(0.6, Math.min(2.2, Number(opts.mass) || 1));
+        this._fmClang({ carrier: (780 / mass) * j, modRatio: 2.17, modIndex: 240, dur: 0.14, gain: 0.11, wet: 0.24, pan });
+        this._osc({ type: "sine", freq: 110 / mass, endFreq: 58, dur: 0.14, gain: 0.14, pan });
+        break;
+      }
+
+      case "whistle_drop":
+        this._osc({ type: "sine", freq: 1280 * j, endFreq: 260, dur: 0.34, attack: 0.015, gain: 0.09, wet: 0.28, pan });
+        break;
+
+      case "piano_plonk":
+        [130.81, 166.0, 198.4, 277.18].forEach((f, idx) => {
+          this._fmClang({ carrier: f * j, modRatio: 2.02, modIndex: 190, dur: 0.42, delay: idx * 0.012, gain: 0.09, wet: 0.35, pan });
+        });
+        break;
+
+      case "rubber_squeak":
+        this._osc({ type: "sine", freq: 920 * j, endFreq: 1480 * j, dur: 0.075, gain: 0.1, wet: 0.15, pan });
+        this._osc({ type: "sine", freq: 1420 * j, endFreq: 860 * j, dur: 0.085, delay: 0.07, gain: 0.09, wet: 0.15, pan });
+        break;
+
+      case "wood_creak":
+        this._osc({ type: "sawtooth", freq: 115 * j, endFreq: 84, dur: 0.24, gain: 0.085, filterFreq: 420, q: 3.2, wet: 0.2, pan });
+        break;
+
+      case "kite_twang":
+        this._noise({ dur: 0.26, attack: 0.04, gain: 0.1, filterType: "bandpass", filterFreq: 1100, filterEndFreq: 2400, wet: 0.28, pan });
+        this._osc({ type: "sawtooth", freq: 440 * j, endFreq: 659.25 * j, dur: 0.22, gain: 0.085, filterFreq: 2600, wet: 0.35, pan });
+        break;
+
+      case "sonar_ping":
+        this._osc({ type: "sine", freq: 1174.66 * j, dur: 0.48, attack: 0.006, gain: 0.12, filterFreq: 2200, wet: 0.65, pan });
+        this._osc({ type: "sine", freq: 1174.66 * j, dur: 0.34, delay: 0.24, gain: 0.045, filterFreq: 1400, wet: 0.72, pan });
+        break;
+
+      case "hull_groan":
+        this._osc({ type: "sawtooth", freq: 68 * j, endFreq: 52, dur: 0.55, attack: 0.08, gain: 0.14, filterFreq: 260, q: 2.6, wet: 0.48, pan });
+        break;
+
+      case "foghorn_drone":
+        this._osc({ type: "sawtooth", freq: 87.31 * j, endFreq: 82.41, dur: 0.72, attack: 0.09, gain: 0.16, filterFreq: 380, q: 1.8, wet: 0.55, pan });
+        this._osc({ type: "triangle", freq: 130.81 * j, endFreq: 123.47, dur: 0.68, attack: 0.09, gain: 0.1, filterFreq: 520, wet: 0.55, pan });
+        break;
+
+      case "breaker_snap":
+        this._noise({ dur: 0.04, gain: 0.16, filterType: "bandpass", filterFreq: 1900, wet: 0.15, pan });
+        this._fmClang({ carrier: 280 * j, modRatio: 3.2, modIndex: 280, dur: 0.12, gain: 0.13, wet: 0.22, pan });
+        this._osc({ type: "sawtooth", freq: 120, endFreq: 240, dur: 0.2, delay: 0.04, gain: 0.08, filterFreq: 1200, wet: 0.28, pan });
+        break;
+
+      case "sour_trombone":
+        this._osc({ type: "sawtooth", freq: 233.08 * j, endFreq: 196.0, dur: 0.22, gain: 0.12, filterFreq: 920, wet: 0.3, pan });
+        this._osc({ type: "sawtooth", freq: 185.0 * j, endFreq: 130.81, dur: 0.38, delay: 0.2, gain: 0.13, filterFreq: 760, wet: 0.35, pan });
+        break;
+
+      case "ant_marimba": {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((f, idx) => {
+          this._osc({ type: "sine", freq: f * j, dur: 0.11, attack: 0.002, delay: idx * 0.048, gain: 0.1, wet: 0.2, pan });
+        });
+        break;
+      }
+
+      case "sneaker_thump":
+        this._osc({ type: "sine", freq: 92, endFreq: 32, dur: 0.28, gain: 0.24, filterFreq: 220, wet: 0.2, pan });
+        break;
+
+      case "stealth_pluck":
+        this._osc({ type: "triangle", freq: 293.66 * j, dur: 0.12, attack: 0.003, gain: 0.11, filterFreq: 1400, wet: 0.24, pan });
+        this._osc({ type: "triangle", freq: 349.23 * j, dur: 0.12, attack: 0.003, delay: 0.11, gain: 0.1, filterFreq: 1500, wet: 0.24, pan });
+        break;
+
+      case "claw_servo":
+        this._osc({ type: "sawtooth", freq: 220 * j, endFreq: 310 * j, dur: 0.22, gain: 0.075, filterFreq: 1150, q: 2.5, wet: 0.15, pan });
+        break;
+
+      case "prize_chute":
+        this._fmClang({ carrier: 240, modRatio: 2.4, modIndex: 200, dur: 0.18, gain: 0.13, wet: 0.25, pan });
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          this._osc({ type: "triangle", freq: f, dur: 0.18, delay: 0.1 + idx * 0.05, gain: 0.09, wet: 0.35, pan });
+        });
+        break;
+
+      case "pinball_flipper":
+        this._noise({ dur: 0.035, gain: 0.13, filterType: "bandpass", filterFreq: 1500, wet: 0.12, pan });
+        this._osc({ type: "triangle", freq: 190 * j, endFreq: 420 * j, dur: 0.08, gain: 0.13, wet: 0.14, pan });
+        break;
+
+      case "bumper_bell": {
+        const bells = [1046.5, 1318.51, 1567.98, 2093.0];
+        const b = bells[Math.floor(Math.random() * bells.length)];
+        this._fmClang({ carrier: b * j, modRatio: 2.0, modIndex: 220, dur: 0.22, gain: 0.11, wet: 0.38, pan });
+        break;
+      }
+
+      case "gyro_clank":
+        this._fmClang({ carrier: 1320 * j, modRatio: 2.63, modIndex: 380, dur: 0.16, gain: 0.12, wet: 0.28, pan });
+        this._osc({ type: "sawtooth", freq: 640, endFreq: 980, dur: 0.12, gain: 0.08, filterFreq: 3400, pan });
+        break;
+
+      case "gavel_slam":
+        this._osc({ type: "sine", freq: 165, endFreq: 48, dur: 0.16, gain: 0.22, wet: 0.24, pan });
+        this._fmClang({ carrier: 480 * j, modRatio: 2.9, modIndex: 170, dur: 0.1, gain: 0.11, wet: 0.24, pan });
+        break;
+
+      case "ticker_bell":
+        this._fmClang({ carrier: 1760 * j, modRatio: 2.01, modIndex: 260, dur: 0.35, gain: 0.11, wet: 0.4, pan });
+        break;
+
       default:
         this._osc({ type: "triangle", freq: 520 * j, dur: 0.08, gain: 0.08 });
         break;
+    }
+  }
+
+  /* =========================================================================
+     QUANTIZED 6-STEM LIVE SYNCHRONIZED SEQUENCER (Midnight Orchestra & Fever)
+     Stems: percussion -> bass -> woodwinds -> strings -> brass -> lead
+     ========================================================================= */
+
+  setStemLevels(nextLevels = {}) {
+    const order = ["percussion", "bass", "woodwinds", "strings", "brass", "lead"];
+    let anyActive = false;
+    for (let i = 0; i < order.length; i += 1) {
+      const k = order[i];
+      if (k in nextLevels) {
+        this.stemLevels[k] = Math.max(0, Math.min(1, Number(nextLevels[k]) || 0));
+      }
+      if (this.stemLevels[k] > 0.01) anyActive = true;
+      if (this.ctx && this.stemGains?.[k]) {
+        this.stemGains[k].gain.setTargetAtTime(this.stemLevels[k], this.ctx.currentTime, 0.08);
+      }
+    }
+    if (anyActive && !this.stemRunning) {
+      this.startStemLoop(this.stemBpm);
+    } else if (!anyActive && this.stemRunning) {
+      this.stopStemLoop();
+    }
+  }
+
+  syncOrchestraSections(unlockedCount = 0, bpm = 114) {
+    this.stemBpm = Math.max(72, Math.min(168, Number(bpm) || 114));
+    const n = Math.max(0, Math.min(6, Math.floor(Number(unlockedCount) || 0)));
+    this.setStemLevels({
+      percussion: n >= 1 ? 0.95 : 0,
+      bass: n >= 2 ? 0.9 : 0,
+      woodwinds: n >= 3 ? 0.85 : 0,
+      strings: n >= 4 ? 0.88 : 0,
+      brass: n >= 5 ? 0.92 : 0,
+      lead: n >= 6 ? 0.95 : 0
+    });
+  }
+
+  startStemLoop(bpm = 114) {
+    this.stemBpm = Math.max(72, Math.min(168, Number(bpm) || 114));
+    if (this.stemRunning) return;
+    const ac = this._buildGraph();
+    if (!ac) return;
+    this.stemRunning = true;
+    this.stemStep = 0;
+    this.stemNextTime = ac.currentTime + 0.05;
+    this.stemTimer = setInterval(() => this._tickStemScheduler(), 25);
+  }
+
+  stopStemLoop() {
+    this.stemRunning = false;
+    if (this.stemTimer) {
+      clearInterval(this.stemTimer);
+      this.stemTimer = null;
+    }
+  }
+
+  _scheduleStemTone(stem, t0, { type = "triangle", freq = 220, endFreq = null, dur = 0.18, gain = 0.1, filterFreq = 2600 }) {
+    const ac = this.ctx;
+    const bus = this.stemGains?.[stem];
+    if (!ac || !bus || (this.stemLevels[stem] || 0) <= 0.01 || this.muted) return;
+    const osc = ac.createOscillator();
+    const filt = ac.createBiquadFilter();
+    const amp = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+    filt.type = "lowpass";
+    filt.frequency.setValueAtTime(filterFreq, t0);
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.linearRampToValueAtTime(gain, t0 + 0.008);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(filt);
+    filt.connect(amp);
+    amp.connect(bus);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+
+  _scheduleStemNoise(stem, t0, { dur = 0.06, gain = 0.08, filterFreq = 4200, filterType = "highpass" }) {
+    const ac = this.ctx;
+    const bus = this.stemGains?.[stem];
+    if (!ac || !bus || !this.noiseBuffer || (this.stemLevels[stem] || 0) <= 0.01 || this.muted) return;
+    const src = ac.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filt = ac.createBiquadFilter();
+    filt.type = filterType;
+    filt.frequency.setValueAtTime(filterFreq, t0);
+    const amp = ac.createGain();
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.linearRampToValueAtTime(gain, t0 + 0.003);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filt);
+    filt.connect(amp);
+    amp.connect(bus);
+    src.start(t0, 0.1);
+    src.stop(t0 + dur + 0.02);
+  }
+
+  _tickStemScheduler() {
+    if (!this.stemRunning || !this.ctx) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    const ac = this.ctx;
+    if (ac.state === "suspended") return;
+
+    const sixteenth = 60 / this.stemBpm / 4;
+    while (this.stemNextTime < ac.currentTime + 0.1) {
+      const s = this.stemStep % 16;
+      const bar = Math.floor(this.stemStep / 16) % 4;
+      const t = this.stemNextTime;
+
+      // 1. Percussion: Kick on 0, 8, 10; Snare on 4, 12; Hat on evens
+      if (s === 0 || s === 8 || s === 10) {
+        this._scheduleStemTone("percussion", t, { type: "sine", freq: 125, endFreq: 38, dur: 0.14, gain: 0.18, filterFreq: 300 });
+      }
+      if (s === 4 || s === 12) {
+        this._scheduleStemNoise("percussion", t, { dur: 0.11, gain: 0.11, filterFreq: 1400, filterType: "bandpass" });
+      }
+      if (s % 2 === 0) {
+        this._scheduleStemNoise("percussion", t, { dur: 0.035, gain: 0.045, filterFreq: 5600, filterType: "highpass" });
+      }
+
+      // Harmonic progression roots across 4 bars (Cm - Ab - Fm - G)
+      const roots = [130.81, 103.83, 87.31, 98.0];
+      const root = roots[bar];
+
+      // 2. Bass: Driving 8th-note motif
+      if (s % 2 === 0) {
+        const mult = s === 6 || s === 14 ? 1.5 : 1;
+        this._scheduleStemTone("bass", t, { type: "sawtooth", freq: root * mult, dur: sixteenth * 1.7, gain: 0.11, filterFreq: 540 });
+      }
+
+      // 3. Woodwinds: Airy syncopated counter-motif
+      if (s === 2 || s === 6 || s === 11 || s === 14) {
+        const wMult = s === 6 ? 3 : s === 11 ? 2.4 : 2;
+        this._scheduleStemTone("woodwinds", t, { type: "sine", freq: root * wMult, dur: sixteenth * 2.1, gain: 0.075, filterFreq: 2800 });
+      }
+
+      // 4. Strings: Warm sustained chord swells on beat 0 and 8
+      if (s === 0 || s === 8) {
+        [2, 2.4, 3].forEach((m) => {
+          this._scheduleStemTone("strings", t, { type: "triangle", freq: root * m, dur: sixteenth * 7.5, gain: 0.055, filterFreq: 2100 });
+        });
+      }
+
+      // 5. Brass: Bold heroic fifth stabs on 0, 6, 12
+      if (s === 0 || s === 6 || s === 12) {
+        this._scheduleStemTone("brass", t, { type: "sawtooth", freq: root * 2, dur: sixteenth * 2.4, gain: 0.075, filterFreq: 1900 });
+        this._scheduleStemTone("brass", t, { type: "sawtooth", freq: root * 3, dur: sixteenth * 2.4, gain: 0.065, filterFreq: 2100 });
+      }
+
+      // 6. Lead Synth / Grand Organ: Sparkling 16th arpeggio
+      const arp = [4, 4.8, 6, 8];
+      this._scheduleStemTone("lead", t, {
+        type: "triangle",
+        freq: root * arp[s % 4],
+        dur: sixteenth * 1.35,
+        gain: 0.06,
+        filterFreq: 4200
+      });
+
+      this.stemNextTime += sixteenth;
+      this.stemStep = (this.stemStep + 1) % 64;
     }
   }
 }

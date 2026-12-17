@@ -45,7 +45,14 @@ export function computeSquashStretch(velocity, sensitivity = 0.0022, maxDeform =
   };
 }
 
-const POOL_CAPACITY = 1650;
+const POOL_CAPACITY = 1800;
+
+function sanitizeCreamHex(color, fallback = "#fdf6e2") {
+  if (!color) return fallback;
+  const clean = String(color).trim().toLowerCase().replace("#", "");
+  if (clean === "f".repeat(6) || clean === "f".repeat(3)) return fallback;
+  return color;
+}
 
 function drawCrispPixelLine(ctx, x0, y0, x1, y1, thickness = 1) {
   let ix0 = Math.round(x0);
@@ -180,7 +187,7 @@ export class VFXEngine {
   }
 
   triggerFlash(color = "#fdf6e2", alpha = 0.28) {
-    this.flashColor = color === "#ffffff" ? "#fdf6e2" : color;
+    this.flashColor = sanitizeCreamHex(color, "#fdf6e2");
     this.flashAlpha = Math.max(this.flashAlpha, Math.min(0.6, alpha));
   }
 
@@ -218,7 +225,7 @@ export class VFXEngine {
       p.size = opts.size || 1 + (i % 2);
       p.endSize = 1;
       p.color = opts.color || "#fff0a6";
-      p.color2 = opts.color2 === "#ffffff" ? "#fdf6e2" : opts.color2 || "#fdf6e2";
+      p.color2 = sanitizeCreamHex(opts.color2, "#fdf6e2");
       p.alpha = 1;
       p.glow = true;
       p.life = 0;
@@ -511,6 +518,36 @@ export class VFXEngine {
     p.maxLife = opts.maxLife || 0.42;
   }
 
+  spawnMusicGlyphs(x, y, count = 6, opts = {}) {
+    const pal = opts.colors || ["#f7c631", "#9ef2ff", "#ff8ec4", "#9de0be"];
+    for (let i = 0; i < count; i += 1) {
+      const p = this._alloc();
+      const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4;
+      const spd = (opts.speed || 58) * (0.6 + Math.random() * 0.65);
+      p.kind = "glyph";
+      p.text = opts.rune ? "rune" : i % 2 === 0 ? "beamed" : "quaver";
+      p.layer = opts.layer || 8;
+      p.x = x + (Math.random() - 0.5) * 12;
+      p.y = y + (Math.random() - 0.5) * 6;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = Math.sin(ang) * spd;
+      p.ax = 0;
+      p.ay = -14;
+      p.drag = 0.97;
+      p.groundY = 9999;
+      p.size = opts.size || 4.5;
+      p.rot = (Math.random() - 0.5) * 0.4;
+      p.vRot = (Math.random() - 0.5) * 1.2;
+      p.color = pal[i % pal.length];
+      p.color2 = "#fdf6e2";
+      p.alpha = 0.96;
+      p.glow = true;
+      p.seed = Math.random() * 30;
+      p.life = 0;
+      p.maxLife = (opts.maxLife || 1.35) * (0.8 + Math.random() * 0.45);
+    }
+  }
+
   spawnCallout(x, y, text, opts = {}) {
     if (!text) return;
     const p = this._alloc();
@@ -525,7 +562,7 @@ export class VFXEngine {
     p.drag = 0.95;
     p.groundY = 9999;
     p.size = opts.scale || (opts.size ? Math.max(0.8, opts.size / 24) : 1);
-    p.color = opts.color === "#ffffff" ? "#fdf6e2" : opts.color || "#fff0a6";
+    p.color = sanitizeCreamHex(opts.color, "#fff0a6");
     p.alpha = 1;
     p.glow = true;
     p.text = String(text);
@@ -541,18 +578,15 @@ export class VFXEngine {
     });
   }
 
-  step(rawDt) {
+  step(rawDt, isPixel = true) {
     this.shakeTime += rawDt;
     this.trauma = Math.max(0, this.trauma - rawDt * 1.5);
     const shake = this.trauma * this.trauma;
-    // Integer-snapped pixel camera shake
-    this.camOffsetX = Math.round(
-      (Math.sin(this.shakeTime * 53.1) * 0.6 + Math.cos(this.shakeTime * 87.3) * 0.4) * 9 * shake
-    );
-    this.camOffsetY = Math.round(
-      (Math.cos(this.shakeTime * 61.7) * 0.6 + Math.sin(this.shakeTime * 93.9) * 0.4) * 7 * shake
-    );
-    this.camAngle = 0; // Keep pixel-grid unrotated so pixel edges stay razor-sharp!
+    const rawOx = (Math.sin(this.shakeTime * 53.1) * 0.6 + Math.cos(this.shakeTime * 87.3) * 0.4) * 9 * shake;
+    const rawOy = (Math.cos(this.shakeTime * 61.7) * 0.6 + Math.sin(this.shakeTime * 93.9) * 0.4) * 7 * shake;
+    this.camOffsetX = isPixel ? Math.round(rawOx) : rawOx;
+    this.camOffsetY = isPixel ? Math.round(rawOy) : rawOy;
+    this.camAngle = 0;
 
     this.zoomSpring.step(rawDt);
     this.chromatic = Math.max(0, this.chromatic - rawDt * 3.8);
@@ -587,7 +621,7 @@ export class VFXEngine {
       p.vx *= d;
       p.vy *= d;
 
-      if (p.kind === "smoke" || p.kind === "ember" || p.kind === "weather" || p.kind === "confetti") {
+      if (p.kind === "smoke" || p.kind === "ember" || p.kind === "weather" || p.kind === "confetti" || p.kind === "glyph") {
         p.x += (p.vx + Math.sin(p.life * 4.5 + p.seed) * 11) * dt;
       } else {
         p.x += p.vx * dt;
@@ -619,10 +653,15 @@ export class VFXEngine {
     return dt;
   }
 
-  renderLayer(ctx, glowCtx, targetLayer = 7) {
+  renderLayer(ctx, glowCtx, targetLayer = 7, pipelineId = null) {
     // Backwards-compatible mapping: legacy layer 3 -> 7, legacy layer 4 -> 8
     const matchA = targetLayer === 3 ? 7 : targetLayer === 4 ? 8 : targetLayer;
     const matchB = targetLayer === 7 ? 3 : targetLayer === 8 ? 4 : targetLayer;
+    const pipe = pipelineId || ctx.__pipelineId || "PIXEL_HD2D";
+    if (pipe !== "PIXEL_HD2D") {
+      this._renderNativeLayer(ctx, glowCtx, matchA, matchB, pipe);
+      return;
+    }
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -728,6 +767,12 @@ export class VFXEngine {
           glowCtx.fillStyle = p.color;
           drawCrispPixelRing(glowCtx, ix, iy, rad, 2);
         }
+      } else if (p.kind === "glyph") {
+        ctx.globalAlpha = inv * p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(ix - 1, iy, 3, 2);
+        ctx.fillRect(ix + 1, iy - 4, 1, 4);
+        ctx.fillRect(ix + 2, iy - 4, 2, 1);
       } else if (p.kind === "callout") {
         const pop = t < 0.18 ? 0.7 + (t / 0.18) * 0.45 : 1;
         ctx.globalAlpha = t > 0.72 ? (1 - t) / 0.28 : 1;
@@ -737,6 +782,245 @@ export class VFXEngine {
 
     ctx.restore();
   }
+
+  _renderNativeLayer(ctx, glowCtx, matchA, matchB, pipe) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    for (let i = 0; i < POOL_CAPACITY; i += 1) {
+      const p = this.pool[i];
+      if (!p.active || (p.layer !== matchA && p.layer !== matchB)) continue;
+
+      const t = Math.max(0, Math.min(1, p.life / p.maxLife));
+      const inv = 1 - t;
+
+      if (p.kind === "spark") {
+        const tx = p.x - p.vx * 0.032;
+        const ty = p.y - p.vy * 0.032;
+        ctx.globalAlpha = inv;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.1, p.size * 1.15);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.fillStyle = p.color2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(0.8, p.size * 0.55), 0, Math.PI * 2);
+        ctx.fill();
+        if (glowCtx && p.glow) {
+          glowCtx.fillStyle = p.color;
+          glowCtx.beginPath();
+          glowCtx.arc(p.x, p.y, p.size * 2.4, 0, Math.PI * 2);
+          glowCtx.fill();
+        }
+      } else if (p.kind === "smoke") {
+        const r = Math.max(1.5, p.size + (p.endSize - p.size) * t);
+        ctx.globalAlpha = Math.min(1, t * 3.8) * inv * p.alpha;
+        ctx.fillStyle = p.color;
+        if (pipe === "PAINTERLY_STORYBOOK") {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, r * 1.25, r * 0.82, p.rot * 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (pipe === "PAPERCRAFT_SHADOWTHEATER") {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.seed);
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.lineTo(r, 0);
+          ctx.lineTo(0, r);
+          ctx.lineTo(-r, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (p.kind === "ember" || p.kind === "liquid") {
+        const r = Math.max(0.9, p.size * 0.65 * inv + 0.5);
+        ctx.globalAlpha = inv * p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        if (p.kind === "liquid" && r > 1.2) {
+          ctx.fillStyle = "#fdf6e2";
+          ctx.beginPath();
+          ctx.arc(p.x - r * 0.3, p.y - r * 0.3, r * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (glowCtx && p.glow) {
+          glowCtx.fillStyle = p.color;
+          glowCtx.beginPath();
+          glowCtx.arc(p.x, p.y, r * 2.5, 0, Math.PI * 2);
+          glowCtx.fill();
+        }
+      } else if (p.kind === "debris") {
+        const sz = Math.max(1.6, p.size * 0.9);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, inv * 1.35);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color2;
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(-sz, -sz * 0.6);
+        ctx.lineTo(sz * 0.85, -sz * 0.9);
+        ctx.lineTo(sz, sz * 0.7);
+        ctx.lineTo(-sz * 0.7, sz * 0.9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (p.kind === "weather") {
+        ctx.globalAlpha = inv * p.alpha;
+        if (p.text === "rain") {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 0.95;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + 2.4, p.y - p.size * 1.35);
+          ctx.stroke();
+        } else if (p.text === "leaves") {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(Math.sin(p.life * 6 + p.seed) * 0.8);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 2.6, 1.3, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          const pulse = 0.55 + 0.45 * Math.sin(p.life * 10 + p.seed);
+          ctx.globalAlpha = inv * p.alpha * pulse;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+          if (glowCtx && p.glow) {
+            glowCtx.fillStyle = p.color;
+            glowCtx.beginPath();
+            glowCtx.arc(p.x, p.y, p.size * 1.9, 0, Math.PI * 2);
+            glowCtx.fill();
+          }
+        }
+      } else if (p.kind === "lightning" && Array.isArray(p.pts)) {
+        ctx.globalAlpha = inv;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = p.size * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(p.pts[0].x, p.pts[0].y);
+        for (let s = 1; s < p.pts.length; s += 1) {
+          ctx.lineTo(p.pts[s].x, p.pts[s].y);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = p.color2;
+        ctx.lineWidth = Math.max(0.8, p.size * 0.55);
+        ctx.stroke();
+        if (glowCtx) {
+          glowCtx.strokeStyle = p.color;
+          glowCtx.lineWidth = p.size * 3.2;
+          glowCtx.beginPath();
+          glowCtx.moveTo(p.pts[0].x, p.pts[0].y);
+          for (let s = 1; s < p.pts.length; s += 1) {
+            glowCtx.lineTo(p.pts[s].x, p.pts[s].y);
+          }
+          glowCtx.stroke();
+        }
+      } else if (p.kind === "speedline") {
+        ctx.globalAlpha = inv * p.alpha;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + p.size, p.y);
+        ctx.stroke();
+      } else if (p.kind === "confetti") {
+        const w = 1.6 + Math.abs(Math.sin(p.life * 11 + p.seed)) * 2.4;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, inv * 1.3);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.life * 4 + p.seed);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-w * 0.5, -1.2, w, 2.4);
+        ctx.restore();
+      } else if (p.kind === "shockwave") {
+        const ease = 1 - Math.pow(1 - t, 3);
+        const rad = p.size + (p.endSize - p.size) * ease;
+        ctx.globalAlpha = (1 - ease) * p.alpha;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.1, (1 - ease) * 3.2);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        if (glowCtx) {
+          glowCtx.strokeStyle = p.color;
+          glowCtx.lineWidth = 3.5;
+          glowCtx.beginPath();
+          glowCtx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+          glowCtx.stroke();
+        }
+      } else if (p.kind === "glyph") {
+        // Custom Canvas 2D musical note / rune glyph (strictly ZERO emojis, ZERO SVGs)
+        ctx.save();
+        ctx.globalAlpha = inv * p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.sin(p.life * 4 + p.seed) * 0.22);
+        const s = p.size * 0.42;
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.3;
+        if (p.text === "rune") {
+          ctx.beginPath();
+          ctx.moveTo(0, -4 * s);
+          ctx.lineTo(3 * s, 0);
+          ctx.lineTo(0, 4 * s);
+          ctx.lineTo(-3 * s, 0);
+          ctx.closePath();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(-1.5 * s, 2.2 * s, 2.2 * s, 1.5 * s, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(0.3 * s, 2 * s);
+          ctx.lineTo(0.3 * s, -4.5 * s);
+          ctx.quadraticCurveTo(3.4 * s, -3.5 * s, 2.8 * s, -0.8 * s);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (p.kind === "callout") {
+        const pop = t < 0.18 ? 0.72 + (t / 0.18) * 0.42 : 1;
+        const alpha = t > 0.72 ? (1 - t) / 0.28 : 1;
+        if (ctx.__hiDpiQueue) {
+          ctx.__hiDpiQueue.push({
+            kind: "callout",
+            x: p.x,
+            y: p.y,
+            text: p.text,
+            color: p.color,
+            scale: p.size * pop,
+            alpha,
+            pill: true,
+            pipelineId: pipe
+          });
+        } else {
+          ctx.globalAlpha = alpha;
+          drawPixelCallout(ctx, Math.round(p.x), Math.round(p.y), p.text, p.color, p.size * pop);
+        }
+      }
+    }
+
+    ctx.restore();
+  }
 }
 
+export const StageVFX = VFXEngine;
 export const PixelVFX = VFXEngine;

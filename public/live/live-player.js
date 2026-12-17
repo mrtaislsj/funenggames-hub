@@ -11,9 +11,14 @@ import {
   paintLivePixelIcon,
   renderCountdownBarCanvas
 } from "./live-canvas.js?v=7";
-import { getSharedLiveAudio } from "./live-audio.js?v=2";
-import { createModeCrestCanvas } from "./live-stage.js?v=4";
-import { getClientModeMeta } from "./modes/index.js?v=4";
+import { getSharedLiveAudio } from "./live-audio.js?v=5";
+import { createModeCrestCanvas } from "./live-stage.js?v=5";
+import { getClientModeMeta } from "./modes/index.js?v=5";
+import {
+  getBatchBStripSignature,
+  isClientBatchBMode,
+  mountBatchBPlayerControls
+} from "./live-player-batch-b.js?v=1";
 
 // Skyline Greenhouse "Seed Packet Found" canvas badge (zero SVG, zero emoji)
 const GH_SEED_COLORS = {
@@ -84,6 +89,8 @@ export function createLivePlayerController({
     antiMashTimer: null,
     pendingShieldTaps: 0,
     shieldFlushTimer: null,
+    pendingModePayload: null,
+    lastRoundIndex: -1,
     pollSeq: 0,
     latestAppliedPollSeq: 0
   };
@@ -187,6 +194,8 @@ export function createLivePlayerController({
       !telActive &&
       (room.phase === "lobby" || room.phase === "reveal" || room.phase === "leaderboard" || Boolean(snap.my_answer?.locked_in));
 
+    const batchBSig = getBatchBStripSignature(gm, ms, myLoginLower);
+
     const stripKey = [
       gm,
       room.phase,
@@ -197,7 +206,8 @@ export function createLivePlayerController({
       showClassPicker ? "cls" : "nocls",
       hasSoot ? "soot" : "",
       hasStatic ? "stat" : "",
-      slimeBlocks
+      slimeBlocks,
+      batchBSig
     ].join("|");
 
     if (stripKey === state.modeStripKey) return;
@@ -288,6 +298,24 @@ export function createLivePlayerController({
       }
 
       modeTriggerHostEl.appendChild(bar);
+    }
+
+    // 4. Batch B Extended Strategy & Social Mode Controller Strip (Modes 38-50)
+    if (isClientBatchBMode(gm)) {
+      mountBatchBPlayerControls({
+        hostEl: modeTriggerHostEl,
+        gameMode: gm,
+        snapshot: snap,
+        myLoginLower,
+        audio,
+        setPendingModePayload: (payload) => {
+          state.pendingModePayload =
+            payload && typeof payload === "object"
+              ? { ...(state.pendingModePayload || {}), ...payload }
+              : null;
+        },
+        sendModeAction: (actionObj) => sendPlayerModeAction(actionObj)
+      });
     }
     setModeTriggerVisibility();
   }
@@ -542,6 +570,10 @@ export function createLivePlayerController({
       state.latestAppliedPollSeq = myPollSeq;
 
       const prevPhase = state.snapshot?.room?.phase;
+      if ((data.room?.current_index ?? -1) !== state.lastRoundIndex) {
+        state.lastRoundIndex = data.room?.current_index ?? -1;
+        state.pendingModePayload = null;
+      }
       state.snapshot = data;
       if (data.server_now_ms) {
         state.serverOffsetMs = Number(data.server_now_ms) - Date.now();
@@ -623,7 +655,8 @@ export function createLivePlayerController({
         body: JSON.stringify({
           pin: state.pin,
           item_index: submitRoomIndex,
-          answer: answerPayload
+          answer: answerPayload,
+          ...(state.pendingModePayload ? { mode_payload: state.pendingModePayload } : {})
         })
       });
       const data = await res.json().catch(() => null);
@@ -645,6 +678,7 @@ export function createLivePlayerController({
 
       // Advance poll guard so any older in-flight poll cannot revert our locked-in state
       state.latestAppliedPollSeq = Math.max(state.latestAppliedPollSeq, submitSeqGuard);
+      state.pendingModePayload = null;
       if (state.snapshot && state.snapshot.room?.current_index === submitRoomIndex) {
         state.snapshot.my_answer = {
           ...(state.snapshot.my_answer || {}),

@@ -1,213 +1,326 @@
-// Arena 3: Crystal Cavern Gold Rush (mp_gold_rush) — HD-2D 10-Layer 32-Bit Pixel-Art Overhaul
-// Torchlit Dwarven Treasure Cavern: Bayer cavern dome, subterranean ridges, tiled basalt stalactites
-// & granite pillars, swinging warm iron lanterns punching open the ambient darkness lightmap,
-// bioluminescent cave spores, caustic underground mineral pool with scanline crystal reflections,
-// timber trestle rails, 6-frame pixel miners, rattling gold minecart, and 3 iron-bound chests.
-// Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
+// Arena 3: Crystal Cavern Gold Rush (mp_gold_rush) — 10-Layer NEON_HYPER_ARCADE Overhaul
+// Deep indigo crystal cavern packed with pulsing faceted amethyst/emerald/sapphire/gold clusters,
+// warm swinging lantern pools, articulated miners cracking gold-veined boulders, overflowing nugget carts.
+// Strictly ZERO Unicode emojis, ZERO SVG elements, ZERO aliased pixel mixing, ZERO pure #000000/#FFFFFF.
 
 import {
-  BIOME_PALETTES,
   createSpring,
-  drawBayerBackdrop,
-  drawDitheredShadow,
-  drawPixelCallout,
-  drawPixelGear,
-  drawPixelMountainRidge,
-  drawPixelSprite,
-  drawVolumetricLightShafts,
-  fillTiledRect
-} from "../mp-canvas.js?v=4";
-import { drawForegroundFrame } from "../../live/live-stage.js?v=4";
+  drawVolumetricLightShafts
+} from "../mp-canvas.js?v=5";
+import {
+  drawArticulatedAvatar,
+  drawCausticLiquid,
+  drawForegroundFrame,
+  drawNativePipelineDome,
+  drawTexturedBevelPanel,
+  hexAlpha,
+  lerpHex
+} from "../../live/live-stage.js?v=5";
 import { mpSprites } from "../mp-sprites.js";
+
+function drawFacetedCrystalCluster(ctx, glowCtx, cx, cy, sc, color, time) {
+  const hi = lerpHex(color, "#fdf6e2", 0.5);
+  const pulse = 1 + Math.sin(time * 4.2 + cx * 0.05) * 0.05;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(sc * pulse, sc * pulse);
+  const shards = [
+    [-7, 4, -10, -11, -4, -15, -1, 4],
+    [-2, 5, -3, -18, 3, -21, 4, 5],
+    [3, 4, 6, -12, 11, -8, 8, 4]
+  ];
+  shards.forEach((pts, idx) => {
+    const g = ctx.createLinearGradient(pts[2], pts[3], pts[6], pts[7]);
+    g.addColorStop(0, hi);
+    g.addColorStop(0.5, color);
+    g.addColorStop(1, lerpHex(color, "#110d2b", 0.48));
+    ctx.fillStyle = g;
+    ctx.strokeStyle = hi;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(pts[0], pts[1]);
+    ctx.lineTo(pts[2], pts[3]);
+    ctx.lineTo(pts[4], pts[5]);
+    ctx.lineTo(pts[6], pts[7]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    void idx;
+  });
+  ctx.restore();
+  if (glowCtx) {
+    glowCtx.fillStyle = hexAlpha(color, 0.42);
+    glowCtx.beginPath();
+    glowCtx.arc(cx, cy - 6 * sc, 16 * sc, 0, Math.PI * 2);
+    glowCtx.fill();
+  }
+}
+
+function drawNuggetCart(ctx, glowCtx, cx, cy, sc, time) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(sc, sc);
+  // Overflowing golden crystal nuggets
+  for (let n = -2; n <= 2; n += 1) {
+    ctx.fillStyle = n % 2 === 0 ? "#fad02c" : "#ffe885";
+    ctx.beginPath();
+    ctx.arc(n * 4.5, -8 + Math.abs(n), 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Chrome & Neon Ore Hopper
+  drawTexturedBevelPanel(ctx, -16, -7, 32, 15, {
+    baseColor: "#28365e",
+    litColor: "#9bf8ff",
+    textureId: "neon_circuit",
+    radius: 3
+  });
+  for (const wx of [-10, 10]) {
+    ctx.save();
+    ctx.translate(wx, 9);
+    ctx.rotate(time * 5);
+    ctx.fillStyle = "#4d618f";
+    ctx.strokeStyle = "#fad02c";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+  if (glowCtx) {
+    glowCtx.fillStyle = "rgba(250, 208, 44, 0.36)";
+    glowCtx.beginPath();
+    glowCtx.arc(cx, cy - 6 * sc, 18 * sc, 0, Math.PI * 2);
+    glowCtx.fill();
+  }
+}
+
+function drawHoloChest(ctx, glowCtx, cx, cy, sc, isOpen) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(sc, sc);
+  drawTexturedBevelPanel(ctx, -13, -6, 26, 16, {
+    baseColor: "#6b3e1e",
+    litColor: "#fad02c",
+    radius: 3
+  });
+  drawTexturedBevelPanel(ctx, -14, isOpen ? -18 : -12, 28, 7, {
+    baseColor: "#c98a2c",
+    litColor: "#fdf6e2",
+    radius: 3
+  });
+  if (isOpen) {
+    ctx.fillStyle = "#fdf6e2";
+    ctx.fillRect(-10, -11, 20, 5);
+  }
+  ctx.restore();
+  if (glowCtx) {
+    glowCtx.fillStyle = isOpen ? "rgba(250, 208, 44, 0.65)" : "rgba(250, 208, 44, 0.28)";
+    glowCtx.beginPath();
+    glowCtx.arc(cx, cy, 18 * sc, 0, Math.PI * 2);
+    glowCtx.fill();
+  }
+}
 
 function drawGoldRushLayers(ctxState) {
   return {
+    pipeline: "NEON_HYPER_ARCADE",
+
     renderLayer0(rc) {
-      const { ctx, W, H, tension } = rc;
-      rc.setAmbient("#100d24", 0.34);
-      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.crystal_cavern.sky, tension);
+      const { ctx, W, H, tension, time } = rc;
+      rc.setAmbient("#0e0b24", 0.3);
+      drawNativePipelineDome(ctx, W, H, "NEON_HYPER_ARCADE", ["#09081c", "#18133d", "#2c1f63"], tension, time);
     },
 
     renderLayer1(rc) {
       const { ctx, W, H, time } = rc;
-      const drift = Math.round(Math.sin(time * 0.18) * 4);
-      drawPixelMountainRidge(ctx, W, Math.round(H * 0.56), 54, 3.1, "#181433", "#2b2354", drift);
-      drawPixelMountainRidge(ctx, W, Math.round(H * 0.65), 36, 4.8, "#131029", "#241d45", -drift);
+      const drift = Math.sin(time * 0.2) * 4;
+      ctx.fillStyle = "#171338";
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.6);
+      ctx.lineTo(W * 0.24 + drift, H * 0.36);
+      ctx.lineTo(W * 0.52, H * 0.5);
+      ctx.lineTo(W * 0.78 - drift, H * 0.34);
+      ctx.lineTo(W, H * 0.56);
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
     },
 
     renderLayer2(rc) {
       const { ctx, W, H } = rc;
-      // Distant cavern support pillars & pixel-stepped roof stalactites
-      for (const px of [Math.round(W * 0.15), Math.round(W * 0.48), Math.round(W * 0.82)]) {
-        fillTiledRect(ctx, "volcanic_basalt", px - 14, 0, 28, Math.round(H * 0.72), {
-          borderInk: true
-        });
-        fillTiledRect(ctx, "dark_timber", px - 16, Math.round(H * 0.28), 32, 8, {
-          topTrim: "#8c5a32",
-          borderInk: true
+      for (const px of [W * 0.15, W * 0.48, W * 0.82]) {
+        drawTexturedBevelPanel(ctx, px - 14, 0, 28, H * 0.72, {
+          baseColor: "#1d1942",
+          textureId: "neon_circuit",
+          radius: 0
         });
       }
-
-      for (let i = 0; i < 12; i += 1) {
-        const sx = Math.round(i * (W / 11.2));
-        const sh = 18 + ((i * 19) % 28);
-        for (let step = 0; step < sh; step += 4) {
-          const wStep = Math.max(4, Math.round((1 - step / sh) * 20));
-          ctx.fillStyle = step < 8 ? "#1c1738" : "#2c2452";
-          ctx.fillRect(sx - Math.floor(wStep * 0.5), step, wStep, 4);
-        }
+      // Faceted Cavern Roof Stalactites
+      ctx.fillStyle = "#221c4d";
+      for (let i = 0; i < 11; i += 1) {
+        const sx = i * (W / 10.5) + 12;
+        const sh = 20 + ((i * 19) % 30);
+        ctx.beginPath();
+        ctx.moveTo(sx - 11, 0);
+        ctx.lineTo(sx + 11, 0);
+        ctx.lineTo(sx, sh);
+        ctx.closePath();
+        ctx.fill();
       }
     },
 
     renderLayer3(rc) {
       const { ctx, W, H, time, dt, vfx } = rc;
-      drawVolumetricLightShafts(ctx, W, H, time, { count: 3, color: "#ffd54a", alpha: 0.12 });
+      drawVolumetricLightShafts(ctx, W, H, time, { count: 3, color: "#fad02c", alpha: 0.13 });
       if (Math.random() < dt * (rc.isPreview ? 7 : 14)) {
         vfx.spawnWeather(W, H, "spores", 1);
       }
     },
 
     renderLayer4(rc) {
-      const { ctx, W, H, time } = rc;
-      // Dwarven mine-hoist gear wheels & underground waterfall trickle
-      drawPixelGear(ctx, Math.round(W * 0.15), Math.round(H * 0.22), 14, 8, time * 1.1, "#d9a441", "#3e4663");
-      drawPixelGear(ctx, Math.round(W * 0.82), Math.round(H * 0.22), 12, 8, -time * 1.3, "#d9a441", "#3e4663");
-
-      fillTiledRect(ctx, "caustic_water", Math.round(W * 0.63), Math.round(H * 0.32), 12, Math.round(H * 0.44), {
-        frame: Math.floor(time * 6) % 6
-      });
-
-      // Swinging Warm Cavern Iron Lanterns punching open the darkness lightmap
+      const { ctx, glowCtx, W, H, time } = rc;
+      // Swinging Warm Cavern Lanterns
       for (let l = 0; l < 3; l += 1) {
-        const lx = Math.round(W * (0.2 + l * 0.3) + Math.sin(time * 2.1 + l) * 5);
-        const ly = Math.round(H * 0.18);
-        ctx.fillStyle = "#3e4663";
-        ctx.fillRect(lx - 1, 0, 2, ly);
-        ctx.fillStyle = "#0d0b1c";
-        ctx.fillRect(lx - 6, ly, 12, 14);
-        ctx.fillStyle = "#7a4419";
-        ctx.fillRect(lx - 5, ly + 1, 10, 12);
-        ctx.fillStyle = (Math.floor(time * 7) + l) % 2 === 0 ? "#fff0a6" : "#ffa842";
-        ctx.fillRect(lx - 3, ly + 3, 6, 8);
-        rc.addLight(lx, ly + 7, 88, "#ffb84d", 0.78, 0.12);
+        const lx = W * (0.2 + l * 0.3) + Math.sin(time * 2.1 + l) * 6;
+        const ly = H * 0.18;
+        ctx.strokeStyle = "#5c6f9e";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(W * (0.2 + l * 0.3), 0);
+        ctx.lineTo(lx, ly);
+        ctx.stroke();
+
+        ctx.fillStyle = "#fad02c";
+        ctx.beginPath();
+        ctx.arc(lx, ly + 5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        if (glowCtx) {
+          glowCtx.fillStyle = "rgba(255, 184, 77, 0.45)";
+          glowCtx.beginPath();
+          glowCtx.arc(lx, ly + 5, 14, 0, Math.PI * 2);
+          glowCtx.fill();
+        }
+        rc.addLight(lx, ly + 6, 88, "#ffb84d", 0.78, 0.1);
       }
     },
 
     renderLayer5(rc) {
-      const { ctx, W, H, time } = rc;
-      const floorY = Math.round(H * 0.71);
-      // Granite cobble cavern floor + dark timber rail ties + riveted iron minecart rail
-      fillTiledRect(ctx, "granite_cobble", 0, floorY, W, 28, {
-        topTrim: "#78738f",
-        borderInk: true
+      const { ctx, glowCtx, W, H, time } = rc;
+      const floorY = H * 0.71;
+      drawTexturedBevelPanel(ctx, 0, floorY, W, 28, {
+        baseColor: "#212045",
+        litColor: "#6372a6",
+        radius: 0
       });
-      for (let x = 6; x < W; x += 22) {
-        fillTiledRect(ctx, "dark_timber", x, floorY + 4, 10, 8, { topTrim: "#8c5a32", borderInk: true });
-      }
-      fillTiledRect(ctx, "riveted_steel", 0, floorY + 2, W, 4, {
-        topTrim: "#b8c7d9",
-        borderInk: true
-      });
+      // Gleaming Chrome Minecart Rail
+      ctx.strokeStyle = "#9bf8ff";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, floorY + 3);
+      ctx.lineTo(W, floorY + 3);
+      ctx.stroke();
 
-      // Shimmering subterranean mineral water pool along front cavern rim
-      const poolY = Math.round(H * 0.79);
-      fillTiledRect(ctx, "caustic_water", 0, poolY, W, H - poolY, {
-        frame: Math.floor(time * 6) % 6,
-        topTrim: "#8cf2ff",
-        borderInk: true
-      });
+      const poolY = H * 0.79;
+      drawCausticLiquid(ctx, glowCtx, 0, poolY, W, H - poolY, 1, "#5ec8f8", "#182c59", time);
     },
 
     renderLayer6(rc) {
-      const { ctx, W, H, time } = rc;
-      const st = ctxState();
-      const floorY = Math.round(H * 0.72);
-      const poolY = Math.round(H * 0.79);
-      const f6 = Math.floor(time * 7) % 6;
-      const cartX = Math.round(W * 0.5 + Math.sin(time * 1.4) * (W * 0.12));
-
-      // Scanline-rippled mineral-pool reflection of crystal clusters & gold minecart
-      rc.drawScanlineReflection(poolY, 42, 0.28, 1.6, (rCtx) => {
-        drawPixelSprite(rCtx, "crystal_amethyst", f6, Math.round(W * 0.11), poolY - 18, 3, false);
-        drawPixelSprite(rCtx, "crystal_gold", f6, Math.round(W * 0.29), poolY - 18, 3, false);
-        drawPixelSprite(rCtx, "minecart", f6, cartX, poolY - 18, 3, false);
-        drawPixelSprite(rCtx, "crystal_emerald", f6, Math.round(W * 0.87), poolY - 18, 3, false);
+      const { W, H, time } = rc;
+      const poolY = H * 0.79;
+      const cartX = W * 0.5 + Math.sin(time * 1.4) * (W * 0.12);
+      rc.drawScanlineReflection(poolY, 38, 0.28, 1.4, (rCtx) => {
+        drawFacetedCrystalCluster(rCtx, null, W * 0.11, poolY - 10, 1.2, "#c56bff", time);
+        drawFacetedCrystalCluster(rCtx, null, W * 0.29, poolY - 10, 1.2, "#fad02c", time);
+        drawNuggetCart(rCtx, null, cartX, poolY - 14, 1.1, time);
+        drawFacetedCrystalCluster(rCtx, null, W * 0.88, poolY - 10, 1.2, "#5be0a6", time);
       });
-
-      drawDitheredShadow(ctx, Math.round(W * 0.21), floorY + 2, 28, 7);
-      drawDitheredShadow(ctx, cartX, floorY + 3, 42, 8);
-      if (st.showChests) {
-        for (let i = 0; i < 3; i += 1) {
-          drawDitheredShadow(ctx, Math.round(W * (0.24 + i * 0.26)), floorY - 2, 30, 7);
-        }
-      }
     },
 
     renderLayer7(rc) {
-      const { ctx, W, H, time } = rc;
+      const { ctx, glowCtx, W, H, time } = rc;
       const st = ctxState();
-      const f6 = Math.floor(time * 8) % 6;
 
-      // Multi-frame Amethyst, Gold & Emerald Crystal Veins with luminous lightmap pools
+      // Amethyst, Gold, Sapphire & Emerald Crystal Clusters
       const veins = [
-        { sprite: "crystal_amethyst", x: Math.round(W * 0.1), y: Math.round(H * 0.66), col: "#c56bff", sc: 3 },
-        { sprite: "crystal_gold", x: Math.round(W * 0.29), y: Math.round(H * 0.67), col: "#ffd54a", sc: 3 },
-        { sprite: "crystal_amethyst", x: Math.round(W * 0.72), y: Math.round(H * 0.68), col: "#a855f7", sc: 2 },
-        { sprite: "crystal_emerald", x: Math.round(W * 0.88), y: Math.round(H * 0.66), col: "#52e085", sc: 3 }
+        { x: W * 0.1, y: H * 0.7, col: "#c56bff", sc: 1.35 },
+        { x: W * 0.29, y: H * 0.7, col: "#fad02c", sc: 1.4 },
+        { x: W * 0.72, y: H * 0.7, col: "#14c2e8", sc: 1.15 },
+        { x: W * 0.88, y: H * 0.7, col: "#5be0a6", sc: 1.35 }
       ];
       for (const v of veins) {
-        drawPixelSprite(ctx, v.sprite, f6, v.x, v.y, v.sc, false);
-        rc.addLight(v.x, v.y, 58, v.col, 0.58, 0.08);
+        drawFacetedCrystalCluster(ctx, glowCtx, v.x, v.y, v.sc, v.col, time);
+        rc.addLight(v.x, v.y - 10, 58, v.col, 0.58, 0.08);
       }
 
-      // Primary Pixel Miner Swinging Pickaxe
-      const swingFrame = st.isSwinging ? Math.floor(time * 16) % 6 : f6;
-      drawPixelSprite(ctx, "pixel_miner", swingFrame, Math.round(W * 0.2), Math.round(H * 0.66), 3, false);
+      // Articulated Cyber Miners Cracking Gold-Veined Boulders
+      drawArticulatedAvatar(ctx, glowCtx, {
+        x: W * 0.2,
+        y: H * 0.67,
+        scale: 1.55,
+        color: "#fad02c",
+        pose: st.isSwinging ? "cheer" : "idle",
+        anim: time * (st.isSwinging ? 2 : 1)
+      });
 
-      // Rival / Teammate Miners
       const extraMiners = Math.min(4, Math.max(1, st.extraMiners));
       for (let m = 0; m < extraMiners; m += 1) {
-        const mx = Math.round(W * 0.82 - m * 24);
-        drawPixelSprite(ctx, "pixel_miner", (f6 + m * 2) % 6, mx, Math.round(H * 0.67), 2, true);
+        drawArticulatedAvatar(ctx, glowCtx, {
+          x: W * 0.82 - m * 24,
+          y: H * 0.68,
+          scale: 1.25,
+          color: "#14c2e8",
+          anim: time + m
+        });
       }
 
-      // Rattling Gold-Heaped 32-Bit Minecart
-      const cartX = Math.round(W * 0.5 + Math.sin(time * 1.4) * (W * 0.12));
-      const cartY = Math.round(H * 0.67 + Math.abs(Math.sin(time * 9)) * 2);
-      drawPixelSprite(ctx, "minecart", f6, cartX, cartY, 3, false);
-      rc.addLight(cartX, cartY - 10, 56, "#ffd54a", 0.55, 0.08);
+      // Overflowing Nugget Cart
+      const cartX = W * 0.5 + Math.sin(time * 1.4) * (W * 0.12);
+      const cartY = H * 0.68 + Math.abs(Math.sin(time * 9)) * 1.6;
+      drawNuggetCart(ctx, glowCtx, cartX, cartY, 1.3, time);
+      rc.addLight(cartX, cartY - 10, 56, "#fad02c", 0.55, 0.08);
 
-      // 3 Interactive Iron-Bound Chests during Phase 2 (or 1 gleaming showcase chest in preview)
       if (rc.isPreview) {
-        drawPixelSprite(ctx, "treasure_chest", Math.floor(time * 2) % 2 === 0 ? 0 : 1, Math.round(W * 0.5), Math.round(H * 0.44), 2, false);
+        drawHoloChest(ctx, glowCtx, W * 0.5, H * 0.44, 1.15, Math.floor(time * 2) % 2 === 1);
       } else if (st.showChests) {
         for (let i = 0; i < 3; i += 1) {
-          const cx = Math.round(W * (0.24 + i * 0.26));
-          const cy = Math.round(H * 0.43 + st.chestDrop + Math.sin(time * 4 + i) * 3);
+          const cx = W * (0.24 + i * 0.26);
+          const cy = H * 0.43 + st.chestDrop + Math.sin(time * 4 + i) * 3;
           const isOpen = st.actionPicked && st.pickedIndex === i;
-          drawPixelSprite(ctx, "treasure_chest", isOpen ? 1 : 0, cx, cy, 3, false);
-          rc.addLight(cx, cy, isOpen ? 86 : 48, "#ffd54a", isOpen ? 0.9 : 0.46, 0.08);
-          drawPixelCallout(ctx, cx, cy + 30, `CHEST #${i + 1}`, "#fff0a6", 1.0);
+          drawHoloChest(ctx, glowCtx, cx, cy, 1.45, isOpen);
+          rc.addLight(cx, cy, isOpen ? 86 : 48, "#fad02c", isOpen ? 0.9 : 0.46, 0.08);
+          if (ctx.__hiDpiQueue) {
+            ctx.__hiDpiQueue.push({
+              kind: "callout",
+              x: cx,
+              y: cy + 28,
+              text: `CHEST #${i + 1}`,
+              color: "#fff0a6",
+              scale: 0.95,
+              pill: true
+            });
+          }
         }
       }
 
-      // Active Multiplier / Ward Pixel Badge
-      if (!rc.isPreview && st.badgeText) {
-        fillTiledRect(ctx, "dark_timber", 12, 12, 168, 22, {
-          topTrim: "#ffd54a",
-          borderInk: true
+      if (!rc.isPreview && st.badgeText && ctx.__hiDpiQueue) {
+        ctx.__hiDpiQueue.push({
+          kind: "callout",
+          x: 96,
+          y: 22,
+          text: st.badgeText,
+          color: "#fad02c",
+          scale: 0.95,
+          pill: true
         });
-        drawPixelCallout(ctx, 96, 24, st.badgeText, "#fff0a6", 0.9);
       }
     },
 
     renderLayer8(rc) {
-      const { ctx, W, H } = rc;
-      // Foreground timber mine-shaft support beams
-      fillTiledRect(ctx, "dark_timber", 0, 0, 14, H, { borderInk: true });
-      fillTiledRect(ctx, "dark_timber", W - 14, 0, 14, H, { borderInk: true });
-      fillTiledRect(ctx, "dark_timber", 0, 0, W, 10, { borderInk: true });
-      drawForegroundFrame(ctx, W, H, "#0e0b1f");
+      const { ctx, W, H, time } = rc;
+      drawForegroundFrame(ctx, W, H, time, "girders");
     }
   };
 }

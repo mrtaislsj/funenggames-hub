@@ -6,7 +6,7 @@
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
 import { mpSprites } from "./mp-sprites.js";
-import { VFXEngine } from "../live/live-vfx.js?v=4";
+import { VFXEngine } from "../live/live-vfx.js?v=5";
 import {
   BIOME_PALETTES,
   drawBayerBackdrop,
@@ -28,9 +28,11 @@ import {
   PIXEL32_W,
   StageRenderer,
   drawArticulatedAvatar,
+  drawDiegeticBar,
   drawForegroundFrame,
-  drawProceduralCrest
-} from "../live/live-stage.js?v=4";
+  drawProceduralCrest,
+  drawSmoothVolumetricCone
+} from "../live/live-stage.js?v=5";
 
 export {
   BIOME_PALETTES,
@@ -245,16 +247,34 @@ export function drawVolumetricLightShafts(ctx, w, h, timeSec, opts = {}) {
   const count = opts.count || 3;
   const color = opts.color || "#ffd54a";
   const alpha = opts.alpha ?? 0.14;
+  const isNative = ctx.__pipelineId && ctx.__pipelineId !== "PIXEL_HD2D";
   for (let i = 0; i < count; i += 1) {
     const base = (i + 0.5) / count;
-    const sway = Math.round(Math.sin(timeSec * 0.65 + i * 1.9) * (w * 0.04));
-    const topX = Math.round(w * base + sway);
-    const botX = Math.round(topX + w * 0.07);
-    drawBayerLightCone(ctx, topX, 0, botX, h, Math.round(w * 0.06), Math.round(w * 0.2), color, alpha);
+    const sway = Math.sin(timeSec * 0.65 + i * 1.9) * (w * 0.04);
+    const topX = w * base + sway;
+    const botX = topX + w * 0.07;
+    if (isNative) {
+      drawSmoothVolumetricCone(ctx, null, topX, 0, botX, h, w * 0.06, w * 0.2, color, alpha);
+    } else {
+      drawBayerLightCone(ctx, Math.round(topX), 0, Math.round(botX), h, Math.round(w * 0.06), Math.round(w * 0.2), color, alpha);
+    }
   }
 }
 
 export function drawBevelBar(ctx, x, y, w, h, pct, fillTop = "#38d973", fillBot = "#187a42", label = "") {
+  if (ctx.__pipelineId && ctx.__pipelineId !== "PIXEL_HD2D") {
+    drawDiegeticBar(ctx, null, {
+      x,
+      y,
+      w,
+      h,
+      ratio: pct,
+      colorA: fillBot,
+      colorB: fillTop,
+      label
+    });
+    return;
+  }
   const clamped = Math.max(0, Math.min(1, pct));
   const ix = Math.round(x);
   const iy = Math.round(y);
@@ -328,6 +348,7 @@ export function createArenaLoop(
   // Bridge adapter allowing arenas to expose full 10-layer methods (renderLayer0..renderLayer8)
   // while gracefully supporting legacy onRender(ctx, w, h, t, isHitStop) callers.
   const bridgeMode = {
+    pipeline: artStyle,
     step(rc) {
       if (hitStopMs > 0) {
         hitStopMs = Math.max(0, hitStopMs - rc.rawDt * 1000);
@@ -379,7 +400,7 @@ export function createArenaLoop(
     renderLayer8(rc) {
       const r = typeof getRenderer === "function" ? getRenderer() : null;
       if (r?.renderLayer8) r.renderLayer8(rc);
-      else drawForegroundFrame(rc.ctx, rc.W, rc.H, "#141126");
+      else drawForegroundFrame(rc.ctx, rc.W, rc.H, rc.time, "pillars");
     },
     renderLayer9(rc) {
       const r = typeof getRenderer === "function" ? getRenderer() : null;

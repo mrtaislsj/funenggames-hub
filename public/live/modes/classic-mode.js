@@ -1,54 +1,90 @@
-// Mode 1: Classic Live Stage — Grand Pixel Colosseum Theater (10-Layer HD-2D 32-Bit Pixel Art)
-// Indigo-gold rippling velvet stage curtains, sweeping Bayer-dithered spotlights, cheering pixel audience
-// performing Mexican waves with glowing light-sticks, marble/oak podium risers with scanline floor reflections,
-// holographic score pillars, brass confetti cannons, and twinkling marquee arch bulbs.
-// Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
+// Mode 1: Classic Live Stage — Grand Championship Studio Diorama (BRUSHED_TACTILE_DIORAMA)
+// Pleated crimson-indigo velvet curtains, brass marquee bulbs, volumetric stage spots,
+// glowing light-stick crowd wave, varnished oak & polished marble risers, holographic score pillars, confetti cannons.
+// Strictly ZERO Unicode emojis, ZERO SVG elements, ZERO aliased pixel tiles, ZERO pure #000000/#FFFFFF.
 
-import { Spring1D } from "../live-vfx.js?v=4";
-import {
-  BIOME_PALETTES,
-  drawBayerBackdrop,
-  drawBayerLightCone,
-  drawPixelBanner,
-  drawPixelCrowdWave,
-  fillTiledRect
-} from "../live-pixel-atlas.js?v=4";
+import { Spring1D } from "../live-vfx.js?v=5";
 import {
   drawArticulatedAvatar,
-  drawForegroundFrame
-} from "../live-stage.js?v=4";
+  drawForegroundFrame,
+  drawNativePipelineDome,
+  drawSmoothVolumetricCone,
+  drawTexturedBevelPanel,
+  hexAlpha,
+  lerpHex,
+  traceRoundRect
+} from "../live-stage.js?v=5";
 
 export function createClassicModeRenderer() {
   const riserSprings = Array.from({ length: 5 }, () => new Spring1D(0.22, 125, 15));
   let lastPhaseKey = "";
 
+  function drawPleatedCurtain(ctx, x, y, w, h, folds, time, flip = false) {
+    const foldW = w / folds;
+    for (let i = 0; i < folds; i += 1) {
+      const fx = x + i * foldW;
+      const sway = Math.sin(time * 2.2 + i * 0.8) * 1.8 * (flip ? -1 : 1);
+      const g = ctx.createLinearGradient(fx, y, fx + foldW, y);
+      g.addColorStop(0, "#3b1736");
+      g.addColorStop(0.45, "#8f2447");
+      g.addColorStop(1, "#261029");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(fx, y);
+      ctx.lineTo(fx + foldW + 0.6, y);
+      ctx.quadraticCurveTo(fx + foldW + sway, y + h * 0.55, fx + foldW * 0.92 + sway, y + h);
+      ctx.quadraticCurveTo(fx + foldW * 0.5 + sway, y + h + 3, fx + sway, y + h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Braided gold trim hem
+    ctx.strokeStyle = "#f2c45a";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x + w, y + h);
+    ctx.stroke();
+  }
+
   function drawContenders(ctx, glowCtx, players, time) {
     const sorted = [...players].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
     const slots = [2, 0, 1, 3, 4]; // Center #1 champion flanked by #2, #3, #4, #5
-    const colors = ["#f7c631", "#8cf2ff", "#ff7a8a", "#8cf0b6", "#e8cdfc"];
+    const colors = ["#f2c45a", "#5ec8f8", "#f26b83", "#6be0a8", "#cfa8f8"];
 
     for (let s = 0; s < 5; s += 1) {
       const rankIdx = slots[s];
       const p = sorted[rankIdx];
       const cx = 112 + s * 64;
       const ratio = riserSprings[rankIdx].value;
-      const riserH = Math.round(18 + ratio * 58);
+      const riserH = 18 + ratio * 58;
       const topY = 204 - riserH;
 
-      // Marble & Oak Tiled Podium Riser
-      fillTiledRect(ctx, rankIdx === 0 ? "marble_tile" : "wood_grain", cx - 22, topY, 44, riserH, {
-        topTrim: rankIdx === 0 ? "#fff0a6" : "#cfe2f5",
-        borderInk: true
-      });
+      // Holographic Score Pillar behind Contender
+      const holoGrad = ctx.createLinearGradient(cx, topY - 42, cx, topY);
+      holoGrad.addColorStop(0, hexAlpha(colors[rankIdx], 0.04));
+      holoGrad.addColorStop(1, hexAlpha(colors[rankIdx], 0.34));
+      ctx.fillStyle = holoGrad;
+      traceRoundRect(ctx, cx - 13, topY - 42, 26, 40, 3);
+      ctx.fill();
+      if (glowCtx) {
+        glowCtx.fillStyle = hexAlpha(colors[rankIdx], 0.28);
+        glowCtx.fillRect(cx - 11, topY - 34, 22, 32);
+      }
 
-      // Holographic Score Pillar Bar behind Contender
-      ctx.fillStyle = "rgba(138, 242, 255, 0.2)";
-      ctx.fillRect(cx - 12, topY - 36, 24, 34);
+      // Brushed Brass / Varnished Oak Podium Riser
+      drawTexturedBevelPanel(ctx, cx - 23, topY, 46, riserH, {
+        baseColor: rankIdx === 0 ? "#b8842e" : "#4f3628",
+        litColor: rankIdx === 0 ? "#fae69e" : "#9c6b49",
+        textureId: rankIdx === 0 ? "brushed_metal" : "oak_wood",
+        textureAlpha: 0.28,
+        radius: 3,
+        rivets: true
+      });
 
       drawArticulatedAvatar(ctx, glowCtx, {
         x: cx,
         y: topY - 9,
-        scale: 1.5,
+        scale: 1.48,
         color: colors[rankIdx],
         pose: rankIdx === 0 ? "cheer" : "idle",
         crowned: rankIdx === 0,
@@ -59,7 +95,7 @@ export function createClassicModeRenderer() {
   }
 
   return {
-    artStyle: "pixel32",
+    pipeline: "BRUSHED_TACTILE_DIORAMA",
 
     onEnter() {
       lastPhaseKey = "";
@@ -75,11 +111,12 @@ export function createClassicModeRenderer() {
         lastPhaseKey = pKey;
         if (prev && (phase === "reveal" || phase === "podium")) {
           audio?.play("reveal");
+          audio?.play("crowd_cheer");
           vfx.zoomPunch(0.04);
           vfx.spawnShockwave(240, 120, { color: "#fff0a6", endSize: 92, maxLife: 0.5 });
-          vfx.burstConfetti(96, 170, 26);
-          vfx.burstConfetti(240, 130, 34);
-          vfx.burstConfetti(384, 170, 26);
+          vfx.burstConfetti(62, 186, 28);
+          vfx.burstConfetti(240, 130, 36);
+          vfx.burstConfetti(418, 186, 28);
         }
       }
 
@@ -97,66 +134,111 @@ export function createClassicModeRenderer() {
       }
     },
 
-    renderLayer0({ ctx, W, H, tension }) {
-      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.colosseum.sky, tension);
+    renderLayer0({ ctx, W, H, tension, time }) {
+      drawNativePipelineDome(ctx, W, H, "BRUSHED_TACTILE_DIORAMA", ["#151a30", "#262f54", "#453866"], tension, time);
     },
 
     renderLayer1({ ctx, W }) {
-      // Far Colosseum Arched Dome Colonnade
-      fillTiledRect(ctx, "ashlar_brick", 16, 42, W - 32, 92, { topTrim: "#6d7da6" });
-      ctx.fillStyle = "#191538";
+      // Grand Theater Arched Acoustic Colonnade
+      drawTexturedBevelPanel(ctx, 20, 38, W - 40, 108, {
+        baseColor: "#252e4d",
+        textureId: "brushed_metal",
+        radius: 6,
+        rivets: true
+      });
       for (let i = 0; i < 7; i += 1) {
-        const ax = 36 + i * 62;
-        ctx.fillRect(ax, 58, 36, 76);
+        const ax = 42 + i * 60;
+        ctx.fillStyle = "#161b30";
+        ctx.beginPath();
+        ctx.moveTo(ax, 140);
+        ctx.lineTo(ax, 76);
+        ctx.arc(ax + 18, 76, 18, Math.PI, 0);
+        ctx.lineTo(ax + 36, 140);
+        ctx.closePath();
+        ctx.fill();
       }
     },
 
     renderLayer2({ ctx, W, time }) {
-      // Mid-Far Rippling Indigo-Gold Velvet Stage Curtains
-      const f = Math.floor(time * 4);
-      fillTiledRect(ctx, "velvet_curtain", 0, 14, 72, 168, { frame: f, borderInk: true });
-      fillTiledRect(ctx, "velvet_curtain", W - 72, 14, 72, 168, { frame: f + 2, borderInk: true });
-      fillTiledRect(ctx, "velvet_curtain", 0, 0, W, 24, { frame: f + 1 });
+      drawPleatedCurtain(ctx, 4, 14, 72, 168, 5, time, false);
+      drawPleatedCurtain(ctx, W - 76, 14, 72, 168, 5, time + 0.6, true);
+      drawPleatedCurtain(ctx, 0, 0, W, 24, 16, time * 0.7, false);
     },
 
-    renderLayer3({ ctx, time, H }) {
-      // Sweeping Volumetric Stage Spotlights
+    renderLayer3({ ctx, glowCtx, time, H }) {
       for (let i = 0; i < 3; i += 1) {
         const sx = 110 + i * 130;
         const dstX = sx + Math.sin(time * 1.4 + i * 2.1) * 46;
-        drawBayerLightCone(ctx, sx, 18, dstX, H - 36, 8, 56, i === 1 ? "#fff0a6" : "#8cf2ff", 0.16);
+        drawSmoothVolumetricCone(ctx, glowCtx, sx, 20, dstX, H - 34, 10, 62, i === 1 ? "#fae69e" : "#8cf2ff", 0.2);
       }
     },
 
-    renderLayer4({ ctx, W, time, room }) {
-      // Animated Cheering Pixel Audience doing Mexican Waves with Light-Sticks + Heraldic Banners
+    renderLayer4({ ctx, glowCtx, W, time, room }) {
+      // Cheering Audience Light-Stick Wave + Brass Marquee Bulbs
       const waveOn = room?.phase === "reveal" || room?.phase === "podium";
-      drawPixelCrowdWave(ctx, 74, 178, W - 148, 26, time, waveOn, "#8cf2ff");
-      drawPixelCrowdWave(ctx, 68, 190, W - 136, 28, time + 0.5, waveOn, "#fff0a6");
-      drawPixelBanner(ctx, 84, 24, 16, 36, "#d9264e", "#f7c631", time);
-      drawPixelBanner(ctx, W - 100, 24, 16, 36, "#1f4bc4", "#f7c631", time + 0.8);
+      for (let row = 0; row < 2; row += 1) {
+        const baseY = 180 + row * 12;
+        for (let i = 0; i < 24; i += 1) {
+          const cx = 82 + i * 13.8;
+          const lift = waveOn ? Math.max(0, Math.sin(time * 6 - i * 0.4)) * 7 : Math.sin(time * 2.4 + i) * 1.5;
+          ctx.fillStyle = "#192038";
+          ctx.beginPath();
+          ctx.arc(cx, baseY - lift * 0.4, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          const stickCol = (i + row) % 2 === 0 ? "#8cf2ff" : "#fae69e";
+          ctx.strokeStyle = stickCol;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(cx + 3, baseY - 2 - lift);
+          ctx.lineTo(cx + 4.5, baseY - 8 - lift);
+          ctx.stroke();
+        }
+      }
 
-      // Twinkling Marquee Arch Bulbs
+      // Chasing Brass Marquee Bulbs
       for (let i = 0; i < 19; i += 1) {
-        const lit = (i + Math.floor(time * 6)) % 3 === 0;
-        ctx.fillStyle = lit ? "#fff0a6" : "#cf7917";
-        ctx.fillRect(36 + i * 22, 22, 3, 3);
+        const lit = (i + Math.floor(time * 7)) % 3 === 0;
+        const bx = 36 + i * 22.6;
+        ctx.fillStyle = lit ? "#fdf6e2" : "#8c5c20";
+        ctx.beginPath();
+        ctx.arc(bx, 23, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        if (lit && glowCtx) {
+          glowCtx.fillStyle = "#fae69e";
+          glowCtx.beginPath();
+          glowCtx.arc(bx, 23, 5, 0, Math.PI * 2);
+          glowCtx.fill();
+        }
       }
     },
 
     renderLayer5({ ctx, W, H }) {
-      // Polished Marble & Dark Timber Grand Theater Stage Deck + Brass Confetti Cannons
-      fillTiledRect(ctx, "dark_timber", 0, 198, W, 14, { topTrim: "#c77d46", borderInk: true });
-      fillTiledRect(ctx, "marble_tile", 24, 204, W - 48, H - 204, { topTrim: "#fdf6e2", borderInk: true });
+      // Varnished Oak Stage Lip + Glossy Polished Stage Floor + Brass Confetti Cannons
+      drawTexturedBevelPanel(ctx, 6, 198, W - 12, 12, {
+        baseColor: "#78492a",
+        textureId: "oak_wood",
+        radius: 2,
+        rivets: false
+      });
+      const deckGrad = ctx.createLinearGradient(0, 206, 0, H);
+      deckGrad.addColorStop(0, "#2c3657");
+      deckGrad.addColorStop(1, "#161c33");
+      ctx.fillStyle = deckGrad;
+      ctx.fillRect(14, 206, W - 28, H - 206);
 
-      for (const cx of [54, W - 66]) {
-        fillTiledRect(ctx, "riveted_steel", cx, 188, 12, 16, { topTrim: "#f7c631", borderInk: true });
+      for (const cx of [54, W - 68]) {
+        drawTexturedBevelPanel(ctx, cx, 186, 14, 18, {
+          baseColor: "#c99236",
+          litColor: lerpHex("#c99236", "#fdf6e2", 0.45),
+          textureId: "brushed_metal",
+          radius: 3,
+          rivets: true
+        });
       }
     },
 
-    renderLayer6({ ctx, glowCtx, players, time, drawScanlineReflection }) {
-      // Scanline-Rippled Polished Marble Floor Reflection of Contenders & Risers
-      drawScanlineReflection(204, 46, 0.24, 1.2, (rCtx) => {
+    renderLayer6({ players, time, drawScanlineReflection }) {
+      drawScanlineReflection(206, 44, 0.24, 1.1, (rCtx) => {
         drawContenders(rCtx, null, players, time);
       });
     },
@@ -170,10 +252,10 @@ export function createClassicModeRenderer() {
     },
 
     renderLayer9({ setAmbient, addLight, W, time }) {
-      setAmbient("#130f2b", 0.24);
-      addLight(240 + Math.sin(time * 1.4) * 38, 145, 96, "#fff0a6", 0.8, 0.05);
-      addLight(110, 165, 72, "#8cf2ff", 0.6, 0.06);
-      addLight(W - 110, 165, 72, "#ff9de6", 0.6, 0.06);
+      setAmbient("#13152b", 0.22);
+      addLight(240 + Math.sin(time * 1.4) * 38, 145, 98, "#fae69e", 0.82, 0.05);
+      addLight(110, 165, 74, "#8cf2ff", 0.62, 0.06);
+      addLight(W - 110, 165, 74, "#ff8ec4", 0.62, 0.06);
     }
   };
 }

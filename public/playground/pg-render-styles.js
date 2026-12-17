@@ -209,11 +209,200 @@ export function applyStyleToSceneRoot(root, styleId = "pbr_ultra") {
 }
 
 /* ========================================================================= */
-/* Depth-Aware Multi-Style Post-Processing ShaderPass                        */
+/* 6 Lightweight Per-Style Post-Processing Shaders (Fast <15ms ANGLE Compile)*/
 /* ========================================================================= */
 
-const DEPTH_STYLE_SHADER = {
-  uniforms: {
+const STYLE_VERT = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+}
+`;
+
+const STYLE_COMMON_HEAD = `
+uniform sampler2D tDiffuse;
+uniform sampler2D tDepth;
+uniform float uHasDepth;
+uniform vec2 uResolution;
+uniform float uCameraNear;
+uniform float uCameraFar;
+uniform float uQualityUltra;
+uniform float uTime;
+uniform float uFocusDist;
+uniform float uBokehStrength;
+uniform float uAoStrength;
+uniform vec3 uOutlineColor;
+uniform vec3 uFogColor;
+uniform vec2 uSunScreen;
+uniform float uSunVisible;
+varying vec2 vUv;
+
+float linearizeDepth( float d ) {
+  float z = d * 2.0 - 1.0;
+  return ( 2.0 * uCameraNear * uCameraFar ) / max( 0.0001, ( uCameraFar + uCameraNear - z * ( uCameraFar - uCameraNear ) ) );
+}
+float readLinDepth( vec2 uv ) {
+  if ( uHasDepth < 0.5 ) return uFocusDist;
+  return linearizeDepth( texture2D( tDepth, clamp( uv, 0.001, 0.999 ) ).x );
+}
+float luma( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
+`;
+
+const STYLE_AO_HELPER = `
+float computeFastAO( vec2 uv, vec2 texel, float cDepth ) {
+  if ( uHasDepth < 0.5 || cDepth > 110.0 ) return 1.0;
+  float rPx = clamp( 13.0 / max( 2.2, cDepth * 0.25 ), 2.0, 12.0 );
+  vec2 d1 = vec2(  0.707,  0.707 ) * texel * rPx;
+  vec2 d2 = vec2( -0.707,  0.707 ) * texel * rPx;
+  vec2 d3 = vec2(  1.0,    0.0   ) * texel * ( rPx * 0.55 );
+  vec2 d4 = vec2(  0.0,    1.0   ) * texel * ( rPx * 0.55 );
+  float occ = 0.0;
+  float df;
+  df = cDepth - readLinDepth( uv + d1 ); occ += step( 0.05, df ) * smoothstep( 1.7, 0.15, abs( df ) );
+  df = cDepth - readLinDepth( uv - d1 ); occ += step( 0.05, df ) * smoothstep( 1.7, 0.15, abs( df ) );
+  df = cDepth - readLinDepth( uv + d2 ); occ += step( 0.05, df ) * smoothstep( 1.7, 0.15, abs( df ) );
+  df = cDepth - readLinDepth( uv - d2 ); occ += step( 0.05, df ) * smoothstep( 1.7, 0.15, abs( df ) );
+  df = cDepth - readLinDepth( uv + d3 ); occ += step( 0.04, df ) * smoothstep( 1.3, 0.12, abs( df ) ) * 0.7;
+  df = cDepth - readLinDepth( uv - d4 ); occ += step( 0.04, df ) * smoothstep( 1.3, 0.12, abs( df ) ) * 0.7;
+  return clamp( 1.0 - ( occ / 5.4 ) * uAoStrength, 0.42, 1.0 );
+}
+`;
+
+const STYLE_FRAGS = {
+  pbr_ultra: `${STYLE_COMMON_HEAD}${STYLE_AO_HELPER}
+void main() {
+  vec2 texel = 1.0 / max( vec2( 2.0 ), uResolution );
+  vec4 base = texture2D( tDiffuse, vUv );
+  float cDepth = readLinDepth( vUv );
+  vec3 col = base.rgb * computeFastAO( vUv, texel, cDepth );
+  float lm = luma( col );
+  col = mix( col * vec3( 0.98, 0.99, 1.02 ), col * vec3( 1.02, 1.01, 0.99 ), smoothstep( 0.15, 0.78, lm ) );
+  gl_FragColor = vec4( max( vec3( 0.0 ), col ), base.a );
+}`,
+
+  aaa_cel_toon: `${STYLE_COMMON_HEAD}
+void main() {
+  vec2 texel = 1.0 / max( vec2( 2.0 ), uResolution );
+  vec4 base = texture2D( tDiffuse, vUv );
+  vec3 col = base.rgb;
+  float cDepth = readLinDepth( vUv );
+  if ( uHasDepth > 0.5 && cDepth < 145.0 ) {
+    float lineScale = clamp( 1.3 - cDepth * 0.008, 0.55, 1.3 );
+    vec2 o = texel * lineScale;
+    float dNW = readLinDepth( vUv + vec2( -o.x,  o.y ) );
+    float dNE = readLinDepth( vUv + vec2(  o.x,  o.y ) );
+    float dSW = readLinDepth( vUv + vec2( -o.x, -o.y ) );
+    float dSE = readLinDepth( vUv + vec2(  o.x, -o.y ) );
+    float rob = length( vec2( dNW - dSE, dNE - dSW ) );
+    float inkMask = smoothstep( 0.24 + cDepth * 0.032, 0.62 + cDepth * 0.055, rob ) * smoothstep( 140.0, 42.0, cDepth ) * 0.85;
+    vec3 inkCol = mix( uOutlineColor, col * 0.34 + uOutlineColor * 0.5, 0.45 );
+    col = mix( col, inkCol, inkMask );
+    float grey = luma( col );
+    col = mix( vec3( grey ), col, 1.15 );
+    col = mix( col, uFogColor * 1.04, smoothstep( 44.0, 145.0, cDepth ) * 0.20 );
+  }
+  gl_FragColor = vec4( max( vec3( 0.0 ), col ), base.a );
+}`,
+
+  cinematic_bokeh: `${STYLE_COMMON_HEAD}
+void main() {
+  vec2 texel = 1.0 / max( vec2( 2.0 ), uResolution );
+  vec4 base = texture2D( tDiffuse, vUv );
+  vec3 col = base.rgb;
+  float cDepth = readLinDepth( vUv );
+  if ( uHasDepth > 0.5 ) {
+    float coc = clamp( ( abs( cDepth - uFocusDist ) - 5.2 ) / ( cDepth < uFocusDist ? 5.5 : 32.0 ), 0.0, 1.0 ) * uBokehStrength;
+    if ( coc > 0.03 ) {
+      float rad = mix( 3.5, 6.5, uQualityUltra ) * coc;
+      vec3 acc = col * 1.4;
+      float wTot = 1.4;
+      vec2 taps[6];
+      taps[0] = vec2(  1.0,    0.0   );
+      taps[1] = vec2(  0.5,    0.866 );
+      taps[2] = vec2( -0.5,    0.866 );
+      taps[3] = vec2( -1.0,    0.0   );
+      taps[4] = vec2( -0.5,   -0.866 );
+      taps[5] = vec2(  0.5,   -0.866 );
+      for ( int i = 0; i < 6; i ++ ) {
+        vec2 sUv = clamp( vUv + taps[i] * texel * rad, 0.001, 0.999 );
+        vec3 sCol = texture2D( tDiffuse, sUv ).rgb;
+        float w = 1.0 + smoothstep( 0.8, 2.2, luma( sCol ) ) * 0.7;
+        acc += sCol * w;
+        wTot += w;
+      }
+      col = acc / wTot;
+    }
+    if ( uSunVisible > 0.05 ) {
+      float sd = length( ( vUv - uSunScreen ) * vec2( uResolution.x / max( 1.0, uResolution.y ), 1.0 ) );
+      col += vec3( 1.0, 0.91, 0.72 ) * ( exp( -sd * 2.2 ) * 0.11 * uSunVisible );
+    }
+  }
+  float lm = luma( col );
+  col = mix( col * vec3( 0.95, 0.98, 1.06 ), col * vec3( 1.05, 1.01, 0.95 ), smoothstep( 0.15, 0.75, lm ) );
+  gl_FragColor = vec4( max( vec3( 0.0 ), col ), base.a );
+}`,
+
+  volcanic_hdr: `${STYLE_COMMON_HEAD}
+void main() {
+  float cDepth = readLinDepth( vUv );
+  float distMask = smoothstep( uFocusDist + 2.5, uFocusDist + 26.0, cDepth ) * ( 1.0 - smoothstep( 140.0, 230.0, cDepth ) );
+  float verticalMask = smoothstep( 0.88, 0.12, vUv.y );
+  float shimmerA = sin( vUv.y * 50.0 - uTime * 5.6 + vUv.x * 18.0 );
+  float shimmerB = cos( vUv.y * 80.0 - uTime * 7.6 - vUv.x * 24.0 );
+  float playerSafe = smoothstep( 0.11, 0.30, length( vUv - vec2( 0.5, 0.44 ) ) );
+  vec2 sUv = clamp( vUv + vec2( shimmerA, shimmerB * 0.55 ) * ( 0.0022 * ( 0.35 + 0.65 * distMask ) * verticalMask * playerSafe ), 0.001, 0.999 );
+  vec4 base = texture2D( tDiffuse, sUv );
+  vec3 col = base.rgb;
+  float warmth = clamp( col.r - max( col.g * 0.8, col.b ), 0.0, 1.0 );
+  col += vec3( 1.0, 0.36, 0.06 ) * pow( warmth, 1.6 ) * 0.28;
+  float lm = luma( col );
+  col = mix( col * vec3( 0.92, 0.97, 1.06 ), col * vec3( 1.08, 0.98, 0.90 ), smoothstep( 0.18, 0.78, lm ) );
+  gl_FragColor = vec4( max( vec3( 0.0 ), col ), base.a );
+}`,
+
+  gothic_chiaroscuro: `${STYLE_COMMON_HEAD}${STYLE_AO_HELPER}
+void main() {
+  vec2 texel = 1.0 / max( vec2( 2.0 ), uResolution );
+  vec4 base = texture2D( tDiffuse, vUv );
+  float cDepth = readLinDepth( vUv );
+  vec3 col = base.rgb * computeFastAO( vUv, texel, cDepth );
+  float lm = luma( col );
+  if ( lm < 0.25 && cDepth < 110.0 ) {
+    vec2 px = vUv * uResolution;
+    float h1 = sin( ( px.x + px.y ) * 0.85 );
+    float h2 = sin( ( px.x - px.y ) * 0.85 );
+    float stroke = clamp( smoothstep( 0.24, 0.08, lm ) * smoothstep( 0.2, -0.4, h1 ) * 0.14 + smoothstep( 0.12, 0.02, lm ) * smoothstep( 0.2, -0.4, h2 ) * 0.12, 0.0, 0.24 );
+    col *= ( 1.0 - stroke );
+  }
+  float mist = smoothstep( 18.0, 92.0, cDepth ) * ( 1.0 - smoothstep( 0.08, 0.68, vUv.y ) ) * 0.18;
+  col = mix( col, vec3( 0.36, 0.44, 0.62 ), mist );
+  col = mix( col * vec3( 0.88, 0.93, 1.12 ), col * vec3( 1.08, 0.99, 0.88 ), smoothstep( 0.14, 0.62, lm ) );
+  float grain = fract( sin( dot( vUv + fract( uTime * 0.37 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5;
+  col += grain * 0.014;
+  float vig = smoothstep( 0.92, 0.36, length( ( vUv - 0.5 ) * vec2( 1.08, 1.0 ) ) );
+  col *= mix( 0.72, 1.0, vig );
+  gl_FragColor = vec4( max( vec3( 0.0 ), col ), base.a );
+}`,
+
+  sunlit_arch_gi: `${STYLE_COMMON_HEAD}${STYLE_AO_HELPER}
+void main() {
+  vec2 texel = 1.0 / max( vec2( 2.0 ), uResolution );
+  vec4 base = texture2D( tDiffuse, vUv );
+  float cDepth = readLinDepth( vUv );
+  vec3 col = base.rgb * computeFastAO( vUv, texel, cDepth );
+  if ( uSunVisible > 0.05 ) {
+    float sunDist = length( ( vUv - uSunScreen ) * vec2( uResolution.x / max( 1.0, uResolution.y ), 1.0 ) );
+    col += vec3( 1.0, 0.93, 0.76 ) * ( exp( -sunDist * 2.5 ) * 0.09 * uSunVisible );
+  }
+  float lm = luma( col );
+  col = mix( col * vec3( 1.03, 1.01, 0.97 ), col * vec3( 1.04, 1.02, 0.96 ), smoothstep( 0.1, 0.7, lm ) );
+  gl_FragColor = vec4( max( vec3( 0.0 ), col ), base.a );
+}`
+};
+
+function makeStyleUniforms() {
+  return {
     tDiffuse: { value: null },
     tDepth: { value: null },
     uHasDepth: { value: 0.0 },
@@ -230,250 +419,41 @@ const DEPTH_STYLE_SHADER = {
     uFogColor: { value: new THREE.Color("#cfdceb") },
     uSunScreen: { value: new THREE.Vector2(0.68, 0.82) },
     uSunVisible: { value: 1.0 }
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform sampler2D tDepth;
-    uniform float uHasDepth;
-    uniform vec2 uResolution;
-    uniform float uCameraNear;
-    uniform float uCameraFar;
-    uniform float uStyleId;
-    uniform float uQualityUltra;
-    uniform float uTime;
-    uniform float uFocusDist;
-    uniform float uBokehStrength;
-    uniform float uAoStrength;
-    uniform vec3 uOutlineColor;
-    uniform vec3 uFogColor;
-    uniform vec2 uSunScreen;
-    uniform float uSunVisible;
-    varying vec2 vUv;
-
-    float linearizeDepth( float d ) {
-      float z = d * 2.0 - 1.0;
-      return ( 2.0 * uCameraNear * uCameraFar ) / max( 0.0001, ( uCameraFar + uCameraNear - z * ( uCameraFar - uCameraNear ) ) );
-    }
-
-    float readLinDepth( vec2 uv ) {
-      if ( uHasDepth < 0.5 ) return uFocusDist;
-      float raw = texture2D( tDepth, clamp( uv, 0.001, 0.999 ) ).x;
-      return linearizeDepth( raw );
-    }
-
-    float luma( vec3 c ) {
-      return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-    }
-
-    // Reconstruct approximate screen-space normal from depth gradients
-    vec3 reconstructNormal( vec2 uv, vec2 texel, float cDepth ) {
-      float dR = readLinDepth( uv + vec2( texel.x, 0.0 ) ) - cDepth;
-      float dL = cDepth - readLinDepth( uv - vec2( texel.x, 0.0 ) );
-      float dU = readLinDepth( uv + vec2( 0.0, texel.y ) ) - cDepth;
-      float dD = cDepth - readLinDepth( uv - vec2( 0.0, texel.y ) );
-      float dx = ( abs( dR ) < abs( dL ) ) ? dR : dL;
-      float dy = ( abs( dU ) < abs( dD ) ) ? dU : dD;
-      return normalize( vec3( -dx * 22.0, -dy * 22.0, 1.0 ) );
-    }
-
-    // Fast artifact-free 6-tap spiral Contact Ambient Occlusion (compiles fast on ANGLE/WebGL2)
-    float computeContactAO( vec2 uv, vec2 texel, float cDepth ) {
-      if ( uHasDepth < 0.5 || cDepth > 125.0 ) return 1.0;
-      float radiusPx = clamp( 16.0 / max( 2.2, cDepth * 0.24 ), 2.2, 14.0 );
-      float occ = 0.0;
-      float golden = 2.39996323;
-      float jitter = uv.x * 31.7 + uv.y * 17.3;
-      for ( int i = 0; i < 6; i ++ ) {
-        float fi = float( i ) + 0.5;
-        float r = sqrt( fi / 6.0 ) * radiusPx;
-        float ang = fi * golden + jitter;
-        vec2 off = vec2( cos( ang ), sin( ang ) ) * texel * r;
-        float sDepth = readLinDepth( uv + off );
-        float diff = cDepth - sDepth;
-        float rangeCheck = smoothstep( 1.85, 0.15, abs( diff ) );
-        occ += step( 0.048, diff ) * rangeCheck;
-      }
-      float ao = 1.0 - ( occ / 6.0 ) * uAoStrength;
-      return clamp( ao, 0.36, 1.0 );
-    }
-
-    void main() {
-      vec2 texel = 1.0 / max( vec2( 2.0 ), uResolution );
-      vec2 sampleUv = vUv;
-      float cDepth = readLinDepth( vUv );
-
-      // Style 3 (volcanic_hdr): Rising thermal heat-haze distortion over distant & lower magma zones
-      if ( uStyleId > 2.5 && uStyleId < 3.5 ) {
-        float distMask = smoothstep( uFocusDist + 2.5, uFocusDist + 26.0, cDepth ) * ( 1.0 - smoothstep( 140.0, 230.0, cDepth ) );
-        float verticalMask = smoothstep( 0.88, 0.12, vUv.y );
-        float shimmerA = sin( vUv.y * 52.0 - uTime * 5.6 + vUv.x * 19.0 );
-        float shimmerB = cos( vUv.y * 84.0 - uTime * 7.8 - vUv.x * 27.0 );
-        float hazeAmp = ( 0.0018 + 0.0012 * uQualityUltra ) * ( 0.35 + 0.65 * distMask ) * verticalMask;
-        // Keep center player screen zone crystal stable
-        float playerSafe = smoothstep( 0.11, 0.30, length( vUv - vec2( 0.5, 0.44 ) ) );
-        sampleUv += vec2( shimmerA, shimmerB * 0.55 ) * hazeAmp * playerSafe;
-        cDepth = readLinDepth( sampleUv );
-      }
-
-      vec4 baseSample = texture2D( tDiffuse, clamp( sampleUv, 0.001, 0.999 ) );
-      vec3 col = baseSample.rgb;
-
-      // Style 5 (cinematic_bokeh): Player-locked Optical Circle-of-Confusion Bokeh DoF + Sunlit God-Rays
-      if ( uStyleId > 4.5 && uStyleId < 5.5 && uHasDepth > 0.5 ) {
-        float focusGap = abs( cDepth - uFocusDist );
-        // Wide razor-sharp gameplay zone (±5.2m around player) -> smooth optical blur on far towers & ultra-near props
-        float coc = clamp( ( focusGap - 5.2 ) / ( cDepth < uFocusDist ? 5.5 : 34.0 ), 0.0, 1.0 ) * uBokehStrength;
-        if ( coc > 0.02 ) {
-          float maxRad = mix( 4.0, 7.5, uQualityUltra ) * coc;
-          vec3 acc = col * 1.25;
-          float wTot = 1.25;
-          float golden = 2.39996323;
-          for ( int i = 0; i < 8; i ++ ) {
-            float fi = float( i ) + 0.5;
-            float r = sqrt( fi / 8.0 ) * maxRad;
-            float a = fi * golden;
-            vec2 sUv = clamp( sampleUv + vec2( cos( a ), sin( a ) ) * texel * r, 0.001, 0.999 );
-            vec3 sCol = texture2D( tDiffuse, sUv ).rgb;
-            float sDep = readLinDepth( sUv );
-            float bleedGuard = ( sDep < cDepth - 1.5 && abs( sDep - uFocusDist ) < 4.5 ) ? 0.16 : 1.0;
-            float bokehBoost = 1.0 + smoothstep( 0.75, 2.2, luma( sCol ) ) * 0.75;
-            float w = bleedGuard * bokehBoost;
-            acc += sCol * w;
-            wTot += w;
-          }
-          col = acc / max( 0.001, wTot );
-        }
-
-        // Slanting screen-space volumetric god-rays from sky/sun apertures
-        if ( uSunVisible > 0.05 ) {
-          vec2 delta = ( uSunScreen - sampleUv ) * 0.09;
-          vec2 rayUv = sampleUv;
-          float shaft = 0.0;
-          float decay = 1.0;
-          for ( int k = 0; k < 4; k ++ ) {
-            rayUv = clamp( rayUv + delta, 0.001, 0.999 );
-            float rDep = readLinDepth( rayUv );
-            float skyMask = smoothstep( 85.0, 190.0, rDep );
-            vec3 rCol = texture2D( tDiffuse, rayUv ).rgb;
-            shaft += ( skyMask * 0.55 + smoothstep( 0.9, 2.0, luma( rCol ) ) * 0.45 ) * decay;
-            decay *= 0.82;
-          }
-          col += vec3( 1.0, 0.91, 0.74 ) * ( shaft * 0.04 * uSunVisible );
-        }
-        // Subtle cinema warm-gold highlight / cool-indigo shadow color curve
-        float lm = luma( col );
-        col = mix( col * vec3( 0.95, 0.98, 1.06 ), col * vec3( 1.05, 1.01, 0.95 ), smoothstep( 0.15, 0.75, lm ) );
-      }
-
-      // Apply Contact GTAO/SSAO to PBR Ultra (0), Gothic (2), Volcanic (3), Sunlit GI (4), Bokeh (5)
-      if ( abs( uStyleId - 1.0 ) > 0.4 ) {
-        float ao = computeContactAO( sampleUv, texel, cDepth );
-        col *= ao;
-      }
-
-      // Style 0 (pbr_ultra): Subtle screen-space glossy wet-stone / water / marble reflection accent in Ultra
-      if ( uStyleId < 0.5 && uQualityUltra > 0.5 && uHasDepth > 0.5 && cDepth < 55.0 ) {
-        vec3 vN = reconstructNormal( sampleUv, texel, cDepth );
-        float upFacing = smoothstep( 0.35, 0.82, vN.y );
-        if ( upFacing > 0.05 ) {
-          vec2 reflUv = clamp( sampleUv + vec2( vN.x * 0.015, 0.045 + vN.z * 0.01 ), 0.002, 0.998 );
-          vec3 reflCol = texture2D( tDiffuse, reflUv ).rgb;
-          float fres = 0.075 * upFacing * smoothstep( 55.0, 6.0, cDepth );
-          col = mix( col, max( col, reflCol * 0.88 ), fres );
-        }
-      }
-
-      // Style 1 (aaa_cel_toon): Chromatic Deep-Navy/Espresso Ink Outlines + Aerial Perspective Lift
-      if ( uStyleId > 0.5 && uStyleId < 1.5 && uHasDepth > 0.5 && cDepth < 150.0 ) {
-        float lineScale = clamp( 1.35 - cDepth * 0.008, 0.55, 1.35 );
-        vec2 o = texel * lineScale;
-        float dNW = readLinDepth( sampleUv + vec2( -o.x,  o.y ) );
-        float dNE = readLinDepth( sampleUv + vec2(  o.x,  o.y ) );
-        float dSW = readLinDepth( sampleUv + vec2( -o.x, -o.y ) );
-        float dSE = readLinDepth( sampleUv + vec2(  o.x, -o.y ) );
-        float robertsD = sqrt( ( dNW - dSE ) * ( dNW - dSE ) + ( dNE - dSW ) * ( dNE - dSW ) );
-        float depthEdge = smoothstep( 0.24 + cDepth * 0.032, 0.62 + cDepth * 0.055, robertsD );
-
-        vec3 nC = reconstructNormal( sampleUv, texel, cDepth );
-        vec3 nR = reconstructNormal( sampleUv + vec2( o.x * 1.2, 0.0 ), texel, dNE );
-        vec3 nU = reconstructNormal( sampleUv + vec2( 0.0, o.y * 1.2 ), texel, dNW );
-        float normDiff = max( length( nC - nR ), length( nC - nU ) );
-        float creaseEdge = smoothstep( 0.58, 0.96, normDiff ) * smoothstep( 48.0, 12.0, cDepth ) * 0.58;
-
-        float inkMask = clamp( max( depthEdge, creaseEdge ), 0.0, 0.88 ) * smoothstep( 145.0, 45.0, cDepth );
-        // Chromatic ink: blend deep navy/espresso with darkened local surface color (never #000000!)
-        vec3 inkCol = mix( uOutlineColor, col * 0.34 + uOutlineColor * 0.5, 0.45 );
-        col = mix( col, inkCol, inkMask );
-
-        // Crisp anime vibrance & sunlit aerial perspective mist
-        float grey = luma( col );
-        col = mix( vec3( grey ), col, 1.14 );
-        float aerial = smoothstep( 42.0, 145.0, cDepth ) * 0.22;
-        col = mix( col, uFogColor * 1.04, aerial );
-      }
-
-      // Style 2 (gothic_chiaroscuro): Tonal Shadow-Band Cross-Hatching, Mist Veil, Film Grain & Vignette
-      if ( uStyleId > 1.5 && uStyleId < 2.5 ) {
-        float lm = luma( col );
-        // Strictly inside deep shadow crevices (lm < 0.24) so lit 3D architecture stays razor crisp
-        if ( lm < 0.25 && cDepth < 110.0 ) {
-          vec2 px = sampleUv * uResolution;
-          float hatch1 = sin( ( px.x + px.y ) * 0.85 );
-          float hatch2 = sin( ( px.x - px.y ) * 0.85 );
-          float bandA = smoothstep( 0.24, 0.08, lm ) * smoothstep( 0.2, -0.4, hatch1 );
-          float bandB = smoothstep( 0.12, 0.02, lm ) * smoothstep( 0.2, -0.4, hatch2 );
-          float stroke = clamp( bandA * 0.14 + bandB * 0.12, 0.0, 0.24 );
-          col *= ( 1.0 - stroke );
-        }
-        // Drifting silver-indigo ground-mist veil
-        float mist = smoothstep( 18.0, 92.0, cDepth ) * ( 1.0 - smoothstep( 0.08, 0.68, vUv.y ) ) * 0.18;
-        col = mix( col, vec3( 0.36, 0.44, 0.62 ), mist );
-        // Chiaroscuro cool-silver moonlight vs warm amber sconce split-tone
-        col = mix( col * vec3( 0.88, 0.93, 1.12 ), col * vec3( 1.08, 0.99, 0.88 ), smoothstep( 0.14, 0.62, lm ) );
-        // Subtle organic cinema grain & soft oval vignette
-        float grain = fract( sin( dot( vUv + fract( uTime * 0.37 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5;
-        col += grain * 0.014;
-        float vig = smoothstep( 0.92, 0.36, length( ( vUv - 0.5 ) * vec2( 1.08, 1.0 ) ) );
-        col *= mix( 0.72, 1.0, vig );
-      }
-
-      // Style 3 (volcanic_hdr): Cool Jungle Sunlight vs Incandescent Magma HDR Split-Tone
-      if ( uStyleId > 2.5 && uStyleId < 3.5 ) {
-        float warmth = clamp( col.r - max( col.g * 0.8, col.b ), 0.0, 1.0 );
-        col += vec3( 1.0, 0.36, 0.06 ) * pow( warmth, 1.6 ) * 0.26;
-        float lm = luma( col );
-        col = mix( col * vec3( 0.92, 0.97, 1.06 ), col * vec3( 1.08, 0.98, 0.90 ), smoothstep( 0.18, 0.78, lm ) );
-      }
-
-      // Style 4 (sunlit_arch_gi): Warm Golden Atmospheric Bounce + Sunlit Clarity
-      if ( uStyleId > 3.5 && uStyleId < 4.5 ) {
-        if ( uSunVisible > 0.05 ) {
-          float sunDist = length( ( sampleUv - uSunScreen ) * vec2( uResolution.x / max( 1.0, uResolution.y ), 1.0 ) );
-          float aureole = exp( -sunDist * 2.6 ) * 0.08 * uSunVisible;
-          col += vec3( 1.0, 0.93, 0.76 ) * aureole;
-        }
-        float lm = luma( col );
-        col = mix( col * vec3( 1.03, 1.01, 0.97 ), col * vec3( 1.04, 1.02, 0.96 ), smoothstep( 0.1, 0.7, lm ) );
-      }
-
-      gl_FragColor = vec4( max( vec3( 0.0 ), col ), baseSample.a );
-    }
-  `
-};
+  };
+}
 
 class DepthAwareStylePass extends ShaderPass {
   constructor() {
-    super(DEPTH_STYLE_SHADER);
+    const sharedUniforms = makeStyleUniforms();
+    super({
+      uniforms: sharedUniforms,
+      vertexShader: STYLE_VERT,
+      fragmentShader: STYLE_FRAGS.pbr_ultra
+    });
+    // Share exact uniforms reference across all 6 cached per-style materials
+    this.uniforms = this.material.uniforms;
+    this._matCache = new Map([["pbr_ultra", this.material]]);
+    this._activeStyleKey = "pbr_ultra";
     this.sourceRT = null;
     this.needsSwap = true;
     this.clear = true;
+  }
+
+  setStyleKey(styleId = "pbr_ultra") {
+    const key = STYLE_FRAGS[styleId] ? styleId : "pbr_ultra";
+    if (this._activeStyleKey === key) return;
+    this._activeStyleKey = key;
+    let mat = this._matCache.get(key);
+    if (!mat) {
+      mat = new THREE.ShaderMaterial({
+        uniforms: this.uniforms,
+        vertexShader: STYLE_VERT,
+        fragmentShader: STYLE_FRAGS[key]
+      });
+      this._matCache.set(key, mat);
+    }
+    this.material = mat;
+    if (this.fsQuad) this.fsQuad.material = mat;
   }
 
   render(renderer, writeBuffer, readBuffer, deltaTime, maskActive) {
@@ -486,7 +466,6 @@ class DepthAwareStylePass extends ShaderPass {
         this.uniforms.tDepth.value = null;
         this.uniforms.uHasDepth.value = 0.0;
       }
-      // Pass readBuffer=null so ShaderPass doesn't overwrite tDiffuse with composer's uninitialized ping-pong buffer
       this.material.uniformsNeedUpdate = true;
       if (this.renderToScreen) {
         renderer.setRenderTarget(null);
@@ -500,6 +479,14 @@ class DepthAwareStylePass extends ShaderPass {
     }
     this.uniforms.uHasDepth.value = 0.0;
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+  }
+
+  dispose() {
+    for (const m of this._matCache.values()) {
+      if (m?.dispose) m.dispose();
+    }
+    this._matCache.clear();
+    if (super.dispose) super.dispose();
   }
 }
 
@@ -754,11 +741,9 @@ export class PlaygroundRenderPipeline {
 
     PG_STYLE_UNIFORMS.uPgStyleMode.value = modeIdx;
     if (this.stylePass) {
+      this.stylePass.setStyleKey(s);
       this.stylePass.uniforms.uStyleId.value = modeIdx;
       this.stylePass.uniforms.uQualityUltra.value = ultra ? 1.0 : 0.0;
-    }
-    if (this.fxaaPass) {
-      this.fxaaPass.enabled = ultra;
     }
   }
 

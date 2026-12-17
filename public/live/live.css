@@ -2130,3 +2130,214 @@ body.live-role-student .live-main {
     transform: scale(1.025);
   }
 }
+
+/* =========================================================================
+   STUDENT TEAM ASSIGNMENT LOBBY SCREEN (TEAM VS. TEAM MODES)
+   ========================================================================= */
+.live-team-lobby-card {
+  width: min(640px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 1.8vh, 16px);
+  padding: clamp(16px, 2.6vh, 26px) clamp(16px, 3vw, 28px);
+  border-radius: 18px;
+  border: 3px solid var(--team-color, #38bdf8);
+  background:
+    radial-gradient(circle at 50% 0%, var(--team-bg-soft, rgba(56, 189, 248, 0.22)), transparent 68%),
+    rgba(13, 18, 36, 0.94);
+  box-shadow:
+    0 0 32px var(--team-glow, rgba(56, 189, 248, 0.36)),
+    inset 0 2px 0 rgba(255, 255, 255, 0.16),
+    0 14px 34px rgba(2, 6, 23, 0.65);
+  text-align: center;
+}
+
+.live-team-lobby-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1.5px solid var(--team-color, #38bdf8);
+  background: var(--team-bg-tint, rgba(56, 189, 248, 0.12));
+  color: #f8fafc;
+  font-family: var(--live-font-display);
+  font-size: clamp(10.5px, 1.45vh, 12.5px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.live-team-lobby-hero {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.4vh, 12px);
+  padding: clamp(12px, 2vh, 18px) 14px;
+  border-radius: 14px;
+  border: 2px solid var(--team-color, #38bdf8);
+  background: linear-gradient(
+    180deg,
+    var(--team-bg-soft, rgba(56, 189, 248, 0.2)) 0%,
+    rgba(10, 15, 30, 0.86) 100%
+  );
+}
+
+.live-team-lobby-emblems {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.live-team-lobby-crest {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  border: 2px solid var(--team-color, #38bdf8);
+  background: rgba(15, 23, 42, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 18px var(--team-glow, rgba(56, 189, 248, 0.42));
+}
+
+.live-team-lobby-title-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.live-team-lobby-eyebrow {
+  font-family: var(--live-font-display);
+  font-size: clamp(11px, 1.5vh, 13px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #cbd5e1;
+}
+
+.live-team-lobby-name {
+  margin: 0;
+  font-family: var(--live-font-display);
+  font-size: clamp(24px, 4.4vh, 38px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1.08;
+  color: var(--team-color, #38bdf8);
+  text-shadow:
+    0 2px 0 rgba(7, 10, 22, 0.96),
+    0 0 22px var(--team-glow, rgba(56, 189, 248, 0.45));
+}
+
+.live-team-lobby-player {
+  margin-top: 2px;
+  font-size: clamp(13.5px, 1.9vh, 17px);
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.live-team-lobby-versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.live-team-lobby-vs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 42, 0.82);
+  color: #e2e8f0;
+  font-family: var(--live-font-display);
+  font-size: clamp(10.5px, 1.4vh, 12.5px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.live-team-lobby-vs-pill.is-mine {
+  color: #fef9c3;
+  box-shadow: 0 0 12px var(--team-glow, rgba(56, 189, 248, 0.35));
+}
+
+.live-team-lobby-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.live-team-lobby-vs-sep {
+  font-family: var(--live-font-display);
+  font-size: 11px;
+  font-weight: 900;
+  color: #94a3b8;
+  letter-spacing: 0.08em;
+}
+
+.live-team-lobby-roster {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.live-team-lobby-roster-title {
+  font-family: var(--live-font-display);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+}
+
+.live-team-lobby-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.live-team-lobby-chip {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1.2px solid rgba(148, 163, 184, 0.3);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.live-team-lobby-chip.is-self {
+  border-color: var(--team-color, #38bdf8);
+  background: var(--team-bg-soft, rgba(56, 189, 248, 0.22));
+  color: #fef08a;
+}
+
+.live-team-lobby-chip.is-more {
+  border-style: dashed;
+  color: #94a3b8;
+}
+
+.live-team-lobby-wait {
+  font-size: clamp(12px, 1.7vh, 14.5px);
+  color: var(--live-muted);
+  font-weight: 700;
+}
+
+.live-team-lobby-wait strong {
+  color: #f8fafc;
+}

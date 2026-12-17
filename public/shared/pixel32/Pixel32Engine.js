@@ -925,7 +925,11 @@ export class PreviewStageManager {
 export function formatClassNameplate(player) {
   if (!player) return "PLAYER";
   const name = String(player.display_name || player.displayName || player.login_id || "PLAYER").trim();
+  const role = String(player.role || "").trim().toLowerCase();
   const cls = String(player.class_name || player.class || "").trim().toUpperCase();
+  if (role === "admin" || role === "teacher" || cls === "STAFF" || cls === "ADMIN" || cls === "TEACHER") {
+    return `${name} · Staff`;
+  }
   const rawNum = player.class_number ?? player.classNumber ?? "";
   const numStr = rawNum !== "" && rawNum !== null && rawNum !== undefined ? String(rawNum).trim().padStart(2, "0") : "";
   const badge = cls && numStr ? `${cls}${numStr}` : numStr || cls;

@@ -10,10 +10,10 @@ import {
   mountInteractiveSliderCanvas,
   paintLivePixelIcon,
   renderCountdownBarCanvas
-} from "./live-canvas.js?v=6";
+} from "./live-canvas.js?v=7";
 import { getSharedLiveAudio } from "./live-audio.js?v=2";
-import { createModeCrestCanvas } from "./live-stage.js?v=3";
-import { getClientModeMeta } from "./modes/index.js?v=3";
+import { createModeCrestCanvas } from "./live-stage.js?v=4";
+import { getClientModeMeta } from "./modes/index.js?v=4";
 
 // Skyline Greenhouse "Seed Packet Found" canvas badge (zero SVG, zero emoji)
 const GH_SEED_COLORS = {
@@ -575,6 +575,17 @@ export function createLivePlayerController({
         data.room.phase === "voting"
           ? (data.my_votes || []).join(",") + ":" + (data.aggregates?.ideas?.length || 0)
           : "";
+      const myTeamIdNow = data.my_player?.team_id || "";
+      const lobbyTeamKey =
+        data.room.phase === "lobby"
+          ? [
+              data.room.game_mode || "",
+              myTeamIdNow,
+              (data.players || [])
+                .map((p) => `${p.team_id || ""}:${p.pin_label || p.display_name || ""}`)
+                .join(",")
+            ].join("~")
+          : myTeamIdNow;
       const nextStageKey = [
         data.is_kicked ? "kicked" : "ok",
         data.room.status,
@@ -584,6 +595,7 @@ export function createLivePlayerController({
         state.renderedThemeId,
         data.my_answer?.locked_in ? "locked" : "open",
         voteKey,
+        lobbyTeamKey,
         data.my_reward ? data.my_reward.total_coins : ""
       ].join("|");
 
@@ -757,6 +769,138 @@ export function createLivePlayerController({
     if (room.phase === "lobby") {
       emitSceneState("lobby");
       const frame = createStageFrame("is-center-layout");
+      const gm = String(room.game_mode || "classic");
+      const modeMeta = getClientModeMeta(gm);
+      const ms = room.mode_state || {};
+      const teamsMeta = Array.isArray(ms.teams_meta) ? ms.teams_meta : [];
+      const isTeamMode = modeMeta.category === "team" || teamsMeta.length >= 2;
+
+      if (isTeamMode) {
+        const myTeamId = String(myPlayer?.team_id || "");
+        const myTeam = teamsMeta.find((t) => t.id === myTeamId) || null;
+        const teamColor = myTeam?.color || modeMeta.primary || "#38bdf8";
+        const allPlayers = Array.isArray(snap.players) ? snap.players : [];
+        const myPinLabel = String(myPlayer?.pin_label || user?.class || "").trim();
+        const myDisplayName = String(myPlayer?.display_name || user?.display_name || "Player").trim();
+
+        const card = document.createElement("div");
+        card.className = "live-team-lobby-card";
+        card.style.setProperty("--team-color", teamColor);
+        card.style.setProperty("--team-bg-soft", hexToRgba(teamColor, 0.2));
+        card.style.setProperty("--team-bg-tint", hexToRgba(teamColor, 0.1));
+        card.style.setProperty("--team-glow", hexToRgba(teamColor, 0.42));
+
+        // Mode Kicker Pill
+        const kicker = document.createElement("div");
+        kicker.className = "live-team-lobby-kicker";
+        kicker.append(
+          createModeCrestCanvas(modeMeta.icon || "shield", 20, teamColor, "#fef08a"),
+          document.createTextNode(`TEAM VS. TEAM // ${modeMeta.name.toUpperCase()}`)
+        );
+        card.appendChild(kicker);
+
+        // Hero Team Identity Banner
+        const hero = document.createElement("div");
+        hero.className = "live-team-lobby-hero";
+
+        const emblemCluster = document.createElement("div");
+        emblemCluster.className = "live-team-lobby-emblems";
+        const crestWrap = document.createElement("div");
+        crestWrap.className = "live-team-lobby-crest";
+        crestWrap.appendChild(createModeCrestCanvas(modeMeta.icon || "shield", 46, teamColor, "#fef08a"));
+        emblemCluster.append(crestWrap, createCompanionElement(petId, 58));
+
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "live-team-lobby-title-wrap";
+        const eyebrow = document.createElement("div");
+        eyebrow.className = "live-team-lobby-eyebrow";
+        eyebrow.textContent = "YOU ARE ON TEAM";
+        const teamTitle = document.createElement("h2");
+        teamTitle.className = "live-team-lobby-name";
+        teamTitle.textContent = myTeam ? myTeam.name.toUpperCase() : "ASSIGNING YOUR TEAM...";
+        const playerSub = document.createElement("div");
+        playerSub.className = "live-team-lobby-player";
+        playerSub.textContent = myPinLabel ? `${myPinLabel} — ${myDisplayName}` : myDisplayName;
+        titleWrap.append(eyebrow, teamTitle, playerSub);
+
+        hero.append(emblemCluster, titleWrap);
+        card.appendChild(hero);
+
+        // Live Matchup Strip (All Teams + Headcounts)
+        if (teamsMeta.length >= 2) {
+          const vsRow = document.createElement("div");
+          vsRow.className = "live-team-lobby-versus";
+          teamsMeta.forEach((tm, idx) => {
+            if (idx > 0) {
+              const vsDiv = document.createElement("span");
+              vsDiv.className = "live-team-lobby-vs-sep";
+              vsDiv.textContent = "VS";
+              vsRow.appendChild(vsDiv);
+            }
+            const cnt = allPlayers.filter((p) => p.team_id === tm.id).length;
+            const pill = document.createElement("span");
+            pill.className = `live-team-lobby-vs-pill ${tm.id === myTeamId ? "is-mine" : ""}`;
+            pill.style.borderColor = tm.id === myTeamId ? tm.color : hexToRgba(tm.color, 0.45);
+            if (tm.id === myTeamId) {
+              pill.style.background = hexToRgba(tm.color, 0.22);
+            }
+            const dot = document.createElement("span");
+            dot.className = "live-team-lobby-dot";
+            dot.style.background = tm.color;
+            pill.append(dot, document.createTextNode(`${tm.name.toUpperCase()} (${cnt})`));
+            vsRow.appendChild(pill);
+          });
+          card.appendChild(vsRow);
+        }
+
+        // Teammates Roster Strip
+        if (myTeamId) {
+          const squad = allPlayers.filter((p) => p.team_id === myTeamId);
+          const isSelfPlayer = (p) =>
+            String(p.display_name || "").trim().toLowerCase() === myDisplayName.toLowerCase() &&
+            (!myPinLabel || String(p.pin_label || p.class_name || "").trim().toLowerCase() === myPinLabel.toLowerCase());
+          const sortedSquad = [...squad].sort((a, b) => (isSelfPlayer(b) ? 1 : 0) - (isSelfPlayer(a) ? 1 : 0));
+
+          const rosterBox = document.createElement("div");
+          rosterBox.className = "live-team-lobby-roster";
+          const rosterHdr = document.createElement("div");
+          rosterHdr.className = "live-team-lobby-roster-title";
+          rosterHdr.textContent = `YOUR SQUAD (${squad.length})`;
+          const chipsWrap = document.createElement("div");
+          chipsWrap.className = "live-team-lobby-chips";
+
+          const maxVisible = 10;
+          sortedSquad.slice(0, maxVisible).forEach((p) => {
+            const self = isSelfPlayer(p);
+            const chip = document.createElement("span");
+            chip.className = `live-team-lobby-chip ${self ? "is-self" : ""}`;
+            const labelText = p.pin_label ? `${p.pin_label} ${p.display_name}` : p.display_name || "Player";
+            chip.textContent = self ? `${labelText} (YOU)` : labelText;
+            chipsWrap.appendChild(chip);
+          });
+          if (sortedSquad.length > maxVisible) {
+            const more = document.createElement("span");
+            more.className = "live-team-lobby-chip is-more";
+            more.textContent = `+${sortedSquad.length - maxVisible} MORE`;
+            chipsWrap.appendChild(more);
+          }
+
+          rosterBox.append(rosterHdr, chipsWrap);
+          card.appendChild(rosterBox);
+        }
+
+        // Footer Waiting Prompt
+        const waitBox = document.createElement("div");
+        waitBox.className = "live-team-lobby-wait";
+        waitBox.innerHTML = `Eyes on the projector! Waiting for your teacher to start <strong>${escapeHtml(
+          room.set_title
+        )}</strong>...`;
+        card.appendChild(waitBox);
+
+        frame.appendChild(card);
+        return;
+      }
+
       const box = document.createElement("div");
       box.style.textAlign = "center";
       box.style.maxWidth = "520px";
@@ -1534,6 +1678,17 @@ export function createLivePlayerController({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     }
   };
+}
+
+function hexToRgba(hex, alpha = 0.2) {
+  const clean = String(hex || "").replace("#", "").trim();
+  if (/^[0-9a-f]{6}$/i.test(clean)) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  return `rgba(56, 189, 248, ${alpha})`;
 }
 
 function escapeHtml(s) {

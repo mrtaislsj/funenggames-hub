@@ -523,8 +523,30 @@ export class SoloRaidStateMachine {
       telegraph: { ...this.telegraph },
       players: [
         { ...this.player, role: this.currentRole, streak: this.streak, score: this.score },
-        { login_id: "ally_t", display_name: "AEGIS", class_name: this.player.class_name, class_number: 12, role: "tank", streak: 1 },
-        { login_id: "ally_m", display_name: "LUMEN", class_name: this.player.class_name, class_number: 19, role: "medic", streak: 1 }
+        {
+          login_id: "ally_t",
+          display_name: "AEGIS",
+          class_name: /^(ADMIN|STAFF|TEACHER)$/i.test(String(this.player.class_name || ""))
+            ? this.grade === "p4"
+              ? "4A"
+              : "3A"
+            : this.player.class_name,
+          class_number: 12,
+          role: "tank",
+          streak: 1
+        },
+        {
+          login_id: "ally_m",
+          display_name: "LUMEN",
+          class_name: /^(ADMIN|STAFF|TEACHER)$/i.test(String(this.player.class_name || ""))
+            ? this.grade === "p4"
+              ? "4A"
+              : "3A"
+            : this.player.class_name,
+          class_number: 19,
+          role: "medic",
+          streak: 1
+        }
       ],
       events: this.events.slice()
     };

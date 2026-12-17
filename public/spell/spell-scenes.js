@@ -27,7 +27,15 @@ import {
 } from "../shared/pixel32/index.js?v=2";
 
 function computeFloorY(H, aspect) {
-  return aspect === "4:3" ? Math.round(H * 0.56) : Math.round(H * 0.72);
+  return aspect === "4:3" ? Math.round(H * 0.74) : Math.round(H * 0.72);
+}
+
+function drawPixelDisc(ctx, cx, cy, radius, color) {
+  ctx.fillStyle = color;
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    const span = Math.round(Math.sqrt(Math.max(0, radius * radius - dy * dy)));
+    ctx.fillRect(cx - span, cy + dy, span * 2, 1);
+  }
 }
 
 function resolveSquadParty(state) {
@@ -195,24 +203,18 @@ export function createObsidianBanquetScene() {
 
       if (phase === 1) {
         drawDitheredHalo(ctx, sunX, sunY, 34, "#ffa84c", 0.42);
-        ctx.fillStyle = "#ffd275";
-        ctx.fillRect(sunX - 13, sunY - 13, 26, 26);
-        ctx.fillStyle = "#29173d";
-        ctx.fillRect(sunX - 10, sunY - 10, 20, 20);
+        drawPixelDisc(ctx, sunX, sunY, 13, "#ffd275");
+        drawPixelDisc(ctx, sunX + 2, sunY - 1, 10, "#29173d");
         drawPixelMountainRidge(ctx, W, floorY - 34, 48, 2.4, "#26173d", "#6b2842", time * 1.1);
       } else if (phase === 2) {
         drawDitheredHalo(ctx, sunX, sunY, 36, "#8cf2ff", 0.44);
-        ctx.fillStyle = "#dff8ff";
-        ctx.fillRect(sunX - 12, sunY - 12, 24, 24);
-        ctx.fillStyle = "#18234d";
-        ctx.fillRect(sunX - 7, sunY - 11, 18, 20);
+        drawPixelDisc(ctx, sunX, sunY, 12, "#dff8ff");
+        drawPixelDisc(ctx, sunX + 4, sunY - 1, 10, "#18234d");
         drawPixelMountainRidge(ctx, W, floorY - 34, 54, 4.1, "#162045", "#36568a", time * 1.3);
       } else {
         drawDitheredHalo(ctx, sunX, sunY, 42, "#f5743b", 0.54);
-        ctx.fillStyle = "#fff0a6";
-        ctx.fillRect(sunX - 15, sunY - 15, 30, 30);
-        ctx.fillStyle = "#381124";
-        ctx.fillRect(sunX - 11, sunY - 11, 22, 22);
+        drawPixelDisc(ctx, sunX, sunY, 15, "#fff0a6");
+        drawPixelDisc(ctx, sunX + 1, sunY, 11, "#381124");
         drawPixelMountainRidge(ctx, W, floorY - 32, 58, 5.7, "#2b0d1e", "#942135", time * 1.8);
       }
     },

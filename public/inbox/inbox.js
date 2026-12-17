@@ -291,11 +291,25 @@ export function createInboxController({
     topBtn: document.getElementById("topInboxBtn"),
     topIcon: document.getElementById("topInboxIcon"),
     topCount: document.getElementById("topInboxCount"),
+    homeModal: document.getElementById("homeInboxModal"),
+    homeAlertBar: document.getElementById("homeInboxAlertBar"),
     homeSection: document.getElementById("homeInboxSection"),
     toastHost: document.getElementById("inboxToastHost"),
     adminPane: document.getElementById("adminPaneMessages"),
     adminTabBadge: document.getElementById("adminMessagesTabBadge")
   };
+
+  function openHomeModal() {
+    if (els.homeModal) {
+      els.homeModal.classList.remove("hidden");
+    } else {
+      els.homeSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function closeHomeModal() {
+    els.homeModal?.classList.add("hidden");
+  }
 
   if (els.topIcon) {
     drawInboxPixelCanvas(els.topIcon, "envelope_read", 2);
@@ -1022,11 +1036,45 @@ export function createInboxController({
     return { headHost, composeHost, listHost };
   }
 
+  function renderHomeAlertBar(user) {
+    if (!els.homeAlertBar) return;
+    if (!user || state.unreadCount <= 0) {
+      els.homeAlertBar.classList.add("hidden");
+      els.homeAlertBar.innerHTML = "";
+      return;
+    }
+    const latestUnread = state.messages.find((m) => m.has_unread) || state.messages[0] || null;
+    els.homeAlertBar.innerHTML = "";
+    els.homeAlertBar.classList.remove("hidden");
+
+    const left = document.createElement("span");
+    left.className = "inbox-alert-left";
+    left.appendChild(createInboxPixelCanvas("envelope_unread", 1));
+
+    const pill = document.createElement("span");
+    pill.className = "inbox-pill inbox-pill-new";
+    pill.textContent = `${state.unreadCount} NEW`;
+
+    const subj = document.createElement("span");
+    subj.className = "inbox-alert-subject";
+    subj.textContent = latestUnread?.title ? latestUnread.title : "Unread Telex message";
+
+    left.append(pill, subj);
+
+    const openTag = document.createElement("span");
+    openTag.className = "inbox-alert-open display-font";
+    openTag.textContent = "OPEN";
+
+    els.homeAlertBar.append(left, openTag);
+  }
+
   function renderHomepageInbox({ isPoll = false, studentsUpdated = false } = {}) {
-    if (!els.homeSection) return;
     const user = typeof getUser === "function" ? getUser() : null;
+    renderHomeAlertBar(user);
+    if (!els.homeSection) return;
     if (!user) {
       els.homeSection.classList.add("hidden");
+      closeHomeModal();
       return;
     }
 
@@ -1067,7 +1115,7 @@ export function createInboxController({
       composeToggleBtn.className = "inbox-btn inbox-btn-primary";
       composeToggleBtn.appendChild(createInboxPixelCanvas("compose", 1));
       const cSpan = document.createElement("span");
-      cSpan.textContent = state.homeComposeOpen ? "Close" : "Compose";
+      cSpan.textContent = state.homeComposeOpen ? "Cancel" : "Compose";
       composeToggleBtn.appendChild(cSpan);
       composeToggleBtn.addEventListener("click", () => {
         sfx("click");
@@ -1081,6 +1129,7 @@ export function createInboxController({
       consoleBtn.textContent = state.unreadCount > 0 ? `Console (${state.unreadCount})` : "Console";
       consoleBtn.addEventListener("click", () => {
         sfx("click");
+        closeHomeModal();
         if (typeof onOpenAdminMessages === "function") {
           onOpenAdminMessages();
         }
@@ -1108,6 +1157,18 @@ export function createInboxController({
       void fetchInbox({ isPoll: false });
     });
     actions.appendChild(refreshBtn);
+
+    if (els.homeModal) {
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "inbox-btn";
+      closeBtn.textContent = "Close";
+      closeBtn.addEventListener("click", () => {
+        sfx("click");
+        closeHomeModal();
+      });
+      actions.appendChild(closeBtn);
+    }
 
     head.append(titleWrap, actions);
     headHost.appendChild(head);
@@ -1742,12 +1803,41 @@ export function createInboxController({
         onOpenAdminMessages();
         return;
       }
+      if (els.homeModal) {
+        if (els.homeModal.classList.contains("hidden")) {
+          openHomeModal();
+        } else {
+          closeHomeModal();
+        }
+        return;
+      }
       if (view !== "home") {
         document.getElementById("topHomeBtn")?.click();
       }
       requestAnimationFrame(() => {
         els.homeSection?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
+    });
+  }
+
+  if (els.homeAlertBar) {
+    els.homeAlertBar.addEventListener("click", () => {
+      sfx("click");
+      openHomeModal();
+    });
+  }
+
+  if (els.homeModal) {
+    els.homeModal.addEventListener("click", (e) => {
+      if (e.target === els.homeModal) {
+        sfx("click");
+        closeHomeModal();
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !els.homeModal.classList.contains("hidden")) {
+        closeHomeModal();
+      }
     });
   }
 
@@ -1772,6 +1862,7 @@ export function createInboxController({
     stop() {
       stopPolling();
       clearToast();
+      closeHomeModal();
       clearTelexSessionSnapshot();
     }
   };

@@ -39,7 +39,7 @@ import {
   clearTelexSessionSnapshot,
   createInboxController,
   persistTelexSessionSnapshot
-} from "../inbox/inbox.js?v=3";
+} from "../inbox/inbox.js?v=4";
 import { paintLivePixelIcon } from "../live/live-canvas.js?v=6";
 import { paintMpPixelIcon } from "../mp/mp-pixel-art.js?v=1";
 import { mountMpPublisherPanel, mountMpReportsDashboard } from "../mp/mp-reports.js?v=5";
@@ -199,7 +199,6 @@ const wordwall = createWordwallController({
     renderWelcomeHud();
     renderSubjectChooser();
     renderSpotlights();
-    renderQuickStatusCard();
   }
 });
 
@@ -267,6 +266,7 @@ const state = {
   adminActivitySearch: "",
   adminModalTab: "timeline",
   leaderboard: null,
+  leaderboardFilter: { p3: "ALL", p4: "ALL" },
   adminOverview: null,
   changelog: [],
   liveSession: null
@@ -761,32 +761,83 @@ function renderSubjectChooser() {
   paintHubPixelIcon(document.getElementById("engPortalIcon"), "book");
   paintHubPixelIcon(document.getElementById("sciPortalIcon"), "globe");
 
-  document.getElementById("subEnglishDesc").textContent = is3A
-    ? "3A Grammar, Proofreading, Vocabulary & Dictation Stages"
-    : "3A & 4A Grammar, Proofreading, Vocabulary & Dictation Stages";
-  document.getElementById("subSciHumDesc").textContent = is3A
-    ? "4A 人文及科學專題（只限 4A 班）"
-    : "4A 人文及科學專題挑戰";
-
   const engGames = state.games.filter(
     (g) => g.subject === "English" && (!is3A || g.classLevel === "3A") && (g.accessible !== false || isAdmin)
   );
   const engCleared = engGames.filter((g) => g.completed).length;
   const engPct = engGames.length > 0 ? Math.round((engCleared / engGames.length) * 100) : 0;
   document.getElementById("engMeterFill").style.width = `${engPct}%`;
-  document.getElementById("engMeterText").textContent = `${engCleared} / ${engGames.length} Cleared`;
+  document.getElementById("engMeterText").textContent = `${engCleared} / ${engGames.length}`;
 
   const sciGames = state.games.filter((g) => g.subject === "人文科學");
   const sciCleared = sciGames.filter((g) => g.completed).length;
   const sciPct = !is3A && sciGames.length > 0 ? Math.round((sciCleared / sciGames.length) * 100) : 0;
   document.getElementById("sciMeterFill").style.width = `${sciPct}%`;
   document.getElementById("sciMeterText").textContent = is3A
-    ? "4A Exclusive"
-    : `${sciCleared} / ${sciGames.length} Cleared`;
+    ? "4A Only"
+    : `${sciCleared} / ${sciGames.length}`;
 
-  document.getElementById("engEnterChip").textContent = "ENTER ZONE ->";
-  document.getElementById("sciEnterChip").textContent = is3A ? "4A ZONE ->" : "ENTER ZONE ->";
+  document.getElementById("engEnterChip").textContent = "PLAY";
+  document.getElementById("sciEnterChip").textContent = is3A ? "4A ONLY" : "PLAY";
   syncTopHubButtonVisibility();
+}
+
+function drawSpellRaidCrestCanvas(canvas) {
+  if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const size = 40;
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.imageSmoothingEnabled = false;
+
+  const g = ctx.createRadialGradient(14, 12, 2, 20, 20, 19);
+  g.addColorStop(0, "#fda4af");
+  g.addColorStop(0.5, "#e11d48");
+  g.addColorStop(1, "#4c0519");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(20, 20, 18.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#1a1033";
+  ctx.beginPath();
+  ctx.arc(20, 20, 15, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pixel shield body
+  ctx.fillStyle = "#7c3aed";
+  ctx.fillRect(13, 11, 14, 12);
+  ctx.fillRect(15, 23, 10, 4);
+  ctx.fillRect(18, 27, 4, 3);
+  ctx.fillStyle = "#c4b5fd";
+  ctx.fillRect(14, 12, 12, 2);
+
+  // Crossed pixel blades + golden hilts
+  ctx.fillStyle = "#f8fafc";
+  for (let i = 0; i < 9; i += 1) {
+    ctx.fillRect(11 + i * 2, 11 + i * 2, 2, 2);
+    ctx.fillRect(27 - i * 2, 11 + i * 2, 2, 2);
+  }
+  ctx.fillStyle = "#fbbf24";
+  ctx.fillRect(10, 26, 5, 2);
+  ctx.fillRect(25, 26, 5, 2);
+  ctx.fillRect(19, 17, 2, 4);
+}
+
+function renderSpellRaidPortal() {
+  const crestCvs = document.getElementById("spellPortalCrestCanvas");
+  drawSpellRaidCrestCanvas(crestCvs);
+  const badge = document.getElementById("spellPortalGradeBadge");
+  if (!badge) return;
+  if (isAdminUser()) {
+    badge.textContent = "P.3 & P.4";
+  } else if (isClass3Student()) {
+    badge.textContent = "P.3 Obsidian Banquet";
+  } else {
+    badge.textContent = "P.4 Nostalgia Citadel";
+  }
 }
 
 function drawPortalLaurelCanvas(canvas, tier, rankLabel) {
@@ -821,7 +872,7 @@ function drawPortalLaurelCanvas(canvas, tier, rankLabel) {
 function drawPortalCrestCanvas(canvas) {
   if (!canvas) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const size = 46;
+  const size = 40;
   canvas.width = size * dpr;
   canvas.height = size * dpr;
   const ctx = canvas.getContext("2d");
@@ -867,7 +918,7 @@ async function renderPastTrialPortal() {
     if (!data?.ok) return;
     const rows = Array.isArray(data.top3) ? data.top3 : [];
     if (rows.length === 0) {
-      top3El.innerHTML = `<div class="pt-portal-empty">No champions crowned yet — claim Rank #1 in the Colosseum!</div>`;
+      top3El.innerHTML = `<div class="pt-portal-empty">No records yet — claim #1!</div>`;
       return;
     }
     top3El.innerHTML = "";
@@ -885,13 +936,13 @@ async function renderPastTrialPortal() {
       item.appendChild(nameSpan);
       const scoreSpan = document.createElement("strong");
       scoreSpan.className = "pt-portal-rank-score";
-      scoreSpan.textContent = `${Number(row.best_score || 0).toLocaleString()} pts`;
+      scoreSpan.textContent = `${Number(row.best_score || 0).toLocaleString()}`;
       item.appendChild(scoreSpan);
       top3El.appendChild(item);
       drawPortalLaurelCanvas(cvs, row.rank === 1 ? "gold" : row.rank === 2 ? "silver" : "bronze", row.rank);
     });
   } catch {
-    top3El.innerHTML = `<div class="pt-portal-empty">Enter the Colosseum to set the first Championship record!</div>`;
+    top3El.innerHTML = `<div class="pt-portal-empty">Play to set #1!</div>`;
   }
 }
 
@@ -951,37 +1002,23 @@ function renderSpotlights() {
     }
   }
 
-  // Row 3 Right: Daily Neon Quest
+  // Compact Today's Picks Bar — Left: 2x Daily
   dailyCard.innerHTML = "";
-  const dHead = document.createElement("div");
-  dHead.className = "spotlight-head-row";
-  dHead.appendChild(createHubIconCanvas("bolt", 26));
+  dailyCard.appendChild(createHubIconCanvas("bolt", 22));
   const dCopy = document.createElement("div");
-  dCopy.className = "spotlight-body-copy";
+  dCopy.className = "pick-slot-copy";
   const dKicker = document.createElement("span");
-  dKicker.className = "spotlight-kicker display-font";
-  dKicker.style.color = "var(--neon-gold)";
-  dKicker.textContent = "DAILY NEON QUEST · 2x COINS TODAY";
+  dKicker.className = "pick-slot-kicker display-font";
+  dKicker.textContent = "2X DAILY";
   const dTitle = document.createElement("strong");
-  dTitle.className = "spotlight-title";
-  dTitle.textContent = dailyGame ? dailyGame.title : "Explore English Stages";
-  const dSub = document.createElement("div");
-  dSub.className = "spotlight-sub";
-  dSub.textContent = dailyGame
-    ? `${dailyGame.desc} — First clear today awards double coins!`
-    : "Complete any stage today to build your daily study streak and earn coins.";
-  dCopy.append(dKicker, dTitle, dSub);
-  dHead.appendChild(dCopy);
+  dTitle.className = "pick-slot-title";
+  dTitle.textContent = dailyGame ? dailyGame.title : "English Stages";
+  dCopy.append(dKicker, dTitle);
 
-  const dActions = document.createElement("div");
-  dActions.className = "spotlight-actions-row";
-  const dTag = document.createElement("span");
-  dTag.className = "tag";
-  dTag.textContent = dailyGame ? `${dailyGame.tag} · ${dailyGame.track}` : "Daily Bonus";
   const dBtn = document.createElement("button");
   dBtn.type = "button";
-  dBtn.className = "btn-gold mini-btn";
-  dBtn.textContent = dailyGame ? "PLAY 2x QUEST ->" : "OPEN ENGLISH ->";
+  dBtn.className = "btn-gold mini-btn pick-slot-btn";
+  dBtn.textContent = "PLAY";
   dBtn.addEventListener("pointerenter", () => audio.play("hover"));
   dBtn.addEventListener("click", () => {
     if (dailyGame) {
@@ -990,43 +1027,27 @@ function renderSpotlights() {
       window.location.assign("/english");
     }
   });
-  dActions.append(dTag, dBtn);
-  dailyCard.append(dHead, dActions);
+  dailyCard.append(dCopy, dBtn);
 
-  // Row 4 Left: Teacher's Pick · Today's Lesson
+  // Compact Today's Picks Bar — Right: Teacher's Pick
   teacherCard.innerHTML = "";
   const firstPinned = pinnedGames[0] || null;
-  const tHead = document.createElement("div");
-  tHead.className = "spotlight-head-row";
-  tHead.appendChild(createHubIconCanvas("pin", 26));
+  teacherCard.appendChild(createHubIconCanvas("pin", 22));
   const tCopy = document.createElement("div");
-  tCopy.className = "spotlight-body-copy";
+  tCopy.className = "pick-slot-copy";
   const tKicker = document.createElement("span");
-  tKicker.className = "spotlight-kicker display-font";
-  tKicker.style.color = "var(--neon-cyan)";
-  tKicker.textContent = "TEACHER'S PICK · TODAY'S LESSON";
+  tKicker.className = "pick-slot-kicker display-font";
+  tKicker.textContent =
+    pinnedGames.length > 1 ? `TEACHER'S PICK (+${pinnedGames.length - 1})` : "TEACHER'S PICK";
   const tTitle = document.createElement("strong");
-  tTitle.className = "spotlight-title";
-  tTitle.textContent = firstPinned ? firstPinned.title : "Self-Paced Stage Practice";
-  const tSub = document.createElement("div");
-  tSub.className = "spotlight-sub";
-  tSub.textContent = firstPinned
-    ? pinnedGames.length > 1
-      ? `${firstPinned.desc} (+${pinnedGames.length - 1} more pinned)`
-      : firstPinned.desc
-    : "No specific stage pinned right now — tap below to choose a stage for your grade.";
-  tCopy.append(tKicker, tTitle, tSub);
-  tHead.appendChild(tCopy);
+  tTitle.className = "pick-slot-title";
+  tTitle.textContent = firstPinned ? firstPinned.title : "All Stages";
+  tCopy.append(tKicker, tTitle);
 
-  const tActions = document.createElement("div");
-  tActions.className = "spotlight-actions-row";
-  const tTag = document.createElement("span");
-  tTag.className = "tag";
-  tTag.textContent = firstPinned ? `${firstPinned.tag} · ${firstPinned.track}` : "All Grades";
   const tBtn = document.createElement("button");
   tBtn.type = "button";
-  tBtn.className = "btn-cyan mini-btn";
-  tBtn.textContent = firstPinned ? "LAUNCH LESSON ->" : "BROWSE STAGES ->";
+  tBtn.className = "btn-cyan mini-btn pick-slot-btn";
+  tBtn.textContent = firstPinned ? "PLAY" : "BROWSE";
   tBtn.addEventListener("pointerenter", () => audio.play("hover"));
   tBtn.addEventListener("click", () => {
     if (firstPinned) {
@@ -1035,78 +1056,7 @@ function renderSpotlights() {
       window.location.assign("/english");
     }
   });
-  tActions.append(tTag, tBtn);
-  teacherCard.append(tHead, tActions);
-}
-
-function renderQuickStatusCard() {
-  const card = document.getElementById("quickStatusCard");
-  if (!card) return;
-  card.innerHTML = "";
-
-  const is3A = isClass3Student();
-  const isAdmin = isAdminUser();
-  const accessibleGames = state.games.filter(
-    (g) => (!is3A || g.classLevel === "3A") && (g.accessible !== false || isAdmin)
-  );
-  const clearedCount = accessibleGames.filter((g) => g.completed).length;
-  const isModeALive = Boolean(state.liveSession?.active && state.liveSession?.room?.pin);
-  const mpOpen = Boolean(state.liveSession?.mp_open?.open);
-
-  const head = document.createElement("div");
-  head.className = "spotlight-head-row";
-  head.appendChild(createHubIconCanvas("status", 26));
-  const copy = document.createElement("div");
-  copy.className = "spotlight-body-copy";
-  const kicker = document.createElement("span");
-  kicker.className = "spotlight-kicker display-font";
-  kicker.style.color = "#d8b4fe";
-  kicker.textContent = "CLASSROOM STATUS & QUICK STUDY";
-  const title = document.createElement("strong");
-  title.className = "spotlight-title";
-  title.textContent = `${clearedCount} / ${accessibleGames.length} Stages Mastered`;
-  const sub = document.createElement("div");
-  sub.className = "spotlight-sub";
-  sub.textContent = isModeALive
-    ? "Live class session active — join your teacher on the Live Stage."
-    : mpOpen
-      ? "Multiplayer room open — or check your class rankings and classmates below."
-      : "Check class rankings, visit classmates' profiles, or jump straight into practice.";
-  copy.append(kicker, title, sub);
-  head.appendChild(copy);
-
-  const metrics = document.createElement("div");
-  metrics.className = "qs-metrics-row";
-  const livePill = document.createElement("span");
-  livePill.className = "qs-metric-pill";
-  livePill.textContent = isModeALive ? "LIVE: Active" : mpOpen ? "Mode B: Open" : "Classroom: Standby";
-  const streakPill = document.createElement("span");
-  streakPill.className = "qs-metric-pill";
-  streakPill.textContent = `Streak: ${state.user?.streak_days ?? 0}d`;
-  metrics.append(livePill, streakPill);
-
-  const actions = document.createElement("div");
-  actions.className = "qs-actions-row";
-  const lbBtn = document.createElement("button");
-  lbBtn.type = "button";
-  lbBtn.className = "btn-ghost mini-btn";
-  lbBtn.textContent = "Leaderboard";
-  lbBtn.addEventListener("click", () => {
-    audio.play("click");
-    switchView("leaderboard");
-  });
-
-  const cmBtn = document.createElement("button");
-  cmBtn.type = "button";
-  cmBtn.className = "btn-ghost mini-btn";
-  cmBtn.textContent = "Classmates";
-  cmBtn.addEventListener("click", () => {
-    audio.play("click");
-    switchView("classmates");
-  });
-
-  actions.append(lbBtn, cmBtn);
-  card.append(head, metrics, actions);
+  teacherCard.append(tCopy, tBtn);
 }
 
 /* =========================================================
@@ -3794,15 +3744,25 @@ function renderLeaderboard() {
   const data = state.leaderboard;
   if (!data) return;
 
+  if (!state.leaderboardFilter) {
+    state.leaderboardFilter = { p3: "ALL", p4: "ALL" };
+  }
+  const p3Filter = state.leaderboardFilter.p3 || "ALL";
+  const p4Filter = state.leaderboardFilter.p4 || "ALL";
+
   const battleCard = document.getElementById("classBattleCard");
-  const { total3A, count3A, total4A, count4A } = data.classBattle || {
-    total3A: 0,
-    count3A: 0,
-    total4A: 0,
-    count4A: 0
-  };
-  const sum = total3A + total4A;
-  const pct3 = sum > 0 ? Math.round((total3A / sum) * 100) : 50;
+  const rawBattle = data.classBattle || {};
+  const total3A = Number(rawBattle.total3A || 0);
+  const count3A = Number(rawBattle.count3A || 0);
+  const total4A = Number(rawBattle.total4A || 0);
+  const count4A = Number(rawBattle.count4A || 0);
+  const calcAvg = (tot, cnt) => (cnt > 0 ? Math.round((tot / cnt) * 10) / 10 : 0);
+  const avg3 = typeof rawBattle.avg3A === "number" ? rawBattle.avg3A : calcAvg(total3A, count3A);
+  const avg4 = typeof rawBattle.avg4A === "number" ? rawBattle.avg4A : calcAvg(total4A, count4A);
+  const fmtAvg = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+  const avgSum = avg3 + avg4;
+  const pct3 = avgSum > 0 ? Math.round((avg3 / avgSum) * 100) : 50;
   const pct4 = 100 - pct3;
 
   battleCard.innerHTML = "";
@@ -3811,16 +3771,16 @@ function renderLeaderboard() {
   bTitle.style.fontSize = "12px";
   bTitle.style.color = "var(--neon-gold)";
   bTitle.style.marginBottom = "12px";
-  bTitle.textContent = "⚔️ P.3 VS P.4 NEON CLASS BATTLE";
+  bTitle.textContent = "⚔️ P.3 VS P.4 NEON CLASS BATTLE (AVG COINS / PLAYER)";
 
   const labels = document.createElement("div");
   labels.className = "battle-labels";
   const l3 = document.createElement("span");
   l3.style.color = "var(--neon-cyan)";
-  l3.textContent = `${total3A > total4A ? "👑 " : ""}P.3 (3A–3D · ${count3A} players): ${total3A.toLocaleString()} coins (${pct3}%)`;
+  l3.textContent = `${avg3 > avg4 ? "👑 " : ""}P.3 (3A–3D · ${count3A} players): ${fmtAvg(avg3)} avg (${total3A.toLocaleString()}c · ${pct3}%)`;
   const l4 = document.createElement("span");
   l4.style.color = "var(--neon-pink)";
-  l4.textContent = `${total4A > total3A ? "👑 " : ""}P.4 (4A–4C · ${count4A} players): ${total4A.toLocaleString()} coins (${pct4}%)`;
+  l4.textContent = `${avg4 > avg3 ? "👑 " : ""}P.4 (4A–4C · ${count4A} players): ${fmtAvg(avg4)} avg (${total4A.toLocaleString()}c · ${pct4}%)`;
   labels.append(l3, l4);
 
   const track = document.createElement("div");
@@ -3837,13 +3797,29 @@ function renderLeaderboard() {
   const standings = Array.isArray(data.classStandings) ? data.classStandings : [];
   if (standings.length > 0) {
     const sWrap = document.createElement("div");
-    sWrap.style.cssText = "display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;";
+    sWrap.className = "lb-standings-wrap";
     standings.forEach((st, idx) => {
-      const pill = document.createElement("span");
-      pill.style.cssText =
-        "padding:5px 10px; border-radius:999px; font-size:12px; font-weight:800; background:rgba(15,23,42,0.75); border:1px solid rgba(56,189,248,0.3); color:#e2e8f0;";
+      const cls = String(st.className || "").trim().toUpperCase();
+      const stTotal = Number(st.totalPoints || 0);
+      const stCount = Number(st.studentCount || 0);
+      const stAvg = typeof st.avgPoints === "number" ? st.avgPoints : calcAvg(stTotal, stCount);
+      const isP3Class = /^3/.test(cls);
+      const isActive = isP3Class ? p3Filter === cls : p4Filter === cls;
+
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = `lb-standing-pill${isP3Class ? " is-p3" : " is-p4"}${isActive ? " active" : ""}`;
+      pill.title = isActive ? `Showing ${cls} — click to show all ${isP3Class ? "P.3" : "P.4"}` : `Click to filter ${cls} Top 10`;
       const medal = idx === 0 ? "🥇 " : idx === 1 ? "🥈 " : idx === 2 ? "🥉 " : "";
-      pill.textContent = `${medal}${st.className} (${st.studentCount}): ${Number(st.totalPoints || 0).toLocaleString()}c`;
+      pill.textContent = `${medal}${cls} (${stCount}): ${fmtAvg(stAvg)} avg · ${stTotal.toLocaleString()}c`;
+      pill.addEventListener("click", () => {
+        if (isP3Class) {
+          state.leaderboardFilter.p3 = p3Filter === cls ? "ALL" : cls;
+        } else {
+          state.leaderboardFilter.p4 = p4Filter === cls ? "ALL" : cls;
+        }
+        renderLeaderboard();
+      });
       sWrap.appendChild(pill);
     });
     battleCard.appendChild(sWrap);
@@ -3853,12 +3829,37 @@ function renderLeaderboard() {
   cols.innerHTML = "";
   const PODIUM = ["🥇", "🥈", "🥉"];
 
-  const makeTopBox = (title, rows) => {
+  const makeTopBox = ({ title, rows, tabs, activeTab, gradeKey, isP4 }) => {
     const box = document.createElement("div");
     box.className = "panel-box";
+
+    const head = document.createElement("div");
+    head.className = "lb-panel-head";
     const h3 = document.createElement("h3");
     h3.className = "display-font";
     h3.textContent = title;
+    head.appendChild(h3);
+
+    if (Array.isArray(tabs) && tabs.length > 0) {
+      const tabBar = document.createElement("div");
+      tabBar.className = "lb-class-tabs";
+      tabBar.setAttribute("role", "tablist");
+      tabs.forEach((t) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", activeTab === t.id ? "true" : "false");
+        btn.className = `lb-class-tab${isP4 ? " is-p4" : ""}${activeTab === t.id ? " active" : ""}`;
+        btn.textContent = t.label;
+        btn.addEventListener("click", () => {
+          state.leaderboardFilter[gradeKey] = t.id;
+          renderLeaderboard();
+        });
+        tabBar.appendChild(btn);
+      });
+      head.appendChild(tabBar);
+    }
+
     const list = document.createElement("div");
     list.className = "rank-list";
     if (!rows || rows.length === 0) {
@@ -3910,10 +3911,42 @@ function renderLeaderboard() {
         list.appendChild(row);
       });
     }
-    box.append(h3, list);
+    box.append(head, list);
     return box;
   };
-  cols.append(makeTopBox("⚡ CLASS 3A TOP 10", data.class3ATop), makeTopBox("🔥 CLASS 4A TOP 10", data.class4ATop));
+
+  const p3Rows = p3Filter === "ALL" ? data.class3ATop : data.classTopByClass?.[p3Filter] || [];
+  const p4Rows = p4Filter === "ALL" ? data.class4ATop : data.classTopByClass?.[p4Filter] || [];
+
+  cols.append(
+    makeTopBox({
+      title: p3Filter === "ALL" ? "⚡ P.3 TOP 10" : `⚡ CLASS ${p3Filter} TOP 10`,
+      rows: p3Rows,
+      tabs: [
+        { id: "ALL", label: "All P.3" },
+        { id: "3A", label: "3A" },
+        { id: "3B", label: "3B" },
+        { id: "3C", label: "3C" },
+        { id: "3D", label: "3D" }
+      ],
+      activeTab: p3Filter,
+      gradeKey: "p3",
+      isP4: false
+    }),
+    makeTopBox({
+      title: p4Filter === "ALL" ? "🔥 P.4 TOP 10" : `🔥 CLASS ${p4Filter} TOP 10`,
+      rows: p4Rows,
+      tabs: [
+        { id: "ALL", label: "All P.4" },
+        { id: "4A", label: "4A" },
+        { id: "4B", label: "4B" },
+        { id: "4C", label: "4C" }
+      ],
+      activeTab: p4Filter,
+      gradeKey: "p4",
+      isP4: true
+    })
+  );
 
   const recent = document.getElementById("recentScoresList");
   recent.innerHTML = "";
@@ -6075,9 +6108,9 @@ async function loadHubData() {
 
   renderWelcomeHud();
   renderSubjectChooser();
+  renderSpellRaidPortal();
   renderPastTrialPortal();
   renderSpotlights();
-  renderQuickStatusCard();
   renderHomeChangelog();
   startSessionHeartbeat();
   if (firstLoad) {
@@ -6146,7 +6179,7 @@ document.getElementById("shopSearchBox").addEventListener("input", renderShop);
 document.getElementById("classmatesSearchBox").addEventListener("input", renderClassmates);
 document.getElementById("adminStudentSearch")?.addEventListener("input", renderTeacherPanel);
 
-["btnSubjectEnglish", "btnSubjectSciHum"].forEach((id) => {
+["btnSubjectEnglish", "btnSubjectSciHum", "spellPortalLaunchBtn", "pastPortalLaunchBtn"].forEach((id) => {
   const el = document.getElementById(id);
   if (!el) return;
   el.addEventListener("pointerenter", () => audio.play("hover"));
@@ -6720,9 +6753,6 @@ function syncLiveUiAndLockout() {
     }
   }
   syncMpBeaconUi();
-  if (state.user) {
-    renderQuickStatusCard();
-  }
 }
 
 function syncMpBeaconUi() {
@@ -6743,15 +6773,15 @@ function syncMpBeaconUi() {
   }
   if (statusPill) {
     statusPill.textContent = isOpen
-      ? `LIVE NOW · ${mpOpen.count || 1} ROOM${Number(mpOpen.count || 1) === 1 ? "" : "S"} OPEN`
-      : "STANDBY · SELF-PACED";
+      ? `${mpOpen.count || 1} ROOM${Number(mpOpen.count || 1) === 1 ? "" : "S"} OPEN`
+      : "STANDBY";
   }
   if (subTxt) {
     if (isOpen) {
-      const titles = Array.isArray(mpOpen.titles) && mpOpen.titles.length ? mpOpen.titles.join(" | ") : "Open Class Game";
-      subTxt.textContent = `OPEN NOW: ${titles}`;
+      const titles = Array.isArray(mpOpen.titles) && mpOpen.titles.length ? mpOpen.titles.join(" | ") : "Open Class Room";
+      subTxt.textContent = titles;
     } else {
-      subTxt.textContent = "Self-paced class multiplayer — enter when your teacher opens a game room.";
+      subTxt.textContent = "No open room right now";
     }
   }
 }

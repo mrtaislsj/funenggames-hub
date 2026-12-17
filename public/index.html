@@ -7,13 +7,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=33" />
+  <link rel="stylesheet" href="/hub/neon.css?v=35" />
   <link rel="stylesheet" href="/hub/showroom.css?v=30" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
   <link rel="stylesheet" href="/safari/safari.css?v=3" />
   <link rel="stylesheet" href="/defend/defend.css?v=3" />
   <link rel="stylesheet" href="/padlet/padlet.css?v=1" />
-  <link rel="stylesheet" href="/inbox/inbox.css?v=4" />
+  <link rel="stylesheet" href="/inbox/inbox.css?v=5" />
   <link rel="stylesheet" href="/live/live.css?v=10" />
   <link rel="stylesheet" href="/mp/mp.css?v=2" />
   <script type="importmap">
@@ -40,7 +40,6 @@
           <span class="neon-word-cyan">ENGLISH</span>
           <span class="neon-word-pink">ARC<span class="flicker-letter">A</span>DE</span>
         </h1>
-        <p class="marquee-sub">Practice English, 人文 &amp; 科學 · Build daily study streaks · Earn rewards as you learn</p>
       </header>
 
       <div id="loadingView" class="loading-msg pixel-font">INITIALIZING NEON ARCADE...</div>
@@ -161,86 +160,99 @@
             <button type="button" id="liveHubReturnBtn" class="live-hub-return-btn">[RETURN TO LIVE ROOM]</button>
           </div>
 
-          <!-- BALANCED 2-COLUMN HALF-WIDTH IPAD HUB GRID -->
+          <!-- SLIM UNREAD TELEX ALERT (VISIBLE ONLY WHEN UNREAD > 0) -->
+          <button type="button" id="homeInboxAlertBar" class="home-inbox-alert-bar hidden" aria-label="Unread Telex Message"></button>
+
+          <!-- STREAMLINED 3-TIER ARCADE HUB -->
           <div class="hub-home-grid" id="hubHomeGrid">
-            <!-- ROW 1 LEFT: ENGLISH PORTAL -->
-            <a href="/english" class="subject-btn hub-card-half" id="btnSubjectEnglish" data-subject="English">
-              <div class="portal-top">
-                <span class="portal-orb"><canvas id="engPortalIcon" width="28" height="28" class="hud-pixel-icon" aria-hidden="true"></canvas></span>
-                <span class="portal-enter-chip display-font" id="engEnterChip">ENTER ZONE -&gt;</span>
-              </div>
-              <div class="portal-body-copy">
-                <div class="subject-btn-title display-font">English</div>
-                <div class="subject-btn-sub" id="subEnglishDesc">Grammar, Proofreading, Vocabulary &amp; Dictation Stages</div>
-              </div>
-              <div class="portal-meter-wrap">
-                <div class="portal-meter"><div class="portal-meter-fill" id="engMeterFill" style="width: 0%;"></div></div>
-                <span class="portal-meter-text" id="engMeterText">0 / 0 Cleared</span>
-              </div>
-            </a>
-
-            <!-- ROW 1 RIGHT: HUMANITIES & SCIENCE PORTAL -->
-            <a href="/humanities" class="subject-btn sci-btn hub-card-half" id="btnSubjectSciHum" data-subject="人文科學">
-              <div class="portal-top">
-                <span class="portal-orb"><canvas id="sciPortalIcon" width="28" height="28" class="hud-pixel-icon" aria-hidden="true"></canvas></span>
-                <span class="portal-enter-chip display-font" id="sciEnterChip">ENTER ZONE -&gt;</span>
-              </div>
-              <div class="portal-body-copy">
-                <div class="subject-btn-title">人文科學</div>
-                <div class="subject-btn-sub" id="subSciHumDesc">4A 人文及科學專題挑戰</div>
-              </div>
-              <div class="portal-meter-wrap">
-                <div class="portal-meter"><div class="portal-meter-fill" id="sciMeterFill" style="width: 0%;"></div></div>
-                <span class="portal-meter-text" id="sciMeterText">0 / 6 Cleared</span>
-              </div>
-            </a>
-
-            <!-- ROW 2 LEFT: THE SLSJ PAST TENSE CHAMPIONSHIP -->
-            <section id="pastTrialPortal" class="past-trial-portal hub-card-half" aria-label="The SLSJ Past Tense Championship">
-              <div class="pt-portal-left">
-                <canvas id="pastPortalCrestCanvas" class="pt-portal-crest" width="46" height="46" aria-hidden="true"></canvas>
-                <div class="pt-portal-copy">
-                  <div class="pt-portal-kicker">CAMPAIGN I: GREEK OLYMPIC TRIAL &middot; UNTIL 11 JAN 2027</div>
-                  <h2 class="pt-portal-title display-font">The SLSJ Past Tense Championship</h2>
-                  <div class="pt-portal-sub">100s Blitz &middot; Sudden Death Streak &middot; 30Q Sprint</div>
+            <!-- TIER 1: STUDY ZONES (2 COLUMNS) -->
+            <div class="hub-zones-row">
+              <a href="/english" class="subject-btn" id="btnSubjectEnglish" data-subject="English">
+                <div class="portal-top">
+                  <div class="portal-title-group">
+                    <span class="portal-orb"><canvas id="engPortalIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></span>
+                    <span class="subject-btn-title display-font">English</span>
+                  </div>
+                  <span class="portal-enter-chip display-font" id="engEnterChip">PLAY</span>
                 </div>
-              </div>
-              <div class="pt-portal-top3" id="pastPortalTop3" aria-label="Live Top 3 Champions">
-                <div class="pt-portal-empty">Loading live Colosseum rankings...</div>
-              </div>
-              <div class="pt-portal-actions">
-                <a href="/past" id="pastPortalLaunchBtn" class="pt-portal-launch-btn display-font">ENTER COLOSSEUM</a>
-              </div>
-            </section>
-
-            <!-- ROW 2 RIGHT: MULTIPLAYER GAME ROOM (MODE B) -->
-            <section id="mpLobbyEntryBar" class="mp-hub-card hub-card-half" aria-label="Multiplayer Game Room (Mode B)">
-              <div class="mp-card-head">
-                <canvas id="mpLobbyBeaconCanvas" width="28" height="28" class="live-pixel-canvas" aria-hidden="true"></canvas>
-                <div class="mp-card-copy">
-                  <div class="mp-card-kicker display-font" id="mpLobbyStatusPill">STANDBY &middot; SELF-PACED</div>
-                  <h2 class="mp-card-title display-font">Multiplayer Game Room (Mode B)</h2>
+                <div class="portal-meter-wrap">
+                  <div class="portal-meter"><div class="portal-meter-fill" id="engMeterFill" style="width: 0%;"></div></div>
+                  <span class="portal-meter-text" id="engMeterText">0 / 0</span>
                 </div>
-              </div>
-              <div id="mpLobbySubText" class="mp-card-sub">Self-paced class multiplayer — enter when your teacher opens a game room.</div>
-              <div class="mp-card-actions">
-                <button type="button" id="mpLobbyLaunchBtn" class="mp-card-launch-btn display-font">
-                  <span id="mpLobbyBtnLabel">ENTER MULTIPLAYER</span>
-                </button>
-              </div>
-            </section>
+              </a>
 
-            <!-- ROW 3 LEFT: MESSAGE INBOX -->
-            <section id="homeInboxSection" class="home-inbox-card hub-card-half hidden" aria-label="Teacher Telex Inbox"></section>
+              <a href="/humanities" class="subject-btn sci-btn" id="btnSubjectSciHum" data-subject="人文科學">
+                <div class="portal-top">
+                  <div class="portal-title-group">
+                    <span class="portal-orb"><canvas id="sciPortalIcon" width="24" height="24" class="hud-pixel-icon" aria-hidden="true"></canvas></span>
+                    <span class="subject-btn-title">人文科學</span>
+                  </div>
+                  <span class="portal-enter-chip display-font" id="sciEnterChip">PLAY</span>
+                </div>
+                <div class="portal-meter-wrap">
+                  <div class="portal-meter"><div class="portal-meter-fill" id="sciMeterFill" style="width: 0%;"></div></div>
+                  <span class="portal-meter-text" id="sciMeterText">0 / 6</span>
+                </div>
+              </a>
+            </div>
 
-            <!-- ROW 3 RIGHT: DAILY NEON QUEST -->
-            <section id="dailyQuestCard" class="spotlight-card daily hub-card-half" aria-label="Daily Neon Quest"></section>
+            <!-- TIER 2: FEATURED MODES (3 COLUMNS) -->
+            <div class="hub-featured-row">
+              <section id="spellRaidPortal" class="spell-raid-portal" aria-label="Spelling Boss Raid">
+                <div class="sr-portal-head">
+                  <canvas id="spellPortalCrestCanvas" class="sr-portal-crest" width="40" height="40" aria-hidden="true"></canvas>
+                  <div class="sr-portal-copy">
+                    <div class="sr-portal-kicker display-font">CO-OP BOSS</div>
+                    <h2 class="sr-portal-title display-font">Spelling Raid</h2>
+                  </div>
+                </div>
+                <div class="sr-portal-badges">
+                  <span class="sr-badge" id="spellPortalGradeBadge">P.3 &amp; P.4</span>
+                  <span class="sr-badge">Striker &middot; Medic &middot; Tank</span>
+                </div>
+                <div class="sr-portal-actions">
+                  <a href="/spell" id="spellPortalLaunchBtn" class="sr-portal-launch-btn display-font">RAID</a>
+                </div>
+              </section>
 
-            <!-- ROW 4 LEFT: TEACHER'S PICK -->
-            <section id="teacherPickCard" class="spotlight-card hub-card-half" aria-label="Teacher's Pick"></section>
+              <section id="pastTrialPortal" class="past-trial-portal" aria-label="Past Tense Championship">
+                <div class="pt-portal-left">
+                  <canvas id="pastPortalCrestCanvas" class="pt-portal-crest" width="40" height="40" aria-hidden="true"></canvas>
+                  <div class="pt-portal-copy">
+                    <div class="pt-portal-kicker display-font">CHAMPIONSHIP</div>
+                    <h2 class="pt-portal-title display-font">Past Tense</h2>
+                  </div>
+                </div>
+                <div class="pt-portal-top3" id="pastPortalTop3" aria-label="Live Top 3 Champions">
+                  <div class="pt-portal-empty">Loading top 3...</div>
+                </div>
+                <div class="pt-portal-actions">
+                  <a href="/past" id="pastPortalLaunchBtn" class="pt-portal-launch-btn display-font">PLAY</a>
+                </div>
+              </section>
 
-            <!-- ROW 4 RIGHT: CLASSROOM STATUS & QUICK LAUNCH -->
-            <section id="quickStatusCard" class="quick-status-card hub-card-half" aria-label="Classroom Status and Quick Study"></section>
+              <section id="mpLobbyEntryBar" class="mp-hub-card" aria-label="Multiplayer Room">
+                <div class="mp-card-head">
+                  <canvas id="mpLobbyBeaconCanvas" width="28" height="28" class="live-pixel-canvas" aria-hidden="true"></canvas>
+                  <div class="mp-card-copy">
+                    <div class="mp-card-kicker display-font" id="mpLobbyStatusPill">STANDBY</div>
+                    <h2 class="mp-card-title display-font">Multiplayer</h2>
+                  </div>
+                </div>
+                <div id="mpLobbySubText" class="mp-card-sub">No open room right now</div>
+                <div class="mp-card-actions">
+                  <button type="button" id="mpLobbyLaunchBtn" class="mp-card-launch-btn display-font">
+                    <span id="mpLobbyBtnLabel">JOIN</span>
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <!-- TIER 3: COMPACT TODAY'S PICKS BAR (DAILY 2X + TEACHER'S PICK) -->
+            <div class="hub-picks-strip" aria-label="Today's Quick Picks">
+              <section id="dailyQuestCard" class="pick-slot daily" aria-label="Daily 2x Quest"></section>
+              <section id="teacherPickCard" class="pick-slot teacher" aria-label="Teacher's Pick"></section>
+            </div>
           </div>
 
           <!-- ADMIN & TEACHER ONLY SCROLLABLE UPDATE / CHANGE LOG -->
@@ -694,11 +706,17 @@
     </div>
   </div>
 
+  <div id="homeInboxModal" class="home-inbox-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Message Inbox">
+    <div class="home-inbox-modal-shell">
+      <section id="homeInboxSection" class="home-inbox-card" aria-label="Teacher Telex Inbox"></section>
+    </div>
+  </div>
+
   <div id="inboxToastHost" class="inbox-toast-host hidden"></div>
 
   <script src="/session-guard.js?v=2"></script>
   <script src="/live/live-watchdog.js?v=3" defer></script>
-  <script type="module" src="/hub/app.js?v=71"></script>
+  <script type="module" src="/hub/app.js?v=73"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

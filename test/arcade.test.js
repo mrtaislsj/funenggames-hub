@@ -341,7 +341,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
       new Request(`${ORIGIN}/api/leaderboard`, { headers: { Cookie: aliceCookie } })
     );
     const board = await boardRes.json();
-    expect(board.classBattle).toEqual({ total3A: 80, count3A: 1, total4A: 58, count4A: 1 });
+    expect(board.classBattle).toEqual({ total3A: 80, count3A: 1, avg3A: 80, total4A: 58, count4A: 1, avg4A: 58 });
     expect(board.class3ATop).toHaveLength(1);
     expect(board.class4ATop).toHaveLength(1);
   });
@@ -467,7 +467,7 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     );
     expect(boardRes.status).toBe(200);
     const board = await boardRes.json();
-    expect(board.classBattle).toEqual({ total3A: 0, count3A: 0, total4A: 120, count4A: 1 });
+    expect(board.classBattle).toEqual({ total3A: 0, count3A: 0, avg3A: 0, total4A: 120, count4A: 1, avg4A: 120 });
   });
 
   it("enforces curriculum order, Chinese labels, subject buttons, and 3A vs 4A access rules", async () => {
@@ -1523,5 +1523,83 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     const menagerieBody = await menagerieRes.json();
     expect(menagerieBody.placedToken).toBe("pokemon_shiny_25");
     expect(menagerieBody.layout.grid[menagerieBody.activeCell].type).toBe("menagerie_courtyard");
+  });
+
+  it("excludes 4D and #99 teacher demo accounts for all viewers, computes per-player averages, and returns per-class Top 10", async () => {
+    await env.DB.prepare(
+      `INSERT INTO users (login_id, password, display_name, full_name, class, class_number, role, points)
+       VALUES
+         ('p3b_1', '20160101', 'Cheng Chi Shing', 'Cheng Chi Shing', '3B', 3, 'student', 160),
+         ('p4b_1', '20160102', 'Ken', 'Ken Wong', '4B', 1, 'student', 30),
+         ('p4b_2', '20160103', 'Ray', 'Ray Lam', '4B', 2, 'student', 0),
+         ('demo_tai', '20160104', 'Mr Tai', 'Mr Tai Demo', '4A', 99, 'student', 999),
+         ('ts1', '20160101', 'Test Student 1', 'Test Student 1', '4D', 1, 'student', 557),
+         ('ts2', '20160102', 'Test Student 2', 'Test Student 2', '4D', 2, 'student', 537)`
+    ).run();
+
+    const aliceCookie = await loginAs("slsj23002", "20160512");
+    const adminCookie = await loginAs("teacher1", "adminpass");
+
+    // Record a score for Alice so we can verify recentScores never leak across shared edge cache hits
+    const ptsRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/points`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: aliceCookie },
+        body: JSON.stringify({ game: "3au2", points: 30, score: 888, runId: "lb-check-1" })
+      })
+    );
+    expect(ptsRes.status).toBe(200);
+    const aliceNewPoints = (await ptsRes.json()).points;
+
+    const aliceBoardRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/leaderboard`, { headers: { Cookie: aliceCookie } })
+    );
+    expect(aliceBoardRes.status).toBe(200);
+    const aliceBoard = await aliceBoardRes.json();
+
+    // P.3 has Bob (3A: 80) + Cheng Chi Shing (3B: 160) => total 240, count 2, avg 120
+    // P.4 has Alice (4A: aliceNewPoints) + Ken (4B: 30) + Ray (4B: 0) => count 3
+    // Excluded: teacher1 (admin), demo_tai (4A #99 / Mr Tai), ts1 & ts2 (4D)
+    const expectedTotal4A = aliceNewPoints + 30;
+    const expectedAvg4A = Math.round((expectedTotal4A / 3) * 10) / 10;
+    expect(aliceBoard.classBattle).toEqual({
+      total3A: 240,
+      count3A: 2,
+      avg3A: 120,
+      total4A: expectedTotal4A,
+      count4A: 3,
+      avg4A: expectedAvg4A
+    });
+
+    // Class standings ordered by avgPoints DESC — no 4D!
+    expect(aliceBoard.classStandings).toEqual(
+      [
+        { className: "3B", totalPoints: 160, studentCount: 1, avgPoints: 160 },
+        { className: "4A", totalPoints: aliceNewPoints, studentCount: 1, avgPoints: aliceNewPoints },
+        { className: "3A", totalPoints: 80, studentCount: 1, avgPoints: 80 },
+        { className: "4B", totalPoints: 30, studentCount: 2, avgPoints: 15 }
+      ].sort((a, b) => b.avgPoints - a.avgPoints)
+    );
+
+    // Per-class Top 10 slices exist for all 7 classes and exclude 4D & #99
+    expect(Object.keys(aliceBoard.classTopByClass)).toEqual(["3A", "3B", "3C", "3D", "4A", "4B", "4C"]);
+    expect(aliceBoard.classTopByClass["3B"].map((r) => r.display_name)).toEqual(["Cheng Chi Shing"]);
+    expect(aliceBoard.classTopByClass["4A"].map((r) => r.display_name)).toEqual(["Alice"]);
+    expect(aliceBoard.classTopByClass["4B"].map((r) => r.display_name)).toEqual(["Ken", "Ray"]);
+    expect(aliceBoard.class3ATop.map((r) => r.display_name)).toEqual(["Cheng Chi Shing", "Bob"]);
+    expect(aliceBoard.class4ATop.map((r) => r.display_name)).toEqual(["Alice", "Ken", "Ray"]);
+    expect(aliceBoard.class4ATop[0].isSelf).toBe(true);
+    expect(aliceBoard.recentScores).toHaveLength(1);
+
+    // Admin viewer hits the same student-only leaderboard (no 4D, no #99, no Alice isSelf or recentScores leak)
+    const adminBoardRes = await exports.default.fetch(
+      new Request(`${ORIGIN}/api/leaderboard`, { headers: { Cookie: adminCookie } })
+    );
+    expect(adminBoardRes.status).toBe(200);
+    const adminBoard = await adminBoardRes.json();
+    expect(adminBoard.classBattle).toEqual(aliceBoard.classBattle);
+    expect(adminBoard.classStandings).toEqual(aliceBoard.classStandings);
+    expect(adminBoard.class4ATop.some((r) => r.isSelf)).toBe(false);
+    expect(adminBoard.recentScores).toEqual([]);
   });
 });

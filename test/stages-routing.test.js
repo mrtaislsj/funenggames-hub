@@ -183,12 +183,16 @@ describe("Main Hub 2-column refactor, /english & /humanities stage pages, and up
     expect(indexHtml).toContain('id="hubHomeGrid"');
     expect(indexHtml).toContain('href="/english"');
     expect(indexHtml).toContain('href="/humanities"');
+    expect(indexHtml).toContain('id="spellRaidPortal"');
+    expect(indexHtml).toContain('href="/spell"');
     expect(indexHtml).toContain('id="pastTrialPortal"');
     expect(indexHtml).toContain('id="mpLobbyEntryBar"');
+    expect(indexHtml).toContain('id="homeInboxModal"');
+    expect(indexHtml).toContain('id="homeInboxAlertBar"');
     expect(indexHtml).toContain('id="homeInboxSection"');
     expect(indexHtml).toContain('id="dailyQuestCard"');
     expect(indexHtml).toContain('id="teacherPickCard"');
-    expect(indexHtml).toContain('id="quickStatusCard"');
+    expect(indexHtml).not.toContain('id="quickStatusCard"');
     expect(indexHtml).not.toContain('id="subjectGamesArea"');
 
     const cookie = await loginAs("slsj23002", "20160512");

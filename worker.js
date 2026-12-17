@@ -51,6 +51,7 @@ import {
   getFishingState,
   getHubBootstrap,
   getLeaderboardData,
+  getUserRecentScores,
   getStudentActivityLog,
   getClassActivityLog,
   getWeeklyClassExport,
@@ -1105,18 +1106,41 @@ async function handleLeaderboard(request, env, url) {
   if (errorResponse) {
     return errorResponse;
   }
+  const [data, recentScores] = await Promise.all([
+    withSharedEdgeCache("/shared/leaderboard", 15, () =>
+      getLeaderboardData(env.DB, user, { includeRecent: false })
+    ),
+    getUserRecentScores(env.DB, user.login_id)
+  ]);
   const isStaff = isStaffRole(user.role);
-  const lbCacheKey = isStaff ? "/shared/leaderboard-admin" : "/shared/leaderboard";
-  const data = await withSharedEdgeCache(lbCacheKey, 15, () =>
-    getLeaderboardData(env.DB, user, { includeHidden: isStaff })
-  );
+  const viewerClass = String(user.class || "").trim().toUpperCase();
+  const viewerNum = Number(user.class_number);
+  const remapSelf = (rows) =>
+    Array.isArray(rows)
+      ? rows.map((entry) => ({
+          ...entry,
+          isSelf:
+            !isStaff &&
+            String(entry.class || "").trim().toUpperCase() === viewerClass &&
+            Number(entry.class_number) === viewerNum
+        }))
+      : [];
+  const class3ATop = remapSelf(data.class3ATop);
+  const class4ATop = remapSelf(data.class4ATop);
+  const classTopByClass = data.classTopByClass
+    ? Object.fromEntries(Object.entries(data.classTopByClass).map(([cls, rows]) => [cls, remapSelf(rows)]))
+    : {};
   const isClass3 = /^3/i.test(user.class || "");
   return jsonResponse(
     {
       ...data,
       userPoints: user.points ?? 0,
       className: user.class,
-      classLeaderboard: isClass3 ? data.class3ATop : data.class4ATop
+      class3ATop,
+      class4ATop,
+      classTopByClass,
+      classLeaderboard: isClass3 ? class3ATop : class4ATop,
+      recentScores
     },
     200
   );

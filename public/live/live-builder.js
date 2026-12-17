@@ -2116,12 +2116,12 @@ export function createLiveBuilderController({
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <select class="live-select" data-builder-theme-preview="1" style="width:auto; padding:6px 10px; font-size:12.5px;" title="Preview Theme Choice Tokens & HUD"></select>
-        <button type="button" class="live-btn live-btn-primary" data-bulk-import="1">Quick Bulk Import</button>
-        <button type="button" class="live-btn" data-export-csv="1">Export CSV</button>
-        <button type="button" class="live-btn live-btn-gold" data-pb-convert="1">Import Class Pinboard</button>
-        <button type="button" class="live-btn" data-mp-publish="1">Publish to Multiplayer (Mode B)</button>
-        <button type="button" class="live-btn" data-load-showcase="1">Load 13-Format Sample</button>
-        <button type="button" class="live-btn" data-cancel-builder="1">Back to Host Lobby</button>
+        <button type="button" class="live-btn live-btn-primary" data-bulk-import="1">Import</button>
+        <button type="button" class="live-btn" data-export-csv="1">Export</button>
+        <button type="button" class="live-btn live-btn-gold" data-pb-convert="1">Import Pinboard</button>
+        <button type="button" class="live-btn" data-mp-publish="1">Publish to Multiplayer</button>
+        <button type="button" class="live-btn" data-load-showcase="1">Load Samples</button>
+        <button type="button" class="live-btn" data-cancel-builder="1">Back to Lobby</button>
         <button type="button" class="live-btn live-btn-success" data-save-deck="1">${
           state.saving ? "Saving..." : "Save Deck"
         }</button>

@@ -24,7 +24,7 @@ import {
   getClientModeMeta,
   registerAllLiveModeRenderers
 } from "./modes/index.js?v=3";
-import { build13FormatShowcaseDeck, createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=8";
+import { build13FormatShowcaseDeck, createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=9";
 import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=6";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];

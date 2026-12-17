@@ -9,13 +9,13 @@ import {
   formatClassNameplate,
   getSharedAudioEngine,
   paintAudioMuteCanvas
-} from "../shared/pixel32/index.js";
+} from "../shared/pixel32/index.js?v=2";
 import {
   buildPreviewDemoState,
   createSpellSceneMap,
   paintPixelCrestCanvas,
   paintReflexiveCueCanvas
-} from "./spell-scenes.js";
+} from "./spell-scenes.js?v=2";
 
 export const VALID_GRADES = Object.freeze(["p3", "p4"]);
 export const COOP_ROLES = Object.freeze(["striker", "tank", "medic"]);

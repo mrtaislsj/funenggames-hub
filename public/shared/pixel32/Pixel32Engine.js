@@ -16,8 +16,8 @@ import {
   drawPixelCallout,
   drawPixelSprite,
   prebakeAllPixelAssets
-} from "./PixelAtlas32.js";
-import { PixelVFX } from "./PixelVFX.js";
+} from "./PixelAtlas32.js?v=2";
+import { PixelVFX } from "./PixelVFX.js?v=2";
 
 export const HOST_W = 480;
 export const HOST_H = 270;
@@ -105,9 +105,17 @@ export class Pixel32Engine {
     this.chromaCtx = chBuf.ctx;
 
     this.lights = [];
+    this._hiDpiQueue = [];
     this.ambientColor = "#130f2b";
     this.ambientAlpha = 0.26;
     this.crtOpacity = 0.04;
+    if (this.reflectCtx) {
+      this.reflectCtx.__isReflection = true;
+    }
+    if (this.pixelCtx) {
+      this.pixelCtx.__isPreview = this.isPreview;
+      this.pixelCtx.__hiDpiQueue = this.isPreview ? null : this._hiDpiQueue;
+    }
 
     this.sceneId = "";
     this.sceneRenderer = null;
@@ -386,6 +394,7 @@ export class Pixel32Engine {
     this.time += simDt;
     this.frameCount += 1;
     this.lights.length = 0;
+    this._hiDpiQueue.length = 0;
     this.ambientColor = "#130f2b";
     this.ambientAlpha = 0.25;
 
@@ -393,6 +402,8 @@ export class Pixel32Engine {
     const gCtx = this.glowCtx;
     const outCtx = this.ctx;
     if (!pCtx || !outCtx) return;
+    pCtx.__isPreview = this.isPreview;
+    pCtx.__hiDpiQueue = this.isPreview ? null : this._hiDpiQueue;
 
     const vw = this.virtW;
     const vh = this.virtH;
@@ -592,8 +603,208 @@ export class Pixel32Engine {
       outCtx.fillRect(0, 0, pw, ph);
     }
 
+    // Layer 10 — Razor-Sharp High-DPI Native Typography Overlay (Nameplates, Gauge Labels, Damage Callouts)
+    if (!this.isPreview && this._hiDpiQueue.length > 0) {
+      this._flushHiDpiOverlays(outCtx, { pw, ph, dstX, dstY, dstW, dstH, vw, vh, zoom, camX, camY });
+    }
+
     mask |= 1 << 9;
     this.lastLayerMask = mask;
+  }
+
+  _flushHiDpiOverlays(outCtx, { pw, ph, dstX, dstY, dstW, dstH, vw, vh, zoom, camX, camY }) {
+    const dpr = Math.max(1, this.dpr || 1);
+    const uiScale = Math.min(dstW / Math.max(1, vw), dstH / Math.max(1, vh));
+    const padX = Math.round(6 * dpr);
+    const padY = Math.round(5 * dpr);
+    const visLeft = Math.max(0, dstX) + padX;
+    const visRight = Math.min(pw, dstX + dstW) - padX;
+    const visTop = Math.max(0, dstY) + padY;
+    const visBottom = Math.min(ph, dstY + dstH) - padY;
+
+    const mapX = (vx) => dstX + dstW * 0.5 + (((vx - vw * 0.5 + camX) * zoom) / vw) * dstW;
+    const mapY = (vy) => dstY + dstH * 0.5 + (((vy - vh * 0.5 + camY) * zoom) / vh) * dstH;
+    const fontFamily = '"Nunito", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+
+    const bars = [];
+    const nameplates = [];
+    const popups = [];
+    for (let i = 0; i < this._hiDpiQueue.length; i += 1) {
+      const it = this._hiDpiQueue[i];
+      if (it.kind === "bar_hud") bars.push(it);
+      else if (it.kind === "nameplate") nameplates.push(it);
+      else popups.push(it);
+    }
+
+    outCtx.save();
+    outCtx.setTransform(1, 0, 0, 1, 0, 0);
+    outCtx.imageSmoothingEnabled = true;
+    outCtx.lineJoin = "round";
+    outCtx.miterLimit = 2;
+
+    // 1. Gauge Bar Labels & Values
+    const baseBarFs = Math.max(Math.round(11.5 * dpr), Math.min(Math.round(15.5 * dpr), Math.round(8.2 * uiScale)));
+    for (let i = 0; i < bars.length; i += 1) {
+      const b = bars[i];
+      const bx = mapX(b.x);
+      const by = mapY(b.y);
+      const bw = Math.max(28 * dpr, ((b.w * zoom) / vw) * dstW);
+      const bh = Math.max(10 * dpr, ((b.h * zoom) / vh) * dstH);
+      const clampedX = Math.max(visLeft, Math.min(visRight - bw, bx));
+      const clampedY = Math.max(visTop, Math.min(visBottom - bh, by));
+      const midY = Math.round(clampedY + bh * 0.5 + 0.5 * dpr);
+      const innerPad = Math.round(7 * dpr);
+
+      const lbl = b.label || "";
+      const val = b.valueText || "";
+      let fs = baseBarFs;
+      outCtx.font = `900 ${fs}px ${fontFamily}`;
+      const lw = lbl ? outCtx.measureText?.(lbl)?.width || lbl.length * fs * 0.62 : 0;
+      const vwTxt = val ? outCtx.measureText?.(val)?.width || val.length * fs * 0.62 : 0;
+      const gap = lbl && val ? Math.round(12 * dpr) : 0;
+      if (lw + vwTxt + gap + innerPad * 2 > bw) {
+        fs = Math.max(Math.round(9.5 * dpr), Math.floor(fs * ((bw - innerPad * 2) / Math.max(1, lw + vwTxt + gap))));
+        outCtx.font = `900 ${fs}px ${fontFamily}`;
+      }
+
+      if (bh < fs * 1.24) {
+        const pillH = Math.round(fs * 1.36);
+        const py = Math.max(visTop, Math.min(visBottom - pillH, Math.round(midY - pillH * 0.5)));
+        traceRoundedRect(outCtx, clampedX, py, bw, pillH, Math.round(4 * dpr));
+        outCtx.fillStyle = "rgba(11, 9, 26, 0.72)";
+        outCtx.fill();
+      }
+
+      outCtx.textBaseline = "middle";
+      outCtx.strokeStyle = "#0d0b1c";
+      outCtx.lineWidth = Math.max(2.6 * dpr, Math.round(fs * 0.28));
+
+      const singleCentered = Boolean(lbl) !== Boolean(val) && bw < 145 * dpr;
+      if (lbl) {
+        outCtx.textAlign = singleCentered ? "center" : "left";
+        const tx = singleCentered ? Math.round(clampedX + bw * 0.5) : Math.round(clampedX + innerPad);
+        const maxLblW = val ? Math.max(20 * dpr, bw * 0.6) : Math.max(20 * dpr, bw - innerPad * 2);
+        outCtx.strokeText(lbl, tx, midY, maxLblW);
+        outCtx.fillStyle = b.labelColor || "#fdf6e2";
+        outCtx.fillText(lbl, tx, midY, maxLblW);
+      }
+      if (val) {
+        outCtx.textAlign = singleCentered ? "center" : "right";
+        const tx = singleCentered ? Math.round(clampedX + bw * 0.5) : Math.round(clampedX + bw - innerPad);
+        const maxValW = lbl ? Math.max(20 * dpr, bw * 0.56) : Math.max(20 * dpr, bw - innerPad * 2);
+        outCtx.strokeText(val, tx, midY, maxValW);
+        outCtx.fillStyle = b.valueColor || "#fff0a6";
+        outCtx.fillText(val, tx, midY, maxValW);
+      }
+    }
+
+    // 2. Raider Nameplates with Automatic Collision-Free Vertical Staggering
+    if (nameplates.length > 0) {
+      nameplates.sort((a, b) => a.x - b.x);
+      const npFs = Math.max(Math.round(11 * dpr), Math.min(Math.round(14 * dpr), Math.round(7.6 * uiScale)));
+      const pillH = Math.round(npFs * 1.48);
+      const pillPadX = Math.round(7 * dpr);
+      const maxPillW = Math.round(184 * dpr);
+      const placed = [];
+
+      outCtx.font = `800 ${npFs}px ${fontFamily}`;
+      outCtx.textAlign = "center";
+      outCtx.textBaseline = "middle";
+
+      const collides = (x, y, w, h) => {
+        const mx = Math.round(4 * dpr);
+        const my = Math.round(3 * dpr);
+        for (let j = 0; j < placed.length; j += 1) {
+          const r = placed[j];
+          if (x < r.x + r.w + mx && x + w + mx > r.x && y < r.y + r.h + my && y + h + my > r.y) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      for (let i = 0; i < nameplates.length; i += 1) {
+        const np = nameplates[i];
+        const clean = String(np.text || "").trim().slice(0, 22);
+        if (!clean) continue;
+        const tw = outCtx.measureText?.(clean)?.width || clean.length * npFs * 0.58;
+        const pillW = Math.min(maxPillW, Math.max(Math.round(40 * dpr), Math.ceil(tw) + pillPadX * 2));
+        const px = Math.round(Math.max(visLeft, Math.min(visRight - pillW, mapX(np.x) - pillW * 0.5)));
+        const stepY = pillH + Math.round(3 * dpr);
+        let py = Math.round(mapY(np.y) + (np.row || 0) * stepY);
+
+        if (collides(px, py, pillW, pillH)) {
+          let resolved = false;
+          for (const mult of [1, -1, 2, -2, 3]) {
+            const candY = Math.round(py + mult * stepY);
+            if (candY >= visTop && candY + pillH <= visBottom && !collides(px, candY, pillW, pillH)) {
+              py = candY;
+              resolved = true;
+              break;
+            }
+          }
+          if (!resolved) {
+            py = Math.max(visTop, Math.min(visBottom - pillH, py));
+          }
+        } else {
+          py = Math.max(visTop, Math.min(visBottom - pillH, py));
+        }
+
+        placed.push({ x: px, y: py, w: pillW, h: pillH });
+        traceRoundedRect(outCtx, px, py, pillW, pillH, Math.round(4 * dpr));
+        outCtx.fillStyle = np.bgColor || "rgba(11, 9, 26, 0.92)";
+        outCtx.fill();
+        outCtx.strokeStyle = np.borderColor || "rgba(140, 242, 255, 0.62)";
+        outCtx.lineWidth = Math.max(1, Math.round(1.25 * dpr));
+        outCtx.stroke();
+
+        const tx = Math.round(px + pillW * 0.5);
+        const ty = Math.round(py + pillH * 0.5 + 0.5 * dpr);
+        outCtx.strokeStyle = "#0d0b1c";
+        outCtx.lineWidth = Math.max(2, Math.round(npFs * 0.22));
+        outCtx.strokeText(clean, tx, ty, pillW - pillPadX);
+        outCtx.fillStyle = np.textColor || "#fdf6e2";
+        outCtx.fillText(clean, tx, ty, pillW - pillPadX);
+      }
+    }
+
+    // 3. Floating Damage Numbers & Combat Callouts
+    for (let i = 0; i < popups.length; i += 1) {
+      const p = popups[i];
+      outCtx.save();
+      outCtx.globalAlpha = Math.max(0, Math.min(1, p.alpha ?? 1));
+      const sc = Math.max(0.65, Math.min(2.2, Number(p.scale) || 1));
+      const fs = Math.max(Math.round(12 * dpr * Math.min(1.2, sc)), Math.min(Math.round(30 * dpr), Math.round(9.5 * uiScale * sc)));
+      outCtx.font = `900 ${fs}px ${fontFamily}`;
+      const txt = String(p.text || "");
+      const tw = outCtx.measureText?.(txt)?.width || txt.length * fs * 0.62;
+      const halfW = Math.min((visRight - visLeft) * 0.48, tw * 0.5 + Math.round(8 * dpr));
+      const cx = Math.round(Math.max(visLeft + halfW, Math.min(visRight - halfW, mapX(p.x))));
+      const cy = Math.round(Math.max(visTop + fs * 0.7, Math.min(visBottom - fs * 0.7, mapY(p.y))));
+
+      if (p.pill) {
+        const pillW = Math.round(halfW * 2);
+        const pillH = Math.round(fs * 1.48);
+        traceRoundedRect(outCtx, cx - pillW * 0.5, cy - pillH * 0.5, pillW, pillH, Math.round(5 * dpr));
+        outCtx.fillStyle = "rgba(11, 9, 26, 0.86)";
+        outCtx.fill();
+        outCtx.strokeStyle = p.color || "#fff0a6";
+        outCtx.lineWidth = Math.max(1, Math.round(1.2 * dpr));
+        outCtx.stroke();
+      }
+
+      outCtx.textAlign = "center";
+      outCtx.textBaseline = "middle";
+      outCtx.strokeStyle = "#0d0b1c";
+      outCtx.lineWidth = Math.max(3 * dpr, Math.round(fs * 0.3));
+      const maxTxtW = Math.max(40 * dpr, visRight - visLeft - 12 * dpr);
+      outCtx.strokeText(txt, cx, cy + Math.round(1 * dpr), maxTxtW);
+      outCtx.fillStyle = p.color || "#fff0a6";
+      outCtx.fillText(txt, cx, cy, maxTxtW);
+      outCtx.restore();
+    }
+
+    outCtx.restore();
   }
 
   _applyDynamicLightmap(vw, vh) {
@@ -721,6 +932,21 @@ export function formatClassNameplate(player) {
   return badge ? `${name} · ${badge}` : name;
 }
 
+function traceRoundedRect(ctx, x, y, w, h, r) {
+  const rad = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
 export function drawRaidStudentAvatar(
   ctx,
   {
@@ -729,6 +955,7 @@ export function drawRaidStudentAvatar(
     scale = 1.5,
     role = "striker",
     nameplate = "",
+    nameplateRow = 0,
     pose = "idle",
     time = 0,
     flash = false,
@@ -764,18 +991,35 @@ export function drawRaidStudentAvatar(
     drawPixelSprite(ctx, "golden_crown", Math.floor(time * 6), ix, iy - Math.round(11 * scale) - bob, Math.max(1, scale * 0.8));
   }
 
-  if (nameplate) {
-    ctx.save();
-    ctx.font = '800 6px "Nunito", "Orbitron", sans-serif';
-    ctx.textAlign = "center";
-    const clean = String(nameplate).slice(0, 20);
-    const tw = Math.min(86, Math.max(28, Math.ceil((ctx.measureText?.(clean)?.width || clean.length * 4) + 6)));
-    const ly = iy + Math.round(10 * scale);
-    ctx.fillStyle = "rgba(13, 11, 28, 0.88)";
-    ctx.fillRect(Math.round(ix - tw * 0.5), ly, tw, 8);
-    ctx.fillStyle = role === "medic" ? "#8cf0b6" : role === "tank" ? "#8cf2ff" : "#ffe49e";
-    ctx.fillText(clean, ix, ly + 6);
-    ctx.restore();
+  if (nameplate && !ctx.__isReflection && !ctx.__isPreview) {
+    const clean = String(nameplate).trim().slice(0, 22);
+    if (clean) {
+      const roleCol = role === "medic" ? "#8cf0b6" : role === "tank" ? "#8cf2ff" : "#ffe49e";
+      const ly = iy + Math.round(10 * scale);
+      if (ctx.__hiDpiQueue) {
+        ctx.__hiDpiQueue.push({
+          kind: "nameplate",
+          x: ix,
+          y: ly,
+          text: clean,
+          textColor: roleCol,
+          borderColor: roleCol,
+          row: Number(nameplateRow) || 0
+        });
+      } else {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.font = '800 10px "Nunito", "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const tw = Math.min(110, Math.max(36, Math.ceil((ctx.measureText?.(clean)?.width || clean.length * 6) + 10)));
+        ctx.fillStyle = "rgba(13, 11, 28, 0.90)";
+        ctx.fillRect(Math.round(ix - tw * 0.5), ly, tw, 13);
+        ctx.fillStyle = roleCol;
+        ctx.fillText(clean, ix, ly + 7, tw - 6);
+        ctx.restore();
+      }
+    }
   }
 }
 
@@ -787,7 +1031,7 @@ export function drawPixelGaugeBar(
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iw = Math.max(16, Math.round(w));
-  const ih = Math.max(7, Math.round(h));
+  const ih = Math.max(9, Math.round(h));
   const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
 
   ctx.save();
@@ -809,7 +1053,7 @@ export function drawPixelGaugeBar(
 
     if (glowCtx && clamped > 0.15) {
       glowCtx.fillStyle = colorTop;
-      glowCtx.fillRect(Math.round(ix * 0.5), Math.round(iy * 0.5), Math.max(2, Math.round(fw * 0.5)), Math.max(2, Math.round(ih * 0.5)));
+      glowCtx.fillRect(ix + 1, iy + 1, fw, ih - 2);
     }
   }
 
@@ -821,14 +1065,42 @@ export function drawPixelGaugeBar(
     }
   }
 
-  if (label) {
-    drawPixelCallout(ctx, ix + Math.round(iw * 0.5), iy - 5, label, "#fdf6e2", 0.72);
-  }
-  if (valueText) {
-    ctx.font = '900 7px "Orbitron", monospace';
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#fff0a6";
-    ctx.fillText(valueText, ix + iw - 3, iy + ih - 2);
+  if ((label || valueText) && !ctx.__isReflection && !ctx.__isPreview) {
+    if (ctx.__hiDpiQueue) {
+      ctx.__hiDpiQueue.push({
+        kind: "bar_hud",
+        x: ix,
+        y: iy,
+        w: iw,
+        h: ih,
+        label: String(label || ""),
+        valueText: String(valueText || ""),
+        labelColor: "#fdf6e2",
+        valueColor: "#fff0a6",
+        accentColor: colorTop
+      });
+    } else {
+      const fs = Math.max(9, Math.min(12, ih));
+      ctx.imageSmoothingEnabled = true;
+      ctx.font = `900 ${fs}px "Nunito", "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#0d0b1c";
+      ctx.lineWidth = 2.5;
+      const midY = iy + ih * 0.5 + 0.5;
+      if (label) {
+        ctx.textAlign = "left";
+        ctx.strokeText(label, ix + 4, midY);
+        ctx.fillStyle = "#fdf6e2";
+        ctx.fillText(label, ix + 4, midY);
+      }
+      if (valueText) {
+        ctx.textAlign = "right";
+        ctx.strokeText(valueText, ix + iw - 4, midY);
+        ctx.fillStyle = "#fff0a6";
+        ctx.fillText(valueText, ix + iw - 4, midY);
+      }
+    }
   }
   ctx.restore();
 }

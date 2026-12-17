@@ -21,7 +21,7 @@ export {
   getPixelSprite,
   getPixelTile,
   prebakeAllPixelAssets
-} from "./PixelAtlas32.js";
+} from "./PixelAtlas32.js?v=2";
 
 export {
   POOL_CAPACITY,
@@ -29,7 +29,7 @@ export {
   Spring1D,
   VFXEngine,
   computeSquashStretch
-} from "./PixelVFX.js";
+} from "./PixelVFX.js?v=2";
 
 export {
   LiveAudioEngine,
@@ -52,4 +52,4 @@ export {
   drawPixelGaugeBar,
   drawRaidStudentAvatar,
   formatClassNameplate
-} from "./Pixel32Engine.js";
+} from "./Pixel32Engine.js?v=2";

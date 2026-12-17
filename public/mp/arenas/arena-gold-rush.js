@@ -16,8 +16,8 @@ import {
   drawPixelSprite,
   drawVolumetricLightShafts,
   fillTiledRect
-} from "../mp-canvas.js";
-import { drawForegroundFrame } from "../../live/live-stage.js?v=3";
+} from "../mp-canvas.js?v=4";
+import { drawForegroundFrame } from "../../live/live-stage.js?v=4";
 import { mpSprites } from "../mp-sprites.js";
 
 function drawGoldRushLayers(ctxState) {

@@ -5,7 +5,7 @@
 // L8 Foreground Framing Silhouettes, L9 Subtractive Ambient Lightmap + Additive Bloom + Chromatic Post-FX.
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
-import { VFXEngine } from "./live-vfx.js";
+import { VFXEngine } from "./live-vfx.js?v=4";
 import {
   BIOME_PALETTES,
   drawBayerBackdrop,
@@ -16,7 +16,7 @@ import {
   drawPixelSprite,
   fillTiledRect,
   prebakeAllPixelSprites
-} from "./live-pixel-atlas.js";
+} from "./live-pixel-atlas.js?v=4";
 
 export { drawBayerBackdrop };
 
@@ -96,8 +96,16 @@ export class StageRenderer {
     this.chromaCtx = chBuf.ctx;
 
     this.lights = [];
+    this._hiDpiQueue = [];
     this.ambientColor = "#120e26";
     this.ambientAlpha = 0.24;
+    if (this.reflectCtx) {
+      this.reflectCtx.__isReflection = true;
+    }
+    if (this.pixelCtx) {
+      this.pixelCtx.__isPreview = this.isPreview;
+      this.pixelCtx.__hiDpiQueue = this.isPreview ? null : this._hiDpiQueue;
+    }
 
     this.modeId = "classic";
     this.modeRenderer = null;
@@ -343,12 +351,15 @@ export class StageRenderer {
     const simDt = this.vfx.step(rawDt);
     this.time += simDt;
     this.lights.length = 0;
+    this._hiDpiQueue.length = 0;
     this.ambientColor = "#120e26";
     this.ambientAlpha = 0.22;
 
     const pCtx = this.pixelCtx;
     const gCtx = this.glowCtx;
     if (!pCtx || !gCtx) return;
+    pCtx.__isPreview = this.isPreview;
+    pCtx.__hiDpiQueue = this.isPreview ? null : this._hiDpiQueue;
 
     const vw = this.virtW;
     const vh = this.virtH;
@@ -556,11 +567,262 @@ export class StageRenderer {
     outCtx.fillStyle = vig;
     outCtx.fillRect(0, 0, pw, ph);
 
+    // Layer 10: Razor-Sharp High-DPI Native Typography Overlay (Nameplates, Gauge Labels, Callouts, Hitsplats)
+    if (!this.isPreview && this._hiDpiQueue.length > 0) {
+      this._flushHiDpiOverlays(outCtx, { pw, ph, dstX, dstY, dstW, dstH, vw, vh, zoom, camX, camY });
+    }
+
     // Climax Victory / Defeat Pixel Banner
     const winner = rc.modeState?.climax_winner;
     if (winner && !this.isPreview) {
       drawClimaxPixelBanner(outCtx, pw, ph, rc.modeState, this.time);
     }
+  }
+
+  _flushHiDpiOverlays(outCtx, { pw, ph, dstX, dstY, dstW, dstH, vw, vh, zoom, camX, camY }) {
+    const dpr = Math.max(1, this.dpr || 1);
+    const uiScale = Math.min(dstW / Math.max(1, vw), dstH / Math.max(1, vh));
+    const padX = Math.round(6 * dpr);
+    const padY = Math.round(5 * dpr);
+    const visLeft = Math.max(0, dstX) + padX;
+    const visRight = Math.min(pw, dstX + dstW) - padX;
+    const visTop = Math.max(0, dstY) + padY;
+    const visBottom = Math.min(ph, dstY + dstH) - padY;
+
+    const mapX = (vx) => dstX + dstW * 0.5 + (((vx - vw * 0.5 + camX) * zoom) / vw) * dstW;
+    const mapY = (vy) => dstY + dstH * 0.5 + (((vy - vh * 0.5 + camY) * zoom) / vh) * dstH;
+    const fontFamily = '"Plus Jakarta Sans", "Nunito", system-ui, -apple-system, sans-serif';
+
+    const bars = [];
+    const nameplates = [];
+    const popups = [];
+    for (let i = 0; i < this._hiDpiQueue.length; i += 1) {
+      const it = this._hiDpiQueue[i];
+      if (it.kind === "bar_hud") bars.push(it);
+      else if (it.kind === "nameplate") nameplates.push(it);
+      else popups.push(it);
+    }
+
+    outCtx.save();
+    outCtx.setTransform(1, 0, 0, 1, 0, 0);
+    outCtx.imageSmoothingEnabled = true;
+    outCtx.lineJoin = "round";
+    outCtx.miterLimit = 2;
+
+    // 1. Gauge & Bevel Bar HUD Typography
+    const baseBarFs = Math.max(Math.round(11.5 * dpr), Math.min(Math.round(16 * dpr), Math.round(8.2 * uiScale)));
+    for (let i = 0; i < bars.length; i += 1) {
+      const b = bars[i];
+      const bx = mapX(b.x);
+      const by = mapY(b.y);
+      const bw = Math.max(24 * dpr, ((b.w * zoom) / vw) * dstW);
+      const bh = Math.max(10 * dpr, ((b.h * zoom) / vh) * dstH);
+      const clampedX = Math.max(visLeft, Math.min(visRight - bw, bx));
+      const clampedY = Math.max(visTop, Math.min(visBottom - bh, by));
+      const midY = Math.round(clampedY + bh * 0.5 + 0.5 * dpr);
+      const innerPad = Math.round(6 * dpr);
+
+      if (b.centerText) {
+        let fs = baseBarFs;
+        outCtx.font = `900 ${fs}px ${fontFamily}`;
+        const tw = outCtx.measureText?.(b.centerText)?.width || b.centerText.length * fs * 0.6;
+        const maxW = Math.max(24 * dpr, bw - innerPad * 2);
+        if (tw > maxW) {
+          fs = Math.max(Math.round(9.5 * dpr), Math.floor(fs * (maxW / tw)));
+          outCtx.font = `900 ${fs}px ${fontFamily}`;
+        }
+        if (bh < fs * 1.24) {
+          const pillH = Math.round(fs * 1.38);
+          traceRoundedRect(outCtx, clampedX, Math.round(midY - pillH * 0.5), bw, pillH, Math.round(4 * dpr));
+          outCtx.fillStyle = "rgba(11, 9, 26, 0.78)";
+          outCtx.fill();
+        }
+        outCtx.textAlign = "center";
+        outCtx.textBaseline = "middle";
+        outCtx.strokeStyle = "#0d0b1c";
+        outCtx.lineWidth = Math.max(2.5 * dpr, Math.round(fs * 0.28));
+        outCtx.strokeText(b.centerText, Math.round(clampedX + bw * 0.5), midY, maxW);
+        outCtx.fillStyle = b.labelColor || "#fdf6e2";
+        outCtx.fillText(b.centerText, Math.round(clampedX + bw * 0.5), midY, maxW);
+        continue;
+      }
+
+      const lbl = b.label || "";
+      const val = b.valueText || "";
+      let fs = baseBarFs;
+      outCtx.font = `900 ${fs}px ${fontFamily}`;
+      const lw = lbl ? outCtx.measureText?.(lbl)?.width || lbl.length * fs * 0.62 : 0;
+      const vwTxt = val ? outCtx.measureText?.(val)?.width || val.length * fs * 0.62 : 0;
+      const gap = lbl && val ? Math.round(12 * dpr) : 0;
+      const needW = lw + vwTxt + gap + innerPad * 2;
+      if (needW > bw) {
+        fs = Math.max(Math.round(9.5 * dpr), Math.floor(fs * ((bw - innerPad * 2) / Math.max(1, lw + vwTxt + gap))));
+        outCtx.font = `900 ${fs}px ${fontFamily}`;
+      }
+
+      if (bh < fs * 1.22) {
+        const pillH = Math.round(fs * 1.34);
+        const py = Math.max(visTop, Math.min(visBottom - pillH, Math.round(midY - pillH * 0.5)));
+        traceRoundedRect(outCtx, clampedX, py, bw, pillH, Math.round(4 * dpr));
+        outCtx.fillStyle = "rgba(11, 9, 26, 0.72)";
+        outCtx.fill();
+      }
+
+      outCtx.textBaseline = "middle";
+      outCtx.strokeStyle = "#0d0b1c";
+      outCtx.lineWidth = Math.max(2.4 * dpr, Math.round(fs * 0.28));
+
+      const singleCentered = Boolean(lbl) !== Boolean(val) && bw < 145 * dpr;
+      if (lbl) {
+        outCtx.textAlign = singleCentered ? "center" : "left";
+        const tx = singleCentered ? Math.round(clampedX + bw * 0.5) : Math.round(clampedX + innerPad);
+        const maxLblW = val ? Math.max(20 * dpr, bw * 0.62) : Math.max(20 * dpr, bw - innerPad * 2);
+        outCtx.strokeText(lbl, tx, midY, maxLblW);
+        outCtx.fillStyle = b.labelColor || "#fdf6e2";
+        outCtx.fillText(lbl, tx, midY, maxLblW);
+      }
+      if (val) {
+        outCtx.textAlign = singleCentered ? "center" : "right";
+        const tx = singleCentered ? Math.round(clampedX + bw * 0.5) : Math.round(clampedX + bw - innerPad);
+        const maxValW = lbl ? Math.max(20 * dpr, bw * 0.56) : Math.max(20 * dpr, bw - innerPad * 2);
+        outCtx.strokeText(val, tx, midY, maxValW);
+        outCtx.fillStyle = b.valueColor || "#fff0a6";
+        outCtx.fillText(val, tx, midY, maxValW);
+      }
+    }
+
+    // 2. Player Nameplates with Automatic Collision-Free Vertical Staggering
+    if (nameplates.length > 0) {
+      nameplates.sort((a, b) => a.x - b.x);
+      const npFs = Math.max(Math.round(11 * dpr), Math.min(Math.round(14 * dpr), Math.round(7.4 * uiScale)));
+      const pillH = Math.round(npFs * 1.46);
+      const pillPadX = Math.round(7 * dpr);
+      const maxPillW = Math.round(176 * dpr);
+      const placed = [];
+
+      outCtx.font = `800 ${npFs}px ${fontFamily}`;
+      outCtx.textAlign = "center";
+      outCtx.textBaseline = "middle";
+
+      const collides = (x, y, w, h) => {
+        const mx = Math.round(3 * dpr);
+        const my = Math.round(2 * dpr);
+        for (let j = 0; j < placed.length; j += 1) {
+          const r = placed[j];
+          if (x < r.x + r.w + mx && x + w + mx > r.x && y < r.y + r.h + my && y + h + my > r.y) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      for (let i = 0; i < nameplates.length; i += 1) {
+        const np = nameplates[i];
+        const clean = String(np.text || "").trim().slice(0, 22);
+        if (!clean) continue;
+        const tw = outCtx.measureText?.(clean)?.width || clean.length * npFs * 0.58;
+        const pillW = Math.min(maxPillW, Math.max(Math.round(36 * dpr), Math.ceil(tw) + pillPadX * 2));
+        const px = Math.round(Math.max(visLeft, Math.min(visRight - pillW, mapX(np.x) - pillW * 0.5)));
+        const stepY = pillH + Math.round(3 * dpr);
+        let py = Math.round(mapY(np.y) + (np.row || 0) * stepY);
+
+        if (collides(px, py, pillW, pillH)) {
+          let resolved = false;
+          for (const mult of [1, -1, 2, -2, 3]) {
+            const candY = Math.round(py + mult * stepY);
+            if (candY >= visTop && candY + pillH <= visBottom && !collides(px, candY, pillW, pillH)) {
+              py = candY;
+              resolved = true;
+              break;
+            }
+          }
+          if (!resolved) {
+            py = Math.max(visTop, Math.min(visBottom - pillH, py));
+          }
+        } else {
+          py = Math.max(visTop, Math.min(visBottom - pillH, py));
+        }
+
+        placed.push({ x: px, y: py, w: pillW, h: pillH });
+        traceRoundedRect(outCtx, px, py, pillW, pillH, Math.round(4 * dpr));
+        outCtx.fillStyle = np.bgColor || "rgba(11, 9, 26, 0.90)";
+        outCtx.fill();
+        outCtx.strokeStyle = np.borderColor || "rgba(140, 242, 255, 0.56)";
+        outCtx.lineWidth = Math.max(1, Math.round(1.25 * dpr));
+        outCtx.stroke();
+
+        const tx = Math.round(px + pillW * 0.5);
+        const ty = Math.round(py + pillH * 0.5 + 0.5 * dpr);
+        outCtx.strokeStyle = "#0d0b1c";
+        outCtx.lineWidth = Math.max(2, Math.round(npFs * 0.22));
+        outCtx.strokeText(clean, tx, ty, pillW - pillPadX);
+        outCtx.fillStyle = np.textColor || "#fdf6e2";
+        outCtx.fillText(clean, tx, ty, pillW - pillPadX);
+      }
+    }
+
+    // 3. Floating Callouts, Arena Status Labels & Hitsplats
+    for (let i = 0; i < popups.length; i += 1) {
+      const p = popups[i];
+      outCtx.save();
+      outCtx.globalAlpha = Math.max(0, Math.min(1, p.alpha ?? 1));
+
+      if (p.kind === "hitsplat") {
+        const fs = Math.max(Math.round(13 * dpr), Math.min(Math.round(20 * dpr), Math.round(10 * uiScale)));
+        outCtx.font = `900 ${fs}px ${fontFamily}`;
+        const txt = String(p.text || "");
+        const tw = outCtx.measureText?.(txt)?.width || txt.length * fs * 0.65;
+        const bw = Math.max(Math.round(34 * dpr), Math.ceil(tw) + Math.round(16 * dpr));
+        const bh = Math.round(fs * 1.6);
+        const cx = Math.round(Math.max(visLeft + bw * 0.5, Math.min(visRight - bw * 0.5, mapX(p.x))));
+        const cy = Math.round(Math.max(visTop + bh * 0.5, Math.min(visBottom - bh * 0.5, mapY(p.y))));
+        traceRoundedRect(outCtx, cx - bw * 0.5, cy - bh * 0.5, bw, bh, Math.round(6 * dpr));
+        outCtx.fillStyle = p.bgColor || "#d92b3a";
+        outCtx.fill();
+        outCtx.strokeStyle = "#0d0b1c";
+        outCtx.lineWidth = Math.max(2, Math.round(2 * dpr));
+        outCtx.stroke();
+        outCtx.textAlign = "center";
+        outCtx.textBaseline = "middle";
+        outCtx.lineWidth = Math.max(2.5 * dpr, Math.round(fs * 0.26));
+        outCtx.strokeText(txt, cx, cy + 0.5 * dpr);
+        outCtx.fillStyle = p.textColor || "#fdf6e2";
+        outCtx.fillText(txt, cx, cy + 0.5 * dpr);
+      } else {
+        const sc = Math.max(0.65, Math.min(2.2, Number(p.scale) || 1));
+        const fs = Math.max(Math.round(11.5 * dpr * Math.min(1.2, sc)), Math.min(Math.round(30 * dpr), Math.round(9.4 * uiScale * sc)));
+        outCtx.font = `900 ${fs}px ${fontFamily}`;
+        const txt = String(p.text || "");
+        const tw = outCtx.measureText?.(txt)?.width || txt.length * fs * 0.62;
+        const halfW = Math.min((visRight - visLeft) * 0.48, tw * 0.5 + Math.round(8 * dpr));
+        const cx = Math.round(Math.max(visLeft + halfW, Math.min(visRight - halfW, mapX(p.x))));
+        const cy = Math.round(Math.max(visTop + fs * 0.7, Math.min(visBottom - fs * 0.7, mapY(p.y))));
+
+        if (p.pill) {
+          const pillW = Math.round(halfW * 2);
+          const pillH = Math.round(fs * 1.48);
+          traceRoundedRect(outCtx, cx - pillW * 0.5, cy - pillH * 0.5, pillW, pillH, Math.round(5 * dpr));
+          outCtx.fillStyle = "rgba(11, 9, 26, 0.84)";
+          outCtx.fill();
+          outCtx.strokeStyle = p.color || "#fff0a6";
+          outCtx.lineWidth = Math.max(1, Math.round(1.2 * dpr));
+          outCtx.stroke();
+        }
+
+        outCtx.textAlign = "center";
+        outCtx.textBaseline = "middle";
+        outCtx.strokeStyle = "#0d0b1c";
+        outCtx.lineWidth = Math.max(3 * dpr, Math.round(fs * 0.3));
+        const maxTxtW = Math.max(40 * dpr, visRight - visLeft - 12 * dpr);
+        outCtx.strokeText(txt, cx, cy + Math.round(1 * dpr), maxTxtW);
+        outCtx.fillStyle = p.color || "#fff0a6";
+        outCtx.fillText(txt, cx, cy, maxTxtW);
+      }
+
+      outCtx.restore();
+    }
+
+    outCtx.restore();
   }
 
   _applyDynamicLightmap(vw, vh) {
@@ -752,18 +1014,34 @@ export function drawArticulatedAvatar(
     drawPixelSprite(ctx, "golden_crown", frame, ix, iy - Math.round(10 * scale) - jump, Math.max(1, scale * 0.85));
   }
 
-  if (label) {
-    ctx.save();
-    ctx.font = '800 7px "Plus Jakarta Sans", "Silkscreen", sans-serif';
-    ctx.textAlign = "center";
-    const clean = String(label).slice(0, 12);
-    const tw = Math.min(56, Math.ceil(ctx.measureText(clean).width) + 6);
-    const ly = iy + Math.round(9 * scale);
-    ctx.fillStyle = "rgba(13, 11, 28, 0.86)";
-    ctx.fillRect(Math.round(ix - tw * 0.5), ly, tw, 9);
-    ctx.fillStyle = "#fdf6e2";
-    ctx.fillText(clean, ix, ly + 7);
-    ctx.restore();
+  if (label && !ctx.__isReflection && !ctx.__isPreview) {
+    const clean = String(label).trim().slice(0, 18);
+    if (clean) {
+      const ly = iy + Math.round(9 * scale);
+      if (ctx.__hiDpiQueue) {
+        ctx.__hiDpiQueue.push({
+          kind: "nameplate",
+          x: ix,
+          y: ly,
+          text: clean,
+          textColor: "#fdf6e2",
+          borderColor: color || "#8cf2ff",
+          row: 0
+        });
+      } else {
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.font = '800 10px "Plus Jakarta Sans", "Nunito", system-ui, sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const tw = Math.min(84, Math.ceil((ctx.measureText?.(clean)?.width || clean.length * 6) + 10));
+        ctx.fillStyle = "rgba(13, 11, 28, 0.88)";
+        ctx.fillRect(Math.round(ix - tw * 0.5), ly, tw, 13);
+        ctx.fillStyle = "#fdf6e2";
+        ctx.fillText(clean, ix, ly + 7, tw - 6);
+        ctx.restore();
+      }
+    }
   }
 }
 
@@ -809,7 +1087,7 @@ export function drawDiegeticBar(
 
     if (glowCtx && glow && clamped > 0.5) {
       glowCtx.fillStyle = colorB;
-      glowCtx.fillRect(Math.round(ix * 0.5), Math.round(iy * 0.5), Math.max(2, Math.round(fw * 0.5)), Math.max(2, Math.round(ih * 0.5)));
+      glowCtx.fillRect(ix + 1, iy + 1, fw, ih - 2);
     }
   }
 
@@ -821,24 +1099,41 @@ export function drawDiegeticBar(
     }
   }
 
-  if (label || valueText) {
-    const fs = Math.max(6, Math.min(9, ih - 2));
-    ctx.font = `900 ${fs}px "Silkscreen", "Orbitron", monospace`;
-    ctx.textBaseline = "middle";
-    const midY = iy + ih * 0.5 + 0.5;
-    if (label) {
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#0d0b1c";
-      ctx.fillText(label, ix + 5, midY + 1);
-      ctx.fillStyle = "#fdf6e2";
-      ctx.fillText(label, ix + 4, midY);
-    }
-    if (valueText) {
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#0d0b1c";
-      ctx.fillText(valueText, ix + iw - 3, midY + 1);
-      ctx.fillStyle = "#fff0a6";
-      ctx.fillText(valueText, ix + iw - 4, midY);
+  if ((label || valueText) && !ctx.__isReflection && !ctx.__isPreview) {
+    if (ctx.__hiDpiQueue) {
+      ctx.__hiDpiQueue.push({
+        kind: "bar_hud",
+        x: ix,
+        y: iy,
+        w: iw,
+        h: ih,
+        label: String(label || ""),
+        valueText: String(valueText || ""),
+        labelColor: "#fdf6e2",
+        valueColor: "#fff0a6",
+        accentColor: colorB
+      });
+    } else {
+      const fs = Math.max(9, Math.min(12, ih));
+      ctx.imageSmoothingEnabled = true;
+      ctx.font = `900 ${fs}px "Plus Jakarta Sans", "Nunito", system-ui, sans-serif`;
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#0d0b1c";
+      ctx.lineWidth = 2.5;
+      const midY = iy + ih * 0.5 + 0.5;
+      if (label) {
+        ctx.textAlign = "left";
+        ctx.strokeText(label, ix + 4, midY);
+        ctx.fillStyle = "#fdf6e2";
+        ctx.fillText(label, ix + 4, midY);
+      }
+      if (valueText) {
+        ctx.textAlign = "right";
+        ctx.strokeText(valueText, ix + iw - 4, midY);
+        ctx.fillStyle = "#fff0a6";
+        ctx.fillText(valueText, ix + iw - 4, midY);
+      }
     }
   }
   ctx.restore();
@@ -1076,6 +1371,21 @@ export function createModeCrestCanvas(kind, size = 32, primary = "#3c84f5", acce
   return cvs;
 }
 
+function traceRoundedRect(ctx, x, y, w, h, r) {
+  const rad = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
 function drawClimaxPixelBanner(ctx, pw, ph, modeState, time) {
   const winner = modeState.climax_winner;
   const isLoss = winner === "coop_loss";
@@ -1088,21 +1398,37 @@ function drawClimaxPixelBanner(ctx, pw, ph, modeState, time) {
     title = teamMeta ? `${teamMeta.name.toUpperCase()} WINS!` : `CHAMPION: ${String(winner).toUpperCase()}`;
   }
 
-  const pulse = 1 + Math.sin(time * 5.5) * 0.02;
+  const sc = Math.max(1, Math.min(pw / 640, ph / 360));
+  const boxW = Math.min(Math.round(pw * 0.88), Math.round(440 * sc));
+  const boxH = Math.round(66 * sc);
+  const pulse = 1 + Math.sin(time * 5.5) * 0.018;
   ctx.save();
+  ctx.imageSmoothingEnabled = true;
   ctx.translate(Math.round(pw * 0.5), Math.round(ph * 0.16));
   ctx.scale(pulse, pulse);
-  ctx.fillStyle = "rgba(13, 11, 28, 0.92)";
-  ctx.fillRect(-230, -30, 460, 62);
+  traceRoundedRect(ctx, -boxW * 0.5, -boxH * 0.5, boxW, boxH, Math.round(10 * sc));
+  ctx.fillStyle = "rgba(13, 11, 28, 0.94)";
+  ctx.fill();
   ctx.strokeStyle = bannerColor;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(-230, -30, 460, 62);
-  drawPixelCallout(ctx, 0, -6, title, bannerColor, 1.7);
+  ctx.lineWidth = Math.max(2, Math.round(3 * sc));
+  ctx.stroke();
+
+  const titleFs = Math.max(16, Math.round(22 * sc));
+  ctx.font = `900 ${titleFs}px "Plus Jakarta Sans", "Nunito", system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#0d0b1c";
+  ctx.lineWidth = Math.max(3, Math.round(titleFs * 0.24));
+  ctx.strokeText(title, 0, Math.round(-8 * sc), boxW - 24 * sc);
+  ctx.fillStyle = bannerColor;
+  ctx.fillText(title, 0, Math.round(-8 * sc), boxW - 24 * sc);
+
   if (modeState.climax_reason) {
-    ctx.font = '800 12px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = "center";
+    const subFs = Math.max(11, Math.round(13 * sc));
+    ctx.font = `800 ${subFs}px "Plus Jakarta Sans", "Nunito", system-ui, sans-serif`;
     ctx.fillStyle = "#cfe2f5";
-    ctx.fillText(String(modeState.climax_reason).slice(0, 68), 0, 17);
+    ctx.fillText(String(modeState.climax_reason).slice(0, 68), 0, Math.round(16 * sc), boxW - 24 * sc);
   }
   ctx.restore();
 }

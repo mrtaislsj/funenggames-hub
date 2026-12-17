@@ -24,7 +24,7 @@ import {
   drawRaidStudentAvatar,
   fillTiledRect,
   formatClassNameplate
-} from "../shared/pixel32/index.js";
+} from "../shared/pixel32/index.js?v=2";
 
 function computeFloorY(H, aspect) {
   return aspect === "4:3" ? Math.round(H * 0.56) : Math.round(H * 0.72);
@@ -361,10 +361,11 @@ export function createObsidianBanquetScene() {
       const party = resolveSquadParty(state);
 
       // Student Co-Op Squad
-      const spacing = party.length > 3 ? 28 : 36;
+      const spacing = party.length > 3 ? 34 : 50;
+      const startX = party.length > 3 ? 52 : 62;
       for (let i = 0; i < party.length; i += 1) {
         const p = party[i];
-        const px = 66 + i * spacing;
+        const px = startX + i * spacing;
         const py = floorY - 18 + (i % 2) * 3;
         const pose =
           state.status === "victory"
@@ -378,6 +379,7 @@ export function createObsidianBanquetScene() {
           scale: 1.65,
           role: p.role || (i % 3 === 0 ? "striker" : i % 3 === 1 ? "tank" : "medic"),
           nameplate: isPreview ? "" : formatClassNameplate(p),
+          nameplateRow: i % 2,
           pose,
           time: time + i * 0.3,
           shieldFlash: tracker.playerShieldFlash > 0,
@@ -420,27 +422,29 @@ export function createObsidianBanquetScene() {
 
       if (!isPreview) {
         drawPixelGaugeBar(ctx, glowCtx, {
-          x: 274,
-          y: 16,
-          w: 186,
-          h: 9,
+          x: 256,
+          y: 14,
+          w: 198,
+          h: 13,
           ratio: hpSpring.value,
           colorMain: phase === 2 ? "#2f64cf" : "#c9244d",
           colorTop: phase === 2 ? "#8cf2ff" : "#ff96a8",
           segments: 3,
+          label: "BOSS HP",
           valueText: `PH ${phase}/3`
         });
 
         drawPixelGaugeBar(ctx, glowCtx, {
-          x: 22,
-          y: 16,
-          w: 118,
-          h: 8,
+          x: 26,
+          y: 14,
+          w: 144,
+          h: 13,
           ratio: shieldSpring.value,
           colorMain: "#198768",
           colorTop: "#8cf0b6",
           segments: 4,
-          valueText: "SHIELD"
+          label: "SHIELD",
+          valueText: `${Math.round(shieldSpring.value * 100)}%`
         });
       }
     },
@@ -454,15 +458,15 @@ export function createObsidianBanquetScene() {
       ctx.fillRect(0, 0, 10, H);
       ctx.fillRect(W - 10, 0, 10, H);
 
-      // Swinging foreground chains / pendulums
-      for (const cx of [24, W - 28]) {
-        const sway = Math.round(Math.sin(time * 1.9 + cx) * 2);
-        for (let y = -2; y < 68; y += 7) {
+      // Swinging foreground chains tucked cleanly at outer framing edges (clear of HUD gauges)
+      for (const cx of [13, W - 17]) {
+        const sway = Math.round(Math.sin(time * 1.9 + cx) * 1.5);
+        for (let y = 34; y < 96; y += 7) {
           ctx.fillRect(cx + sway, y, 4, 5);
           ctx.fillRect(cx + sway + 1, y + 5, 2, 2);
         }
         if (phase === 2) {
-          ctx.fillRect(cx + sway - 3, 68, 10, 8);
+          ctx.fillRect(cx + sway - 2, 96, 8, 7);
         }
       }
       ctx.restore();
@@ -803,10 +807,11 @@ export function createNeonNostalgiaScene() {
       const floorY = computeFloorY(H, aspect);
       const party = resolveSquadParty(state);
 
-      const spacing = party.length > 3 ? 28 : 36;
+      const spacing = party.length > 3 ? 34 : 50;
+      const startX = party.length > 3 ? 52 : 62;
       for (let i = 0; i < party.length; i += 1) {
         const p = party[i];
-        const px = 68 + i * spacing;
+        const px = startX + i * spacing;
         const py = floorY - 18 + (i % 2) * 3;
         const pose =
           state.status === "victory"
@@ -820,6 +825,7 @@ export function createNeonNostalgiaScene() {
           scale: 1.65,
           role: p.role || (i % 3 === 0 ? "striker" : i % 3 === 1 ? "tank" : "medic"),
           nameplate: isPreview ? "" : formatClassNameplate(p),
+          nameplateRow: i % 2,
           pose,
           time: time + i * 0.35,
           shieldFlash: tracker.playerShieldFlash > 0,
@@ -859,27 +865,29 @@ export function createNeonNostalgiaScene() {
 
       if (!isPreview) {
         drawPixelGaugeBar(ctx, glowCtx, {
-          x: 272,
-          y: 16,
-          w: 188,
-          h: 9,
+          x: 256,
+          y: 14,
+          w: 198,
+          h: 13,
           ratio: hpSpring.value,
           colorMain: phase >= 3 ? "#7e3ec2" : "#bf7e26",
           colorTop: phase >= 3 ? "#ff7acc" : "#fff0a6",
           segments: 4,
+          label: "BOSS HP",
           valueText: `PH ${phase}/4`
         });
 
         drawPixelGaugeBar(ctx, glowCtx, {
-          x: 22,
-          y: 16,
-          w: 118,
-          h: 8,
+          x: 26,
+          y: 14,
+          w: 144,
+          h: 13,
           ratio: shieldSpring.value,
           colorMain: "#198768",
           colorTop: "#8cf0b6",
           segments: 4,
-          valueText: "SHIELD"
+          label: "SHIELD",
+          valueText: `${Math.round(shieldSpring.value * 100)}%`
         });
       }
     },
@@ -891,19 +899,17 @@ export function createNeonNostalgiaScene() {
       ctx.fillStyle = "#0d0b1c";
       ctx.fillRect(0, 0, 10, H);
       ctx.fillRect(W - 10, 0, 10, H);
-      ctx.fillRect(0, 0, W, 7);
+      ctx.fillRect(0, 0, W, 6);
 
-      const sway = Math.round(Math.sin(time * 1.8) * 2);
+      const sway = Math.round(Math.sin(time * 1.8) * 1.5);
       if (phase === 1 || phase === 2) {
-        // Foreground Hanging Lantern Silhouettes
-        ctx.fillRect(26 + sway, 7, 2, 16);
-        ctx.fillRect(21 + sway, 23, 12, 14);
-        ctx.fillRect(W - 30 - sway, 7, 2, 16);
-        ctx.fillRect(W - 35 - sway, 23, 12, 14);
+        // Foreground Hanging Lantern Silhouettes tucked at far frame edges (clear of HUD gauges)
+        ctx.fillRect(15 + sway, 34, 2, 14);
+        ctx.fillRect(11 + sway, 48, 10, 13);
+        ctx.fillRect(W - 17 - sway, 34, 2, 14);
+        ctx.fillRect(W - 21 - sway, 48, 10, 13);
       } else {
         // Foreground Clockwork Bracket Silhouettes
-        ctx.fillRect(10, 7, 18, 8);
-        ctx.fillRect(W - 28, 7, 18, 8);
         ctx.fillRect(10, H - 18, 20, 18);
         ctx.fillRect(W - 30, H - 18, 20, 18);
       }
@@ -975,8 +981,8 @@ export function buildPreviewDemoState(time, campaignId) {
 export function paintReflexiveCueCanvas(canvas, count = 1, time = 0) {
   if (!canvas || typeof canvas.getContext !== "function") return;
   const dpr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
-  const cssW = count > 1 ? 104 : 52;
-  const cssH = 44;
+  const cssW = count > 1 ? 116 : 78;
+  const cssH = 48;
   canvas.width = Math.round(cssW * dpr);
   canvas.height = Math.round(cssH * dpr);
   canvas.style.width = `${cssW}px`;
@@ -996,13 +1002,15 @@ export function paintReflexiveCueCanvas(canvas, count = 1, time = 0) {
   const roles = ["student_striker", "student_tank", "student_medic"];
   const total = count > 1 ? 3 : 1;
   for (let i = 0; i < total; i += 1) {
-    const cx = total === 1 ? cssW * 0.5 : 20 + i * 32;
+    const cx = total === 1 ? cssW * 0.5 : 22 + i * 36;
     const cy = 20;
     drawDitheredHalo(ctx, cx, cy, 13, count > 1 ? "#8cf2ff" : "#fff0a6", 0.38);
     drawPixelSprite(ctx, roles[i % roles.length], Math.floor(time * 6 + i), cx, cy, 1.45);
   }
 
-  drawPixelCallout(ctx, cssW * 0.5, 37, total === 1 ? "1 STUDENT" : "3 STUDENTS", count > 1 ? "#8cf2ff" : "#fff0a6", 0.62);
+  drawPixelCallout(ctx, cssW * 0.5, 39, total === 1 ? "1 STUDENT" : "3 STUDENTS", count > 1 ? "#8cf2ff" : "#fff0a6", 0.9, {
+    maxWidth: cssW - 8
+  });
 }
 
 /**

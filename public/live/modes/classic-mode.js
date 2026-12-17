@@ -4,7 +4,7 @@
 // holographic score pillars, brass confetti cannons, and twinkling marquee arch bulbs.
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
-import { Spring1D } from "../live-vfx.js";
+import { Spring1D } from "../live-vfx.js?v=4";
 import {
   BIOME_PALETTES,
   drawBayerBackdrop,
@@ -12,11 +12,11 @@ import {
   drawPixelBanner,
   drawPixelCrowdWave,
   fillTiledRect
-} from "../live-pixel-atlas.js";
+} from "../live-pixel-atlas.js?v=4";
 import {
   drawArticulatedAvatar,
   drawForegroundFrame
-} from "../live-stage.js";
+} from "../live-stage.js?v=4";
 
 export function createClassicModeRenderer() {
   const riserSprings = Array.from({ length: 5 }, () => new Spring1D(0.22, 125, 15));

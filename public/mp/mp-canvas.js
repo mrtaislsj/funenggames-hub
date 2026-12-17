@@ -6,7 +6,7 @@
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
 import { mpSprites } from "./mp-sprites.js";
-import { VFXEngine } from "../live/live-vfx.js?v=3";
+import { VFXEngine } from "../live/live-vfx.js?v=4";
 import {
   BIOME_PALETTES,
   drawBayerBackdrop,
@@ -21,7 +21,7 @@ import {
   drawPixelSprite,
   fillTiledRect,
   prebakeAllPixelSprites
-} from "../live/live-pixel-atlas.js?v=3";
+} from "../live/live-pixel-atlas.js?v=4";
 import {
   ART_STYLE_META,
   PIXEL32_H,
@@ -30,7 +30,7 @@ import {
   drawArticulatedAvatar,
   drawForegroundFrame,
   drawProceduralCrest
-} from "../live/live-stage.js?v=3";
+} from "../live/live-stage.js?v=4";
 
 export {
   BIOME_PALETTES,
@@ -208,11 +208,23 @@ export class ParticlePool {
         ctx.lineWidth = Math.max(1, Math.round(2 * t));
         ctx.strokeRect(px - radius, py - radius, radius * 2, radius * 2);
       } else if (p.kind === "hitsplat") {
-        ctx.fillStyle = "#0d0b1c";
-        ctx.fillRect(px - 15, py - 9, 30, 18);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(px - 14, py - 8, 28, 16);
-        drawPixelCallout(ctx, px, py + 1, p.text, "#fdf6e2", 0.9);
+        if (ctx.__hiDpiQueue && !ctx.__isPreview && !ctx.__isReflection) {
+          ctx.__hiDpiQueue.push({
+            kind: "hitsplat",
+            x: px,
+            y: py,
+            text: String(p.text || ""),
+            bgColor: p.color || "#d92b3a",
+            textColor: "#fdf6e2",
+            alpha: Math.min(1, t * 1.4)
+          });
+        } else if (!ctx.__isPreview && !ctx.__isReflection) {
+          ctx.fillStyle = "#0d0b1c";
+          ctx.fillRect(px - 15, py - 9, 30, 18);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(px - 14, py - 8, 28, 16);
+          drawPixelCallout(ctx, px, py + 1, p.text, "#fdf6e2", 0.9);
+        }
       } else if (p.kind === "coin") {
         ctx.fillStyle = "#0d0b1c";
         ctx.fillRect(px - 3, py - 4, 6, 8);
@@ -285,8 +297,21 @@ export function drawBevelBar(ctx, x, y, w, h, pct, fillTop = "#38d973", fillBot 
   ctx.fillRect(ix + 1, iy + ih - 3, 2, 2);
   ctx.fillRect(ix + iw - 3, iy + ih - 3, 2, 2);
 
-  if (label) {
-    drawPixelCallout(ctx, ix + Math.round(iw * 0.5), iy + Math.round(ih * 0.5) + 1, label, "#fdf6e2", 0.9);
+  if (label && !ctx.__isReflection && !ctx.__isPreview) {
+    if (ctx.__hiDpiQueue) {
+      ctx.__hiDpiQueue.push({
+        kind: "bar_hud",
+        x: ix,
+        y: iy,
+        w: iw,
+        h: ih,
+        centerText: String(label),
+        labelColor: "#fdf6e2",
+        accentColor: fillTop
+      });
+    } else {
+      drawPixelCallout(ctx, ix + Math.round(iw * 0.5), iy + Math.round(ih * 0.5) + 1, label, "#fdf6e2", 0.9);
+    }
   }
   ctx.restore();
 }

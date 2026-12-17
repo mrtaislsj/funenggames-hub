@@ -1546,20 +1546,42 @@ export function drawPixelCrowdWave(ctx, x, y, width, count, time, waveActive = f
   }
 }
 
-export function drawPixelCallout(ctx, x, y, text, color = "#fff0a6", scale = 1) {
-  if (!text) return;
+export function drawPixelCallout(ctx, x, y, text, color = "#fff0a6", scale = 1, opts = null) {
+  if (!text || ctx.__isReflection || ctx.__isPreview) return;
+  if (ctx.__hiDpiQueue) {
+    ctx.__hiDpiQueue.push({
+      kind: "callout",
+      x,
+      y,
+      text: String(text),
+      color,
+      scale: Number(scale) || 1,
+      alpha: typeof ctx.globalAlpha === "number" ? ctx.globalAlpha : 1,
+      pill: Boolean(opts?.pill)
+    });
+    return;
+  }
   const ix = Math.round(x);
   const iy = Math.round(y);
+  const fs = Math.max(10, Math.round(11 * (Number(scale) || 1)));
   ctx.save();
-  ctx.font = `900 ${Math.max(8, Math.round(10 * scale))}px "Silkscreen", "Press Start 2P", "Orbitron", monospace`;
+  ctx.imageSmoothingEnabled = true;
+  ctx.font = `900 ${fs}px "Plus Jakarta Sans", "Nunito", system-ui, -apple-system, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#0d0b1c";
-  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 2]]) {
-    ctx.fillText(text, ix + dx, iy + dy);
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  ctx.strokeStyle = "#0d0b1c";
+  ctx.lineWidth = Math.max(2.5, Math.round(fs * 0.28));
+  if (opts?.maxWidth) {
+    ctx.strokeText(String(text), ix, iy, opts.maxWidth);
+    ctx.fillStyle = color;
+    ctx.fillText(String(text), ix, iy, opts.maxWidth);
+  } else {
+    ctx.strokeText(String(text), ix, iy);
+    ctx.fillStyle = color;
+    ctx.fillText(String(text), ix, iy);
   }
-  ctx.fillStyle = color;
-  ctx.fillText(text, ix, iy);
   ctx.restore();
 }
 

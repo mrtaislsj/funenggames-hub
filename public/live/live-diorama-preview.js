@@ -4,13 +4,13 @@
 // Features IntersectionObserver offscreen pausing, document.hidden auto-pause, DPR <= 2, and dt <= 0.05.
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
-import { PREVIEW_H, PREVIEW_W, StageRenderer } from "./live-stage.js?v=3";
-import { registerAllLiveModeRenderers } from "./modes/index.js?v=3";
-import { createMpBossRaidSceneRenderer } from "../mp/arenas/arena-boss-raid.js?v=3";
-import { createMpGrandPrixSceneRenderer } from "../mp/arenas/arena-grand-prix.js?v=3";
-import { createMpGoldRushSceneRenderer } from "../mp/arenas/arena-gold-rush.js?v=3";
-import { createMpTerritorySceneRenderer } from "../mp/arenas/arena-territory.js?v=3";
-import { createMpPetArenaSceneRenderer } from "../mp/arenas/arena-pet-arena.js?v=3";
+import { PREVIEW_H, PREVIEW_W, StageRenderer } from "./live-stage.js?v=4";
+import { registerAllLiveModeRenderers } from "./modes/index.js?v=4";
+import { createMpBossRaidSceneRenderer } from "../mp/arenas/arena-boss-raid.js?v=4";
+import { createMpGrandPrixSceneRenderer } from "../mp/arenas/arena-grand-prix.js?v=4";
+import { createMpGoldRushSceneRenderer } from "../mp/arenas/arena-gold-rush.js?v=4";
+import { createMpTerritorySceneRenderer } from "../mp/arenas/arena-territory.js?v=4";
+import { createMpPetArenaSceneRenderer } from "../mp/arenas/arena-pet-arena.js?v=4";
 
 const DEMO_PLAYERS = Object.freeze([
   { login_id: "p1", display_name: "ALEX", score: 1450, streak: 4, team: "A", role_class: "striker" },

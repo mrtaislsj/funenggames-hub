@@ -16,14 +16,14 @@ import {
   renderWordCloudCanvas
 } from "./live-canvas.js?v=7";
 import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=2";
-import { StageRenderer, createModeCrestCanvas } from "./live-stage.js?v=3";
-import { DioramaPreviewManager } from "./live-diorama-preview.js?v=3";
+import { StageRenderer, createModeCrestCanvas } from "./live-stage.js?v=4";
+import { DioramaPreviewManager } from "./live-diorama-preview.js?v=4";
 import {
   CLIENT_BOSS_ROSTER,
   CLIENT_GAME_MODE_LIST,
   getClientModeMeta,
   registerAllLiveModeRenderers
-} from "./modes/index.js?v=3";
+} from "./modes/index.js?v=4";
 import { createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=9";
 import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=6";
 

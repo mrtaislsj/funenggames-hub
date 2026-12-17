@@ -1,10 +1,10 @@
 // Frontend Catalog & Pixel32Engine Registry for All 17 LIVE Room Game Modes
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
 
-import { createClassicModeRenderer } from "./classic-mode.js";
-import { createTeamModeRenderers } from "./team-modes.js";
-import { createCoopModeRenderers } from "./coop-modes.js";
-import { createSoloModeRenderers } from "./solo-modes.js";
+import { createClassicModeRenderer } from "./classic-mode.js?v=4";
+import { createTeamModeRenderers } from "./team-modes.js?v=4";
+import { createCoopModeRenderers } from "./coop-modes.js?v=4";
+import { createSoloModeRenderers } from "./solo-modes.js?v=4";
 
 export const CLIENT_BOSS_ROSTER = Object.freeze([
   { id: "kbd", name: "King Black Dragon", hp: 1200, sprite: "/live/bosses/kbd.png" },

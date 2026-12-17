@@ -3,14 +3,14 @@
 // bursts across all 5 dedicated arena modules under public/mp/arenas/.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { createArenaLoop } from "./mp-canvas.js?v=3";
+import { createArenaLoop } from "./mp-canvas.js?v=4";
 import { createMpDeckAdapter } from "./mp-deck-adapter.js?v=2";
 import { paintProceduralAudioIcon } from "./mp-audio.js";
-import { createBossRaidArena } from "./arenas/arena-boss-raid.js?v=3";
-import { createGrandPrixArena } from "./arenas/arena-grand-prix.js?v=3";
-import { createGoldRushArena } from "./arenas/arena-gold-rush.js?v=3";
-import { createTerritoryArena } from "./arenas/arena-territory.js?v=3";
-import { createPetArena } from "./arenas/arena-pet-arena.js?v=3";
+import { createBossRaidArena } from "./arenas/arena-boss-raid.js?v=4";
+import { createGrandPrixArena } from "./arenas/arena-grand-prix.js?v=4";
+import { createGoldRushArena } from "./arenas/arena-gold-rush.js?v=4";
+import { createTerritoryArena } from "./arenas/arena-territory.js?v=4";
+import { createPetArena } from "./arenas/arena-pet-arena.js?v=4";
 
 const ARENA_ART_STYLE = Object.freeze({
   mp_boss_raid: "pixel32",

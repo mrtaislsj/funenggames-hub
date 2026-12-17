@@ -16,9 +16,9 @@ import {
   drawPixelSprite,
   drawVolumetricLightShafts,
   fillTiledRect
-} from "../mp-canvas.js";
-import { drawPixelCloudBank } from "../../live/live-pixel-atlas.js?v=3";
-import { drawForegroundFrame } from "../../live/live-stage.js?v=3";
+} from "../mp-canvas.js?v=4";
+import { drawPixelCloudBank } from "../../live/live-pixel-atlas.js?v=4";
+import { drawForegroundFrame } from "../../live/live-stage.js?v=4";
 import { mpSprites } from "../mp-sprites.js";
 
 const POD_SPRITES = ["racing_pod", "racing_pod_blue", "racing_pod", "racing_pod_blue"];

@@ -7,17 +7,18 @@ import {
   BIOME_PALETTES,
   drawBayerBackdrop,
   drawBayerLightCone,
+  drawPixelCallout,
   drawPixelCloudBank,
   drawPixelMountainRidge,
   drawPixelSprite,
   drawPixelTree,
   fillTiledRect
-} from "../live-pixel-atlas.js";
+} from "../live-pixel-atlas.js?v=4";
 import {
   drawArticulatedAvatar,
   drawDiegeticBar,
   drawForegroundFrame
-} from "../live-stage.js";
+} from "../live-stage.js?v=4";
 
 /* =========================================================================
    1. LASER FLOOR — High-Security Reflective Cyber Vault
@@ -108,6 +109,7 @@ function createLaserFloorMode() {
             topTrim: trims[i],
             borderInk: true
           });
+          drawPixelCallout(ctx, tx + 43, 174, ["A", "B", "C", "D"][i], trims[i], 1.05, { pill: true });
         }
       }
     },

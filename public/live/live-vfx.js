@@ -4,7 +4,7 @@
 // speed-lines, confetti cannons, trauma shake, micro zoom-punch, and exact sub-frame 35-55ms hit-stop.
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
-import { drawPixelCallout } from "./live-pixel-atlas.js";
+import { drawPixelCallout } from "./live-pixel-atlas.js?v=4";
 
 export class Spring1D {
   constructor(initial = 0, stiffness = 175, damping = 18) {

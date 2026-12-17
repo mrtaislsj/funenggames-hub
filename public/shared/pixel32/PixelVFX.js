@@ -5,7 +5,7 @@
 // micro zoom-punches, 35-55ms hit-stop freeze frames, and spring-damper physics.
 // Strictly ZERO SVG elements, ZERO Unicode emojis, and ZERO pure black/white shading ramps.
 
-import { drawPixelCallout } from "./PixelAtlas32.js";
+import { drawPixelCallout } from "./PixelAtlas32.js?v=2";
 
 export class Spring1D {
   constructor(initial = 0, stiffness = 175, damping = 18) {
@@ -578,9 +578,6 @@ export class PixelVFX {
   }
 
   renderLayer(ctx, glowCtx, targetLayer = 7) {
-    const gxScale = glowCtx ? glowCtx.canvas.width / Math.max(1, ctx.canvas.width) : 0.5;
-    const gyScale = glowCtx ? glowCtx.canvas.height / Math.max(1, ctx.canvas.height) : 0.5;
-
     ctx.save();
     for (let i = 0; i < POOL_CAPACITY; i += 1) {
       const p = this.pool[i];
@@ -659,8 +656,8 @@ export class PixelVFX {
         glowCtx.save();
         glowCtx.globalAlpha = Math.min(0.55, fade * 0.42);
         glowCtx.fillStyle = p.color;
-        const gr = p.kind === "shockwave" ? 6 : 3;
-        glowCtx.fillRect(Math.round(ix * gxScale) - gr, Math.round(iy * gyScale) - gr, gr * 2, gr * 2);
+        const gr = p.kind === "shockwave" ? 8 : 4;
+        glowCtx.fillRect(ix - gr, iy - gr, gr * 2, gr * 2);
         glowCtx.restore();
       }
     }

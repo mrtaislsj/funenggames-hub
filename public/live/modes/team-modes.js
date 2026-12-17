@@ -4,7 +4,7 @@
 //        reactor_overload, mecha_hangar, potion_cauldron
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
-import { Spring1D } from "../live-vfx.js";
+import { Spring1D } from "../live-vfx.js?v=4";
 import {
   BIOME_PALETTES,
   drawBayerBackdrop,
@@ -18,13 +18,13 @@ import {
   drawPixelSprite,
   drawPixelTree,
   fillTiledRect
-} from "../live-pixel-atlas.js";
+} from "../live-pixel-atlas.js?v=4";
 import {
   drawArticulatedAvatar,
   drawDiegeticBar,
   drawForegroundFrame,
   drawProceduralCrest
-} from "../live-stage.js";
+} from "../live-stage.js?v=4";
 
 /* =========================================================================
    1. TUG-OF-WAR ARENA — Industrial-Arcane Molten Foundry Pit

@@ -4,7 +4,7 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import { createArenaLoop } from "./mp-canvas.js?v=3";
-import { createMpDeckAdapter } from "./mp-deck-adapter.js";
+import { createMpDeckAdapter } from "./mp-deck-adapter.js?v=2";
 import { paintProceduralAudioIcon } from "./mp-audio.js";
 import { createBossRaidArena } from "./arenas/arena-boss-raid.js?v=3";
 import { createGrandPrixArena } from "./arenas/arena-grand-prix.js?v=3";

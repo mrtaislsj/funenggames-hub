@@ -186,13 +186,13 @@ export function createMpDeckAdapter({
     }, STUDY_CARD_MS);
   }
 
-  async function submitAnswer(item, answerPayload) {
-    if (busy || destroyed) return;
+  async function submitAnswer(item, answerPayload, { onFeedback } = {}) {
+    if (busy || destroyed) return { ok: false, ignored: true };
     const elapsedMs = Math.round(performance.now() - shownAtMs);
     if (elapsedMs < ANTI_SPAM_MS) {
       busy = true;
       showAntiSpamPause("Read carefully!");
-      return;
+      return { ok: false, antiSpam: true };
     }
 
     busy = true;
@@ -209,11 +209,11 @@ export function createMpDeckAdapter({
           answer: answerPayload
         })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
       if (data?.anti_spam) {
         showAntiSpamPause(data.message || "Read carefully!");
-        return;
+        return { ok: false, antiSpam: true };
       }
 
       if (data?.state && typeof onStateUpdated === "function") {
@@ -222,10 +222,13 @@ export function createMpDeckAdapter({
 
       if (!res.ok || !data?.ok) {
         busy = false;
+        if (typeof onFeedback === "function") {
+          onFeedback(data?.error || "Could not submit answer. Please try again.");
+        }
         if (data?.finished && typeof onMatchFinished === "function") {
           onMatchFinished(data.state);
         }
-        return;
+        return { ok: false, error: data?.error || "Could not submit answer." };
       }
 
       if (data.finished || data.state?.room?.status === "finished") {
@@ -233,7 +236,7 @@ export function createMpDeckAdapter({
         if (typeof onMatchFinished === "function") {
           onMatchFinished(data.state);
         }
-        return;
+        return { ok: true, finished: true };
       }
 
       if (data.is_correct) {
@@ -251,12 +254,18 @@ export function createMpDeckAdapter({
             multiplierUsed: data.multiplier_used || 1
           });
         }
+        return { ok: true, isCorrect: true };
       } else {
         audio?.playWrong?.();
         showStudyCard(item, data.your_answer_display, data.correct_display);
+        return { ok: true, isCorrect: false };
       }
     } catch {
       busy = false;
+      if (typeof onFeedback === "function") {
+        onFeedback("Network error sending answer. Please try again.");
+      }
+      return { ok: false, error: "Network error sending answer." };
     }
   }
 
@@ -364,34 +373,85 @@ export function createMpDeckAdapter({
     }
 
     if (item.type === "type_answer") {
-      const box = document.createElement("div");
+      const box = document.createElement("form");
       box.className = "mp-type-box";
+      box.noValidate = true;
+
       const input = document.createElement("input");
       input.type = "text";
       input.maxLength = 20;
+      input.enterKeyHint = "send";
       input.className = "mp-type-input";
       input.placeholder = "Type your answer (max 20 chars)...";
       input.autocomplete = "off";
+      input.autocapitalize = "off";
+      input.spellcheck = false;
+
+      const feedbackEl = document.createElement("div");
+      feedbackEl.style.minHeight = "18px";
+      feedbackEl.style.fontSize = "12.5px";
+      feedbackEl.style.fontWeight = "800";
+      feedbackEl.style.color = "#fca5a5";
+      feedbackEl.style.textAlign = "center";
 
       const btn = document.createElement("button");
-      btn.type = "button";
+      btn.type = "submit";
       btn.className = "mp-btn mp-btn-primary";
+      btn.style.touchAction = "manipulation";
       btn.textContent = "SUBMIT ANSWER";
 
-      const go = () => {
-        const val = input.value.trim();
-        if (!val) return;
-        submitAnswer(item, { text: val });
+      let touchSubmitAtMs = 0;
+      const go = async () => {
+        if (busy) return;
+        const val = input.value.trim().slice(0, 20).trim();
+        if (!val) {
+          feedbackEl.textContent = "Please type an answer first.";
+          input.focus();
+          return;
+        }
+        feedbackEl.textContent = "";
+        input.blur();
+        btn.disabled = true;
+        btn.textContent = "CHECKING...";
+        const res = await submitAnswer(item, { text: val }, {
+          onFeedback(msg) {
+            feedbackEl.textContent = msg;
+          }
+        });
+        if (!res?.ok && btn.isConnected) {
+          btn.disabled = false;
+          btn.textContent = "SUBMIT ANSWER";
+        }
       };
-      btn.addEventListener("click", go);
+
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch" || e.pointerType === "pen") {
+          e.preventDefault();
+          touchSubmitAtMs = Date.now();
+          go();
+        }
+      });
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        if (Date.now() - touchSubmitAtMs < 450) return;
+        go();
+      });
+      input.addEventListener("input", () => {
+        if (feedbackEl.textContent) feedbackEl.textContent = "";
+      });
       input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !e.isComposing) {
           e.preventDefault();
           go();
         }
       });
+      box.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (Date.now() - touchSubmitAtMs < 450) return;
+        go();
+      });
 
-      box.append(input, btn);
+      box.append(input, btn, feedbackEl);
       overlayEl.appendChild(box);
       return;
     }

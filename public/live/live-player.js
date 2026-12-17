@@ -83,7 +83,9 @@ export function createLivePlayerController({
     serverOffsetMs: 0,
     antiMashTimer: null,
     pendingShieldTaps: 0,
-    shieldFlushTimer: null
+    shieldFlushTimer: null,
+    pollSeq: 0,
+    latestAppliedPollSeq: 0
   };
 
   let modeTriggerHostEl = null;
@@ -528,6 +530,7 @@ export function createLivePlayerController({
 
   async function pollStateOnce() {
     if (!state.pin) return;
+    const myPollSeq = ++state.pollSeq;
     try {
       const res = await fetch(`/api/live/state?pin=${encodeURIComponent(state.pin)}`, {
         credentials: "same-origin",
@@ -535,6 +538,8 @@ export function createLivePlayerController({
       });
       const data = await res.json();
       if (!res.ok || !data.ok) return;
+      if (myPollSeq < state.latestAppliedPollSeq) return;
+      state.latestAppliedPollSeq = myPollSeq;
 
       const prevPhase = state.snapshot?.room?.phase;
       state.snapshot = data;
@@ -594,8 +599,10 @@ export function createLivePlayerController({
   }
 
   async function submitAnswer(answerPayload) {
-    if (state.submitting || !state.pin || !state.snapshot?.room) return;
+    if (state.submitting || !state.pin || !state.snapshot?.room) return { ok: false, ignored: true };
     state.submitting = true;
+    const submitRoomIndex = state.snapshot.room.current_index;
+    const submitSeqGuard = ++state.pollSeq;
     try {
       const res = await fetch("/api/live/answer", {
         method: "POST",
@@ -603,33 +610,48 @@ export function createLivePlayerController({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pin: state.pin,
-          item_index: state.snapshot.room.current_index,
+          item_index: submitRoomIndex,
           answer: answerPayload
         })
       });
-      const data = await res.json();
-      state.submitting = false;
+      const data = await res.json().catch(() => null);
 
-      if (!res.ok || !data.ok) {
+      if (!res.ok || !data?.ok) {
         if (data?.penalized || data?.fine === 50) {
           if (typeof data.points === "number" && typeof onPointsChanged === "function") {
             onPointsChanged(data.points);
           }
           showPenaltyModal(data.error);
-          return;
+          return { ok: false, penalized: true };
         }
         notify(data?.error || "Could not submit answer.");
         if (data?.alreadyAnswered || data?.staleItem || data?.closed) {
           pollStateOnce();
         }
-        return;
+        return { ok: false, error: data?.error || "Could not submit answer." };
       }
 
+      // Advance poll guard so any older in-flight poll cannot revert our locked-in state
+      state.latestAppliedPollSeq = Math.max(state.latestAppliedPollSeq, submitSeqGuard);
+      if (state.snapshot && state.snapshot.room?.current_index === submitRoomIndex) {
+        state.snapshot.my_answer = {
+          ...(state.snapshot.my_answer || {}),
+          locked_in: true,
+          answer: data.answer || answerPayload
+        };
+      }
       audio.play("lock");
       await pollStateOnce();
+      // Fallback: if pollStateOnce failed transiently, still transition student UI to Locked In
+      if (state.snapshot?.my_answer?.locked_in && !state.stageRenderKey.includes("|locked|")) {
+        renderPlayerStage();
+      }
+      return { ok: true, data };
     } catch {
-      state.submitting = false;
       notify("Network error sending answer.");
+      return { ok: false, error: "Network error sending answer." };
+    } finally {
+      state.submitting = false;
     }
   }
 
@@ -1019,7 +1041,10 @@ export function createLivePlayerController({
       room.game_mode === "trebuchet_siege" &&
       room.mode_state?.reload_lock_item?.[myLoginLower] === Number(room.current_index);
     const guardWindowMs = isSootLocked ? 3050 : 1250;
-    const guardRemainingMs = !isAdminPlayer && SCORED_TYPES.has(item.type) ? Math.max(0, guardWindowMs - elapsedMs) : 0;
+    const guardRemainingMs =
+      !isAdminPlayer && SCORED_TYPES.has(item.type)
+        ? Math.min(guardWindowMs, Math.max(0, guardWindowMs - elapsedMs))
+        : 0;
 
     if (guardRemainingMs > 40) {
       const guardOverlay = document.createElement("div");
@@ -1139,20 +1164,24 @@ export function createLivePlayerController({
               : 200;
 
       const form = document.createElement("form");
+      form.noValidate = true;
+      form.style.width = "100%";
       form.style.flex = "1";
       form.style.minHeight = "0";
       form.style.display = "flex";
       form.style.flexDirection = "column";
       form.style.justifyContent = maxLen > 30 ? "space-between" : "flex-start";
       form.style.gap = "10px";
+      form.style.padding = "2px";
+      form.style.boxSizing = "border-box";
       form.style.overflowY = "auto";
 
       const isMultiline = maxLen > 30;
       const inputEl = document.createElement(isMultiline ? "textarea" : "input");
       if (isMultiline) {
         inputEl.className = "live-textarea";
-        inputEl.style.flex = "1";
-        inputEl.style.minHeight = "0";
+        inputEl.style.flex = "1 1 0";
+        inputEl.style.minHeight = "44px";
         inputEl.style.resize = "none";
         inputEl.style.fontSize = "clamp(14px, 2.1vh, 18px)";
       } else {
@@ -1164,9 +1193,12 @@ export function createLivePlayerController({
       }
       inputEl.maxLength = maxLen;
       inputEl.autocomplete = "off";
+      inputEl.autocapitalize = "off";
+      inputEl.spellcheck = false;
       inputEl.placeholder = `Type your response (max ${maxLen} chars, kind words only, no emojis)...`;
 
       const footRow = document.createElement("div");
+      footRow.style.width = "100%";
       footRow.style.display = "flex";
       footRow.style.alignItems = "center";
       footRow.style.justifyContent = "space-between";
@@ -1186,29 +1218,65 @@ export function createLivePlayerController({
       const sub = document.createElement("button");
       sub.type = "submit";
       sub.className = "live-btn live-btn-success live-ipad-submit-bar";
-      sub.style.flex = "1";
+      sub.style.flex = "1 1 0";
+      sub.style.width = "auto";
+      sub.style.minWidth = "0";
+      sub.style.touchAction = "manipulation";
       sub.textContent = "Submit Response";
 
-      const handleTextSubmit = () => {
-        const txt = inputEl.value.trim();
+      let touchSubmitAtMs = 0;
+      const handleTextSubmit = async () => {
+        if (state.submitting) return;
+        const rawTxt = inputEl.value.trim();
+        if (!rawTxt) {
+          notify("Please type an answer first.");
+          inputEl.focus();
+          return;
+        }
+        const txt = rawTxt.slice(0, maxLen).trim();
         if (!txt) {
           notify("Please type an answer first.");
           inputEl.focus();
           return;
         }
-        submitAnswer({ text: txt });
+        inputEl.blur();
+        sub.disabled = true;
+        sub.textContent = "Submitting...";
+        const result = await submitAnswer({ text: txt });
+        if (!result?.ok && sub.isConnected) {
+          sub.disabled = false;
+          sub.textContent = "Submit Response";
+        }
       };
 
-      // Prevent iPad virtual keyboard blur from swallowing Submit tap
+      // On touch/pen (iPad/tablet), submit on pointerdown before keyboard blur shifts viewport layout.
+      // On desktop mouse, let native click / form submit handle activation cleanly with button press feedback.
       sub.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch" || e.pointerType === "pen") {
+          e.preventDefault();
+          touchSubmitAtMs = Date.now();
+          handleTextSubmit();
+        }
+      });
+      sub.addEventListener("click", (e) => {
         e.preventDefault();
+        if (Date.now() - touchSubmitAtMs < 450) return;
         handleTextSubmit();
       });
+      if (!isMultiline) {
+        inputEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.isComposing) {
+            e.preventDefault();
+            handleTextSubmit();
+          }
+        });
+      }
 
       footRow.append(countEl, sub);
       form.append(inputEl, footRow);
       form.addEventListener("submit", (e) => {
         e.preventDefault();
+        if (Date.now() - touchSubmitAtMs < 450) return;
         handleTextSubmit();
       });
       zoneEl.appendChild(form);

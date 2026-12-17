@@ -3,7 +3,7 @@
 
 import { createMpAudioController, paintProceduralAudioIcon } from "./mp-audio.js";
 import { mountMpPodiumCanvas } from "./mp-canvas.js?v=3";
-import { createMpArenaController } from "./mp-arenas.js?v=3";
+import { createMpArenaController } from "./mp-arenas.js?v=4";
 import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
 import { MP_PRESET_CATALOG, mountMpPublisherPanel, mountMpReportsDashboard } from "./mp-reports.js?v=6";
 import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=3";

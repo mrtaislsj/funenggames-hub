@@ -969,10 +969,13 @@ export function getArenaMaterial(name, extra = null) {
     ...(extra || {})
   };
   let mat;
-  if (props.physical) {
-    const phys = { ...props.physical };
-    if (phys.sheenColor !== undefined) phys.sheenColor = new THREE.Color(phys.sheenColor);
-    mat = new THREE.MeshPhysicalMaterial({ ...matOpts, ...phys });
+  if (name === "glacierIce" || name === "marble") {
+    mat = new THREE.MeshPhysicalMaterial({
+      ...matOpts,
+      clearcoat: name === "glacierIce" ? 0.92 : 0.82,
+      clearcoatRoughness: 0.1,
+      ...(name === "glacierIce" ? { transparent: true, opacity: 0.93 } : {})
+    });
   } else {
     mat = new THREE.MeshStandardMaterial(matOpts);
   }

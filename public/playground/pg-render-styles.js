@@ -12,7 +12,6 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import {
   PLAYGROUND_ARENA_BY_ID,
   PLAYGROUND_QUALITY_PRESETS,
@@ -187,55 +186,23 @@ export function applyStyleToSceneRoot(root, styleId = "pbr_ultra") {
       if (!m.userData._pgOrigProps) {
         m.userData._pgOrigProps = {
           roughness: m.roughness,
-          metalness: m.metalness,
-          envMapIntensity: m.envMapIntensity ?? 1.0,
-          clearcoat: m.clearcoat ?? 0,
-          clearcoatRoughness: m.clearcoatRoughness ?? 0.2,
-          sheen: m.sheen ?? 0,
-          iridescence: m.iridescence ?? 0,
-          anisotropy: m.anisotropy ?? 0
+          envMapIntensity: m.envMapIntensity ?? 1.0
         };
       }
       const orig = m.userData._pgOrigProps;
 
       if (styleId === "pbr_ultra" || styleId === "cinematic_bokeh") {
         m.envMapIntensity = orig.envMapIntensity * 1.28;
-        if (m.isMeshPhysicalMaterial) {
-          if (surf === "wet_stone" || surf === "marble") {
-            m.clearcoat = Math.max(orig.clearcoat, 0.72);
-            m.clearcoatRoughness = 0.16;
-          } else if (surf === "cloth" || surf === "snow") {
-            m.sheen = Math.max(orig.sheen, 0.85);
-            m.sheenRoughness = 0.42;
-          } else if (surf === "crystal" || surf === "stained_glass" || surf === "ice") {
-            m.iridescence = Math.max(orig.iridescence, 0.74);
-            m.clearcoat = Math.max(orig.clearcoat, 0.92);
-          } else if (surf === "metal") {
-            m.anisotropy = Math.max(orig.anisotropy, 0.65);
-          }
-        }
+        m.roughness = surf === "wet_stone" || surf === "marble" ? Math.max(0.12, orig.roughness * 0.82) : orig.roughness;
       } else if (styleId === "volcanic_hdr") {
         m.envMapIntensity = orig.envMapIntensity * 1.22;
-        if (m.isMeshPhysicalMaterial && (surf === "wet_stone" || surf === "basalt" || surf === "foliage")) {
-          m.clearcoat = Math.max(orig.clearcoat, 0.78);
-          m.clearcoatRoughness = 0.18;
-        }
+        m.roughness = surf === "wet_stone" || surf === "basalt" ? Math.max(0.18, orig.roughness * 0.78) : orig.roughness;
       } else if (styleId === "aaa_cel_toon") {
         m.envMapIntensity = orig.envMapIntensity * 0.78;
-        if (m.isMeshPhysicalMaterial && surf !== "ice" && surf !== "crystal" && surf !== "water") {
-          m.clearcoat = orig.clearcoat * 0.35;
-        }
+        m.roughness = orig.roughness;
       } else {
         m.roughness = orig.roughness;
-        m.metalness = orig.metalness;
         m.envMapIntensity = orig.envMapIntensity;
-        if (m.isMeshPhysicalMaterial) {
-          m.clearcoat = orig.clearcoat;
-          m.clearcoatRoughness = orig.clearcoatRoughness;
-          m.sheen = orig.sheen;
-          m.iridescence = orig.iridescence;
-          m.anisotropy = orig.anisotropy;
-        }
       }
     }
   });
@@ -316,40 +283,25 @@ const DEPTH_STYLE_SHADER = {
       return normalize( vec3( -dx * 22.0, -dy * 22.0, 1.0 ) );
     }
 
-    // Fast artifact-free spiral Contact Ambient Occlusion (GTAO/SSAO hybrid)
+    // Fast artifact-free 6-tap spiral Contact Ambient Occlusion (compiles fast on ANGLE/WebGL2)
     float computeContactAO( vec2 uv, vec2 texel, float cDepth ) {
-      if ( uHasDepth < 0.5 || cDepth > 135.0 ) return 1.0;
-      float radiusPx = clamp( 18.0 / max( 2.2, cDepth * 0.24 ), 2.5, 16.0 );
+      if ( uHasDepth < 0.5 || cDepth > 125.0 ) return 1.0;
+      float radiusPx = clamp( 16.0 / max( 2.2, cDepth * 0.24 ), 2.2, 14.0 );
       float occ = 0.0;
-      float weightSum = 0.0;
       float golden = 2.39996323;
-      if ( uQualityUltra > 0.5 ) {
-        for ( int i = 0; i < 12; i ++ ) {
-          float fi = float( i ) + 0.5;
-          float r = sqrt( fi / 12.0 ) * radiusPx;
-          float ang = fi * golden + ( uv.x * 31.7 + uv.y * 17.3 );
-          vec2 off = vec2( cos( ang ), sin( ang ) ) * texel * r;
-          float sDepth = readLinDepth( uv + off );
-          float diff = cDepth - sDepth;
-          float rangeCheck = smoothstep( 1.85, 0.15, abs( diff ) );
-          occ += step( 0.045, diff ) * rangeCheck;
-          weightSum += 1.0;
-        }
-      } else {
-        for ( int i = 0; i < 6; i ++ ) {
-          float fi = float( i ) + 0.5;
-          float r = sqrt( fi / 6.0 ) * radiusPx;
-          float ang = fi * golden;
-          vec2 off = vec2( cos( ang ), sin( ang ) ) * texel * r;
-          float sDepth = readLinDepth( uv + off );
-          float diff = cDepth - sDepth;
-          float rangeCheck = smoothstep( 1.85, 0.15, abs( diff ) );
-          occ += step( 0.05, diff ) * rangeCheck;
-          weightSum += 1.0;
-        }
+      float jitter = uv.x * 31.7 + uv.y * 17.3;
+      for ( int i = 0; i < 6; i ++ ) {
+        float fi = float( i ) + 0.5;
+        float r = sqrt( fi / 6.0 ) * radiusPx;
+        float ang = fi * golden + jitter;
+        vec2 off = vec2( cos( ang ), sin( ang ) ) * texel * r;
+        float sDepth = readLinDepth( uv + off );
+        float diff = cDepth - sDepth;
+        float rangeCheck = smoothstep( 1.85, 0.15, abs( diff ) );
+        occ += step( 0.048, diff ) * rangeCheck;
       }
-      float ao = 1.0 - ( occ / max( 1.0, weightSum ) ) * uAoStrength;
-      return clamp( ao, 0.34, 1.0 );
+      float ao = 1.0 - ( occ / 6.0 ) * uAoStrength;
+      return clamp( ao, 0.36, 1.0 );
     }
 
     void main() {
@@ -379,57 +331,41 @@ const DEPTH_STYLE_SHADER = {
         // Wide razor-sharp gameplay zone (±5.2m around player) -> smooth optical blur on far towers & ultra-near props
         float coc = clamp( ( focusGap - 5.2 ) / ( cDepth < uFocusDist ? 5.5 : 34.0 ), 0.0, 1.0 ) * uBokehStrength;
         if ( coc > 0.02 ) {
-          float maxRad = mix( 4.2, 8.5, uQualityUltra ) * coc;
+          float maxRad = mix( 4.0, 7.5, uQualityUltra ) * coc;
           vec3 acc = col * 1.25;
           float wTot = 1.25;
           float golden = 2.39996323;
-          if ( uQualityUltra > 0.5 ) {
-            for ( int i = 0; i < 16; i ++ ) {
-              float fi = float( i ) + 0.5;
-              float r = sqrt( fi / 16.0 ) * maxRad;
-              float a = fi * golden;
-              vec2 sUv = clamp( sampleUv + vec2( cos( a ), sin( a ) ) * texel * r, 0.001, 0.999 );
-              vec3 sCol = texture2D( tDiffuse, sUv ).rgb;
-              float sDep = readLinDepth( sUv );
-              // Prevent sharp foreground player from bleeding onto blurry far background
-              float sGap = abs( sDep - uFocusDist );
-              float bleedGuard = ( sDep < cDepth - 1.5 && sGap < 4.5 ) ? 0.15 : 1.0;
-              float bokehBoost = 1.0 + smoothstep( 0.75, 2.2, luma( sCol ) ) * 0.85;
-              float w = bleedGuard * bokehBoost;
-              acc += sCol * w;
-              wTot += w;
-            }
-          } else {
-            for ( int i = 0; i < 8; i ++ ) {
-              float fi = float( i ) + 0.5;
-              float r = sqrt( fi / 8.0 ) * maxRad;
-              float a = fi * golden;
-              vec2 sUv = clamp( sampleUv + vec2( cos( a ), sin( a ) ) * texel * r, 0.001, 0.999 );
-              vec3 sCol = texture2D( tDiffuse, sUv ).rgb;
-              float sDep = readLinDepth( sUv );
-              float bleedGuard = ( sDep < cDepth - 1.5 && abs( sDep - uFocusDist ) < 4.5 ) ? 0.18 : 1.0;
-              acc += sCol * bleedGuard;
-              wTot += bleedGuard;
-            }
+          for ( int i = 0; i < 8; i ++ ) {
+            float fi = float( i ) + 0.5;
+            float r = sqrt( fi / 8.0 ) * maxRad;
+            float a = fi * golden;
+            vec2 sUv = clamp( sampleUv + vec2( cos( a ), sin( a ) ) * texel * r, 0.001, 0.999 );
+            vec3 sCol = texture2D( tDiffuse, sUv ).rgb;
+            float sDep = readLinDepth( sUv );
+            float bleedGuard = ( sDep < cDepth - 1.5 && abs( sDep - uFocusDist ) < 4.5 ) ? 0.16 : 1.0;
+            float bokehBoost = 1.0 + smoothstep( 0.75, 2.2, luma( sCol ) ) * 0.75;
+            float w = bleedGuard * bokehBoost;
+            acc += sCol * w;
+            wTot += w;
           }
           col = acc / max( 0.001, wTot );
         }
 
         // Slanting screen-space volumetric god-rays from sky/sun apertures
         if ( uSunVisible > 0.05 ) {
-          vec2 delta = ( uSunScreen - sampleUv ) * 0.065;
+          vec2 delta = ( uSunScreen - sampleUv ) * 0.09;
           vec2 rayUv = sampleUv;
           float shaft = 0.0;
           float decay = 1.0;
-          for ( int k = 0; k < 8; k ++ ) {
+          for ( int k = 0; k < 4; k ++ ) {
             rayUv = clamp( rayUv + delta, 0.001, 0.999 );
             float rDep = readLinDepth( rayUv );
             float skyMask = smoothstep( 85.0, 190.0, rDep );
             vec3 rCol = texture2D( tDiffuse, rayUv ).rgb;
             shaft += ( skyMask * 0.55 + smoothstep( 0.9, 2.0, luma( rCol ) ) * 0.45 ) * decay;
-            decay *= 0.86;
+            decay *= 0.82;
           }
-          col += vec3( 1.0, 0.91, 0.74 ) * ( shaft * 0.026 * uSunVisible );
+          col += vec3( 1.0, 0.91, 0.74 ) * ( shaft * 0.04 * uSunVisible );
         }
         // Subtle cinema warm-gold highlight / cool-indigo shadow color curve
         float lm = luma( col );
@@ -670,13 +606,10 @@ export class PlaygroundRenderPipeline {
         1.12
       );
       this.outputPass = new OutputPass();
-      this.fxaaPass = new ShaderPass(FXAAShader);
-      this.fxaaPass.uniforms.resolution.value.set(1 / pw, 1 / ph);
 
       composer.addPass(this.stylePass);
       composer.addPass(this.bloomPass);
       composer.addPass(this.outputPass);
-      composer.addPass(this.fxaaPass);
 
       this.composer = composer;
       this._syncPipelineUniforms();
@@ -688,7 +621,10 @@ export class PlaygroundRenderPipeline {
 
   _computeDpr() {
     const raw = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-    return this.activeQuality === "balanced_ipad" ? Math.min(raw, 1.5) : Math.min(raw, 2.0);
+    const pixels = this.width * this.height;
+    if (this.activeQuality === "balanced_ipad") return Math.min(raw, 1.25);
+    if (pixels > 2100000) return Math.min(raw, 1.25);
+    return Math.min(raw, 1.5);
   }
 
   _getOrBuildIBL(styleId, mood) {
@@ -775,9 +711,6 @@ export class PlaygroundRenderPipeline {
       const div = this.activeQuality === "balanced_ipad" ? 3 : 2;
       this.bloomPass.setSize(Math.max(1, Math.floor(this.width / div)), Math.max(1, Math.floor(this.height / div)));
     }
-    if (this.fxaaPass) {
-      this.fxaaPass.uniforms.resolution.value.set(1 / pw, 1 / ph);
-    }
   }
 
   configureWorld({ arenaId = "", mood = null, worldGroup = null, sunLight = null, hemiLight = null, skyUniforms = null } = {}) {
@@ -850,7 +783,7 @@ export class PlaygroundRenderPipeline {
 
     // Shadow map resolution scaling per Quality tier
     if (this._sunLight && this._sunLight.shadow) {
-      const targetMap = ultra ? 2048 : 1024;
+      const targetMap = ultra ? 1536 : 1024;
       if (this._sunLight.shadow.mapSize.x !== targetMap) {
         this._sunLight.shadow.mapSize.set(targetMap, targetMap);
         if (this._sunLight.shadow.map) {

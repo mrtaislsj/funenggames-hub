@@ -1643,6 +1643,20 @@ export class PlaygroundWorld3D {
 
     this._onResize = () => this._resize();
     window.addEventListener("resize", this._onResize);
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this._stopLoop();
+    };
+    this._onContextRestored = () => {
+      if (this.renderPipeline) this.renderPipeline._composerFailed = true;
+      if (!document.hidden) this._startLoop();
+    };
+    this._onPageHide = () => {
+      this.dispose();
+    };
+    this.canvas.addEventListener("webglcontextlost", this._onContextLost, false);
+    this.canvas.addEventListener("webglcontextrestored", this._onContextRestored, false);
+    window.addEventListener("pagehide", this._onPageHide);
     this._onVis = () => {
       if (document.hidden) {
         this._stopLoop();
@@ -2642,6 +2656,9 @@ export class PlaygroundWorld3D {
     window.removeEventListener("resize", this._onResize);
     window.removeEventListener("keydown", this._onKeyDown);
     window.removeEventListener("keyup", this._onKeyUp);
+    window.removeEventListener("pagehide", this._onPageHide);
+    this.canvas.removeEventListener("webglcontextlost", this._onContextLost);
+    this.canvas.removeEventListener("webglcontextrestored", this._onContextRestored);
     document.removeEventListener("visibilitychange", this._onVis);
     if (this.activeWorld) this.activeWorld.dispose();
     if (this.renderPipeline) this.renderPipeline.dispose();

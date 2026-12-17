@@ -14,7 +14,7 @@ import {
   renderCountdownBarCanvas,
   renderPodiumCanvas,
   renderWordCloudCanvas
-} from "./live-canvas.js?v=6";
+} from "./live-canvas.js?v=7";
 import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=2";
 import { StageRenderer, createModeCrestCanvas } from "./live-stage.js?v=3";
 import { DioramaPreviewManager } from "./live-diorama-preview.js?v=3";
@@ -24,7 +24,7 @@ import {
   getClientModeMeta,
   registerAllLiveModeRenderers
 } from "./modes/index.js?v=3";
-import { build13FormatShowcaseDeck, createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=9";
+import { createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=9";
 import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=6";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
@@ -530,9 +530,14 @@ export function createLiveHostController({
             Whole-Class Interactive Quiz, Polls, Word Cloud, Brainstorm &amp; Slides — Zero-Cost Edge Sync
           </div>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="live-btn live-btn-gold" data-new-deck="1">+ Create / Import Deck</button>
-          <button type="button" class="live-btn" data-quick-sample="1">+ Save 13-Format Demo Deck</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button
+            type="button"
+            class="live-btn live-btn-gold live-btn-circle-plus"
+            data-new-deck="1"
+            title="Create / Import Deck"
+            aria-label="Create / Import Deck"
+          >+</button>
         </div>
       </div>
     `;
@@ -835,7 +840,7 @@ export function createLiveHostController({
       empty.style.background = "rgba(8,13,28,0.8)";
       empty.style.color = "var(--live-muted)";
       empty.textContent =
-        "No Live decks saved yet. Click '+ Save 13-Format Demo Deck' or '+ Create / Import Deck' above to begin!";
+        "No Live decks saved yet. Click the yellow '+' button above to create or import a deck!";
       setupCard.appendChild(empty);
     } else {
       const deckList = document.createElement("div");
@@ -873,14 +878,18 @@ export function createLiveHostController({
 
         const launchBtn = document.createElement("button");
         launchBtn.type = "button";
-        launchBtn.className = "live-btn live-btn-success";
-        launchBtn.textContent = "Launch LIVE Room";
+        launchBtn.className = "live-btn live-btn-success live-btn-icon";
+        launchBtn.title = "Launch LIVE Room";
+        launchBtn.setAttribute("aria-label", "Launch LIVE Room");
+        launchBtn.appendChild(createLivePixelIconCanvas("play", 2));
         launchBtn.addEventListener("click", () => launchRoomWithSet(s.id));
 
         const editBtn = document.createElement("button");
         editBtn.type = "button";
-        editBtn.className = "live-btn";
-        editBtn.textContent = "Edit";
+        editBtn.className = "live-btn live-btn-icon";
+        editBtn.title = "Edit Deck";
+        editBtn.setAttribute("aria-label", "Edit Deck");
+        editBtn.appendChild(createLivePixelIconCanvas("pencil", 2));
         editBtn.addEventListener("click", () => {
           teardownTheaterStage();
           state.mode = "builder";
@@ -890,8 +899,10 @@ export function createLiveHostController({
 
         const exportBtn = document.createElement("button");
         exportBtn.type = "button";
-        exportBtn.className = "live-btn";
-        exportBtn.textContent = "Export CSV";
+        exportBtn.className = "live-btn live-btn-icon";
+        exportBtn.title = "Export CSV";
+        exportBtn.setAttribute("aria-label", "Export CSV");
+        exportBtn.appendChild(createLivePixelIconCanvas("download", 2));
         exportBtn.addEventListener("click", () => {
           const filename = downloadDeckCsv(s);
           notify(`Exported "${s.title}" to ${filename}`);
@@ -899,8 +910,10 @@ export function createLiveHostController({
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
-        delBtn.className = "live-btn live-btn-danger";
-        delBtn.textContent = "Delete";
+        delBtn.className = "live-btn live-btn-danger live-btn-icon";
+        delBtn.title = "Delete Deck";
+        delBtn.setAttribute("aria-label", "Delete Deck");
+        delBtn.appendChild(createLivePixelIconCanvas("trash", 2));
         delBtn.addEventListener("click", async () => {
           await fetch("/api/live/sets", {
             method: "POST",
@@ -926,21 +939,6 @@ export function createLiveHostController({
       state.mode = "builder";
       renderHeaderControls();
       builder.openNew();
-    });
-
-    setupCard.querySelector("[data-quick-sample]")?.addEventListener("click", async () => {
-      const sample = build13FormatShowcaseDeck();
-      const res = await fetch("/api/live/sets", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(sample)
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        notify("Created 13-Format Interactive Showcase Deck!");
-        loadSetsAndRender();
-      }
     });
   }
 

@@ -1208,6 +1208,62 @@ const PIXEL_ICONS = {
     "...KKKKKK...",
     "............",
     "............"
+  ],
+  play: [
+    "............",
+    "..KK........",
+    "..KWWK......",
+    "..KWWWK.....",
+    "..KWWWWK....",
+    "..KWWWWWK...",
+    "..KWWWWWK...",
+    "..KWWWWK....",
+    "..KWWWK.....",
+    "..KWWK......",
+    "..KK........",
+    "............"
+  ],
+  pencil: [
+    "........KK..",
+    ".......KPPK.",
+    "......KSPPK.",
+    ".....KYYKK..",
+    "....KYYYK...",
+    "...KYYTK....",
+    "..KYYTK.....",
+    ".KYYTK......",
+    ".KWTK.......",
+    ".KWK........",
+    ".KK.........",
+    "............"
+  ],
+  download: [
+    "....KKKK....",
+    "....KWWK....",
+    "....KWWK....",
+    "....KWWK....",
+    ".KKKWWWWKKK.",
+    ".KCCCCCCCCK.",
+    "..KCCCCCCK..",
+    "...KCCCCK...",
+    "....KKKK....",
+    ".KKKKKKKKKK.",
+    ".KWWWWWWWWK.",
+    ".KKKKKKKKKK."
+  ],
+  trash: [
+    "....KKKK....",
+    ".KKKKKKKKKK.",
+    ".KWWWWWWWWK.",
+    ".KKKKKKKKKK.",
+    "..KWWWWWWK..",
+    "..KWKWWKWK..",
+    "..KWKWWKWK..",
+    "..KSKSSKSK..",
+    "..KSKSSKSK..",
+    "..KSSSSSSK..",
+    "..KKKKKKKK..",
+    "............"
   ]
 };
 

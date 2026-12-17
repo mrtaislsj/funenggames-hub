@@ -639,6 +639,24 @@ body[data-live-scene="urgent"] .live-topbar {
   color: #090d16;
 }
 
+.live-btn-circle-plus {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.live-btn-icon {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
 .live-btn-danger {
   border-color: #fca5a5;
   border-bottom-color: #7f1d1d;

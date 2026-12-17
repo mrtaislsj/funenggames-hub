@@ -24,7 +24,7 @@ import {
   getClientModeMeta,
   registerAllLiveModeRenderers
 } from "./modes/index.js?v=3";
-import { build13FormatShowcaseDeck, createLiveBuilderController } from "./live-builder.js?v=7";
+import { build13FormatShowcaseDeck, createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=8";
 import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=6";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
@@ -888,6 +888,15 @@ export function createLiveHostController({
           builder.openEdit(s);
         });
 
+        const exportBtn = document.createElement("button");
+        exportBtn.type = "button";
+        exportBtn.className = "live-btn";
+        exportBtn.textContent = "Export CSV";
+        exportBtn.addEventListener("click", () => {
+          const filename = downloadDeckCsv(s);
+          notify(`Exported "${s.title}" to ${filename}`);
+        });
+
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "live-btn live-btn-danger";
@@ -902,7 +911,7 @@ export function createLiveHostController({
           loadSetsAndRender();
         });
 
-        btns.append(launchBtn, editBtn, delBtn);
+        btns.append(launchBtn, editBtn, exportBtn, delBtn);
         card.append(meta, btns);
         deckList.appendChild(card);
       });

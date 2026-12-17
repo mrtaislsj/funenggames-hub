@@ -1593,6 +1593,10 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       const pbRedirect = await getPinboardPageRedirect(env, url, session.sub);
       if (pbRedirect) return pbRedirect;
     }
+    if (!targetGame && isSafariPagePath(url.pathname) && isPageNavigation(request, url.pathname)) {
+      const sfRedirect = await getSafariPageRedirect(env, url, session.sub);
+      if (sfRedirect) return sfRedirect;
+    }
     if (!targetGame && isPastTrialPagePath(url.pathname) && isPageNavigation(request, url.pathname)) {
       const ptRedirect = await getPastTrialPageRedirect(env, url, session.sub);
       if (ptRedirect) return ptRedirect;
@@ -1699,19 +1703,29 @@ async function serveProtectedOrPublicAsset(request, env, url) {
           method: request.method,
           headers: request.headers
         })
-      : isPastTrialPagePath(url.pathname) && url.pathname !== "/past-trial.html"
-        ? new Request(new URL(`/past-trial.html${url.search}`, url.origin).toString(), {
+      : isSafariPagePath(url.pathname) && url.pathname !== "/safari"
+        ? new Request(new URL(`/safari${url.search}`, url.origin).toString(), {
             method: request.method,
             headers: request.headers
           })
-        : isStagesPagePath(url.pathname) && url.pathname !== "/stages.html"
-          ? new Request(new URL(`/stages.html${url.search}`, url.origin).toString(), {
+        : isPastTrialPagePath(url.pathname) && url.pathname !== "/past-trial.html"
+          ? new Request(new URL(`/past-trial.html${url.search}`, url.origin).toString(), {
               method: request.method,
               headers: request.headers
             })
-          : request;
+          : isStagesPagePath(url.pathname) && url.pathname !== "/stages.html"
+            ? new Request(new URL(`/stages.html${url.search}`, url.origin).toString(), {
+                method: request.method,
+                headers: request.headers
+              })
+            : request;
   let assetResponse = await env.ASSETS.fetch(assetFetchRequest);
-  if (isPinboardPagePath(url.pathname) || isPastTrialPagePath(url.pathname) || isStagesPagePath(url.pathname)) {
+  if (
+    isPinboardPagePath(url.pathname) ||
+    isSafariPagePath(url.pathname) ||
+    isPastTrialPagePath(url.pathname) ||
+    isStagesPagePath(url.pathname)
+  ) {
     const triedPaths = new Set([new URL(assetFetchRequest.url).pathname]);
     while ([301, 302, 307, 308].includes(assetResponse.status)) {
       const loc = assetResponse.headers.get("Location");
@@ -1731,7 +1745,9 @@ async function serveProtectedOrPublicAsset(request, env, url) {
       ? "/stages.html"
       : isPastTrialPagePath(url.pathname)
         ? "/past-trial.html"
-        : "/pinboard.html";
+        : isSafariPagePath(url.pathname)
+          ? "/safari.html"
+          : "/pinboard.html";
     if (assetResponse.status === 404 && !triedPaths.has(fallbackHtml)) {
       if (assetResponse.body) await assetResponse.body.cancel();
       assetResponse = await env.ASSETS.fetch(
@@ -1756,6 +1772,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     !isGreenhousePagePath(url.pathname) &&
     !isPlaygroundPagePath(url.pathname) &&
     !isPinboardPagePath(url.pathname) &&
+    !isSafariPagePath(url.pathname) &&
     !isPastTrialPagePath(url.pathname) &&
     !isStagesPagePath(url.pathname) &&
     assetResponse.status === 200 &&
@@ -1770,6 +1787,7 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     contentType.includes("text/html") ||
     url.pathname.startsWith("/hub/") ||
     url.pathname.startsWith("/poh/") ||
+    url.pathname.startsWith("/safari/") ||
     url.pathname.startsWith("/defend/") ||
     url.pathname.startsWith("/greenhouse/") ||
     url.pathname.startsWith("/playground/") ||
@@ -3153,6 +3171,10 @@ function isPinboardPagePath(pathname) {
   return pathname === "/pinboard.html" || pathname === "/pinboard" || pathname === "/pinboard/";
 }
 
+function isSafariPagePath(pathname) {
+  return pathname === "/safari.html" || pathname === "/safari" || pathname === "/safari/";
+}
+
 function isPastTrialPagePath(pathname) {
   return pathname === "/past" || pathname === "/past/" || pathname === "/past-trial" || pathname === "/past-trial.html";
 }
@@ -3220,6 +3242,10 @@ async function getPlaygroundPageRedirect(env, url, loginId) {
 
 async function getPinboardPageRedirect(env, url, loginId) {
   return getClassPageRedirect(env, url, loginId, "padlet");
+}
+
+async function getSafariPageRedirect(env, url, loginId) {
+  return getClassPageRedirect(env, url, loginId, "safari");
 }
 
 async function getPastTrialPageRedirect(env, url, loginId) {

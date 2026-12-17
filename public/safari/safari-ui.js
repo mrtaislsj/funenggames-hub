@@ -6,7 +6,7 @@
 
 import { createSafariAudio } from "./safari-audio.js";
 import { Safari3DWorld, isInsideBikeEnclave } from "./safari-3d-world.js";
-import { Safari3DBattle } from "./safari-3d-battle.js";
+import { Safari3DBattle } from "./safari-3d-battle.js?v=3";
 import {
   formatEquippedPokemonToken,
   getPokemonSpriteUrls,
@@ -1762,10 +1762,23 @@ export function createSafariZoneController({
     }
   }
 
+  function onPinboardStatus(e) {
+    const pb = e?.detail;
+    const role = String(getUser?.()?.role || "").toLowerCase();
+    const isStaff = role === "admin" || role === "teacher";
+    if (state.mounted && !isStaff && pb?.active && pb?.session?.board_id) {
+      state.mounted = false;
+      stopLoop();
+      unbindKeyboard();
+      audio.stopBgm();
+    }
+  }
+
   return {
     mount() {
       state.mounted = true;
       window.addEventListener("live:status", onLiveStatus);
+      window.addEventListener("pinboard:status", onPinboardStatus);
       buildShellOnce();
       if (dom.viewport && world) {
         const rect = dom.viewport.getBoundingClientRect();
@@ -1787,6 +1800,7 @@ export function createSafariZoneController({
     unmount() {
       state.mounted = false;
       window.removeEventListener("live:status", onLiveStatus);
+      window.removeEventListener("pinboard:status", onPinboardStatus);
       stopLoop();
       unbindKeyboard();
       audio.stopBgm();

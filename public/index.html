@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/hub/neon.css?v=32" />
   <link rel="stylesheet" href="/hub/showroom.css?v=30" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
-  <link rel="stylesheet" href="/safari/safari.css?v=2" />
+  <link rel="stylesheet" href="/safari/safari.css?v=3" />
   <link rel="stylesheet" href="/defend/defend.css?v=3" />
   <link rel="stylesheet" href="/padlet/padlet.css?v=1" />
   <link rel="stylesheet" href="/inbox/inbox.css?v=4" />
@@ -126,7 +126,7 @@
                 <span class="nav-dropdown-caret" aria-hidden="true">v</span>
               </button>
               <div class="nav-dropdown-menu hidden" id="activityZoneMenu" role="menu" aria-labelledby="activityZoneBtn">
-                <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="safari" id="safariNavBtn"><canvas id="safariNavIcon" width="24" height="24" class="safari-pixel-canvas"></canvas> <span>Safari</span></button>
+                <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" id="safariNavBtn"><canvas id="safariNavIcon" width="24" height="24" class="safari-pixel-canvas"></canvas> <span>Safari</span></button>
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="defend" id="defendNavBtn"><canvas id="defendNavIcon" width="24" height="24" class="defend-pixel-canvas"></canvas> <span>DEFEND!</span></button>
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="fishing" id="fishingNavBtn"><canvas id="fishingNavIcon" width="24" height="24" class="safari-pixel-canvas"></canvas> <span>Fishing</span></button>
               </div>
@@ -282,11 +282,6 @@
         <!-- VIEW: PLAYER-OWNED HOUSE (2.5D OSRS/SIMS ISOMETRIC DIORAMA) -->
         <section id="view-poh" class="hidden">
           <div id="pohRoot"></div>
-        </section>
-
-        <!-- VIEW: 3D WEBGL POKEMON EMERALD SAFARI ZONE (40 COINS / 30 BALLS / 500 STEPS, 5 BIOMES, 200 GEN 1-4 SPECIES) -->
-        <section id="view-safari" class="hidden">
-          <div id="safariRoot"></div>
         </section>
 
         <!-- VIEW: DEFEND! 3D WEBGL COOPERATIVE CLASS AUTO-BATTLER -->
@@ -708,7 +703,7 @@
 
   <script src="/session-guard.js?v=2"></script>
   <script src="/live/live-watchdog.js?v=3" defer></script>
-  <script type="module" src="/hub/app.js?v=69"></script>
+  <script type="module" src="/hub/app.js?v=70"></script>
   <script>
     (function () {
       function revealFallbackLogin(reason) {

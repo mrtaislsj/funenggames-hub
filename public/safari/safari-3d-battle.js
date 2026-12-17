@@ -7,8 +7,9 @@
 // Strictly ZERO emojis and ZERO SVG.
 
 import * as THREE from "three";
-import { SafariGifBillboard } from "./safari-gif-billboard.js";
+import { SafariGifBillboard } from "./safari-gif-billboard.js?v=3";
 import { getTerrainHeight } from "./safari-3d-world.js";
+import { WATER_LEVEL, getWaterProfile } from "./safari-terrain.js";
 import { POKEBLOCK_TYPES } from "./safari-roster.js";
 import { PARTICLE_TILES, getSafariBallCamoTexture } from "./safari-textures.js";
 
@@ -172,6 +173,48 @@ export class Safari3DBattle {
     this.world.fx?.[pool]?.emit(opts);
   }
 
+  _surfaceHeightAt(x, z) {
+    const h = getTerrainHeight(x, z);
+    return getWaterProfile() ? Math.max(h, WATER_LEVEL + 0.05) : h;
+  }
+
+  _pickWildAnchor(px, pz, py) {
+    const hasWater = Boolean(getWaterProfile());
+    // Preferred NE overhead framing first, then nearby framing angles so encounters stay on dry land near the trainer
+    const offsets = [
+      [2.5, -2.6],
+      [-2.5, -2.6],
+      [3.1, -1.2],
+      [-3.1, -1.2],
+      [0.4, -3.3],
+      [2.4, 2.1],
+      [-2.4, 2.1],
+      [1.8, -1.9],
+      [-1.8, -1.9],
+      [0, 3.0]
+    ];
+    let best = null;
+    for (let i = 0; i < offsets.length; i += 1) {
+      const [ox, oz] = offsets[i];
+      const cx = Math.max(-42, Math.min(42, px + ox));
+      const cz = Math.max(-42, Math.min(42, pz + oz));
+      const rawH = getTerrainHeight(cx, cz);
+      const dry = !hasWater || rawH >= WATER_LEVEL + 0.05;
+      const slopePenalty = Math.abs(rawH - py) * 2.2;
+      const score = (dry ? 0 : 100) + slopePenalty + i * 0.45;
+      if (!best || score < best.score) {
+        best = {
+          x: cx,
+          y: hasWater ? Math.max(rawH, WATER_LEVEL + 0.05) : rawH,
+          z: cz,
+          score
+        };
+      }
+      if (dry && Math.abs(rawH - py) <= 0.75) break;
+    }
+    return best;
+  }
+
   async startEncounter(encounter) {
     this.encounter = encounter;
     this.active = true;
@@ -184,12 +227,13 @@ export class Safari3DBattle {
     this.pokeblockMesh.visible = false;
     this.ballGroup.visible = false;
 
-    // Stage clearing offset neatly North-East of trainer so both are framed cleanly under the fixed ~50 deg camera!
+    // Stage clearing on dry ground neatly offset from trainer (never submerged underwater!)
     const px = this.world.player.x;
     const pz = this.world.player.z;
-    const wx = Math.max(-42, Math.min(42, px + 2.5));
-    const wz = Math.max(-42, Math.min(42, pz - 2.6));
-    const wy = getTerrainHeight(wx, wz);
+    const picked = this._pickWildAnchor(px, pz, this.world.player.y);
+    const wx = picked.x;
+    const wy = picked.y;
+    const wz = picked.z;
 
     this.trainerAnchor.set(px, this.world.player.y, pz);
     this.wildAnchor.set(wx, wy, wz);
@@ -300,7 +344,9 @@ export class Safari3DBattle {
     this.busy = true;
     const block = POKEBLOCK_TYPES.find((b) => b.id === blockId) || POKEBLOCK_TYPES[2];
     const startPos = this._trainerCurrentPos().add(new THREE.Vector3(0, 1.05, 0));
-    const landPos = this.wildAnchor.clone().add(new THREE.Vector3(-0.65, 0.28, 0.55));
+    const lx = this.wildAnchor.x - 0.65;
+    const lz = this.wildAnchor.z + 0.55;
+    const landPos = new THREE.Vector3(lx, this._surfaceHeightAt(lx, lz) + 0.28, lz);
 
     this.pokeblockMat.color.set(block.color);
     this.pokeblockMat.emissive.set(block.color);
@@ -451,7 +497,7 @@ export class Safari3DBattle {
     // Restore trainer to original tile and smoothly zoom camera back out
     this.world.player.x = this.trainerAnchor.x;
     this.world.player.z = this.trainerAnchor.z;
-    this.world.player.y = getTerrainHeight(this.trainerAnchor.x, this.trainerAnchor.z);
+    this.world.player.y = this.trainerAnchor.y;
     this.world.setBattleCameraFocus(null);
     this.audio?.startBiomeBgm(this.world.currentBiome);
 
@@ -646,7 +692,7 @@ export class Safari3DBattle {
       const cur = new THREE.Vector3().lerpVectors(q.fromPos, q.toPos, q.t);
       this.world.player.x = cur.x;
       this.world.player.z = cur.z;
-      this.world.player.y = getTerrainHeight(cur.x, cur.z);
+      this.world.player.y = this._surfaceHeightAt(cur.x, cur.z);
       if (q.t >= 1) {
         this.animQueue = null;
         this._resolveWildEnemyTurn();

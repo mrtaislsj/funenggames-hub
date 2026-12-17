@@ -1,48 +1,38 @@
 // Authentic GitHub Animated GIF Sprite Billboard in 3D Space
 // Combines:
-// 1. Native ImageDecoder frame-to-CanvasTexture playback (THREE.NearestFilter, tilted ~50 deg to match overhead camera)
+// 1. Pure-JS GIF89a frame-to-CanvasTexture playback (THREE.NearestFilter, exact 1-bit transparency across Chrome/Safari/iPadOS/Firefox)
 // 2. Grounded 3D shadow disc + optional Epic / Apex / Shiny 3D rotating aura ring
-// 3. Synchronized 3D-to-2D screen-projected pixelated <img> fallback layer so animated GIF frames NEVER freeze on iPad Safari or desktop!
+// 3. Synchronized 3D-to-2D screen-projected pixelated <img> fallback layer if CORS/fetch fails
 // Strictly ZERO emojis and ZERO SVG.
 
 import * as THREE from "three";
 import { getPokemonSpriteUrls } from "./safari-roster.js";
+import { decodeGifBytes } from "./safari-gif-decoder.js";
+
+export { decodeGifBytes };
 
 const _decodedGifCache = new Map();
 
 async function decodeGifFrames(url) {
   if (_decodedGifCache.has(url)) return _decodedGifCache.get(url);
-  if (typeof window === "undefined" || typeof window.ImageDecoder === "undefined") {
-    return null;
-  }
+  if (typeof document === "undefined") return null;
   const job = (async () => {
     try {
       const res = await fetch(url, { mode: "cors" });
       if (!res.ok) return null;
       const buf = await res.arrayBuffer();
-      const decoder = new window.ImageDecoder({ data: buf, type: "image/gif" });
-      await decoder.tracks.ready;
-      const track = decoder.tracks.selectedTrack;
-      const frameCount = Math.min(96, Math.max(1, track?.frameCount || 1));
-      const frames = [];
-      for (let i = 0; i < frameCount; i += 1) {
-        const result = await decoder.decode({ frameIndex: i });
-        const vf = result.image;
-        const w = vf.displayWidth || vf.codedWidth || 96;
-        const h = vf.displayHeight || vf.codedHeight || 96;
+      const parsed = decodeGifBytes(new Uint8Array(buf));
+      if (!parsed || parsed.frames.length === 0) return null;
+      const frames = parsed.frames.map((frame) => {
         const c = document.createElement("canvas");
-        c.width = w;
-        c.height = h;
+        c.width = frame.width;
+        c.height = frame.height;
         const cctx = c.getContext("2d");
         cctx.imageSmoothingEnabled = false;
-        cctx.drawImage(vf, 0, 0, w, h);
-        // VideoFrame duration is in microseconds; default 80ms if absent/tiny
-        const durMs = vf.duration ? Math.max(30, Math.round(vf.duration / 1000)) : 80;
-        vf.close();
-        frames.push({ canvas: c, durationMs: durMs, width: w, height: h });
-      }
-      decoder.close();
-      return frames.length > 0 ? frames : null;
+        cctx.putImageData(new ImageData(frame.rgba, frame.width, frame.height), 0, 0);
+        return { canvas: c, durationMs: frame.durationMs, width: frame.width, height: frame.height };
+      });
+      return frames;
     } catch {
       return null;
     }
@@ -74,6 +64,7 @@ export class SafariGifBillboard {
     });
     this.shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
     this.shadowMesh.position.y = 0.03;
+    this.shadowMesh.renderOrder = 4;
     this.group.add(this.shadowMesh);
 
     // Dramatic Epic / Apex / Shiny 3D Aura Ring on the ground
@@ -88,6 +79,7 @@ export class SafariGifBillboard {
     });
     this.auraMesh = new THREE.Mesh(auraGeo, this.auraMat);
     this.auraMesh.position.y = 0.045;
+    this.auraMesh.renderOrder = 4;
     this.auraMesh.visible = false;
     this.group.add(this.auraMesh);
 
@@ -107,10 +99,11 @@ export class SafariGifBillboard {
     const spriteGeo = new THREE.PlaneGeometry(2.5, 2.5);
     // Anchor bottom of sprite plane near y=0 so feet rest right on the ground shadow!
     spriteGeo.translate(0, 1.22, 0);
+    // Hard-edged 1-bit pixel art cutout: opaque pass with alphaTest prevents water/bloom sorting artifacts
     this.spriteMat = new THREE.MeshBasicMaterial({
       map: this.texture,
-      transparent: true,
-      alphaTest: 0.08,
+      transparent: false,
+      alphaTest: 0.5,
       side: THREE.DoubleSide
     });
     this.spriteMesh = new THREE.Mesh(spriteGeo, this.spriteMat);

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#06101c" />
+  <title>Safari Zone // 3D Emerald Reserve</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/safari/safari.css?v=3" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="safari-standalone-body">
+  <!-- Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file -->
+  <div class="safari-page-shell">
+    <header class="safari-page-topbar" role="banner">
+      <div class="safari-page-brand-cluster">
+        <a href="/" class="safari-page-back-btn" id="safariBackHubBtn">Main Hub</a>
+        <div class="safari-page-brand-pill">
+          <canvas id="safariPageBallIcon" width="24" height="24" class="safari-pixel-canvas" aria-hidden="true"></canvas>
+          <span class="display-font">SAFARI ZONE</span>
+        </div>
+        <span id="safariPageUserTag" class="safari-page-user-tag"></span>
+      </div>
+      <div class="safari-page-right">
+        <div class="safari-page-coins-pill" title="Your Arcade Coins">
+          <canvas id="safariPageCoinIcon" width="24" height="24" class="safari-pixel-canvas" aria-hidden="true"></canvas>
+          <span id="safariPageCoinsVal">--</span>
+        </div>
+      </div>
+    </header>
+
+    <div id="safariPageToast" class="safari-page-toast hidden" role="status" aria-live="polite"></div>
+
+    <main id="safariRoot" class="safari-page-main">
+      <div class="safari-page-loading">
+        <div class="display-font">ENTERING 3D SAFARI RESERVE...</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/session-guard.js?v=2"></script>
+  <script src="/live/live-watchdog.js?v=3" defer></script>
+  <script type="module" src="/safari/safari-page.js?v=1"></script>
+</body>
+</html>

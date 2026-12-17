@@ -797,3 +797,272 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================================
+   STANDALONE /safari FULL-SCREEN PAGE SHELL
+   ========================================================================= */
+
+body.safari-standalone-body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: var(--safe-vh, 100dvh);
+  overflow: hidden;
+  background: #06101c;
+  color: #f8fafc;
+  font-family: "Nunito", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+  box-sizing: border-box;
+}
+
+body.safari-standalone-body *,
+body.safari-standalone-body *::before,
+body.safari-standalone-body *::after {
+  box-sizing: border-box;
+}
+
+body.safari-standalone-body .hidden {
+  display: none !important;
+}
+
+body.safari-standalone-body .display-font {
+  font-family: "Orbitron", "Nunito", "Noto Sans TC", sans-serif;
+  letter-spacing: 0.05em;
+}
+
+body.safari-standalone-body .pixel-font {
+  font-family: "Press Start 2P", "Orbitron", monospace;
+  letter-spacing: 0.04em;
+}
+
+body.safari-standalone-body .btn-gold,
+body.safari-standalone-body .btn-green,
+body.safari-standalone-body .btn-ghost {
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 900;
+  padding: 9px 15px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+body.safari-standalone-body .btn-gold:disabled,
+body.safari-standalone-body .btn-green:disabled,
+body.safari-standalone-body .btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+body.safari-standalone-body .btn-gold {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #1c1002;
+  border-color: #fef3c7;
+  box-shadow: 0 4px 0 #92400e, 0 0 18px rgba(251, 191, 36, 0.42);
+}
+
+body.safari-standalone-body .btn-gold:hover:not(:disabled) {
+  box-shadow: 0 4px 0 #92400e, 0 0 26px rgba(251, 191, 36, 0.72);
+  transform: translateY(-1px);
+}
+
+body.safari-standalone-body .btn-green {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #022c10;
+  border-color: #dcfce7;
+  box-shadow: 0 4px 0 #14532d, 0 0 18px rgba(34, 197, 94, 0.4);
+}
+
+body.safari-standalone-body .btn-green:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+body.safari-standalone-body .btn-ghost {
+  background: rgba(15, 23, 48, 0.88);
+  color: #f8fafc;
+  border-color: rgba(56, 189, 248, 0.4);
+  box-shadow: 0 3px 0 #040611;
+}
+
+body.safari-standalone-body .btn-ghost:hover:not(:disabled) {
+  background: rgba(26, 40, 82, 0.96);
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+.safari-page-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.safari-page-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: linear-gradient(180deg, rgba(8, 22, 36, 0.98), rgba(6, 16, 28, 0.95));
+  border-bottom: 1.5px solid rgba(74, 222, 128, 0.35);
+  z-index: 20;
+}
+
+.safari-page-brand-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.safari-page-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(15, 28, 52, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  color: #e2e8f0;
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.safari-page-back-btn:hover {
+  border-color: #4ade80;
+  background: rgba(20, 44, 70, 0.96);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.safari-page-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 11px;
+  background: rgba(6, 46, 30, 0.85);
+  border: 1.5px solid rgba(74, 222, 128, 0.58);
+  color: #bbf7d0;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.safari-page-user-tag {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 34vw;
+}
+
+.safari-page-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.safari-page-coins-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 11px;
+  background: rgba(48, 30, 6, 0.88);
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.safari-page-toast {
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  padding: 9px 18px;
+  border-radius: 10px;
+  background: rgba(10, 22, 42, 0.96);
+  border: 2px solid #4ade80;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  color: #f8fafc;
+  font-weight: 900;
+  font-size: 13px;
+  max-width: 92vw;
+  text-align: center;
+}
+
+.safari-page-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  width: 100%;
+}
+
+.safari-standalone-body .safari-zone-shell {
+  width: 100%;
+  height: 100%;
+  gap: 0;
+}
+
+.safari-standalone-body .safari-viewport-card {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.safari-page-loading {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  color: #bbf7d0;
+}
+
+.safari-page-error-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 24px 28px;
+  border-radius: 16px;
+  background: rgba(11, 22, 40, 0.92);
+  border: 1.5px solid rgba(74, 222, 128, 0.45);
+  color: #f8fafc;
+  font-weight: 800;
+}
+
+.safari-page-cta-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .safari-page-topbar {
+    padding: 6px 10px;
+  }
+  .safari-page-user-tag {
+    display: none;
+  }
+}

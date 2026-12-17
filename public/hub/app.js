@@ -24,10 +24,9 @@ import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=4";
 import {
   createSafariIconCanvas,
-  createSafariZoneController,
   parseEquippedPokemonId,
   renderProfileSafariPokedexSection
-} from "../safari/safari-ui.js?v=1";
+} from "../safari/safari-ui.js?v=3";
 import { initChristmasSideHud } from "./xmas-hud.js?v=10";
 import { startHubNormalDayBgm, syncHubViewBgm } from "./hub-bgm.js?v=6";
 import { getRuneScapeMidiPlayer } from "./rs-midi-player.js?v=5";
@@ -2082,7 +2081,7 @@ function renderProfileShowroom(opts = {}) {
       getShopPetSpriteUrl: (petId) => ShopSprites.getDataUrl(petId) || RASTER_ITEMS[petId]?.src || "",
       onEquipPet: (tokenOrNull) => equipItem(tokenOrNull ? { itemId: tokenOrNull } : { slot: "pet", itemId: null }),
       onAddMenagerie: (token) => addPokemonToMenagerie(token, { stayInSafari: false }),
-      onEnterSafari: () => switchView("safari")
+      onEnterSafari: () => openSafariZone()
     });
   const fishDisp = p.fishDisplay || {
     totalSpecies: 70,
@@ -5593,38 +5592,6 @@ const defendCtrl = createDefendController({
   onGoHomeGames: () => switchView("home")
 });
 
-const safariCtrl = createSafariZoneController({
-  container: document.getElementById("safariRoot"),
-  getUser: () => state.user,
-  getHudPoints: () => state.user?.points ?? 0,
-  getSafariDex: () => state.safariDex,
-  onPointsChanged: (pts) => {
-    if (state.user) state.user.points = pts;
-    renderWelcomeHud();
-  },
-  onSafariDexChanged: (dex) => {
-    if (!dex) return;
-    state.safariDex = dex;
-    if (state.viewingProfile && state.viewingProfile.isSelf) {
-      state.viewingProfile.safariDex = dex;
-    }
-  },
-  onEquipProfilePokemon: async (token) => {
-    await equipItem({ itemId: token });
-  },
-  onAddPokemonToMenagerie: async (token, opts) => {
-    await addPokemonToMenagerie(token, opts);
-  },
-  onOpenProfilePokedex: () => {
-    state.profileTab = "pokedex";
-    switchView("profile");
-    requestAnimationFrame(() => {
-      document.getElementById("profileSafariPokedex")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  },
-  onNotify: (msg) => showBanner(msg)
-});
-
 const classPetCtrl = createClassPetController({
   container: document.getElementById("classPetRoot"),
   getHudPoints: () => state.user?.points ?? 0,
@@ -5790,6 +5757,24 @@ function openClassPlayground() {
   window.location.href = "/playground.html";
 }
 
+function openSafariZone() {
+  closeActivityZoneMenu();
+  closeClassZoneMenu();
+  if (isLockedByActiveLiveSession()) {
+    audio.play("error");
+    showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
+    navigateToLiveStage();
+    return;
+  }
+  if (!isAdminUser() && state.classLocks?.features?.safari) {
+    audio.play("error");
+    showBanner("Safari Zone is currently locked for your class by your teacher.");
+    return;
+  }
+  audio.play("portal");
+  window.location.href = "/safari";
+}
+
 function closeActivityZoneMenu() {
   closeClassZoneMenu();
   if (!activityZoneDropdown || !activityZoneBtn || !activityZoneMenu) return;
@@ -5840,11 +5825,12 @@ function switchView(view, opts = {}) {
     openClassPinboard(opts?.className || "");
     return;
   }
+  if (view === "safari") {
+    openSafariZone();
+    return;
+  }
   const prevView = state.activeView;
   syncHubViewBgm(view, { prevView });
-  if (state.activeView === "safari" && view !== "safari") {
-    safariCtrl.unmount();
-  }
   if (state.activeView === "defend" && view !== "defend") {
     defendCtrl.unmount();
   }
@@ -5873,17 +5859,16 @@ function switchView(view, opts = {}) {
   });
   document.getElementById("activityZoneBtn")?.classList.toggle(
     "active",
-    ["safari", "defend", "fishing"].includes(view)
+    ["defend", "fishing"].includes(view)
   );
   classZoneBtn?.classList.toggle("active", view === "pet");
-  ["home", "padlet", "shop", "city", "poh", "safari", "defend", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
+  ["home", "padlet", "shop", "city", "poh", "defend", "fishing", "pet", "xmas", "profile", "classmates", "leaderboard", "teacher"].forEach((v) => {
     document.getElementById(`view-${v}`)?.classList.toggle("hidden", v !== view);
   });
   if (view === "home") inboxCtrl.refresh();
   if (view === "padlet") padletCtrl.mount(opts);
   if (view === "shop") renderShop();
   if (view === "city") loadCity();
-  if (view === "safari") safariCtrl.mount();
   if (view === "defend") defendCtrl.mount(opts.defendClass || "");
   if (view === "fishing") fishingCtrl.mount();
   if (view === "pet") classPetCtrl.mount();
@@ -5925,7 +5910,6 @@ function redirectToLoginNow(reason = "timed_out") {
   sessionRedirecting = true;
   stopSessionHeartbeat();
   try {
-    safariCtrl.unmount();
     defendCtrl.unmount();
     fishingCtrl.unmount();
     pohCtrl.unmount();
@@ -6141,6 +6125,20 @@ async function loadHubData() {
   } else if (restrictedParam) {
     showBanner(`"${restrictedParam}" is only available for Class 4A.`);
   }
+  const viewParam = params.get("view");
+  const tabParam = params.get("tab");
+  if (firstLoad && viewParam === "profile") {
+    if (["wardrobe", "backgrounds", "collection", "pokedex", "fish"].includes(tabParam || "")) {
+      state.profileTab = tabParam;
+    }
+    switchView("profile");
+    if (tabParam === "pokedex") {
+      requestAnimationFrame(() => {
+        document.getElementById("profileSafariPokedex")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+    window.history.replaceState({}, "", window.location.pathname);
+  }
   return { ok: true };
 }
 
@@ -6218,6 +6216,11 @@ document.getElementById("mainNav").addEventListener("click", (e) => {
   if (e.target.closest("#padletNavBtn")) {
     e.stopPropagation();
     openClassPinboard();
+    return;
+  }
+  if (e.target.closest("#safariNavBtn")) {
+    e.stopPropagation();
+    openSafariZone();
     return;
   }
   const toggleBtn = e.target.closest("#activityZoneBtn");
@@ -6734,7 +6737,7 @@ function syncLiveUiAndLockout() {
 
   if (locked) {
     document.getElementById("wordwallModal")?.classList.add("hidden");
-    if (["safari", "defend", "fishing", "xmas"].includes(state.activeView)) {
+    if (["defend", "fishing", "xmas"].includes(state.activeView)) {
       switchView("home");
     }
   }

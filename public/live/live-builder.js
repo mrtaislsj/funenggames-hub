@@ -369,7 +369,10 @@ function parseSpreadsheetRowsToItems(rows) {
       // 2) Template 8-col: Type, Question, OptA..OptD (empty), CorrectAnswer (col 5), [TimeLimit (col 6)]
       let rawAns = rest[1] || "";
       let timeVal = rest[2];
-      if (!rawAns && rest.length >= 6) {
+      if (!rawAns && rest.length >= 9) {
+        rawAns = rest[7] || "";
+        timeVal = rest[8];
+      } else if (!rawAns && rest.length >= 6) {
         rawAns = rest[5] || "";
         timeVal = rest[6];
       }
@@ -404,7 +407,7 @@ function parseSpreadsheetRowsToItems(rows) {
       } else {
         const candidateCols = rest.slice(1, 5).map((t) => String(t || "").trim()).filter(Boolean);
         tiles = candidateCols;
-        timeVal = clampTimeLimit(rest[6] || rest[5], 30);
+        timeVal = clampTimeLimit(rest.length >= 9 ? rest[8] || rest[7] : rest[6] || rest[5], 30);
       }
       if (tiles.length < 3) {
         warnings.push(`Row ${r + 1}: Skipped puzzle (needs 3 to 4 tiles in order).`);
@@ -423,7 +426,30 @@ function parseSpreadsheetRowsToItems(rows) {
     }
 
     if (itemType === "slider") {
-      // Prompt, Target (or Min, Max, Target, Margin, Unit), [Time]
+      // Prompt, Target, Margin, Min, Max, [OptE, OptF], Unit, Time
+      if (rest.length >= 7 && Number.isFinite(Number(rest[1]))) {
+        const target = Number(rest[1]);
+        const margin = Number.isFinite(Number(rest[2])) && rest[2] !== "" ? Math.max(0, Number(rest[2])) : 5;
+        const min = Number.isFinite(Number(rest[3])) && rest[3] !== "" ? Number(rest[3]) : Math.min(0, Math.floor(target - margin * 4));
+        const max = Number.isFinite(Number(rest[4])) && rest[4] !== "" ? Number(rest[4]) : Math.max(100, Math.ceil(target + margin * 4));
+        const unitCell = rest.length >= 9 ? rest[7] : rest[5];
+        const timeCell = rest.length >= 9 ? rest[8] : rest[6];
+        items.push({
+          id,
+          type: "slider",
+          prompt,
+          image_url: "",
+          min,
+          max,
+          step: 1,
+          target_value: target,
+          margin,
+          unit: String(unitCell || "").slice(0, 16),
+          time_limit: clampTimeLimit(timeCell, 20),
+          points_base: 1000
+        });
+        continue;
+      }
       const nums = rest.slice(1).filter((c) => c !== "");
       const target = Number(nums[0]);
       if (!Number.isFinite(target)) {
@@ -451,19 +477,21 @@ function parseSpreadsheetRowsToItems(rows) {
     }
 
     if (itemType === "poll") {
-      const opts = rest.slice(1, 7).map((o) => String(o || "").trim()).filter(Boolean);
+      const optEnd = rest.length >= 9 ? 7 : 5;
+      const opts = rest.slice(1, optEnd).map((o) => String(o || "").trim()).filter(Boolean);
       const cleanOpts = opts.filter((o) => !/^\d+$/.test(o) || opts.length <= 2).slice(0, 6);
       if (cleanOpts.length < 2) {
         warnings.push(`Row ${r + 1}: Skipped poll (needs at least 2 options).`);
         continue;
       }
+      const pollTime = rest.length >= 9 ? rest[8] || rest[7] : rest[6] || rest[5];
       items.push({
         id,
         type: "poll",
         prompt,
         image_url: "",
         options: cleanOpts.map((o) => o.slice(0, 90)),
-        time_limit: clampTimeLimit(rest[6] || rest[5], 25),
+        time_limit: clampTimeLimit(pollTime, 25),
         points_base: 0
       });
       continue;
@@ -506,7 +534,12 @@ function parseSpreadsheetRowsToItems(rows) {
     let correctRaw = "";
     let timeRaw = "";
 
-    if (rest.length >= 6) {
+    if (rest.length >= 9) {
+      // Extended 10-column shape: Prompt (0), OptA..OptF (1..6), Correct (7), Time (8)
+      optCells = rest.slice(1, 7);
+      correctRaw = rest[7] || "";
+      timeRaw = rest[8] || "";
+    } else if (rest.length >= 6) {
       // Template shape: Prompt (0), OptA..OptD (1..4), Correct (5), Time (6)
       optCells = rest.slice(1, 5);
       correctRaw = rest[5] || "";
@@ -791,6 +824,119 @@ export function parseBulkQuestionsInput(rawText) {
 
   const res = parsePlainTextBlocksToItems(trimmed);
   return { ...res, format: "blocks" };
+}
+
+function escapeDeckCsvCell(val) {
+  let s = String(val ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) {
+    // Allow plain negative numbers in numeric slider fields while neutralizing spreadsheet formulas
+    if (!/^-\d+(?:\.\d+)?$/.test(s)) s = `'${s}`;
+  }
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function buildDeckCsv(deck) {
+  const items = Array.isArray(deck?.items) ? deck.items : [];
+  const maxOpts = items.reduce((acc, it) => {
+    if ((it?.type === "quiz" || it?.type === "poll") && Array.isArray(it.options)) {
+      return Math.max(acc, Math.min(6, it.options.length));
+    }
+    return acc;
+  }, 4);
+  const use6Cols = maxOpts > 4;
+  const header = use6Cols
+    ? ["Type", "Question", "Option A", "Option B", "Option C", "Option D", "Option E", "Option F", "Correct Answer", "Time Limit"]
+    : ["Type", "Question", "Option A", "Option B", "Option C", "Option D", "Correct Answer", "Time Limit"];
+
+  const letters = "ABCDEF";
+  const padOpts = (arr) => {
+    const count = use6Cols ? 6 : 4;
+    const out = [];
+    for (let i = 0; i < count; i += 1) {
+      out.push(arr[i] !== undefined ? String(arr[i]) : "");
+    }
+    return out;
+  };
+
+  const rows = [header];
+  items.forEach((it) => {
+    if (!it || typeof it !== "object") return;
+    const type = String(it.type || "quiz");
+    const prompt = String(type === "slide" ? it.title || it.prompt || "" : it.prompt || "");
+    const timeStr = String(type === "slide" ? 0 : Number(it.time_limit) || 20);
+
+    if (type === "quiz") {
+      const opts = Array.isArray(it.options) ? it.options : [];
+      const corr = Array.isArray(it.correct_indices) ? it.correct_indices : [0];
+      const corrStr = corr.map((idx) => letters[idx] || String(idx + 1)).join(",");
+      rows.push(["quiz", prompt, ...padOpts(opts), corrStr, timeStr]);
+    } else if (type === "true_false") {
+      const ans = Number(it.correct_index) === 1 ? "False" : "True";
+      rows.push(["true_false", prompt, ...padOpts(["True", "False"]), ans, timeStr]);
+    } else if (type === "type_answer") {
+      const acc = Array.isArray(it.acceptable_answers) ? it.acceptable_answers.filter(Boolean) : [];
+      rows.push(["type_answer", prompt, ...padOpts([]), acc.join("|"), timeStr]);
+    } else if (type === "puzzle") {
+      const tiles = Array.isArray(it.items) ? it.items : [];
+      rows.push(["puzzle", prompt, ...padOpts(tiles), "", timeStr]);
+    } else if (type === "slider") {
+      rows.push([
+        "slider",
+        prompt,
+        ...padOpts([
+          it.target_value ?? 50,
+          it.margin ?? 5,
+          it.min ?? 0,
+          it.max ?? 100
+        ]),
+        String(it.unit || ""),
+        timeStr
+      ]);
+    } else if (type === "poll") {
+      const opts = Array.isArray(it.options) ? it.options : [];
+      rows.push(["poll", prompt, ...padOpts(opts), "", timeStr]);
+    } else if (type === "word_cloud" || type === "brainstorm" || type === "open_ended") {
+      rows.push([type, prompt, ...padOpts([]), "", timeStr]);
+    } else if (type === "slide") {
+      rows.push(["slide", prompt, ...padOpts([it.body_text || ""]), "", "0"]);
+    } else if (type === "pin_answer") {
+      const t = it.target || { x: 0.5, y: 0.5, radius: 0.14 };
+      rows.push(["pin_answer", prompt, ...padOpts([it.image_url || ""]), `${t.x},${t.y},${t.radius}`, timeStr]);
+    } else if (type === "drop_pin") {
+      rows.push(["drop_pin", prompt, ...padOpts([it.image_url || ""]), "", timeStr]);
+    } else if (type === "scale_nps") {
+      rows.push([
+        "scale_nps",
+        prompt,
+        ...padOpts([it.low_label || "Low", it.high_label || "High", it.min ?? 1, it.max ?? 5]),
+        String(it.scale_type || "1_5"),
+        timeStr
+      ]);
+    }
+  });
+
+  return "\uFEFF" + rows.map((r) => r.map(escapeDeckCsvCell).join(",")).join("\r\n");
+}
+
+export function downloadDeckCsv(deck) {
+  const csv = buildDeckCsv(deck);
+  const rawName = String(deck?.title || "live-deck")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+  const filename = `${rawName || "live-deck"}.csv`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filename;
 }
 
 function buildBulkImportCsvTemplate() {
@@ -1971,6 +2117,7 @@ export function createLiveBuilderController({
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <select class="live-select" data-builder-theme-preview="1" style="width:auto; padding:6px 10px; font-size:12.5px;" title="Preview Theme Choice Tokens & HUD"></select>
         <button type="button" class="live-btn live-btn-primary" data-bulk-import="1">Quick Bulk Import</button>
+        <button type="button" class="live-btn" data-export-csv="1">Export CSV</button>
         <button type="button" class="live-btn live-btn-gold" data-pb-convert="1">Import Class Pinboard</button>
         <button type="button" class="live-btn" data-mp-publish="1">Publish to Multiplayer (Mode B)</button>
         <button type="button" class="live-btn" data-load-showcase="1">Load 13-Format Sample</button>
@@ -2145,6 +2292,18 @@ export function createLiveBuilderController({
     container.appendChild(wrap);
 
     head.querySelector("[data-bulk-import]")?.addEventListener("click", openQuickBulkImportModal);
+    head.querySelector("[data-export-csv]")?.addEventListener("click", () => {
+      if (!state.items.length) {
+        notify("Add at least one item before exporting CSV.");
+        return;
+      }
+      const filename = downloadDeckCsv({
+        title: state.title || "live-deck",
+        grade_tag: state.grade_tag,
+        items: state.items
+      });
+      notify(`Exported ${state.items.length} item(s) to ${filename}`);
+    });
     head.querySelector("[data-pb-convert]")?.addEventListener("click", openPinboardConverterModal);
     head.querySelector("[data-load-showcase]")?.addEventListener("click", () => {
       const sample = build13FormatShowcaseDeck();

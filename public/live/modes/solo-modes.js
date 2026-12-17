@@ -1,25 +1,57 @@
-// Bespoke 5-Layer Renderers for Solo LIVE Modes
+// Bespoke 10-Layer HD-2D 32-Bit Pixel-Art Renderers for All 3 Solo LIVE Modes
+// Internal Resolution: 480x270 (16:9 Projector) / 160x90 (Live Mini-Preview).
 // Modes: laser_floor, crown_island, sky_dock_balloon
-// Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
+// Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
 import {
-  drawArticulatedAvatar,
+  BIOME_PALETTES,
   drawBayerBackdrop,
+  drawBayerLightCone,
+  drawPixelCloudBank,
+  drawPixelMountainRidge,
+  drawPixelSprite,
+  drawPixelTree,
+  fillTiledRect
+} from "../live-pixel-atlas.js";
+import {
+  drawArticulatedAvatar,
   drawDiegeticBar,
-  drawHolographicGrid,
-  drawProceduralCrest,
-  drawStagePixelSprite,
-  drawVolumetricGodRays
+  drawForegroundFrame
 } from "../live-stage.js";
 
 /* =========================================================================
-   1. LASER FLOOR
+   1. LASER FLOOR — High-Security Reflective Cyber Vault
    ========================================================================= */
 function createLaserFloorMode() {
   let sweepAnim = 0;
 
+  function drawVaultPlayers(ctx, glowCtx, modeState, players, time) {
+    const tileMap = modeState.tile_by_player || {};
+    const safeTiles = Array.isArray(modeState.safe_tiles) ? modeState.safe_tiles : [];
+    const hasReveal = safeTiles.length > 0;
+    const list = players.length
+      ? players.slice(0, 12)
+      : [{ login_id: "p1" }, { login_id: "p2" }, { login_id: "p3" }, { login_id: "p4" }];
+
+    list.forEach((p, idx) => {
+      const lk = String(p.login_id || "").toLowerCase();
+      const tile = tileMap[lk] !== undefined ? Number(tileMap[lk]) : idx % 4;
+      if (hasReveal && !safeTiles.includes(tile)) return;
+      const tx = 54 + tile * 96 + 18 + ((idx * 17) % 52);
+      const ty = 176 + ((idx * 11) % 18);
+      drawArticulatedAvatar(ctx, glowCtx, {
+        x: tx,
+        y: ty,
+        scale: 1.4,
+        color: "#8cf2ff",
+        pose: hasReveal ? "cheer" : "idle",
+        anim: time + idx,
+        label: p.display_name || ""
+      });
+    });
+  }
+
   return {
-    artStyle: "neon_volumetric",
     onEnter() {
       sweepAnim = 0;
     },
@@ -27,361 +59,281 @@ function createLaserFloorMode() {
       if (ev.type === "tile_step") {
         stage.audio?.play("lock_in");
       } else if (ev.type === "laser_floor_sweep") {
-        sweepAnim = 1.4;
+        sweepAnim = 1.3;
         stage.audio?.play("laser_zap");
         stage.audio?.play("blast_door_slam");
-        stage.vfx.heavyImpact(800, 540, "#ef4444", 1.05);
-        stage.vfx.spawnCallout(800, 350, `SECURITY LASERS FIRED! ${ev.dropped_count || 0} DROPPED!`, {
-          color: "#fca5a5",
-          size: 27
-        });
+        stage.vfx.heavyImpact(240, 178, "#d9264e", 1.05, 210);
+        stage.vfx.spawnCallout(240, 118, `${ev.dropped_count || 0} DROPPED!`, { color: "#ff7a8a" });
       }
     },
     step({ dt }) {
       if (sweepAnim > 0) sweepAnim = Math.max(0, sweepAnim - dt);
     },
-    renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#05070e");
-      g.addColorStop(0.55, "#0f172a");
-      g.addColorStop(1, "#18060b");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.cyber_vault.sky, tension);
     },
-    renderLayer1({ ctx, glowCtx, W, H, time }) {
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(239,68,68,0.09)", 4);
-      drawHolographicGrid(ctx, glowCtx, W, H, 455, time, "#ef4444", 55);
+    renderLayer1({ ctx, W }) {
+      fillTiledRect(ctx, "corrugated_hangar", 14, 34, W - 28, 134);
     },
-    renderLayer2({ ctx, glowCtx, stage, modeState }) {
-      const labels = ["A", "B", "C", "D"];
-      const colors = ["#ef4444", "#3b82f6", "#f59e0b", "#10b981"];
+    renderLayer2({ ctx }) {
+      // Giant Circular Vault Blast Door in Back Wall
+      fillTiledRect(ctx, "riveted_steel", 196, 54, 88, 88, { topTrim: "#9fb3db", borderInk: true });
+    },
+    renderLayer3({ ctx, H }) {
+      drawBayerLightCone(ctx, 100, 10, 100, H, 12, 64, "#ff7a8a", 0.11);
+      drawBayerLightCone(ctx, 380, 10, 380, H, 12, 64, "#8cf2ff", 0.11);
+    },
+    renderLayer4({ ctx, time }) {
+      // Security Laser Emitters along Left & Right Vault Walls
+      const pulse = Math.floor(time * 8) % 2 === 0;
+      for (const y of [154, 174, 194]) {
+        ctx.fillStyle = pulse ? "#ff7a8a" : "#8c1639";
+        ctx.fillRect(22, y, 6, 4);
+        ctx.fillRect(452, y, 6, 4);
+      }
+    },
+    renderLayer5({ ctx, modeState }) {
+      const trims = ["#ff7a8a", "#8cf2ff", "#fff0a6", "#8cf0b6"];
       const safeTiles = Array.isArray(modeState.safe_tiles) ? modeState.safe_tiles : [];
       const hasReveal = safeTiles.length > 0;
 
       for (let i = 0; i < 4; i += 1) {
-        const tx = 175 + i * 320;
-        const ty = 485;
+        const tx = 52 + i * 96;
         const dropped = hasReveal && !safeTiles.includes(i);
-
-        ctx.save();
         if (dropped) {
-          // Open Trapdoor Abyss Pit
-          ctx.fillStyle = "#04060c";
-          ctx.strokeStyle = "#ef4444";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(tx, ty + 18, 290, 210, 14);
-          ctx.fill();
-          ctx.stroke();
+          ctx.fillStyle = "#0d0b1c";
+          ctx.fillRect(tx, 166, 86, 56);
         } else {
-          ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-          ctx.strokeStyle = colors[i];
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.roundRect(tx, ty, 290, 210, 14);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.font = '900 54px "Orbitron", sans-serif';
-          ctx.fillStyle = colors[i];
-          ctx.globalAlpha = 0.35;
-          ctx.textAlign = "center";
-          ctx.fillText(labels[i], tx + 145, ty + 125);
-          ctx.globalAlpha = 1;
-          stage.addLightHalo(tx + 145, ty + 105, 130, colors[i], 0.32);
-        }
-        ctx.restore();
-
-        if (glowCtx && !dropped) {
-          glowCtx.strokeStyle = colors[i];
-          glowCtx.lineWidth = 6;
-          glowCtx.strokeRect(tx, ty, 290, 210);
+          fillTiledRect(ctx, "vault_tile", tx, 162, 86, 58, {
+            topTrim: trims[i],
+            borderInk: true
+          });
         }
       }
     },
-    renderLayer3({ ctx, glowCtx, stage, modeState, players, time }) {
-      const tileMap = modeState.tile_by_player || {};
-      const safeTiles = Array.isArray(modeState.safe_tiles) ? modeState.safe_tiles : [];
-      const hasReveal = safeTiles.length > 0;
-
-      players.slice(0, 16).forEach((p, idx) => {
-        const lk = String(p.login_id || "").toLowerCase();
-        const tile = tileMap[lk] !== undefined ? Number(tileMap[lk]) : idx % 4;
-        if (hasReveal && !safeTiles.includes(tile)) return;
-        const tx = 175 + tile * 320 + 55 + ((idx * 47) % 180);
-        const ty = 545 + ((idx * 31) % 85);
-        drawArticulatedAvatar(ctx, glowCtx, {
-          x: tx,
-          y: ty,
-          scale: 0.85,
-          color: "#38bdf8",
-          pose: hasReveal ? "cheer" : "idle",
-          anim: time + idx,
-          label: p.display_name
-        });
+    renderLayer6({ modeState, players, time, drawScanlineReflection }) {
+      drawScanlineReflection(196, 24, 0.28, 1.0, (rCtx) => {
+        drawVaultPlayers(rCtx, null, modeState, players, time);
       });
+    },
+    renderLayer7({ ctx, glowCtx, modeState, players, time }) {
+      drawVaultPlayers(ctx, glowCtx, modeState, players, time);
 
-      // Sweeping Red Security Lasers
+      const hasReveal = Array.isArray(modeState.safe_tiles) && modeState.safe_tiles.length > 0;
       if (sweepAnim > 0 || !hasReveal) {
-        const beamY = sweepAnim > 0 ? 480 + (1 - sweepAnim / 1.4) * 210 : 445 + Math.sin(time * 2.4) * 18;
-        ctx.strokeStyle = "#ef4444";
-        ctx.lineWidth = sweepAnim > 0 ? 7 : 3;
-        ctx.beginPath();
-        ctx.moveTo(90, beamY);
-        ctx.lineTo(1510, beamY);
-        ctx.stroke();
-        stage.addLightHalo(800, beamY, 220, "#ef4444", sweepAnim > 0 ? 0.75 : 0.3);
+        const by = sweepAnim > 0 ? Math.round(158 + (1 - sweepAnim / 1.3) * 52) : Math.round(154 + Math.sin(time * 2.5) * 6);
+        ctx.fillStyle = "#d9264e";
+        ctx.fillRect(24, by - 1, 432, 3);
+        ctx.fillStyle = "#fdf6e2";
+        ctx.fillRect(24, by, 432, 1);
       }
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "girders");
+    },
+    renderLayer9({ setAmbient, addLight, time }) {
+      setAmbient("#0d1124", 0.3);
+      for (let i = 0; i < 4; i += 1) {
+        addLight(95 + i * 96, 186, 52, i === 0 ? "#ff7a8a" : "#8cf2ff", 0.7, 0.05);
+      }
+      addLight(240, Math.round(158 + Math.sin(time * 2.5) * 6), 88, "#ff7a8a", 0.65, 0.08);
     }
   };
 }
 
 /* =========================================================================
-   2. CROWN ISLAND
+   2. CROWN ISLAND — Sunlit Floating Sky Sanctuary
    ========================================================================= */
 function createCrownIslandMode() {
   return {
-    artStyle: "pixel32",
     onEvent(ev, stage) {
       if (ev.type === "grapple_climb") {
         stage.audio?.play("grapple_zip");
       } else if (ev.type === "crown_claimed") {
         stage.audio?.play("victory_climax");
-        stage.vfx.burstPixelDebris(800, 235, 28, { colors: ["#facc15", "#fef08a", "#34d399"], speed: 420 });
-        stage.vfx.spawnCallout(800, 175, `${ev.player} SEIZED THE GOLDEN CROWN!`, { color: "#fef08a", size: 28 });
+        stage.vfx.burstConfetti(240, 62, 28);
+        stage.vfx.spawnCallout(240, 44, `${ev.player} CROWNED!`, { color: "#fff0a6" });
       }
     },
-    step({ dt, vfx }) {
-      // Wind-blown pixel leaves drifting across the sky peak
-      if (Math.random() < dt * 10) {
-        vfx.burstPixelDebris(80, 220 + Math.random() * 440, 1, {
-          colors: ["#34d399", "#86efac", "#facc15"],
-          speed: 220,
-          angle: 0.12,
-          spread: 0.35,
-          gravity: 40,
-          size: 6
-        });
+    step({ dt, vfx, W, H }) {
+      if (Math.random() < dt * 8) {
+        vfx.spawnWeather(W, H, "leaves", 1, { color: "#8cf0b6" });
       }
     },
-    renderLayer0({ ctx, W, H }) {
-      drawBayerBackdrop(ctx, W, H, ["#075985", "#0284c7", "#38bdf8", "#bae6fd"]);
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.sky_sanctuary.sky, tension);
     },
-    renderLayer1({ ctx, W, H, time }) {
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(250,204,21,0.12)", 6);
+    renderLayer1({ ctx, W, time }) {
+      drawPixelCloudBank(ctx, W, 214, time, "#fdf6e2", "#cfe2f5", "#6d7da6", 4);
     },
-    renderLayer2({ ctx, stage, time }) {
-      // Multi-Tier Floating Sky Island Peak
-      const ledges = [
-        { x: 800, y: 690, w: 860, h: 52 },
-        { x: 800, y: 550, w: 640, h: 46 },
-        { x: 800, y: 410, w: 430, h: 42 },
-        { x: 800, y: 275, w: 230, h: 38 }
+    renderLayer2({ ctx, time }) {
+      // Distant Floating Sky Islets
+      const bob = Math.round(Math.sin(time * 1.4) * 3);
+      fillTiledRect(ctx, "mossy_ruins", 42, 92 + bob, 48, 16, { topTrim: "#8cf0b6", borderInk: true });
+      fillTiledRect(ctx, "mossy_ruins", 390, 108 - bob, 48, 16, { topTrim: "#8cf0b6", borderInk: true });
+    },
+    renderLayer3({ ctx, H }) {
+      drawBayerLightCone(ctx, 240, 0, 240, H, 28, 136, "#fff0a6", 0.16);
+    },
+    renderLayer4({ ctx, time }) {
+      // Cascading Sky Waterfall from Summit Tier
+      fillTiledRect(ctx, "caustic_water", 268, 84, 12, 160, { frame: Math.floor(time * 8) });
+    },
+    renderLayer5({ ctx, time }) {
+      // 4 Floating Mossy Ashlar Sky-Island Tiers + Trees
+      const tiers = [
+        { x: 240, y: 214, w: 268, h: 18 },
+        { x: 240, y: 168, w: 196, h: 16 },
+        { x: 240, y: 124, w: 132, h: 14 },
+        { x: 240, y: 80, w: 76, h: 14 }
       ];
-      ledges.forEach((l, i) => {
-        const floatY = l.y + Math.sin(time * 1.8 + i) * 5;
-        ctx.fillStyle = "#334155";
-        ctx.beginPath();
-        ctx.moveTo(l.x - l.w * 0.5, floatY);
-        ctx.lineTo(l.x + l.w * 0.5, floatY);
-        ctx.lineTo(l.x + l.w * 0.34, floatY + l.h + 26);
-        ctx.lineTo(l.x - l.w * 0.34, floatY + l.h + 26);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = "#10b981";
-        ctx.beginPath();
-        ctx.roundRect(l.x - l.w * 0.52, floatY - 8, l.w * 1.04, 16, 8);
-        ctx.fill();
+      tiers.forEach((t, i) => {
+        const fy = t.y + Math.round(Math.sin(time * 1.8 + i) * 2);
+        fillTiledRect(ctx, "lush_grass", t.x - t.w * 0.5, fy - 4, t.w, 6, { topTrim: "#8cf0b6", borderInk: true });
+        fillTiledRect(ctx, "mossy_ruins", t.x - t.w * 0.46, fy + 2, t.w * 0.92, t.h, { borderInk: true });
       });
-
-      // Gleaming 32-Bit Summit Crown Shrine
-      drawStagePixelSprite({ ctx, isPixelPass: true }, "golden_crown", 0, 800, 212 + Math.sin(time * 3) * 6, 6.8, false);
-      stage.addLightHalo(800, 212, 175, "#facc15", 0.78);
+      drawPixelTree(ctx, 134, 210, "oak", 0.9, Math.sin(time * 2));
+      drawPixelTree(ctx, 346, 210, "oak", 0.9, -Math.sin(time * 2));
+      drawPixelSprite(ctx, "golden_crown", Math.floor(time * 4), 240, 62 + Math.round(Math.sin(time * 3) * 2), 2.2);
     },
-    renderLayer3({ ctx, modeState, players, time }) {
+    renderLayer6({ time, drawScanlineReflection }) {
+      drawScanlineReflection(228, 22, 0.22, 1.4, (rCtx) => {
+        drawPixelSprite(rCtx, "golden_crown", Math.floor(time * 4), 240, 212, 2.2);
+      });
+    },
+    renderLayer7({ ctx, glowCtx, modeState, players, time }) {
       const altMap = modeState.altitude_by_player || {};
-      const crownHolder = String(modeState.crown_holder_id || "").toLowerCase();
+      const holder = String(modeState.crown_holder_id || "").toLowerCase();
       const maxAlt = Math.max(500, ...Object.values(altMap).map((v) => Number(v) || 0));
+      const list = players.length ? players.slice(0, 10) : [{ login_id: "c1" }, { login_id: "c2" }];
 
-      players.slice(0, 12).forEach((p, idx) => {
+      list.forEach((p, idx) => {
         const lk = String(p.login_id || "").toLowerCase();
         const alt = Number(altMap[lk]) || 0;
         const ratio = Math.min(1, alt / maxAlt);
-        const py = 675 - ratio * 415;
-        const spread = (1 - ratio * 0.72) * 340;
-        const px = 800 + ((idx % 2 === 0 ? -1 : 1) * ((Math.floor(idx / 2) + 0.5) / 6)) * spread * 2;
+        const py = Math.round(204 - ratio * 124);
+        const spread = (1 - ratio * 0.7) * 96;
+        const px = Math.round(240 + (idx % 2 === 0 ? -1 : 1) * ((Math.floor(idx / 2) + 0.5) / 5) * spread * 2);
 
-        // Grappling Hook Trajectory Cable
         if (alt > 0) {
-          ctx.strokeStyle = "#fef08a";
-          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#fdf6e2";
+          ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(px, py - 10);
-          ctx.lineTo(800 + (px - 800) * 0.5, Math.max(255, py - 95));
+          ctx.moveTo(px, py - 4);
+          ctx.lineTo(240, Math.max(76, py - 32));
           ctx.stroke();
         }
 
-        drawStagePixelSprite(
-          { ctx, isPixelPass: true },
-          "climber_hero",
-          Math.floor(time * 4 + idx) % 2,
-          px,
-          py,
-          5.2,
-          idx % 2 === 1
-        );
-        if (lk === crownHolder) {
-          drawStagePixelSprite({ ctx, isPixelPass: true }, "golden_crown", 0, px, py - 34, 3.6, false);
-        }
+        drawArticulatedAvatar(ctx, glowCtx, {
+          x: px,
+          y: py,
+          scale: 1.35,
+          color: lk === holder ? "#f7c631" : "#8cf2ff",
+          crowned: lk === holder,
+          anim: time + idx,
+          label: p.display_name || ""
+        });
       });
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "ferns");
+    },
+    renderLayer9({ setAmbient, addLight }) {
+      setAmbient("#102542", 0.16);
+      addLight(240, 62, 82, "#fff0a6", 0.85, 0.05);
     }
   };
 }
 
 /* =========================================================================
-   3. SKY-DOCK BALLOON RACE
+   3. SKY-DOCK BALLOON RACE — Stratosphere Storm Ascent
    ========================================================================= */
 function createSkyDockBalloonMode() {
   return {
-    artStyle: "painted_epic",
     onEvent(ev, stage) {
       if (ev.type === "burner_burst") {
         stage.audio?.play("burner_whoosh");
       } else if (ev.type === "storm_front_rise") {
         stage.audio?.play("thunder_crack");
         stage.vfx.addTrauma(0.38);
-        stage.vfx.triggerFlash("#e0f2fe", 0.22);
+        stage.vfx.triggerFlash("#cfe2f5", 0.22);
+        stage.vfx.spawnLightning(240, 198, 220, 250, { color: "#fff0a6", thickness: 2, maxLife: 0.25 });
       }
     },
-    renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#1e1b4b");
-      g.addColorStop(0.38, "#9a3412");
-      g.addColorStop(0.68, "#f59e0b");
-      g.addColorStop(1, "#1e1b2e");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+    step({ dt, vfx, W, H }) {
+      if (Math.random() < dt * 14) vfx.spawnWeather(W, H, "rain", 1, { groundY: 245 });
     },
-    renderLayer1({ ctx, W, H, time }) {
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(254, 240, 138, 0.14)", 5);
-      // Sunlit Sky-Dock Finish Arch Ribbon at High Altitude
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.72)";
-      ctx.lineWidth = 5;
-      ctx.setLineDash([18, 12]);
-      ctx.beginPath();
-      ctx.moveTo(140, 195);
-      ctx.lineTo(W - 140, 195);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Layered Drifting Cumulus Clouds
-      ctx.fillStyle = "rgba(254, 243, 199, 0.18)";
-      for (let c = 0; c < 8; c += 1) {
-        const cx = ((c * 240 + time * 24) % (W + 240)) - 120;
-        const cy = 230 + (c % 3) * 140;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 65, 0, Math.PI * 2);
-        ctx.arc(cx + 50, cy + 12, 48, 0, Math.PI * 2);
-        ctx.arc(cx - 48, cy + 14, 44, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.storm_ascent.sky, tension);
     },
-    renderLayer2({ ctx, stage, modeState, W, H, time }) {
-      // Rising Crackling Lightning Storm Front at Bottom
+    renderLayer1({ ctx, W, time }) {
+      drawPixelMountainRidge(ctx, W, 232, 36, 7.1, "#181430", "#2f2a54", time * 1.2);
+    },
+    renderLayer2({ ctx, W, time }) {
+      drawPixelCloudBank(ctx, W, 62, time, "#fdf6e2", "#b8c7de", "#4a5670", 5);
+    },
+    renderLayer3({ ctx, H }) {
+      drawBayerLightCone(ctx, 180, 0, 220, H, 24, 96, "#ffe49e", 0.12);
+    },
+    renderLayer4({ ctx, time }) {
+      // Soaring Falcons in Upper Cloud Layer
+      const fx = Math.round(((time * 22) % 520) - 20);
+      drawPixelSprite(ctx, "safari_falcon", Math.floor(time * 7), fx, 48, 1.4);
+    },
+    renderLayer5({ ctx, W, time, modeState, vfx }) {
+      // Rising Dark Purple Lightning Storm Front Bank
       const stormAlt = Number(modeState.storm_altitude) || 80;
-      const stormTopY = Math.max(460, 790 - Math.min(320, stormAlt * 0.45));
+      const sy = Math.max(152, Math.round(232 - Math.min(82, stormAlt * 0.14)));
+      drawPixelCloudBank(ctx, W, sy, time * 1.6, "#5d24b8", "#26104f", "#140926", 9);
+      ctx.fillStyle = "#180d30";
+      ctx.fillRect(0, sy + 10, W, 270 - sy);
 
-      ctx.fillStyle = "#1e1b4b";
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 90) {
-        ctx.lineTo(x, stormTopY + Math.sin(x * 0.02 + time * 3) * 18);
-      }
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fill();
-
-      // Procedural Storm Lightning Bolt
-      if (Math.sin(time * 7) > 0.65) {
-        const lx = 300 + ((Math.floor(time * 5) * 317) % 1000);
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.moveTo(lx, stormTopY);
-        ctx.lineTo(lx - 22, stormTopY + 45);
-        ctx.lineTo(lx + 14, stormTopY + 75);
-        ctx.lineTo(lx - 12, stormTopY + 130);
-        ctx.stroke();
-        stage.addLightHalo(lx, stormTopY + 40, 160, "#fef08a", 0.65);
+      if (Math.sin(time * 7) > 0.82) {
+        const lx = 60 + ((Math.floor(time * 5) * 97) % 360);
+        vfx.spawnLightning(lx, sy, lx - 12, sy + 36, { color: "#fff0a6", thickness: 1, maxLife: 0.08 });
       }
     },
-    renderLayer3({ ctx, glowCtx, stage, modeState, players, time }) {
-      const palette = ["#ef4444", "#38bdf8", "#f59e0b", "#10b981", "#c084fc", "#fb7185"];
+    renderLayer6() {},
+    renderLayer7({ ctx, glowCtx, modeState, players, time }) {
       const altMap = modeState.altitude_by_player || {};
-      const list = players.length
-        ? players.slice(0, 10)
-        : [{ login_id: "p1", display_name: "Pilot 1" }, { login_id: "p2", display_name: "Pilot 2" }];
+      const list = players.length ? players.slice(0, 8) : [{ login_id: "b1" }, { login_id: "b2" }, { login_id: "b3" }];
       const maxAlt = Math.max(550, ...Object.values(altMap).map((v) => Number(v) || 200));
 
       list.forEach((p, idx) => {
         const lk = String(p.login_id || "").toLowerCase();
         const alt = altMap[lk] !== undefined ? Number(altMap[lk]) : 200;
         const ratio = Math.min(1, alt / maxAlt);
-        const bx = 200 + (idx / Math.max(1, list.length - 1 || 1)) * 1200;
-        const by = 660 - ratio * 410 + Math.sin(time * 2.2 + idx) * 8;
-        const col = palette[idx % palette.length];
-
-        ctx.save();
-        ctx.translate(list.length === 1 ? 800 : bx, by);
-
-        // Envelope Balloon Dome
-        const bg = ctx.createRadialGradient(-12, -46, 6, 0, -38, 48);
-        bg.addColorStop(0, "#ffffff");
-        bg.addColorStop(0.3, col);
-        bg.addColorStop(1, "#0f172a");
-        ctx.fillStyle = bg;
-        ctx.beginPath();
-        ctx.arc(0, -42, 42, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Flickering Burner Flame Burst
-        ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.arc(0, 4, 6 + Math.sin(time * 22 + idx) * 2.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Wicker Gondola Basket
-        ctx.strokeStyle = "#cbd5e1";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-16, -6);
-        ctx.lineTo(-12, 16);
-        ctx.moveTo(16, -6);
-        ctx.lineTo(12, 16);
-        ctx.stroke();
-        ctx.fillStyle = "#92400e";
-        ctx.fillRect(-15, 16, 30, 20);
-
-        ctx.font = '800 12px "Plus Jakarta Sans", sans-serif';
-        ctx.fillStyle = "#f8fafc";
-        ctx.textAlign = "center";
-        ctx.fillText(`${(p.display_name || "Pilot").slice(0, 10)} (${alt}m)`, 0, 52);
-        ctx.restore();
-
-        stage.addLightHalo(list.length === 1 ? 800 : bx, by + 4, 48, "#fb923c", 0.45);
+        const bx = list.length === 1 ? 240 : Math.round(64 + (idx / (list.length - 1)) * 352);
+        const by = Math.round(186 - ratio * 116 + Math.sin(time * 2.2 + idx) * 3);
+        drawPixelSprite(ctx, "hot_air_balloon", Math.floor(time * 6) + idx, bx, by, 2.2);
       });
 
       drawDiegeticBar(ctx, glowCtx, {
-        x: 420,
-        y: 815,
-        w: 760,
-        h: 28,
+        x: 96,
+        y: 244,
+        w: 288,
+        h: 13,
         ratio: Math.min(1, (Number(modeState.storm_altitude) || 80) / maxAlt),
-        colorA: "#6366f1",
-        colorB: "#facc15",
-        label: "STORM FRONT ALTITUDE",
+        colorA: "#5d24b8",
+        colorB: "#fff0a6",
+        label: "STORM FRONT",
         valueText: `${modeState.storm_altitude || 80}M`
+      });
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "pillars");
+    },
+    renderLayer9({ setAmbient, addLight, players, modeState }) {
+      setAmbient("#141933", 0.24);
+      const list = players.length ? players.slice(0, 8) : [{ login_id: "b1" }, { login_id: "b2" }, { login_id: "b3" }];
+      const altMap = modeState.altitude_by_player || {};
+      const maxAlt = Math.max(550, ...Object.values(altMap).map((v) => Number(v) || 200));
+      list.forEach((p, idx) => {
+        const lk = String(p.login_id || "").toLowerCase();
+        const alt = altMap[lk] !== undefined ? Number(altMap[lk]) : 200;
+        const bx = list.length === 1 ? 240 : Math.round(64 + (idx / (list.length - 1)) * 352);
+        const by = Math.round(186 - Math.min(1, alt / maxAlt) * 116);
+        addLight(bx, by + 6, 38, "#ffb36b", 0.72, 0.12);
       });
     }
   };

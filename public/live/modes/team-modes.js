@@ -1,1553 +1,1176 @@
-// Bespoke 5-Layer Renderers for Team vs. Team LIVE Modes
+// Bespoke 10-Layer HD-2D 32-Bit Pixel-Art Renderers for All 7 Team vs. Team LIVE Modes
+// Internal Resolution: 480x270 (16:9 Projector) / 160x90 (Live Mini-Preview).
 // Modes: tug_of_war, trebuchet_siege, dragon_boat, gravity_pegboard,
 //        reactor_overload, mecha_hangar, potion_cauldron
-// Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
+// Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
-import { Spring1D, computeSquashStretch } from "../live-vfx.js";
+import { Spring1D } from "../live-vfx.js";
+import {
+  BIOME_PALETTES,
+  drawBayerBackdrop,
+  drawBayerLightCone,
+  drawDitheredShadow,
+  drawPixelBanner,
+  drawPixelCloudBank,
+  drawPixelCrowdWave,
+  drawPixelGear,
+  drawPixelMountainRidge,
+  drawPixelSprite,
+  drawPixelTree,
+  fillTiledRect
+} from "../live-pixel-atlas.js";
 import {
   drawArticulatedAvatar,
   drawDiegeticBar,
-  drawHolographicGrid,
-  drawProceduralCrest,
-  drawVolumetricGodRays
+  drawForegroundFrame,
+  drawProceduralCrest
 } from "../live-stage.js";
 
-function drawMountainSilhouettes(ctx, W, baseY, peakH, seed, color, time, drift = 12) {
-  ctx.save();
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(-60, baseY + 180);
-  const steps = 14;
-  const shift = Math.sin(time * 0.14 + seed) * drift;
-  for (let i = 0; i <= steps; i += 1) {
-    const x = -60 + ((W + 120) / steps) * i + shift;
-    const h =
-      Math.sin(i * 1.37 + seed) * peakH * 0.45 +
-      Math.cos(i * 2.71 + seed * 1.7) * peakH * 0.3 +
-      peakH * 0.55;
-    ctx.lineTo(x, baseY - Math.abs(h));
-  }
-  ctx.lineTo(W + 80, baseY + 180);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawLightningArc(ctx, glowCtx, x1, y1, x2, y2, color, thickness = 3, jag = 22) {
-  const segs = 9;
-  const pts = [{ x: x1, y: y1 }];
-  for (let i = 1; i < segs; i += 1) {
-    const t = i / segs;
-    pts.push({
-      x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * jag,
-      y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * jag
-    });
-  }
-  pts.push({ x: x2, y: y2 });
-
-  const strokePts = (c, lw, col, alpha = 1) => {
-    c.save();
-    c.globalAlpha = alpha;
-    c.strokeStyle = col;
-    c.lineWidth = lw;
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    c.beginPath();
-    pts.forEach((p, idx) => {
-      if (idx === 0) c.moveTo(p.x, p.y);
-      else c.lineTo(p.x, p.y);
-    });
-    c.stroke();
-    c.restore();
-  };
-
-  strokePts(ctx, thickness, color, 0.95);
-  strokePts(ctx, Math.max(1.2, thickness * 0.4), "#ffffff", 0.9);
-  if (glowCtx) {
-    strokePts(glowCtx, thickness * 3.4, color, 0.75);
-  }
-}
-
 /* =========================================================================
-   1. TUG-OF-WAR ARENA
+   1. TUG-OF-WAR ARENA — Industrial-Arcane Molten Foundry Pit
    ========================================================================= */
 function createTugOfWarMode() {
   const ropeSpring = new Spring1D(0, 145, 16);
 
   return {
-    artStyle: "tactile_studio",
     onEnter() {
       ropeSpring.snap(0);
     },
     onEvent(ev, stage) {
+      const cx = 240 + Math.round(((Number(ev.rope_pos) || 0) / 100) * 92);
       if (ev.type === "rope_pull") {
         stage.audio?.play("rope_strain", { pan: ev.team === "A" ? -0.45 : 0.45 });
-        const cx = 800 + (Number(ev.rope_pos) || 0) * 3.6;
-        stage.vfx.burstSparks(cx, 548, 14, { color: ev.team === "A" ? "#ef4444" : "#38bdf8", speed: 290 });
-        stage.vfx.addTrauma(0.16);
+        stage.vfx.burstSparks(cx, 174, 14, { color: ev.team === "A" ? "#ff7a8a" : "#8cf2ff", speed: 120 });
+        stage.vfx.addTrauma(0.18);
       } else if (ev.type === "mega_yank_trigger") {
         stage.audio?.play("mega_yank_snap", { pan: ev.team === "A" ? -0.5 : 0.5 });
-        const cx = 800 + (Number(ev.rope_pos) || 0) * 3.6;
-        stage.vfx.heavyImpact(cx, 548, ev.team === "A" ? "#f43f5e" : "#38bdf8", 1.15);
-        stage.vfx.spawnCallout(cx, 470, `${ev.player || "TEAM"} MEGA YANK!`, {
-          color: "#facc15",
-          size: 30
-        });
+        stage.vfx.heavyImpact(cx, 174, ev.team === "A" ? "#ff7a8a" : "#8cf2ff", 1.15, 192);
+        stage.vfx.spawnLightning(cx, 24, cx, 176, { color: "#fff0a6", thickness: 2, maxLife: 0.28 });
+        stage.vfx.spawnCallout(cx, 134, "MEGA YANK!", { color: "#fff0a6" });
       } else if (ev.type === "mega_yank_armed") {
         stage.audio?.play("charge_sweep");
-        stage.vfx.spawnCallout(ev.team === "A" ? 360 : 1240, 440, "MEGA YANK CHARGED!", { color: "#fef08a", size: 22 });
+        stage.vfx.spawnCallout(ev.team === "A" ? 110 : 370, 132, "YANK READY!", { color: "#fff0a6" });
       }
     },
-    step({ modeState, dt, vfx, time }) {
+    step({ modeState, dt, vfx, W, H }) {
       ropeSpring.setTarget(Number(modeState.rope_pos) || 0);
       ropeSpring.step(dt);
-      if (Math.random() < dt * 18) {
-        vfx.spawnAmbientEmber(670 + Math.random() * 260, 790, { color: "#f97316", vy: -95 });
+      if (Math.random() < dt * 16) {
+        vfx.spawnWeather(W, H, "ash", 1);
       }
-      if (Math.random() < dt * 14) {
-        const cx = 800 + ropeSpring.value * 3.6;
-        vfx.burstSparks(cx, 548 + Math.sin(time * 18) * 3, 1, {
-          color: ropeSpring.value < 0 ? "#fb7185" : "#7dd3fc",
-          speed: 140,
-          maxLife: 0.25
-        });
+      if (Math.random() < dt * 12) {
+        const cx = 240 + Math.round((ropeSpring.value / 100) * 92);
+        vfx.burstSparks(cx, 174, 2, { color: "#fff0a6", speed: 75, maxLife: 0.25 });
       }
     },
-    renderLayer0({ ctx, W, H, time }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#090814");
-      g.addColorStop(0.55, "#19132b");
-      g.addColorStop(1, "#2a0e12");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-
-      // Dual team atmospheric glow
-      const leftGlow = ctx.createRadialGradient(260, 380, 30, 260, 380, 560);
-      leftGlow.addColorStop(0, `rgba(239,68,68,${0.18 + Math.sin(time * 1.6) * 0.04})`);
-      leftGlow.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = leftGlow;
-      ctx.fillRect(0, 0, W, H);
-
-      const rightGlow = ctx.createRadialGradient(1340, 380, 30, 1340, 380, 560);
-      rightGlow.addColorStop(0, `rgba(56,189,248,${0.18 + Math.cos(time * 1.6) * 0.04})`);
-      rightGlow.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = rightGlow;
-      ctx.fillRect(0, 0, W, H);
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.foundry.sky, tension);
     },
-    renderLayer1({ ctx, W, H, time }) {
-      drawMountainSilhouettes(ctx, W, 560, 190, 1.2, "#13182d", time, 14);
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(248,113,113,0.06)", 4);
-      // Distant stadium girders
-      ctx.fillStyle = "#0b0f1e";
-      for (let x = 140; x < W; x += 330) {
-        ctx.fillRect(x, 180, 22, 420);
+    renderLayer1({ ctx, W, time }) {
+      drawPixelMountainRidge(ctx, W, 152, 54, 1.3, "#1f1224", "#4a2233", time * 2);
+    },
+    renderLayer2({ ctx, W }) {
+      // Distant Foundry Arches & Smelting Chimneys
+      for (let x = 28; x < W; x += 96) {
+        fillTiledRect(ctx, "volcanic_basalt", x, 46, 22, 118, { borderInk: true });
       }
     },
-    renderLayer2({ ctx, glowCtx, stage, W, H, time }) {
-      // Left & Right Steel Platforms flanking Central Plasma Hazard Pit
-      const drawDeck = (x, w, accent) => {
-        const dg = ctx.createLinearGradient(0, 585, 0, H);
-        dg.addColorStop(0, "#273249");
-        dg.addColorStop(0.15, "#151d2e");
-        dg.addColorStop(1, "#060911");
-        ctx.fillStyle = dg;
-        ctx.beginPath();
-        ctx.roundRect(x, 585, w, 320, 10);
-        ctx.fill();
-
-        // Rim highlight + hazard stripes
-        ctx.fillStyle = accent;
-        ctx.fillRect(x, 585, w, 6);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(x, 595, w, 18);
-        ctx.clip();
-        ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
-        for (let sx = x - 30; sx < x + w + 30; sx += 36) {
-          ctx.beginPath();
-          ctx.moveTo(sx, 595);
-          ctx.lineTo(sx + 18, 595);
-          ctx.lineTo(sx + 6, 613);
-          ctx.lineTo(sx - 12, 613);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.restore();
-      };
-
-      drawDeck(-30, 685, "#ef4444");
-      drawDeck(945, 685, "#38bdf8");
-
-      // Central Molten Plasma Pit
-      const pitG = ctx.createLinearGradient(0, 620, 0, H);
-      pitG.addColorStop(0, "rgba(249,115,22,0.12)");
-      pitG.addColorStop(0.55, "rgba(239,68,68,0.45)");
-      pitG.addColorStop(1, "#facc15");
-      ctx.fillStyle = pitG;
-      ctx.fillRect(655, 615, 290, 295);
-      stage.addLightHalo(800, 830, 240, "#f97316", 0.55 + Math.sin(time * 4) * 0.1);
-      if (glowCtx) {
-        glowCtx.fillStyle = "rgba(249, 115, 22, 0.5)";
-        glowCtx.fillRect(660, 760, 280, 140);
-      }
+    renderLayer3({ ctx, H, time }) {
+      drawBayerLightCone(ctx, 90, 0, 145, H, 14, 52, "#ffb36b", 0.12);
+      drawBayerLightCone(ctx, 390, 0, 335, H, 14, 52, "#8cf2ff", 0.12);
     },
-    renderLayer3({ ctx, glowCtx, stage, players, modeState, time }) {
-      const ropeOffset = ropeSpring.value * 3.6;
-      const centerNodeX = 800 + ropeOffset;
-      const ropeY = 548;
+    renderLayer4({ ctx, W, time }) {
+      // Giant Rotating Iron Winches, Banners & Cheering Foundry Spectators
+      drawPixelGear(ctx, 48, 154, 16, 8, time * 1.4, "#9fb3db", "#232642");
+      drawPixelGear(ctx, W - 48, 154, 16, 8, -time * 1.4, "#9fb3db", "#232642");
+      drawPixelBanner(ctx, 78, 52, 14, 34, "#d9264e", "#f7c631", time);
+      drawPixelBanner(ctx, W - 92, 52, 14, 34, "#1f4bc4", "#8cf2ff", time + 1.1);
+      drawPixelCrowdWave(ctx, 18, 158, 160, 12, time, ropeSpring.value < -15, "#ff7a8a");
+      drawPixelCrowdWave(ctx, W - 178, 158, 160, 12, time, ropeSpring.value > 15, "#8cf2ff");
+    },
+    renderLayer5({ ctx, W, H, time }) {
+      // Scorched Ashlar Stone Ledges flanking 4-Frame Bubbling Lava Chasm
+      fillTiledRect(ctx, "ashlar_brick", 0, 190, 196, H - 190, { topTrim: "#ff7a8a", borderInk: true });
+      fillTiledRect(ctx, "ashlar_brick", W - 196, 190, 196, H - 190, { topTrim: "#8cf2ff", borderInk: true });
+      fillTiledRect(ctx, "lava_crust", 196, 214, W - 392, H - 214, {
+        frame: Math.floor(time * 5),
+        topTrim: "#fff0a6"
+      });
+    },
+    renderLayer6({ time, drawScanlineReflection }) {
+      // Heat-Rippled Chasm Reflection of Center Plasma Marker
+      const cx = 240 + Math.round((ropeSpring.value / 100) * 92);
+      drawScanlineReflection(214, 32, 0.34, 1.8, (rCtx) => {
+        rCtx.fillStyle = "#fff0a6";
+        rCtx.fillRect(cx - 4, 170, 8, 22);
+      });
+    },
+    renderLayer7({ ctx, glowCtx, players, time, vfx, dt }) {
+      const ropeOffset = Math.round((ropeSpring.value / 100) * 92);
+      const cx = 240 + ropeOffset;
+      const ry = 176;
 
-      // Fraying Plasma-Core Rope
-      const strain = Math.min(1, Math.abs(ropeSpring.velocity) * 0.015 + Math.abs(ropeSpring.value) * 0.008);
-      ctx.save();
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 14;
-      ctx.beginPath();
-      ctx.moveTo(90 + ropeOffset * 0.35, ropeY);
-      ctx.quadraticCurveTo(centerNodeX, ropeY + Math.sin(time * 28) * (2 + strain * 4), 1510 + ropeOffset * 0.35, ropeY);
-      ctx.stroke();
-
-      const coreGrad = ctx.createLinearGradient(200, ropeY, 1400, ropeY);
-      coreGrad.addColorStop(0, "#ef4444");
-      coreGrad.addColorStop(0.5, "#fef08a");
-      coreGrad.addColorStop(1, "#38bdf8");
-      ctx.strokeStyle = coreGrad;
-      ctx.lineWidth = 6.5;
-      ctx.stroke();
-      ctx.restore();
-
-      if (glowCtx) {
-        glowCtx.save();
-        glowCtx.strokeStyle = "#fb923c";
-        glowCtx.lineWidth = 14;
-        glowCtx.beginPath();
-        glowCtx.moveTo(220, ropeY);
-        glowCtx.lineTo(1380, ropeY);
-        glowCtx.stroke();
-        glowCtx.restore();
+      // Braided Energy-Core Plasma Rope
+      ctx.fillStyle = "#151329";
+      ctx.fillRect(24, ry - 2, 432, 5);
+      for (let x = 26; x < 454; x += 4) {
+        ctx.fillStyle = x < cx ? "#d9264e" : "#3c84f5";
+        ctx.fillRect(x, ry - 1, 3, 3);
+        ctx.fillStyle = "#fff0a6";
+        ctx.fillRect(x + 1, ry, 2, 1);
       }
 
       // Glowing Center Spark Node & Pennant
-      const sq = computeSquashStretch(ropeSpring.velocity, 0.002, 0.25);
-      ctx.save();
-      ctx.translate(centerNodeX, ropeY);
-      ctx.scale(sq.sx, sq.sy);
-      ctx.fillStyle = "#fef08a";
-      ctx.beginPath();
-      ctx.arc(0, 0, 16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = ropeSpring.value < 0 ? "#ef4444" : "#38bdf8";
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      ctx.fillStyle = "#0d0b1c";
+      ctx.fillRect(cx - 5, ry - 5, 10, 18);
+      ctx.fillStyle = "#fff0a6";
+      ctx.fillRect(cx - 4, ry - 4, 8, 8);
+      ctx.fillStyle = ropeSpring.value < -2 ? "#d9264e" : ropeSpring.value > 2 ? "#3c84f5" : "#f78e2c";
+      ctx.fillRect(cx - 3, ry + 4, 6, 8 + Math.round(Math.sin(time * 9)));
 
-      // Energy Pennant Flag below node
-      ctx.fillStyle = ropeSpring.value < -2 ? "#ef4444" : ropeSpring.value > 2 ? "#38bdf8" : "#facc15";
-      ctx.beginPath();
-      ctx.moveTo(-11, 14);
-      ctx.lineTo(11, 14);
-      ctx.lineTo(0, 52 + Math.sin(time * 9) * 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      stage.addLightHalo(centerNodeX, ropeY, 75, "#facc15", 0.7);
+      // 8+ Multi-Frame Articulated Red & Blue Pullers with Heel Skid Dust
+      const teamA = players.filter((p) => p.team_id === "A").slice(0, 5);
+      const teamB = players.filter((p) => p.team_id === "B").slice(0, 5);
+      const countA = Math.max(4, teamA.length);
+      const countB = Math.max(4, teamB.length);
 
-      // Articulated Team Avatars pulling Left (A) and Right (B)
-      const teamA = players.filter((p) => p.team_id === "A").slice(0, 8);
-      const teamB = players.filter((p) => p.team_id === "B").slice(0, 8);
-      const listA = teamA.length ? teamA : [{ display_name: "Crimson 1" }, { display_name: "Crimson 2" }, { display_name: "Crimson 3" }];
-      const listB = teamB.length ? teamB : [{ display_name: "Cobalt 1" }, { display_name: "Cobalt 2" }, { display_name: "Cobalt 3" }];
-
-      listA.forEach((p, idx) => {
-        const ax = Math.min(605, Math.max(85, 535 - idx * 62 + ropeOffset * 0.35));
+      for (let i = 0; i < countA; i += 1) {
+        const ax = Math.min(182, Math.max(22, 168 - i * 32 + Math.round(ropeOffset * 0.25)));
         drawArticulatedAvatar(ctx, glowCtx, {
           x: ax,
-          y: 558,
-          color: "#ef4444",
-          accent: "#fecdd3",
+          y: 180,
+          scale: 1.5,
+          color: "#d9264e",
           pose: "pull_left",
-          anim: time + idx * 0.6,
-          label: p.display_name
+          anim: time + i * 0.5,
+          label: teamA[i]?.display_name || ""
         });
-      });
+        if (Math.random() < dt * 5) vfx.burstSmoke(ax + 4, 189, 1, { size: 3, color: "#b8c7de", maxLife: 0.35 });
+      }
 
-      listB.forEach((p, idx) => {
-        const bx = Math.max(995, Math.min(1515, 1065 + idx * 62 + ropeOffset * 0.35));
+      for (let i = 0; i < countB; i += 1) {
+        const bx = Math.max(298, Math.min(458, 312 + i * 32 + Math.round(ropeOffset * 0.25)));
         drawArticulatedAvatar(ctx, glowCtx, {
           x: bx,
-          y: 558,
-          color: "#38bdf8",
-          accent: "#e0f2fe",
+          y: 180,
+          scale: 1.5,
+          color: "#3c84f5",
           pose: "pull_right",
-          anim: time + idx * 0.6,
-          label: p.display_name
+          anim: time + i * 0.5,
+          label: teamB[i]?.display_name || ""
         });
-      });
+        if (Math.random() < dt * 5) vfx.burstSmoke(bx - 4, 189, 1, { size: 3, color: "#b8c7de", maxLife: 0.35 });
+      }
 
-      // Diegetic Tug Momentum Gauge at Top-Center of Arena
       const normRatio = (100 - Math.max(-100, Math.min(100, ropeSpring.value))) / 200;
       drawDiegeticBar(ctx, glowCtx, {
-        x: 430,
-        y: 780,
-        w: 740,
-        h: 32,
+        x: 110,
+        y: 244,
+        w: 260,
+        h: 13,
         ratio: normRatio,
-        colorA: "#ef4444",
-        colorB: "#fb7185",
-        label: "CRIMSON SURGE",
-        valueText: "COBALT VOLT",
+        colorA: "#d9264e",
+        colorB: "#ff7a8a",
+        label: "CRIMSON",
+        valueText: "COBALT",
         segments: 10
       });
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "chains");
+    },
+    renderLayer9({ setAmbient, addLight, time }) {
+      const cx = 240 + Math.round((ropeSpring.value / 100) * 92);
+      setAmbient("#1a0d18", 0.28);
+      addLight(240, 232, 95, "#f78e2c", 0.85, 0.12);
+      addLight(cx, 176, 48, "#fff0a6", 0.8, 0.1);
+      addLight(78, 80, 58, "#ff7a8a", 0.45, 0.06);
+      addLight(402, 80, 58, "#8cf2ff", 0.45 + Math.sin(time * 3) * 0.04, 0.06);
     }
   };
 }
 
 /* =========================================================================
-   2. TREBUCHET SIEGE
+   2. TREBUCHET SIEGE — Golden-Hour Hilltop Castle Battlefield
    ========================================================================= */
 function createTrebuchetSiegeMode() {
-  let activeProjectiles = [];
-  let armAngleA = -0.55;
-  let armAngleB = 0.55;
+  let boulders = [];
+  let swingA = 0;
+  let swingB = 0;
 
-  function launchVolley(fromTeam, list, stage) {
-    const startX = fromTeam === "A" ? 215 : 1385;
-    const endX = fromTeam === "A" ? 1235 : 365;
-    const count = Math.max(1, list.length);
-    stage.audio?.play("boulder_launch", { pan: fromTeam === "A" ? -0.6 : 0.6 });
-    if (fromTeam === "A") armAngleA = 0.72;
-    else armAngleB = -0.72;
-
+  function launchSide(from, list, stage) {
+    const x0 = from === "A" ? 56 : 424;
+    const x1 = from === "A" ? 382 : 98;
+    stage.audio?.play("boulder_launch", { pan: from === "A" ? -0.6 : 0.6 });
+    if (from === "A") swingA = 1;
+    else swingB = 1;
     list.forEach((b, idx) => {
-      activeProjectiles.push({
-        from: fromTeam,
+      boulders.push({
+        from,
         flaming: Boolean(b.flaming),
         t: -idx * 0.08,
-        dur: 0.92 + (idx % 3) * 0.07,
-        x0: startX,
-        y0: 470,
-        x1: endX + (idx % 4 - 1.5) * 28,
-        y1: 520 + ((idx * 37) % 110),
-        arcH: 290 + (idx % 4) * 38
+        dur: 0.88 + (idx % 3) * 0.06,
+        x0,
+        y0: 146,
+        x1: x1 + ((idx % 3) - 1) * 10,
+        y1: 158 + ((idx * 13) % 34),
+        arcH: 88 + (idx % 4) * 12
       });
     });
-    if (count > 0) {
-      stage.vfx.zoomPunch(0.035);
-    }
   }
 
   return {
-    artStyle: "painted_epic",
     onEnter() {
-      activeProjectiles = [];
-      armAngleA = -0.55;
-      armAngleB = 0.55;
+      boulders = [];
+      swingA = 0;
+      swingB = 0;
     },
     onEvent(ev, stage) {
       if (ev.type === "boulder_loaded") {
         stage.audio?.play("winch_ratchet", { pan: ev.team === "A" ? -0.55 : 0.55 });
-        const x = ev.team === "A" ? 210 : 1390;
-        stage.vfx.burstSparks(x, 560, ev.flaming ? 18 : 8, {
-          color: ev.flaming ? "#f97316" : "#cbd5e1"
-        });
+        stage.vfx.burstSparks(ev.team === "A" ? 56 : 424, 182, 10, { color: ev.flaming ? "#f78e2c" : "#cfe2f5" });
       } else if (ev.type === "catapult_misfire") {
-        stage.audio?.play("penalty", { pan: ev.team === "A" ? -0.55 : 0.55 });
-        const x = ev.team === "A" ? 210 : 1390;
-        stage.vfx.burstSmoke(x, 560, 14, { color: "rgba(15,23,42,0.78)", size: 22 });
-        stage.vfx.spawnCallout(x, 475, `${ev.player || "CREW"} SOOT MISFIRE!`, { color: "#94a3b8", size: 20 });
+        stage.audio?.play("penalty");
+        const mx = ev.team === "A" ? 56 : 424;
+        stage.vfx.burstSmoke(mx, 178, 12, { color: "#232642", size: 7 });
+        stage.vfx.spawnCallout(mx, 146, "SOOT MISFIRE!", { color: "#b8c7de" });
       } else if (ev.type === "trebuchet_volley_launch") {
         const last = stage.snapshot?.room?.mode_state?.last_volley || {};
-        if ((last.A || []).length > 0) launchVolley("A", last.A, stage);
-        if ((last.B || []).length > 0) launchVolley("B", last.B, stage);
+        if ((last.A || []).length) launchSide("A", last.A, stage);
+        if ((last.B || []).length) launchSide("B", last.B, stage);
       }
     },
     step({ dt, stage }) {
-      armAngleA += (-0.55 - armAngleA) * Math.min(1, dt * 4.2);
-      armAngleB += (0.55 - armAngleB) * Math.min(1, dt * 4.2);
-
-      const remaining = [];
-      for (const p of activeProjectiles) {
-        p.t += dt;
-        if (p.t >= 0 && p.flaming && Math.random() < dt * 45) {
-          const u = Math.min(1, p.t / p.dur);
-          const px = p.x0 + (p.x1 - p.x0) * u;
-          const py = p.y0 + (p.y1 - p.y0) * u - Math.sin(u * Math.PI) * p.arcH;
-          stage.vfx.burstSmoke(px, py, 1, { color: "rgba(251,146,60,0.45)", size: 11, maxLife: 0.45 });
+      swingA = Math.max(0, swingA - dt * 2.2);
+      swingB = Math.max(0, swingB - dt * 2.2);
+      const next = [];
+      for (const b of boulders) {
+        b.t += dt;
+        if (b.t >= 0 && Math.random() < dt * 36) {
+          const u = Math.min(1, b.t / b.dur);
+          const bx = b.x0 + (b.x1 - b.x0) * u;
+          const by = b.y0 + (b.y1 - b.y0) * u - Math.sin(u * Math.PI) * b.arcH;
+          stage.vfx.burstSmoke(bx, by, 1, { color: b.flaming ? "#f78e2c" : "#7f8da6", size: 4, maxLife: 0.4 });
         }
-        if (p.t >= p.dur) {
-          stage.audio?.play("boulder_smash", { pan: p.from === "A" ? 0.6 : -0.6 });
-          stage.vfx.heavyImpact(p.x1, p.y1, p.flaming ? "#f97316" : "#94a3b8", p.flaming ? 1.05 : 0.72);
-          stage.vfx.spawnCallout(p.x1, p.y1 - 36, p.flaming ? "FLAMING 2X!" : "SMASH!", {
-            color: p.flaming ? "#fb923c" : "#e2e8f0",
-            size: p.flaming ? 26 : 20
-          });
+        if (b.t >= b.dur) {
+          stage.audio?.play("boulder_smash", { pan: b.from === "A" ? 0.6 : -0.6 });
+          stage.vfx.heavyImpact(b.x1, b.y1, b.flaming ? "#f78e2c" : "#b8c7de", b.flaming ? 1.05 : 0.78, 206);
+          stage.vfx.spawnCallout(b.x1, b.y1 - 16, b.flaming ? "CRIT 2X!" : "SMASH!", { color: "#fff0a6" });
         } else {
-          remaining.push(p);
+          next.push(b);
         }
       }
-      activeProjectiles = remaining;
+      boulders = next;
     },
-    renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#1c1236");
-      g.addColorStop(0.45, "#7c2d12");
-      g.addColorStop(0.78, "#d97706");
-      g.addColorStop(1, "#1b1410");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.sunset_siege.sky, tension);
     },
-    renderLayer1({ ctx, W, H, time }) {
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(251,191,36,0.08)", 5);
-      drawMountainSilhouettes(ctx, W, 640, 240, 2.5, "#1f1324", time, 10);
-      drawMountainSilhouettes(ctx, W, 680, 150, 4.1, "#151019", time, 18);
+    renderLayer1({ ctx, W, time }) {
+      // Setting Golden Sun + Distant Mountain Range
+      ctx.fillStyle = "#fff0a6";
+      ctx.fillRect(226, 74, 28, 28);
+      drawPixelMountainRidge(ctx, W, 166, 48, 2.4, "#2b1738", "#6e344d", time * 1.5);
     },
-    renderLayer2({ ctx, glowCtx, stage, modeState, W, H, time }) {
-      // Rolling Siege Valley Floor
-      const fg = ctx.createLinearGradient(0, 665, 0, H);
-      fg.addColorStop(0, "#29221e");
-      fg.addColorStop(1, "#0e0b0a");
-      ctx.fillStyle = fg;
-      ctx.fillRect(0, 665, W, H - 665);
+    renderLayer2({ ctx, W, time }) {
+      // Cypress Tree Hills & Siege Camp Tents
+      drawPixelMountainRidge(ctx, W, 194, 26, 4.2, "#1c2438", "#354a3e", time * 3);
+      for (let i = 0; i < 6; i += 1) {
+        drawPixelTree(ctx, 152 + i * 34, 194, "pine", 0.85, Math.sin(time * 2 + i));
+      }
+    },
+    renderLayer3({ ctx, H, time }) {
+      drawBayerLightCone(ctx, 240, 74, 190 + Math.sin(time * 0.5) * 16, H, 26, 120, "#ffd584", 0.14);
+    },
+    renderLayer4({ ctx, time }) {
+      // Fluttering Castle Pennants & Torch Sconces
+      drawPixelBanner(ctx, 92, 92, 12, 26, "#d9264e", "#fff0a6", time);
+      drawPixelBanner(ctx, 376, 92, 12, 26, "#3c84f5", "#fff0a6", time + 0.9);
+      drawPixelSprite(ctx, "torch_sconce", Math.floor(time * 8), 84, 156, 1.4);
+      drawPixelSprite(ctx, "torch_sconce", Math.floor(time * 8) + 2, 396, 156, 1.4);
+    },
+    renderLayer5({ ctx, W, H, modeState, time }) {
+      // Grassy Siege Valley + Tiled Mossy Stone Castles + Destructible Masonry Wall Blocks
+      fillTiledRect(ctx, "lush_grass", 0, 204, W, 12, { topTrim: "#8cf0b6", borderInk: true });
+      fillTiledRect(ctx, "dark_timber", 0, 216, W, H - 216);
 
       const keeps = modeState.keeps || {
         A: { wall_hp: 120, wall_max_hp: 120, blocks: 12, crystal_hp: 60, crystal_max_hp: 60 },
         B: { wall_hp: 120, wall_max_hp: 120, blocks: 12, crystal_hp: 60, crystal_max_hp: 60 }
       };
 
-      const drawKeep = (teamKey, baseX, color, crystalColor) => {
-        const k = keeps[teamKey] || { blocks: 12, crystal_hp: 60, crystal_max_hp: 60, wall_hp: 120, wall_max_hp: 120 };
-        const crystalX = teamKey === "A" ? baseX - 95 : baseX + 95;
-
-        // Inner Keep Citadel + Fluttering Silk War Banner + Faceted Central Crystal
-        ctx.fillStyle = "#1e293b";
-        ctx.fillRect(crystalX - 58, 470, 116, 198);
-        ctx.fillStyle = color;
-        ctx.fillRect(crystalX - 62, 456, 124, 16);
-
-        const bannerLift = modeState.climax_winner === teamKey ? 36 : 0;
-        ctx.strokeStyle = "#e2e8f0";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(crystalX, 456);
-        ctx.lineTo(crystalX, 396 - bannerLift);
-        ctx.stroke();
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(crystalX, 398 - bannerLift);
-        ctx.lineTo(crystalX + (teamKey === "A" ? 44 : -44), 410 - bannerLift + Math.sin(time * 6) * 5);
-        ctx.lineTo(crystalX, 424 - bannerLift);
-        ctx.closePath();
-        ctx.fill();
+      const drawCastle = (tk, towerX, wallX, crystalSprite, trimCol) => {
+        const k = keeps[tk] || { blocks: 12, crystal_hp: 60, crystal_max_hp: 60, wall_hp: 120, wall_max_hp: 120 };
+        // Keep Citadel Tower with Crenellations & Arched Gate
+        fillTiledRect(ctx, "mossy_ruins", towerX - 22, 114, 44, 90, { topTrim: trimCol, borderInk: true });
+        for (let c = -22; c < 22; c += 11) {
+          fillTiledRect(ctx, "ashlar_brick", towerX + c, 106, 7, 8, { borderInk: true });
+        }
+        ctx.fillStyle = "#151329";
+        ctx.fillRect(towerX - 8, 174, 16, 30);
 
         if (k.crystal_hp > 0) {
-          const pulse = 1 + Math.sin(time * 4.5) * 0.05;
-          ctx.save();
-          ctx.translate(crystalX, 558);
-          ctx.scale(pulse, pulse);
-          ctx.fillStyle = crystalColor;
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(0, -48);
-          ctx.lineTo(30, -8);
-          ctx.lineTo(18, 44);
-          ctx.lineTo(-18, 44);
-          ctx.lineTo(-30, -8);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-          stage.addLightHalo(crystalX, 558, 88, crystalColor, 0.6);
+          drawPixelSprite(ctx, crystalSprite, Math.floor(time * 4), towerX, 148, 2);
         }
 
-        // Destructible 12-Block Stone & Timber Masonry Curtain Wall
-        const blocksCount = Math.max(0, Number(k.blocks) || 0);
-        const wallX = teamKey === "A" ? baseX + 20 : baseX - 96;
-        for (let b = 0; b < blocksCount; b += 1) {
+        // 12 Destructible Tiled Masonry Curtain Blocks
+        const blkCount = Math.max(0, Number(k.blocks) || 0);
+        for (let b = 0; b < blkCount; b += 1) {
           const col = b % 2;
           const row = Math.floor(b / 2);
-          const bx = wallX + col * 40;
-          const by = 632 - row * 34;
-          ctx.fillStyle = (row + col) % 2 === 0 ? "#64748b" : "#475569";
-          ctx.strokeStyle = "#1e293b";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(bx, by, 38, 32, 3);
-          ctx.fill();
-          ctx.stroke();
-          // Timber brace highlight
-          ctx.fillStyle = "#92400e";
-          ctx.fillRect(bx + 4, by + 13, 30, 5);
+          fillTiledRect(ctx, "ashlar_brick", wallX + col * 13, 192 - row * 12, 12, 11, {
+            topTrim: "#9fb3db",
+            borderInk: true
+          });
         }
-
-        // Diegetic Wall + Crystal Bars
-        drawDiegeticBar(ctx, glowCtx, {
-          x: crystalX - 105,
-          y: 705,
-          w: 250,
-          h: 24,
-          ratio: (k.wall_hp + k.crystal_hp) / Math.max(1, k.wall_max_hp + k.crystal_max_hp),
-          colorA: color,
-          colorB: crystalColor,
-          label: teamKey === "A" ? "RED KEEP" : "BLUE KEEP",
-          valueText: `${k.blocks} BLK | ${k.crystal_hp} CRYS`
-        });
       };
 
-      drawKeep("A", 315, "#f43f5e", "#fda4af");
-      drawKeep("B", 1285, "#3b82f6", "#93c5fd");
+      drawCastle("A", 86, 116, "crystal_amethyst", "#ff7a8a");
+      drawCastle("B", 394, 340, "crystal_emerald", "#8cf2ff");
     },
-    renderLayer3({ ctx, glowCtx, stage, modeState, players, time }) {
-      // Articulated Wooden & Iron Counterweight Trebuchets
-      const queuedA = (modeState.queued_volley?.A || []).length;
-      const queuedB = (modeState.queued_volley?.B || []).length;
+    renderLayer6({ ctx }) {
+      drawDitheredShadow(ctx, 48, 204, 18, 3);
+      drawDitheredShadow(ctx, 432, 204, 18, 3);
+    },
+    renderLayer7({ ctx, glowCtx, modeState, players, time }) {
+      const qA = (modeState.queued_volley?.A || []).length;
+      const qB = (modeState.queued_volley?.B || []).length;
 
-      const drawTrebuchet = (x, angle, queuedCount, teamColor, facingRight) => {
-        ctx.save();
-        ctx.translate(x, 665);
-        // Timber A-frame
-        ctx.strokeStyle = "#78350f";
-        ctx.lineWidth = 12;
-        ctx.lineCap = "round";
+      const drawTrebuchet = (cx, swing, queued, facingRight) => {
+        const dir = facingRight ? 1 : -1;
+        // Timber Trestle Frame
+        fillTiledRect(ctx, "dark_timber", cx - 16, 198, 32, 6, { borderInk: true });
+        fillTiledRect(ctx, "wood_grain", cx - 4, 166, 8, 34, { borderInk: true });
+
+        // Articulated Throwing Arm + Dropping Stone Counterpoise Box
+        const tipX = cx - dir * Math.round(22 - swing * 38);
+        const tipY = Math.round(182 - swing * 34);
+        const boxX = cx + dir * 12;
+        const boxY = Math.round(162 + swing * 18);
+        ctx.strokeStyle = "#c77d46";
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(-48, 0);
-        ctx.lineTo(0, -108);
-        ctx.lineTo(48, 0);
-        ctx.moveTo(-62, -2);
-        ctx.lineTo(62, -2);
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(boxX, boxY - 6);
         ctx.stroke();
 
-        // Rotating Throwing Arm + Iron Counterweight
-        ctx.save();
-        ctx.translate(0, -104);
-        ctx.rotate(angle);
-        ctx.strokeStyle = "#b45309";
-        ctx.lineWidth = 9;
-        ctx.beginPath();
-        ctx.moveTo(facingRight ? -92 : 92, 0);
-        ctx.lineTo(facingRight ? 42 : -42, 0);
-        ctx.stroke();
-
-        // Heavy Iron Counterweight Box
-        ctx.fillStyle = "#334155";
-        ctx.fillRect((facingRight ? 36 : -64), -6, 28, 32);
-
-        // Loaded Sling Boulder Preview
-        if (queuedCount > 0) {
-          const sx = facingRight ? -92 : 92;
-          ctx.fillStyle = "#f97316";
-          ctx.beginPath();
-          ctx.arc(sx, 8, 13 + Math.min(8, queuedCount * 1.4), 0, Math.PI * 2);
-          ctx.fill();
-          stage.addLightHalo(x + sx * 0.7, 560, 48, "#f97316", 0.55);
+        fillTiledRect(ctx, "ashlar_brick", boxX - 6, boxY, 12, 12, { borderInk: true });
+        if (queued > 0) {
+          ctx.fillStyle = "#f78e2c";
+          ctx.fillRect(tipX - 3, tipY - 3, 7, 7);
         }
-        ctx.restore();
-
-        // Queued Volley Counter Badge
-        ctx.fillStyle = "rgba(9,13,22,0.88)";
-        ctx.strokeStyle = teamColor;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-58, 12, 116, 26, 7);
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = '800 13px "Orbitron", sans-serif';
-        ctx.fillStyle = "#fef08a";
-        ctx.textAlign = "center";
-        ctx.fillText(`LOADED: ${queuedCount}`, 0, 29);
-        ctx.restore();
       };
 
-      drawTrebuchet(165, armAngleA, queuedA, "#f43f5e", true);
-      drawTrebuchet(1435, armAngleB, queuedB, "#3b82f6", false);
+      drawTrebuchet(48, swingA, qA, true);
+      drawTrebuchet(432, swingB, qB, false);
 
-      // Crew Avatars (with soot state if misfired!)
       const sootMap = modeState.soot_players || {};
-      players.slice(0, 10).forEach((p, i) => {
+      players.slice(0, 6).forEach((p, i) => {
         const isA = p.team_id !== "B";
-        const slot = Math.floor(i / 2);
-        const ax = isA ? 90 + slot * 46 : 1510 - slot * 46;
+        const ax = isA ? 20 + (i >> 1) * 18 : 460 - (i >> 1) * 18;
         drawArticulatedAvatar(ctx, glowCtx, {
           x: ax,
-          y: 642,
-          scale: 0.85,
-          color: isA ? "#f43f5e" : "#3b82f6",
-          anim: time + i,
+          y: 196,
+          scale: 1.2,
+          color: isA ? "#d9264e" : "#3c84f5",
           soot: Boolean(sootMap[String(p.login_id || "").toLowerCase()]),
-          label: p.display_name
+          anim: time + i
         });
       });
 
-      // Flying Parabolic Boulders
-      for (const p of activeProjectiles) {
-        if (p.t < 0) continue;
-        const u = Math.min(1, p.t / p.dur);
-        const px = p.x0 + (p.x1 - p.x0) * u;
-        const py = p.y0 + (p.y1 - p.y0) * u - Math.sin(u * Math.PI) * p.arcH;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(p.t * 9);
-        ctx.fillStyle = p.flaming ? "#fb923c" : "#94a3b8";
-        ctx.beginPath();
-        ctx.arc(0, 0, p.flaming ? 17 : 13, 0, Math.PI * 2);
-        ctx.fill();
-        if (p.flaming) {
-          ctx.fillStyle = "#fef08a";
-          ctx.beginPath();
-          ctx.arc(-3, -3, 8, 0, Math.PI * 2);
-          ctx.fill();
-          stage.addLightHalo(px, py, 68, "#f97316", 0.78);
+      for (const b of boulders) {
+        if (b.t < 0) continue;
+        const u = Math.min(1, b.t / b.dur);
+        const bx = Math.round(b.x0 + (b.x1 - b.x0) * u);
+        const by = Math.round(b.y0 + (b.y1 - b.y0) * u - Math.sin(u * Math.PI) * b.arcH);
+        ctx.fillStyle = b.flaming ? "#f78e2c" : "#6d7da6";
+        ctx.fillRect(bx - 4, by - 4, 8, 8);
+        if (b.flaming) {
+          ctx.fillStyle = "#fff0a6";
+          ctx.fillRect(bx - 2, by - 2, 4, 4);
         }
-        ctx.restore();
       }
+
+      const kA = modeState.keeps?.A || { wall_hp: 120, wall_max_hp: 120, crystal_hp: 60, crystal_max_hp: 60 };
+      const kB = modeState.keeps?.B || { wall_hp: 120, wall_max_hp: 120, crystal_hp: 60, crystal_max_hp: 60 };
+      drawDiegeticBar(ctx, glowCtx, {
+        x: 24,
+        y: 244,
+        w: 168,
+        h: 12,
+        ratio: (kA.wall_hp + kA.crystal_hp) / 180,
+        colorA: "#d9264e",
+        colorB: "#ff7a8a",
+        label: `RED (${qA})`
+      });
+      drawDiegeticBar(ctx, glowCtx, {
+        x: 288,
+        y: 244,
+        w: 168,
+        h: 12,
+        ratio: (kB.wall_hp + kB.crystal_hp) / 180,
+        colorA: "#1f4bc4",
+        colorB: "#8cf2ff",
+        label: `BLUE (${qB})`
+      });
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "ferns");
+    },
+    renderLayer9({ setAmbient, addLight }) {
+      setAmbient("#1d132b", 0.22);
+      addLight(240, 88, 120, "#ffd584", 0.72, 0.03);
+      addLight(86, 150, 56, "#ff7a8a", 0.65, 0.09);
+      addLight(394, 150, 56, "#8cf2ff", 0.65, 0.09);
     }
   };
 }
 
 /* =========================================================================
-   3. DRAGON BOAT SPRINT
+   3. DRAGON BOAT SPRINT — Sunlit Victoria Harbour Festival Course
    ========================================================================= */
 function createDragonBoatMode() {
   const laneSprings = {
-    A: new Spring1D(0, 90, 15),
-    B: new Spring1D(0, 90, 15),
-    C: new Spring1D(0, 90, 15),
-    D: new Spring1D(0, 90, 15)
+    A: new Spring1D(0.1, 95, 15),
+    B: new Spring1D(0.1, 95, 15),
+    C: new Spring1D(0.1, 95, 15),
+    D: new Spring1D(0.1, 95, 15)
   };
 
+  function drawDragonBoats(ctx, modeState, time, H) {
+    const teams = modeState.teams_meta?.length
+      ? modeState.teams_meta
+      : [
+          { id: "A", name: "Crimson", color: "#d9264e" },
+          { id: "B", name: "Jade", color: "#1fb879" }
+        ];
+    const riverTop = 114;
+    const laneH = (H - riverTop - 20) / teams.length;
+
+    teams.forEach((tm, idx) => {
+      const ratio = Math.max(0, Math.min(1, laneSprings[tm.id]?.value || 0));
+      const bx = Math.round(62 + ratio * 340);
+      const by = Math.round(riverTop + (idx + 0.5) * laneH);
+      const oarFrame = Math.floor(time * 9 + idx) % 6;
+
+      // Whitewater Foam Wake
+      ctx.fillStyle = "#bef8ff";
+      ctx.fillRect(bx - 42, by - 1, 16, 2);
+      ctx.fillRect(bx - 52, by - 3 + (oarFrame % 2), 8, 1);
+
+      // Carved Dragon Hull with Scales, Stern Flag & Dragon Head Prow
+      fillTiledRect(ctx, "wood_grain", bx - 26, by - 4, 52, 8, { topTrim: tm.color, borderInk: true });
+      ctx.fillStyle = tm.color;
+      ctx.fillRect(bx + 26, by - 9, 7, 7); // Dragon head
+      ctx.fillStyle = "#fff0a6";
+      ctx.fillRect(bx + 30, by - 8, 2, 2); // Horn/eye
+      drawPixelBanner(ctx, bx - 30, by - 14, 6, 10, tm.color, "#f7c631", time + idx);
+
+      // 6-Frame Synchronized Rowing Crew & Oars
+      const oarShift = (oarFrame % 3) - 1;
+      for (let r = -2; r <= 1; r += 1) {
+        const rx = bx + r * 9;
+        ctx.fillStyle = "#fae3b4";
+        ctx.fillRect(rx - 1, by - 7, 3, 3);
+        ctx.fillStyle = tm.color;
+        ctx.fillRect(rx - 2, by - 4, 4, 3);
+        ctx.fillStyle = "#fff0a6";
+        ctx.fillRect(rx + oarShift, by + 2, 2, 7);
+      }
+    });
+  }
+
   return {
-    artStyle: "painted_epic",
     onEnter() {
-      for (const s of Object.values(laneSprings)) s.snap(0);
+      for (const s of Object.values(laneSprings)) s.snap(0.1);
     },
     onEvent(ev, stage) {
       if (ev.type === "oar_stroke") {
         stage.audio?.play("oar_splash");
       } else if (ev.type === "dragon_sync_wave") {
         stage.audio?.play("sync_drum");
-        stage.vfx.addTrauma(0.35);
-        stage.vfx.zoomPunch(0.04);
-        stage.vfx.spawnShockwave(800, 480, { color: "#facc15", endSize: 340, maxLife: 0.65 });
-        stage.vfx.spawnCallout(800, 320, `TEAM ${ev.team} DRUMMER SYNC WAVE!`, { color: "#fef08a", size: 28 });
-      } else if (ev.type === "oar_crab") {
-        stage.audio?.play("slime_splat");
+        stage.vfx.addTrauma(0.32);
+        stage.vfx.spawnShockwave(240, 175, { color: "#fff0a6", endSize: 85 });
+        stage.vfx.spawnCallout(240, 130, `TEAM ${ev.team} SYNC WAVE!`, { color: "#fff0a6" });
       }
     },
-    step({ modeState, dt }) {
+    step({ modeState, dt, vfx, time, H }) {
       const lanes = modeState.lanes || {};
-      for (const tk of ["A", "B", "C", "D"]) {
-        const dist = Number(lanes[tk]?.distance) || 0;
-        const target = Math.max(1, Number(lanes[tk]?.target_distance) || 1000);
-        laneSprings[tk].setTarget(dist / target);
-        laneSprings[tk].step(dt);
-      }
-    },
-    renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#052e2b");
-      g.addColorStop(0.28, "#0d4f56");
-      g.addColorStop(1, "#042330");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-    },
-    renderLayer1({ ctx, W, H, time }) {
-      drawMountainSilhouettes(ctx, W, 240, 145, 3.3, "#062329", time, 16);
-      // Victoria Harbour Skyline Silhouettes along Riverbank
-      ctx.fillStyle = "#082f3a";
-      for (let i = 0; i < 18; i += 1) {
-        const sx = 50 + i * 86;
-        const sh = 38 + ((i * 29) % 74);
-        ctx.fillRect(sx, 232 - sh, 44, sh);
-        ctx.fillStyle = "rgba(254, 240, 138, 0.28)";
-        ctx.fillRect(sx + 8, 242 - sh, 6, Math.max(8, sh - 18));
-        ctx.fillStyle = "#082f3a";
-      }
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(253,224,71,0.10)", 5);
-    },
-    renderLayer2({ ctx, W, H, time, modeState }) {
-      // Rippling Top-Down Jade River Shader Waves & Parallel Buoy Lanes
-      const wg = ctx.createLinearGradient(0, 230, 0, H);
-      wg.addColorStop(0, "#083c47");
-      wg.addColorStop(0.5, "#0a4c5c");
-      wg.addColorStop(1, "#052935");
-      ctx.fillStyle = wg;
-      ctx.fillRect(0, 230, W, H - 230);
-
-      ctx.save();
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.14)";
-      ctx.lineWidth = 2;
-      for (let row = 0; row < 18; row += 1) {
-        const ry = 250 + row * 36;
-        ctx.beginPath();
-        for (let x = 0; x <= W; x += 60) {
-          const wy = ry + Math.sin(x * 0.015 + time * 3.2 + row) * 6;
-          if (x === 0) ctx.moveTo(x, wy);
-          else ctx.lineTo(x, wy);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Finish Line Checkered Gate
-      const finX = 1430;
-      ctx.fillStyle = "rgba(250, 204, 21, 0.8)";
-      for (let y = 240; y < H - 40; y += 28) {
-        ctx.fillRect(finX, y, 12, 14);
-        ctx.fillRect(finX + 12, y + 14, 12, 14);
-      }
-
-      const teamCount = Math.max(2, Math.min(4, Number(modeState.team_count) || 2));
-      const laneH = (H - 280) / teamCount;
-      ctx.strokeStyle = "rgba(255,255,255,0.18)";
-      ctx.setLineDash([14, 14]);
-      for (let i = 1; i < teamCount; i += 1) {
-        const ly = 250 + i * laneH;
-        ctx.beginPath();
-        ctx.moveTo(60, ly);
-        ctx.lineTo(W - 60, ly);
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-    },
-    renderLayer3({ ctx, glowCtx, stage, modeState, time, H }) {
-      const teams = modeState.teams_meta?.length
-        ? modeState.teams_meta
-        : [
-            { id: "A", name: "Crimson Dragon", color: "#ef4444" },
-            { id: "B", name: "Jade Dragon", color: "#10b981" }
-          ];
-      const laneH = (H - 280) / teams.length;
-
+      const teams = modeState.teams_meta?.length ? modeState.teams_meta : [{ id: "A" }, { id: "B" }];
+      const laneH = (H - 134) / teams.length;
       teams.forEach((tm, idx) => {
-        const ratio = Math.max(0, Math.min(1, laneSprings[tm.id]?.value || 0));
-        const laneInfo = modeState.lanes?.[tm.id] || { distance: 0, sync_waves: 0 };
-        const bx = 210 + ratio * 1160;
-        const by = 250 + (idx + 0.5) * laneH;
-
-        // Foam Wake behind Dragon Boat
-        ctx.save();
-        const wakeG = ctx.createLinearGradient(bx - 210, by, bx - 70, by);
-        wakeG.addColorStop(0, "rgba(224,242,254,0)");
-        wakeG.addColorStop(1, "rgba(224,242,254,0.45)");
-        ctx.fillStyle = wakeG;
-        ctx.beginPath();
-        ctx.moveTo(bx - 75, by - 14);
-        ctx.lineTo(bx - 220, by - 36);
-        ctx.lineTo(bx - 220, by + 36);
-        ctx.lineTo(bx - 75, by + 14);
-        ctx.closePath();
-        ctx.fill();
-
-        // Synchronized Oars (6 pairs)
-        const strokeAng = Math.sin(time * 7.5 + idx) * 0.45;
-        ctx.strokeStyle = "#fde68a";
-        ctx.lineWidth = 4;
-        for (let o = -2; o <= 2; o += 1) {
-          const ox = bx + o * 24;
-          ctx.beginPath();
-          ctx.moveTo(ox, by - 14);
-          ctx.lineTo(ox - Math.sin(strokeAng) * 24, by - 46);
-          ctx.moveTo(ox, by + 14);
-          ctx.lineTo(ox - Math.sin(strokeAng) * 24, by + 46);
-          ctx.stroke();
-        }
-
-        // Ornate Tapered Dragon Hull
-        ctx.fillStyle = tm.color;
-        ctx.strokeStyle = "#fef08a";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(bx - 92, by);
-        ctx.quadraticCurveTo(bx - 40, by - 22, bx + 76, by - 12);
-        ctx.lineTo(bx + 105, by);
-        ctx.lineTo(bx + 76, by + 12);
-        ctx.quadraticCurveTo(bx - 40, by + 22, bx - 92, by);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Drummer at Bow + Dragon Head Crest
-        ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.arc(bx + 54, by, 9, 0, Math.PI * 2);
-        ctx.fill();
-        stage.addLightHalo(bx + 85, by, 52, tm.color, 0.5);
-
-        if (laneInfo.last_sync) {
-          ctx.strokeStyle = "#fef08a";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(bx + 54, by, 34 + ((time * 90) % 45), 0, Math.PI * 2);
-          ctx.stroke();
-        }
-
-        // Lane Distance Tag
-        ctx.font = '800 14px "Orbitron", sans-serif';
-        ctx.fillStyle = "#f8fafc";
-        ctx.textAlign = "left";
-        ctx.fillText(`${tm.name.toUpperCase()} — ${Math.round(laneInfo.distance || 0)}m`, 76, by - laneH * 0.34);
-        ctx.restore();
-
-        if (glowCtx && laneInfo.last_sync) {
-          glowCtx.fillStyle = "rgba(250,204,21,0.45)";
-          glowCtx.beginPath();
-          glowCtx.arc(bx, by, 54, 0, Math.PI * 2);
-          glowCtx.fill();
+        const dist = Number(lanes[tm.id]?.distance) || 0;
+        const target = Math.max(1, Number(lanes[tm.id]?.target_distance) || 1000);
+        laneSprings[tm.id].setTarget(dist / target);
+        laneSprings[tm.id].step(dt);
+        if (Math.random() < dt * 8) {
+          const bx = 62 + laneSprings[tm.id].value * 340;
+          const by = 114 + (idx + 0.5) * laneH;
+          vfx.burstLiquid(bx, by + 4, 2, { color: "#bef8ff", speed: 45, maxLife: 0.3 });
         }
       });
+      void time;
+    },
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.harbour_dawn.sky, tension);
+    },
+    renderLayer1({ ctx, W, time }) {
+      // Layered Misty HK-Inspired Mountain Peaks (Victoria Peak Silhouette)
+      drawPixelMountainRidge(ctx, W, 102, 46, 0.8, "#263e63", "#5c7ca3", time * 1.2);
+    },
+    renderLayer2({ ctx, W }) {
+      // Distant Harbor Pagoda & Skyline Silhouettes
+      for (let x = 22; x < W; x += 38) {
+        const bh = 14 + ((x * 7) % 24);
+        fillTiledRect(ctx, "riveted_steel", x, 104 - bh, 18, bh, { topTrim: "#8cf2ff" });
+      }
+    },
+    renderLayer3({ ctx, W, H, time }) {
+      drawPixelCloudBank(ctx, W, 34, time, "#ffe9b8", "#f6a97a", "#8c5878", 4);
+      drawBayerLightCone(ctx, 360, 0, 290, H, 22, 95, "#ffe9b8", 0.13);
+    },
+    renderLayer4({ ctx, W, time }) {
+      // Wooden Festival Pier & Hanging Red Shoreline Lanterns
+      fillTiledRect(ctx, "dark_timber", 0, 102, W, 12, { topTrim: "#c77d46", borderInk: true });
+      for (let lx = 24; lx < W; lx += 54) {
+        ctx.fillStyle = "#d9264e";
+        ctx.fillRect(lx, 94 + Math.round(Math.sin(time * 3 + lx)), 5, 6);
+        ctx.fillStyle = "#fff0a6";
+        ctx.fillRect(lx + 1, 96 + Math.round(Math.sin(time * 3 + lx)), 3, 2);
+      }
+    },
+    renderLayer5({ ctx, W, H, time }) {
+      // 6-Frame Animated Turquoise Caustic River + Finish Arch Buoys
+      fillTiledRect(ctx, "caustic_water", 0, 114, W, H - 114, {
+        frame: Math.floor(time * 6),
+        scrollX: -time * 18,
+        topTrim: "#bef8ff"
+      });
+      for (let y = 118; y < H - 18; y += 10) {
+        ctx.fillStyle = (y / 10) % 2 === 0 ? "#fff0a6" : "#d9264e";
+        ctx.fillRect(426, y, 5, 5);
+      }
+    },
+    renderLayer6({ modeState, time, H, drawScanlineReflection }) {
+      drawScanlineReflection(124, 34, 0.25, 1.8, (rCtx) => {
+        drawDragonBoats(rCtx, modeState, time, H);
+      });
+    },
+    renderLayer7({ ctx, modeState, time, H }) {
+      drawDragonBoats(ctx, modeState, time, H);
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "pillars");
+    },
+    renderLayer9({ setAmbient, addLight, W }) {
+      setAmbient("#122238", 0.18);
+      for (let lx = 24; lx < W; lx += 108) {
+        addLight(lx + 2, 98, 36, "#ffb36b", 0.62, 0.08);
+      }
     }
   };
 }
 
 /* =========================================================================
-   4. GRAVITY PEGBOARD (ARCADE PLINKO DROP)
+   4. GRAVITY PEGBOARD — Warm Neon-Brass Tokyo Arcade Pachinko Cabinet
    ========================================================================= */
 function createGravityPegboardMode() {
-  const ROWS = 8;
-  const COLS = 9;
   const pegs = [];
-  for (let r = 0; r < ROWS; r += 1) {
-    const count = r % 2 === 0 ? COLS : COLS - 1;
-    const startX = 800 - ((count - 1) * 86) * 0.5;
-    for (let c = 0; c < count; c += 1) {
-      pegs.push({
-        x: startX + c * 86,
-        y: 255 + r * 58,
-        lit: 0
-      });
+  for (let r = 0; r < 6; r += 1) {
+    const cols = r % 2 === 0 ? 7 : 6;
+    const sx = 240 - ((cols - 1) * 24) * 0.5;
+    for (let c = 0; c < cols; c += 1) {
+      pegs.push({ x: Math.round(sx + c * 24), y: 68 + r * 22, lit: 0 });
     }
   }
-
-  let liveOrbs = [];
-  const BUCKET_VALS = [10, 25, 50, 100, 50, 25, 10];
+  let orbs = [];
+  const SLOTS = [10, 25, 50, 100, 50, 25, 10];
 
   return {
-    artStyle: "neon_volumetric",
     onEnter() {
-      liveOrbs = [];
+      orbs = [];
     },
     onEvent(ev, stage) {
       if (ev.type === "orb_queued") {
-        stage.audio?.play("peg_chime", { pan: ev.team === "A" ? -0.4 : 0.4 });
+        stage.audio?.play("peg_chime");
       } else if (ev.type === "pegboard_drop") {
         const drop = stage.snapshot?.room?.mode_state?.last_drop;
         if (!drop) return;
         for (const tk of ["A", "B"]) {
-          const list = drop.drops?.[tk] || [];
-          const blockers = Math.min(4, Number(drop.blockers?.[tk]) || 0);
-          for (let b = 0; b < blockers; b += 1) {
-            liveOrbs.push({
-              blocker: true,
-              team: tk,
-              x: tk === "A" ? 640 + b * 28 : 960 - b * 28,
-              y: 170 - b * 25,
-              vx: (Math.random() - 0.5) * 30,
-              vy: 40,
-              targetX: tk === "A" ? 540 : 1060,
-              settled: false
-            });
-          }
-          list.forEach((item, idx) => {
-            const slotX = 800 + (item.slot - 3) * 102;
-            liveOrbs.push({
-              blocker: false,
+          (drop.drops?.[tk] || []).forEach((item, idx) => {
+            orbs.push({
               team: tk,
               golden: Boolean(item.golden),
               points: item.points,
-              x: (tk === "A" ? 700 : 900) + (Math.random() - 0.5) * 90,
-              y: 165 - idx * 24,
-              vx: (Math.random() - 0.5) * 70,
-              vy: 20,
-              targetX: slotX,
-              settled: false
+              x: (tk === "A" ? 210 : 270) + (Math.random() - 0.5) * 24,
+              y: 44 - idx * 8,
+              vx: (Math.random() - 0.5) * 24,
+              vy: 12,
+              targetX: 240 + (item.slot - 3) * 24
             });
           });
         }
       }
     },
     step({ dt, stage }) {
-      for (const peg of pegs) {
-        peg.lit = Math.max(0, peg.lit - dt * 3.2);
-      }
+      for (const peg of pegs) peg.lit = Math.max(0, peg.lit - dt * 3.5);
       const keep = [];
-      for (const o of liveOrbs) {
-        o.vy += (o.blocker ? 920 : 680) * dt;
-        // Gentle guidance toward server-determined bucket so visual and score match 100%
-        const pull = (o.targetX - o.x) * 1.4;
-        o.vx = o.vx * 0.985 + pull * dt;
+      for (const o of orbs) {
+        o.vy += 210 * dt;
+        o.vx = o.vx * 0.98 + (o.targetX - o.x) * 1.6 * dt;
         o.x += o.vx * dt;
         o.y += o.vy * dt;
-
         for (const peg of pegs) {
           const dx = o.x - peg.x;
           const dy = o.y - peg.y;
-          const dist = Math.hypot(dx, dy);
-          const minDist = o.blocker ? 24 : 20;
-          if (dist > 0.01 && dist < minDist) {
-            const nx = dx / dist;
-            const ny = dy / dist;
-            o.x = peg.x + nx * minDist;
-            o.y = peg.y + ny * minDist;
-            o.vx = nx * (o.blocker ? 95 : 175) + (o.targetX - o.x) * 0.45;
-            o.vy = Math.max(-160, -Math.abs(o.vy) * (o.blocker ? 0.25 : 0.52));
-            if (peg.lit < 0.25) {
-              stage.audio?.play("peg_chime", { pan: (peg.x - 800) / 500 });
-            }
+          const d = Math.hypot(dx, dy);
+          if (d > 0.01 && d < 7) {
+            o.x = peg.x + (dx / d) * 7;
+            o.y = peg.y + (dy / d) * 7;
+            o.vx = (dx / d) * 52 + (o.targetX - o.x) * 0.5;
+            o.vy = -Math.abs(o.vy) * 0.48;
+            if (peg.lit < 0.2) stage.audio?.play("peg_chime");
             peg.lit = 1;
+            stage.vfx.burstSparks(peg.x, peg.y, 4, { color: "#fff0a6", speed: 60, maxLife: 0.2 });
           }
         }
-
-        if (o.y >= 742) {
-          if (!o.blocker) {
-            stage.vfx.burstSparks(o.x, 742, o.golden ? 18 : 9, {
-              color: o.golden ? "#facc15" : o.team === "A" ? "#fb7185" : "#38bdf8"
-            });
-            stage.vfx.spawnCallout(o.x, 710, `+${o.points}`, {
-              color: o.golden ? "#fef08a" : "#ffffff",
-              size: o.golden ? 25 : 19
-            });
-          }
+        if (o.y >= 216) {
+          stage.vfx.burstConfetti(o.x, 216, o.golden ? 16 : 8);
+          stage.vfx.spawnCallout(o.x, 202, `+${o.points}`, { color: o.golden ? "#fff0a6" : "#8cf2ff" });
         } else {
           keep.push(o);
         }
       }
-      liveOrbs = keep;
+      orbs = keep;
     },
-    renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#100720");
-      g.addColorStop(0.5, "#1f103d");
-      g.addColorStop(1, "#0b0616");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.tokyo_arcade.sky, tension);
     },
-    renderLayer1({ ctx, W, H, time }) {
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(236,72,153,0.08)", 4);
+    renderLayer1({ ctx, W }) {
+      // Distant Tokyo Arcade Cabinets & Neon Signs
+      for (let x = 18; x < W; x += 68) {
+        fillTiledRect(ctx, "riveted_steel", x, 64, 38, 165, { topTrim: "#ff9de6", borderInk: true });
+      }
     },
-    renderLayer2({ ctx, glowCtx, modeState }) {
-      // Illuminated Arcade Plinko Cabinet Frame
-      ctx.fillStyle = "rgba(12, 10, 28, 0.9)";
-      ctx.strokeStyle = "#ec4899";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.roundRect(380, 150, 840, 650, 24);
-      ctx.fill();
-      ctx.stroke();
+    renderLayer2({ ctx, time }) {
+      // Spinning Brass Pachinko Wind-Wheels flanking Cabinet
+      drawPixelGear(ctx, 96, 135, 18, 8, time * 2.2, "#f7c631", "#66331b");
+      drawPixelGear(ctx, 384, 135, 18, 8, -time * 2.2, "#f7c631", "#66331b");
+    },
+    renderLayer3({ ctx, H }) {
+      drawBayerLightCone(ctx, 240, 12, 240, H, 120, 210, "#ff9de6", 0.1);
+    },
+    renderLayer4({ ctx, time }) {
+      // Blinking Marquee Bulbs along Cabinet Header
+      for (let i = 0; i < 15; i += 1) {
+        ctx.fillStyle = (i + Math.floor(time * 8)) % 2 === 0 ? "#fff0a6" : "#ff7a8a";
+        ctx.fillRect(138 + i * 14, 24, 3, 3);
+      }
+    },
+    renderLayer5({ ctx, modeState }) {
+      // Wood-and-Brass Riveted Pachinko Cabinet Frame + Velvet Indigo Playfield
+      fillTiledRect(ctx, "wood_grain", 128, 18, 224, 232, { topTrim: "#f7c631", borderInk: true });
+      ctx.fillStyle = "#140e30";
+      ctx.fillRect(140, 32, 200, 204);
 
-      // Lit Arcade Pins
       for (const peg of pegs) {
-        ctx.fillStyle = peg.lit > 0.05 ? "#fef08a" : "#94a3b8";
-        ctx.beginPath();
-        ctx.arc(peg.x, peg.y, 7 + peg.lit * 3, 0, Math.PI * 2);
-        ctx.fill();
-        if (glowCtx && peg.lit > 0.05) {
-          glowCtx.fillStyle = "rgba(250,204,21,0.75)";
-          glowCtx.beginPath();
-          glowCtx.arc(peg.x, peg.y, 22, 0, Math.PI * 2);
-          glowCtx.fill();
-        }
+        ctx.fillStyle = peg.lit > 0.1 ? "#fff0a6" : "#9fb3db";
+        ctx.fillRect(peg.x - 2, peg.y - 2, 4, 4);
       }
 
-      // Bottom Multiplier Slots (10, 25, 50, 100, 50, 25, 10)
-      BUCKET_VALS.forEach((val, idx) => {
-        const sx = 800 + (idx - 3) * 102;
-        const col = val === 100 ? "#facc15" : val === 50 ? "#ec4899" : val === 25 ? "#38bdf8" : "#64748b";
-        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.roundRect(sx - 46, 738, 92, 50, 8);
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = '900 18px "Orbitron", sans-serif';
-        ctx.fillStyle = col;
-        ctx.textAlign = "center";
-        ctx.fillText(String(val), sx, 770);
+      SLOTS.forEach((v, idx) => {
+        const sx = 240 + (idx - 3) * 24;
+        fillTiledRect(ctx, "riveted_steel", sx - 11, 214, 22, 18, {
+          topTrim: v === 100 ? "#fff0a6" : "#8cf2ff",
+          borderInk: true
+        });
       });
 
-      // Left & Right Team Score Towers
-      const scA = Number(modeState.team_scores?.A) || 0;
-      const scB = Number(modeState.team_scores?.B) || 0;
-      const qA = (modeState.queued_orbs?.A || []).length;
-      const qB = (modeState.queued_orbs?.B || []).length;
-
-      const drawScoreTower = (x, title, score, queued, color) => {
-        ctx.fillStyle = "rgba(15,23,42,0.88)";
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.roundRect(x, 310, 240, 220, 16);
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = '900 18px "Orbitron", sans-serif';
-        ctx.fillStyle = color;
-        ctx.textAlign = "center";
-        ctx.fillText(title, x + 120, 355);
-        ctx.font = '900 44px "Orbitron", sans-serif';
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillText(String(score), x + 120, 425);
-        ctx.font = '700 14px "Plus Jakarta Sans", sans-serif';
-        ctx.fillStyle = "#fef08a";
-        ctx.fillText(`CHUTE QUEUED: ${queued} ORBS`, x + 120, 485);
-      };
-
-      drawScoreTower(90, "RUBY DROP", scA, qA, "#fb7185");
-      drawScoreTower(1270, "SAPPHIRE DROP", scB, qB, "#38bdf8");
+      // Team Score Plaques
+      fillTiledRect(ctx, "dark_timber", 18, 96, 86, 68, { topTrim: "#ff7a8a", borderInk: true });
+      fillTiledRect(ctx, "dark_timber", 376, 96, 86, 68, { topTrim: "#8cf2ff", borderInk: true });
+      drawDiegeticBar(ctx, null, {
+        x: 22,
+        y: 142,
+        w: 78,
+        h: 12,
+        ratio: 1,
+        colorA: "#d9264e",
+        colorB: "#ff7a8a",
+        label: `R:${modeState.team_scores?.A || 0}`
+      });
+      drawDiegeticBar(ctx, null, {
+        x: 380,
+        y: 142,
+        w: 78,
+        h: 12,
+        ratio: 1,
+        colorA: "#1f4bc4",
+        colorB: "#8cf2ff",
+        label: `B:${modeState.team_scores?.B || 0}`
+      });
     },
-    renderLayer3({ ctx, stage }) {
-      for (const o of liveOrbs) {
-        if (o.blocker) {
-          ctx.fillStyle = "#475569";
-          ctx.strokeStyle = "#94a3b8";
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.roundRect(o.x - 15, o.y - 13, 30, 26, 5);
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          const col = o.golden ? "#facc15" : o.team === "A" ? "#fb7185" : "#38bdf8";
-          // Trailing Luminous Motion Ribbon
-          ctx.save();
-          ctx.globalAlpha = 0.38;
-          ctx.strokeStyle = col;
-          ctx.lineWidth = o.golden ? 12 : 9;
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(o.x - o.vx * 0.055, o.y - Math.max(18, o.vy * 0.055));
-          ctx.lineTo(o.x, o.y);
-          ctx.stroke();
-          ctx.restore();
-
-          ctx.fillStyle = col;
-          ctx.beginPath();
-          ctx.arc(o.x, o.y, o.golden ? 14 : 11.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath();
-          ctx.arc(o.x - 3, o.y - 3, 4, 0, Math.PI * 2);
-          ctx.fill();
-          stage.addLightHalo(o.x, o.y, o.golden ? 46 : 32, col, 0.7);
-        }
+    renderLayer6({ drawScanlineReflection }) {
+      drawScanlineReflection(236, 16, 0.25, 1.0, (rCtx) => {
+        rCtx.fillStyle = "#fff0a6";
+        rCtx.fillRect(150, 216, 180, 14);
+      });
+    },
+    renderLayer7({ ctx }) {
+      for (const o of orbs) {
+        const ix = Math.round(o.x);
+        const iy = Math.round(o.y);
+        ctx.fillStyle = o.golden ? "#fff0a6" : o.team === "A" ? "#ff7a8a" : "#8cf2ff";
+        ctx.fillRect(ix - 3, iy - 3, 6, 6);
+        ctx.fillStyle = "#fdf6e2";
+        ctx.fillRect(ix - 1, iy - 2, 2, 2);
+      }
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "pillars");
+    },
+    renderLayer9({ setAmbient, addLight }) {
+      setAmbient("#140c29", 0.24);
+      addLight(240, 130, 115, "#ff9de6", 0.65, 0.05);
+      for (const o of orbs) {
+        addLight(o.x, o.y, 22, o.golden ? "#fff0a6" : "#8cf2ff", 0.75, 0);
       }
     }
   };
 }
 
 /* =========================================================================
-   5. REACTOR OVERLOAD
+   5. REACTOR OVERLOAD — Subterranean Cyber-Core Containment Bay
    ========================================================================= */
 function createReactorOverloadMode() {
-  let beamAnim = null;
+  let beamTimer = 0;
+  let beamFrom = "A";
 
   return {
-    artStyle: "neon_volumetric",
     onEnter() {
-      beamAnim = null;
+      beamTimer = 0;
     },
     onEvent(ev, stage) {
       if (ev.type === "core_charge") {
-        stage.audio?.play("charge_sweep", { pan: ev.team === "A" ? -0.5 : 0.5 });
+        stage.audio?.play("charge_sweep");
       } else if (ev.type === "coolant_leak") {
-        stage.audio?.play("steam_hiss", { pan: ev.team === "A" ? -0.5 : 0.5 });
-        const cx = ev.team === "A" ? 410 : 1190;
-        stage.vfx.burstSmoke(cx, 480, 16, { color: "rgba(224,242,254,0.55)", size: 20 });
+        stage.audio?.play("steam_hiss");
+        stage.vfx.burstSmoke(ev.team === "A" ? 124 : 356, 142, 14, { color: "#cfe2f5", size: 6 });
       } else if (ev.type === "reactor_beam_fire") {
+        beamTimer = 0.75;
+        beamFrom = ev.from || "A";
         stage.audio?.play("reactor_blast");
-        beamAnim = { from: ev.from, life: 0, maxLife: 0.78 };
-        const hitX = ev.to === "A" ? 410 : 1190;
-        stage.vfx.heavyImpact(hitX, 470, ev.from === "A" ? "#f59e0b" : "#06b6d4", 1.25);
-        stage.vfx.spawnCallout(hitX, 340, "ARMOR PLATE SHATTERED!", { color: "#fef08a", size: 28 });
+        const hx = ev.to === "A" ? 124 : 356;
+        stage.vfx.heavyImpact(hx, 142, beamFrom === "A" ? "#f78e2c" : "#8cf2ff", 1.2, 206);
+        stage.vfx.spawnCallout(hx, 102, "ARMOR SHATTERED!", { color: "#fff0a6" });
       }
     },
     step({ dt, modeState, vfx }) {
-      if (beamAnim) {
-        beamAnim.life += dt;
-        if (beamAnim.life >= beamAnim.maxLife) beamAnim = null;
+      if (beamTimer > 0) beamTimer = Math.max(0, beamTimer - dt);
+      if (Math.random() < dt * 10) {
+        const side = Math.random() > 0.5 ? 124 : 356;
+        vfx.spawnLightning(side - 18, 142, side + 18, 142 + (Math.random() - 0.5) * 24, {
+          color: side < 240 ? "#fff0a6" : "#8cf2ff",
+          thickness: 1,
+          maxLife: 0.12
+        });
       }
-      const cA = Number(modeState.cores?.A?.charge) || 0;
-      const cB = Number(modeState.cores?.B?.charge) || 0;
-      if (cA >= 50 && Math.random() < dt * 10) {
-        vfx.burstSmoke(340, 340, 1, { color: "rgba(253,230,138,0.35)", vy: -110 });
-      }
-      if (cB >= 50 && Math.random() < dt * 10) {
-        vfx.burstSmoke(1260, 340, 1, { color: "rgba(165,243,252,0.35)", vy: -110 });
+      if ((Number(modeState.cores?.A?.charge) || 0) > 40 && Math.random() < dt * 8) {
+        vfx.burstSmoke(104, 102, 1, { color: "#cfe2f5", vy: -38 });
       }
     },
-    renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#050a14");
-      g.addColorStop(0.55, "#0d1b2e");
-      g.addColorStop(1, "#060b12");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.cyber_core.sky, tension);
     },
     renderLayer1({ ctx, W }) {
-      ctx.fillStyle = "#0a1322";
-      for (let x = 120; x < W; x += 260) {
-        ctx.fillRect(x, 120, 44, 660);
+      fillTiledRect(ctx, "corrugated_hangar", 0, 26, W, 178);
+    },
+    renderLayer2({ ctx, W }) {
+      // Glass Plasma Conduits & Upper Catwalk
+      fillTiledRect(ctx, "riveted_steel", 0, 74, W, 10, { topTrim: "#9fb3db", borderInk: true });
+    },
+    renderLayer3({ ctx, H }) {
+      drawBayerLightCone(ctx, 124, 10, 124, H, 16, 78, "#ffb36b", 0.14);
+      drawBayerLightCone(ctx, 356, 10, 356, H, 16, 78, "#8cf2ff", 0.14);
+    },
+    renderLayer4({ ctx, time }) {
+      // Tiny Animated Pixel Engineers patrolling Upper Catwalk + Rotating Turbines
+      const walk = Math.round(Math.sin(time * 1.4) * 32);
+      drawPixelSprite(ctx, "pixel_miner", Math.floor(time * 6), 240 + walk, 66, 1.1, walk < 0);
+      drawPixelGear(ctx, 240, 142, 20, 10, time * 1.8, "#6d7da6", "#191c33");
+    },
+    renderLayer5({ ctx, W, H }) {
+      // Riveted Steel Containment Floor + Hazard Stripes
+      fillTiledRect(ctx, "riveted_steel", 0, 204, W, H - 204, { topTrim: "#9fb3db", borderInk: true });
+      for (let x = 0; x < W; x += 16) {
+        ctx.fillStyle = (x / 16) % 2 === 0 ? "#f7c631" : "#151329";
+        ctx.fillRect(x, 206, 8, 4);
       }
     },
-    renderLayer2({ ctx, glowCtx, stage, modeState, time }) {
-      ctx.fillStyle = "#111827";
-      ctx.fillRect(0, 680, 1600, 220);
+    renderLayer6({ modeState, drawScanlineReflection }) {
+      drawScanlineReflection(206, 28, 0.28, 1.2, (rCtx) => {
+        rCtx.fillStyle = "#f78e2c";
+        rCtx.fillRect(108, 126, 32, 32);
+        rCtx.fillStyle = "#12a8c9";
+        rCtx.fillRect(340, 126, 32, 32);
+        void modeState;
+      });
+    },
+    renderLayer7({ ctx, glowCtx, modeState, time }) {
+      const cA = modeState.cores?.A || { charge: 0, armor: 3 };
+      const cB = modeState.cores?.B || { charge: 0, armor: 3 };
 
-      const cores = modeState.cores || {
-        A: { charge: 0, armor: 3 },
-        B: { charge: 0, armor: 3 }
-      };
+      const drawCore = (cx, core, outerCol, innerCol, isLeft, title) => {
+        const charge = Math.min(100, Math.max(0, Number(core.charge) || 0));
+        const rad = Math.round(16 + (charge / 100) * 10 + Math.sin(time * 7) * 1.5);
+        fillTiledRect(ctx, "riveted_steel", cx - 28, 184, 56, 20, { topTrim: outerCol, borderInk: true });
+        fillTiledRect(ctx, "riveted_steel", cx - 26, 94, 52, 12, { borderInk: true });
 
-      const drawReactorCore = (cx, core, color, subColor, title, isLeft) => {
-        const charge = Math.min(100, Math.max(0, Number(core?.charge) || 0));
-        const armor = Math.max(0, Number(core?.armor ?? 3));
-        const r = 74 + (charge / 100) * 32 + Math.sin(time * 7) * 4;
+        // Pulsing Magnetic Plasma Core
+        ctx.fillStyle = outerCol;
+        ctx.fillRect(cx - rad, 142 - rad, rad * 2, rad * 2);
+        ctx.fillStyle = innerCol;
+        ctx.fillRect(cx - rad + 4, 142 - rad + 4, (rad - 4) * 2, (rad - 4) * 2);
+        ctx.fillStyle = "#fdf6e2";
+        ctx.fillRect(cx - 5, 137, 10, 10);
 
-        // Containment Ring Housing + Rotating Magnetic Rings
-        ctx.strokeStyle = "#334155";
-        ctx.lineWidth = 18;
-        ctx.beginPath();
-        ctx.arc(cx, 470, 148, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.save();
-        ctx.strokeStyle = subColor;
-        ctx.lineWidth = 4;
-        const spin = time * (isLeft ? 1.8 : -1.8);
-        for (let seg = 0; seg < 3; seg += 1) {
-          const a0 = spin + seg * ((Math.PI * 2) / 3);
-          ctx.beginPath();
-          ctx.arc(cx, 470, 126, a0, a0 + 1.15);
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        // Pulsing Plasma Sphere
-        const pg = ctx.createRadialGradient(cx, 470, 8, cx, 470, r);
-        pg.addColorStop(0, "#ffffff");
-        pg.addColorStop(0.45, subColor);
-        pg.addColorStop(1, color);
-        ctx.fillStyle = pg;
-        ctx.beginPath();
-        ctx.arc(cx, 470, r, 0, Math.PI * 2);
-        ctx.fill();
-        stage.addLightHalo(cx, 470, 165 + charge * 0.9, color, 0.45 + (charge / 100) * 0.4);
-
-        // Crackling Lightning Arcs
-        const arcs = 2 + Math.floor(charge / 28);
-        for (let a = 0; a < arcs; a += 1) {
-          const ang = time * 2.2 + a * ((Math.PI * 2) / arcs);
-          drawLightningArc(
-            ctx,
-            glowCtx,
-            cx + Math.cos(ang) * (r * 0.5),
-            470 + Math.sin(ang) * (r * 0.5),
-            cx + Math.cos(ang + 0.3) * 140,
-            470 + Math.sin(ang + 0.3) * 140,
-            subColor,
-            2.4,
-            16
-          );
-        }
-
-        // 3 Armor Plates facing Center Divider
-        const plateDir = isLeft ? 1 : -1;
+        // 3 Bolted Armor Shields
+        const dir = isLeft ? 1 : -1;
         for (let p = 0; p < 3; p += 1) {
-          const px = cx + plateDir * (175 + p * 26);
-          const intact = p < armor;
-          ctx.fillStyle = intact ? color : "rgba(30,41,59,0.35)";
-          ctx.strokeStyle = intact ? "#ffffff" : "#334155";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(px - 8, 365 + p * 12, 16, 210 - p * 24, 5);
-          ctx.fill();
-          ctx.stroke();
+          const px = cx + dir * (38 + p * 8);
+          const intact = p < (Number(core.armor) ?? 3);
+          ctx.fillStyle = intact ? outerCol : "#232642";
+          ctx.fillRect(px - 2, 114 + p * 4, 4, 56 - p * 8);
         }
 
         drawDiegeticBar(ctx, glowCtx, {
-          x: cx - 160,
-          y: 715,
-          w: 320,
-          h: 28,
+          x: cx - 78,
+          y: 242,
+          w: 156,
+          h: 13,
           ratio: charge / 100,
-          colorA: color,
-          colorB: subColor,
+          colorA: outerCol,
+          colorB: innerCol,
           label: title,
-          valueText: `${charge}% | ${armor}/3 ARMOR`,
-          segments: 10
+          valueText: `${charge}% | ${core.armor ?? 3}A`
         });
       };
 
-      drawReactorCore(410, cores.A, "#f59e0b", "#fef08a", "AMBER CORE", true);
-      drawReactorCore(1190, cores.B, "#06b6d4", "#a5f3fc", "CYAN CORE", false);
-    },
-    renderLayer3({ ctx, glowCtx, stage }) {
-      if (!beamAnim) return;
-      const t = beamAnim.life / beamAnim.maxLife;
-      const inv = 1 - t;
-      const x1 = beamAnim.from === "A" ? 490 : 1110;
-      const x2 = beamAnim.from === "A" ? 1190 : 410;
-      const col = beamAnim.from === "A" ? "#f59e0b" : "#06b6d4";
+      drawCore(124, cA, "#f78e2c", "#fff0a6", true, "AMBER");
+      drawCore(356, cB, "#12a8c9", "#8cf2ff", false, "CYAN");
 
-      ctx.save();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 44 * inv;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(x1, 470);
-      ctx.lineTo(x2, 470);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 18 * inv;
-      ctx.stroke();
-      ctx.restore();
-
-      if (glowCtx) {
-        glowCtx.save();
-        glowCtx.strokeStyle = col;
-        glowCtx.lineWidth = 90 * inv;
-        glowCtx.beginPath();
-        glowCtx.moveTo(x1, 470);
-        glowCtx.lineTo(x2, 470);
-        glowCtx.stroke();
-        glowCtx.restore();
+      if (beamTimer > 0) {
+        const col = beamFrom === "A" ? "#f78e2c" : "#8cf2ff";
+        const bh = Math.max(3, Math.round(16 * (beamTimer / 0.75)));
+        ctx.fillStyle = col;
+        ctx.fillRect(140, Math.round(142 - bh * 0.5), 200, bh);
+        ctx.fillStyle = "#fdf6e2";
+        ctx.fillRect(140, Math.round(142 - bh * 0.2), 200, Math.max(2, Math.round(bh * 0.4)));
       }
-      stage.addLightHalo((x1 + x2) * 0.5, 470, 260, col, 0.8 * inv);
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "girders");
+    },
+    renderLayer9({ setAmbient, addLight, modeState }) {
+      setAmbient("#0a1524", 0.3);
+      addLight(124, 142, 68 + (Number(modeState.cores?.A?.charge) || 0) * 0.3, "#ffb36b", 0.85, 0.08);
+      addLight(356, 142, 68 + (Number(modeState.cores?.B?.charge) || 0) * 0.3, "#8cf2ff", 0.85, 0.08);
+      if (beamTimer > 0) addLight(240, 142, 120, "#fdf6e2", 0.95, 0);
     }
   };
 }
 
 /* =========================================================================
-   6. MECHA HANGAR CLASH
+   6. MECHA HANGAR CLASH — Towering Rain-Lit Industrial Mech Gantry
    ========================================================================= */
 function createMechaHangarMode() {
   let clashTimer = 0;
 
   return {
-    artStyle: "neon_volumetric",
     onEnter() {
       clashTimer = 0;
     },
     onEvent(ev, stage) {
+      const mx = ev.team === "A" ? 132 : 348;
       if (ev.type === "mecha_part_welded") {
-        stage.audio?.play("mech_clang", { pan: ev.team === "A" ? -0.5 : 0.5 });
-        const mx = ev.team === "A" ? 430 : 1170;
-        stage.vfx.burstSparks(mx, 450, 32, { color: "#facc15", speed: 440 });
+        stage.audio?.play("mech_clang");
+        stage.vfx.burstSparks(mx, 138, 28, { color: "#fff0a6", speed: 150, groundY: 204 });
         stage.vfx.addTrauma(0.28);
-        stage.vfx.spawnCallout(mx, 290, `TIER ${ev.tier}: ${ev.part}!`, { color: "#fef08a", size: 23 });
+        stage.vfx.spawnCallout(mx, 88, `TIER ${ev.tier}!`, { color: "#fff0a6" });
       } else if (ev.type === "mecha_weld_progress") {
-        stage.audio?.play("weld_spark", { pan: ev.team === "A" ? -0.5 : 0.5 });
-        const mx = ev.team === "A" ? 430 : 1170;
-        stage.vfx.burstSparks(mx, 460, 12, { color: "#fb923c", speed: 260 });
-      } else if (ev.type === "mecha_weld_misfire") {
-        stage.audio?.play("penalty", { pan: ev.team === "A" ? -0.5 : 0.5 });
-        const mx = ev.team === "A" ? 430 : 1170;
-        stage.vfx.burstSmoke(mx, 460, 10, { color: "rgba(30,41,59,0.75)" });
+        stage.audio?.play("weld_spark");
+        stage.vfx.burstSparks(mx, 142, 12, { color: "#f78e2c", groundY: 204 });
       } else if (ev.type === "mecha_final_clash") {
         clashTimer = 2.4;
         stage.audio?.play("reactor_blast");
-        stage.vfx.heavyImpact(800, 450, "#f97316", 1.3);
+        stage.vfx.heavyImpact(240, 140, "#f78e2c", 1.25, 204);
       }
     },
-    step({ dt }) {
+    step({ dt, vfx, W, H }) {
       if (clashTimer > 0) clashTimer = Math.max(0, clashTimer - dt);
+      if (Math.random() < dt * 22) {
+        vfx.spawnWeather(W, H, "rain", 2, { groundY: 204 });
+      }
+      if (Math.random() < dt * 12) {
+        vfx.burstSparks(Math.random() > 0.5 ? 132 : 348, 96, 2, { color: "#fff0a6", speed: 70, groundY: 204 });
+      }
     },
-    renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#080d18");
-      g.addColorStop(0.6, "#141f35");
-      g.addColorStop(1, "#090d16");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.rain_hangar.sky, tension);
     },
-    renderLayer1({ ctx, W, H, time }) {
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(56,189,248,0.07)", 4);
-      // Overhead Gantry Trusses
-      ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(0, 175);
-      ctx.lineTo(W, 175);
-      ctx.stroke();
+    renderLayer1({ ctx, W }) {
+      // Rainy Night Skyline visible through Hangar Skylights
+      for (let x = 24; x < W; x += 52) {
+        fillTiledRect(ctx, "corrugated_hangar", x, 40, 32, 160);
+      }
     },
-    renderLayer2({ ctx, glowCtx, W, H, time }) {
-      // Twin Hangar Gantry Platforms + Holographic Floor Grid
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(0, 685, 1600, 215);
-      drawHolographicGrid(ctx, glowCtx, W, H, 685, time, "#38bdf8", 65);
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(250, 668, 360, 22);
-      ctx.fillRect(990, 668, 360, 22);
+    renderLayer2({ ctx, W }) {
+      // Steel Gantry Trusses
+      fillTiledRect(ctx, "riveted_steel", 0, 36, W, 12, { borderInk: true });
     },
-    renderLayer3({ ctx, glowCtx, stage, modeState, time }) {
-      const mechs = modeState.mechs || {
-        A: { tier: 0, part_points: 0, power: 0 },
-        B: { tier: 0, part_points: 0, power: 0 }
-      };
+    renderLayer3({ ctx, H }) {
+      drawBayerLightCone(ctx, 132, 48, 132, H, 18, 86, "#ffd275", 0.14);
+      drawBayerLightCone(ctx, 348, 48, 348, H, 18, 86, "#8cf2ff", 0.14);
+    },
+    renderLayer4({ ctx, time }) {
+      // Sliding Overhead Welding Cranes & Caution Strobes
+      for (const baseX of [132, 348]) {
+        const cx = baseX + Math.round(Math.sin(time * 2.1 + baseX) * 16);
+        fillTiledRect(ctx, "riveted_steel", cx - 10, 48, 20, 10, { topTrim: "#f7c631", borderInk: true });
+        ctx.fillStyle = "#9fb3db";
+        ctx.fillRect(cx - 1, 58, 3, 24);
+      }
+    },
+    renderLayer5({ ctx, W, H }) {
+      // Wet Hangar Deck & Twin Hydraulic Mech Bays
+      fillTiledRect(ctx, "riveted_steel", 0, 204, W, H - 204, { topTrim: "#9fb3db", borderInk: true });
+      fillTiledRect(ctx, "corrugated_hangar", 82, 196, 100, 10, { topTrim: "#f78e2c", borderInk: true });
+      fillTiledRect(ctx, "corrugated_hangar", 298, 196, 100, 10, { topTrim: "#8cf2ff", borderInk: true });
+    },
+    renderLayer6({ drawScanlineReflection }) {
+      drawScanlineReflection(206, 26, 0.24, 1.4, (rCtx) => {
+        rCtx.fillStyle = "#f78e2c";
+        rCtx.fillRect(112, 120, 40, 76);
+        rCtx.fillStyle = "#3c84f5";
+        rCtx.fillRect(328, 120, 40, 76);
+      });
+    },
+    renderLayer7({ ctx, glowCtx, modeState, vfx }) {
+      const mA = modeState.mechs?.A || { tier: 2, part_points: 0, power: 0 };
+      const mB = modeState.mechs?.B || { tier: 2, part_points: 0, power: 0 };
 
-      const drawGiantMech = (cx, mech, primary, accent, name, facingRight) => {
-        const tier = Math.max(0, Number(mech?.tier) || 0);
-        const pts = Math.max(0, Number(mech?.part_points) || 0);
+      const drawMech = (cx, mech, trimCol, visorCol, facingRight, label) => {
+        const tier = Math.max(0, Number(mech.tier) || 0);
         const dir = facingRight ? 1 : -1;
 
-        // Overhead Welding Crane Arm
-        const craneX = cx + Math.sin(time * 2.1 + cx) * 58;
-        ctx.strokeStyle = "#64748b";
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.moveTo(craneX, 175);
-        ctx.lineTo(craneX, 260);
-        ctx.stroke();
+        // Tier 1: Tiled Riveted Legs & Feet
+        ctx.globalAlpha = tier >= 1 ? 1 : 0.28;
+        fillTiledRect(ctx, "riveted_steel", cx - 18, 158, 14, 38, { topTrim: trimCol, borderInk: true });
+        fillTiledRect(ctx, "riveted_steel", cx + 4, 158, 14, 38, { topTrim: trimCol, borderInk: true });
 
-        ctx.save();
-        ctx.translate(cx, 668);
+        // Tier 2: Armored Torso Chassis
+        ctx.globalAlpha = tier >= 2 ? 1 : 0.24;
+        fillTiledRect(ctx, "riveted_steel", cx - 24, 118, 48, 42, { topTrim: trimCol, borderInk: true });
 
-        // Tier 1+: Hydraulic Strider Legs (Ghost wireframe if tier 0)
-        ctx.globalAlpha = tier >= 1 ? 1 : 0.22;
-        ctx.fillStyle = "#334155";
-        ctx.strokeStyle = primary;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.roundRect(-62, -125, 44, 125, 8);
-        ctx.roundRect(18, -125, 44, 125, 8);
-        ctx.fill();
-        ctx.stroke();
-
-        // Tier 2+: Reactor Chassis Torso & Visor Head
-        ctx.globalAlpha = tier >= 2 ? 1 : 0.18;
-        ctx.fillStyle = primary;
-        ctx.beginPath();
-        ctx.roundRect(-78, -255, 156, 136, 14);
-        ctx.fill();
-        ctx.fillStyle = "#0f172a";
-        ctx.beginPath();
-        ctx.roundRect(-38, -300, 76, 46, 8);
-        ctx.fill();
-        ctx.fillStyle = accent;
-        ctx.fillRect(-26, -284, 52, 12);
-
-        // Tier 3+: Aegis Shield Arm
+        // Tier 3: Heavy Shield Arm
         if (tier >= 3) {
           ctx.globalAlpha = 1;
-          ctx.fillStyle = accent;
-          ctx.beginPath();
-          ctx.roundRect(dir * 74 - 16, -245, 32, 126, 10);
-          ctx.fill();
+          fillTiledRect(ctx, "corrugated_hangar", cx + dir * 22 - 6, 122, 12, 36, { topTrim: visorCol, borderInk: true });
         }
 
-        // Tier 4+: Shoulder Plasma Cannon
+        // Tier 4: Shoulder Rail-Cannon
         if (tier >= 4) {
-          ctx.fillStyle = "#e2e8f0";
-          ctx.save();
-          ctx.translate(-dir * 45, -268);
-          ctx.rotate(dir * -0.24);
-          ctx.fillRect(0, -14, dir * 115, 24);
-          ctx.restore();
+          fillTiledRect(ctx, "riveted_steel", cx - dir * 10, 106, dir * 32, 10, { topTrim: "#fdf6e2", borderInk: true });
         }
 
-        // Tier 5: Overdrive Singularity Core
+        // Tier 5: Glowing Cockpit Head & Singularity Core
+        ctx.globalAlpha = tier >= 2 ? 1 : 0.22;
+        fillTiledRect(ctx, "riveted_steel", cx - 12, 98, 24, 20, { topTrim: visorCol, borderInk: true });
+        ctx.fillStyle = visorCol;
+        ctx.fillRect(cx - 8, 105, 16, 4);
         if (tier >= 5) {
-          ctx.fillStyle = "#fef08a";
-          ctx.beginPath();
-          ctx.arc(0, -190, 26 + Math.sin(time * 8) * 3, 0, Math.PI * 2);
-          ctx.fill();
-          stage.addLightHalo(cx, 478, 125, accent, 0.78);
+          ctx.fillStyle = "#fff0a6";
+          ctx.fillRect(cx - 6, 134, 12, 12);
         }
-        ctx.restore();
+        ctx.globalAlpha = 1;
 
         drawDiegeticBar(ctx, glowCtx, {
-          x: cx - 170,
-          y: 720,
-          w: 340,
-          h: 28,
-          ratio: tier >= 5 ? 1 : pts / 5,
-          colorA: primary,
-          colorB: accent,
-          label: `${name} (T${tier}/5)`,
-          valueText: tier >= 5 ? `MAX | ${mech.power} PWR` : `${pts}/5 WELD`,
+          x: cx - 78,
+          y: 242,
+          w: 156,
+          h: 13,
+          ratio: tier >= 5 ? 1 : Math.max(0, Number(mech.part_points) || 0) / 5,
+          colorA: trimCol,
+          colorB: visorCol,
+          label: `${label} T${tier}/5`,
+          valueText: `${mech.power || 0}P`,
           segments: 5
         });
       };
 
-      drawGiantMech(430, mechs.A, "#f97316", "#fde047", "TITAN VANGUARD", true);
-      drawGiantMech(1170, mechs.B, "#38bdf8", "#a5f3fc", "AEGIS STRIKER", false);
+      drawMech(132, mA, "#f78e2c", "#fff0a6", true, "TITAN");
+      drawMech(348, mB, "#3c84f5", "#8cf2ff", false, "AEGIS");
 
-      // Final Round Automated Clash Beam Duel
       if (clashTimer > 0 || modeState.duel_result) {
-        drawLightningArc(ctx, glowCtx, 510, 475, 800, 475, "#f97316", 7, 26);
-        drawLightningArc(ctx, glowCtx, 1090, 475, 800, 475, "#38bdf8", 7, 26);
-        stage.addLightHalo(800, 475, 190, "#fef08a", 0.8);
+        vfx.spawnLightning(156, 138, 240, 138, { color: "#f78e2c", thickness: 2, maxLife: 0.08 });
+        vfx.spawnLightning(324, 138, 240, 138, { color: "#8cf2ff", thickness: 2, maxLife: 0.08 });
       }
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "girders");
+    },
+    renderLayer9({ setAmbient, addLight }) {
+      setAmbient("#0e1524", 0.28);
+      addLight(132, 126, 72, "#ffd275", 0.78, 0.08);
+      addLight(348, 126, 72, "#8cf2ff", 0.78, 0.08);
     }
   };
 }
 
 /* =========================================================================
-   7. POTION CAULDRON
+   7. POTION CAULDRON — Candlelit Enchanted Alchemist Greenhouse
    ========================================================================= */
 function createPotionCauldronMode() {
-  const fillA = new Spring1D(0, 110, 15);
-  const fillB = new Spring1D(0, 110, 15);
+  const fillA = new Spring1D(0.25, 110, 15);
+  const fillB = new Spring1D(0.25, 110, 15);
 
   return {
-    artStyle: "tactile_studio",
     onEnter() {
-      fillA.snap(0);
-      fillB.snap(0);
+      fillA.snap(0.25);
+      fillB.snap(0.25);
     },
     onEvent(ev, stage) {
-      const cx = ev.team === "A" ? 470 : 1130;
-      const pan = ev.team === "A" ? -0.45 : 0.45;
+      const cx = ev.team === "A" ? 142 : 338;
       if (ev.type === "ingredient_drop") {
-        stage.audio?.play("bubble_pop", { pan });
-        stage.vfx.burstLiquid(cx, 480, 12, {
-          color: ev.team === "A" ? "#c084fc" : "#34d399",
-          glow: true
-        });
+        stage.audio?.play("bubble_pop");
+        stage.vfx.burstLiquid(cx, 152, 12, { color: ev.team === "A" ? "#e8cdfc" : "#8cf0b6", glow: true });
       } else if (ev.type === "sour_slime") {
-        stage.audio?.play("slime_splat", { pan });
-        stage.vfx.burstLiquid(cx, 430, 22, { color: "#84cc16", glow: true });
-        stage.vfx.spawnCallout(cx, 330, "SOUR SLIME BLOCK! (2 HITS)", { color: "#a3e635", size: 22 });
-      } else if (ev.type === "slime_neutralize") {
-        stage.audio?.play("bubble_pop", { pan });
-        stage.vfx.burstSparks(cx, 420, 16, { color: "#bef264" });
+        stage.audio?.play("slime_splat");
+        stage.vfx.burstLiquid(cx, 140, 20, { color: "#8cf0b6", glow: true });
+        stage.vfx.spawnCallout(cx, 112, "SOUR SLIME!", { color: "#8cf0b6" });
       } else if (ev.type === "potion_brewed") {
-        stage.audio?.play("potion_overflow", { pan });
-        stage.vfx.heavyImpact(cx, 380, ev.team === "A" ? "#e879f9" : "#34d399", 0.95);
-        stage.vfx.spawnCallout(cx, 280, `POTION #${ev.brewed} BREWED!`, { color: "#fef08a", size: 28 });
+        stage.audio?.play("potion_overflow");
+        stage.vfx.heavyImpact(cx, 142, ev.team === "A" ? "#9e4ef2" : "#1fb879", 0.95, 206);
+        stage.vfx.spawnCallout(cx, 102, `POTION #${ev.brewed}!`, { color: "#fff0a6" });
       }
     },
-    step({ modeState, dt }) {
-      fillA.setTarget((Number(modeState.cauldrons?.A?.fill) || 0) / 100);
-      fillB.setTarget((Number(modeState.cauldrons?.B?.fill) || 0) / 100);
+    step({ modeState, dt, vfx, W, H }) {
+      fillA.setTarget(Math.max(0.12, (Number(modeState.cauldrons?.A?.fill) || 0) / 100));
+      fillB.setTarget(Math.max(0.12, (Number(modeState.cauldrons?.B?.fill) || 0) / 100));
       fillA.step(dt);
       fillB.step(dt);
-    },
-    renderLayer0({ ctx, W, H }) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#10081c");
-      g.addColorStop(0.55, "#211238");
-      g.addColorStop(1, "#0b0713");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-    },
-    renderLayer1({ ctx, W, H, time }) {
-      drawVolumetricGodRays(ctx, W, H, time, "rgba(192,132,252,0.08)", 5);
-    },
-    renderLayer2({ ctx, stage, time }) {
-      // Arcane Oak Lab Bench & Flickering Alchemist Candles
-      ctx.fillStyle = "#1c1326";
-      ctx.fillRect(0, 680, 1600, 220);
-      ctx.fillStyle = "#3b2314";
-      ctx.fillRect(140, 662, 1320, 26);
-
-      for (const candleX of [210, 780, 820, 1390]) {
-        ctx.fillStyle = "#fef3c7";
-        ctx.fillRect(candleX - 7, 626, 14, 36);
-        const flicker = Math.sin(time * 14 + candleX) * 2.5;
-        ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.ellipse(candleX + flicker * 0.4, 616, 5, 10, 0, 0, Math.PI * 2);
-        ctx.fill();
-        stage.addLightHalo(candleX, 614, 58, "#fb923c", 0.35);
+      if (Math.random() < dt * 9) {
+        vfx.spawnWeather(W, H, "fireflies", 1, { color: "#9ef7d4" });
       }
     },
-    renderLayer3({ ctx, glowCtx, stage, modeState, time }) {
-      const cA = modeState.cauldrons?.A || { brewed: 0, fill: 0, slime_blocks: 0 };
-      const cB = modeState.cauldrons?.B || { brewed: 0, fill: 0, slime_blocks: 0 };
+    renderLayer0({ ctx, W, H, tension }) {
+      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.alchemist.sky, tension);
+    },
+    renderLayer1({ ctx, W, time }) {
+      // Starry Twilight Hills seen through Arched Greenhouse Windows
+      drawPixelMountainRidge(ctx, W, 174, 38, 5.1, "#1a1230", "#2f2252", time * 0.8);
+    },
+    renderLayer2({ ctx, W }) {
+      // Arched Stone-and-Glass Workshop Mullions & Wooden Potion Shelves
+      for (let x = 0; x < W; x += 96) {
+        fillTiledRect(ctx, "mossy_ruins", x, 0, 16, 198, { borderInk: true });
+      }
+      fillTiledRect(ctx, "dark_timber", 20, 74, W - 40, 8, { topTrim: "#c77d46", borderInk: true });
+    },
+    renderLayer3({ ctx, H }) {
+      drawBayerLightCone(ctx, 142, 16, 142, H, 18, 72, "#e8cdfc", 0.11);
+      drawBayerLightCone(ctx, 338, 16, 338, H, 18, 72, "#9ef7d4", 0.11);
+    },
+    renderLayer4({ ctx, time }) {
+      // Glowing Tiny Vials on Shelves, Hanging Herb Bundles & Candle Sconces
+      for (let i = 0; i < 10; i += 1) {
+        const vx = 36 + i * 42;
+        ctx.fillStyle = i % 2 === 0 ? "#e8cdfc" : "#8cf0b6";
+        ctx.fillRect(vx, 64, 5, 10);
+        drawPixelTree(ctx, vx + 16, 32, "willow", 0.45, Math.sin(time * 2 + i));
+      }
+      drawPixelSprite(ctx, "torch_sconce", Math.floor(time * 8), 240, 118, 1.6);
+    },
+    renderLayer5({ ctx, W, H }) {
+      // Granite Cobble Workshop Floor & Oak Brewing Bench
+      fillTiledRect(ctx, "dark_timber", 36, 198, W - 72, 12, { topTrim: "#c77d46", borderInk: true });
+      fillTiledRect(ctx, "granite_cobble", 0, 210, W, H - 210, { topTrim: "#7a89ad", borderInk: true });
+    },
+    renderLayer6({ ctx }) {
+      drawDitheredShadow(ctx, 142, 198, 28, 4);
+      drawDitheredShadow(ctx, 338, 198, 28, 4);
+    },
+    renderLayer7({ ctx, glowCtx, modeState, time }) {
+      const cA = modeState.cauldrons?.A || { brewed: 0, fill: 25, slime_blocks: 0 };
+      const cB = modeState.cauldrons?.B || { brewed: 0, fill: 25, slime_blocks: 0 };
 
-      const drawFlask = (cx, data, ratio, liquidCol, highlightCol, title) => {
-        const clamped = Math.max(0.05, Math.min(1, ratio));
-        const r = 132;
-        const cy = 528;
+      const drawCauldron = (cx, data, ratio, liqCol, rimCol, label) => {
+        // Flickering Hearth Fire under Cauldron
+        fillTiledRect(ctx, "lava_crust", cx - 18, 190, 36, 8, { frame: Math.floor(time * 8) });
 
-        // Translucent Glass Flask Silhouette
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.clip();
+        // Riveted Iron & Brass Cauldron Body
+        fillTiledRect(ctx, "riveted_steel", cx - 28, 144, 56, 46, { topTrim: "#f7c631", borderInk: true });
 
-        // Swirling Magical Liquid
-        const topY = cy + r - clamped * (r * 2);
-        const lg = ctx.createLinearGradient(cx, topY, cx, cy + r);
-        lg.addColorStop(0, highlightCol);
-        lg.addColorStop(1, liquidCol);
-        ctx.fillStyle = lg;
-        ctx.beginPath();
-        ctx.moveTo(cx - r - 20, cy + r + 20);
-        for (let x = cx - r - 10; x <= cx + r + 10; x += 18) {
-          const wy = topY + Math.sin(x * 0.04 + time * 4.5) * 6;
-          ctx.lineTo(x, wy);
+        // Bubbling Magical Reagent Liquid inside Rim
+        const fillH = Math.max(4, Math.round(36 * Math.min(1, ratio)));
+        ctx.fillStyle = liqCol;
+        ctx.fillRect(cx - 24, 184 - fillH, 48, fillH);
+        ctx.fillStyle = rimCol;
+        ctx.fillRect(cx - 24, 184 - fillH, 48, 3);
+
+        // Rising Animated Bubbles
+        for (let b = 0; b < 5; b += 1) {
+          const bx = cx - 16 + b * 8;
+          const by = 142 - Math.round(((time * 22 + b * 7) % 24));
+          ctx.fillStyle = rimCol;
+          ctx.fillRect(bx, by, 3, 3);
         }
-        ctx.lineTo(cx + r + 20, cy + r + 20);
-        ctx.closePath();
-        ctx.fill();
 
-        // Rising Effervescent Bubbles
-        ctx.fillStyle = "rgba(255,255,255,0.55)";
-        for (let b = 0; b < 9; b += 1) {
-          const bx = cx - 75 + ((b * 37) % 150) + Math.sin(time * 3 + b) * 8;
-          const by = cy + r - (((time * 65 + b * 41) % Math.max(24, clamped * r * 1.85)));
-          ctx.beginPath();
-          ctx.arc(bx, by, 4 + (b % 3) * 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-
-        // Glass Neck & Rim Specular Reflections
-        ctx.strokeStyle = "rgba(226, 232, 240, 0.65)";
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, -1.25, Math.PI + 0.28);
-        ctx.stroke();
-        ctx.strokeRect(cx - 36, cy - r - 56, 72, 60);
-
-        stage.addLightHalo(cx, cy + 20, 155, liquidCol, 0.5);
-
-        // Sour Slime Blob Blocking Neck
+        // Comical Splattering Neon-Green Sour Slime Blob
         if ((Number(data.slime_blocks) || 0) > 0) {
-          const wob = Math.sin(time * 8) * 5;
-          ctx.fillStyle = "#84cc16";
-          ctx.strokeStyle = "#ecfccb";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.ellipse(cx, cy - r - 24, 48 + wob, 28 - wob * 0.5, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.font = '900 13px "Orbitron", sans-serif';
-          ctx.fillStyle = "#1a2e05";
-          ctx.textAlign = "center";
-          ctx.fillText(`SLIME x${data.slime_blocks}`, cx, cy - r - 20);
+          const wob = Math.round(Math.sin(time * 9) * 2);
+          ctx.fillStyle = "#1fb879";
+          ctx.fillRect(cx - 18 - wob, 132, 36 + wob * 2, 12);
+          ctx.fillStyle = "#8cf0b6";
+          ctx.fillRect(cx - 14, 134, 28, 4);
         }
 
-        // Brewed Potion Vials Shelf Counter (0..5)
+        // 5 Brewed Potion Badges
         for (let p = 0; p < 5; p += 1) {
-          const vx = cx - 88 + p * 44;
-          const done = p < (Number(data.brewed) || 0);
           drawProceduralCrest(
             ctx,
-            vx,
-            698,
-            28,
+            cx - 32 + p * 16,
+            222,
+            11,
             "cauldron",
-            done ? highlightCol : "#334155",
-            done ? "#fef08a" : "#475569"
+            p < (Number(data.brewed) || 0) ? rimCol : "#3c466b",
+            "#fff0a6"
           );
         }
 
         drawDiegeticBar(ctx, glowCtx, {
-          x: cx - 165,
-          y: 728,
-          w: 330,
-          h: 26,
+          x: cx - 76,
+          y: 242,
+          w: 152,
+          h: 13,
           ratio: (Number(data.fill) || 0) / 100,
-          colorA: liquidCol,
-          colorB: highlightCol,
-          label: title,
-          valueText: `${data.brewed || 0}/5 BREWED`
+          colorA: liqCol,
+          colorB: rimCol,
+          label,
+          valueText: `${data.brewed || 0}/5`
         });
       };
 
-      drawFlask(470, cA, fillA.value, "#9333ea", "#e879f9", "AMETHYST COVEN");
-      drawFlask(1130, cB, fillB.value, "#059669", "#6ee7b7", "EMERALD GUILD");
+      drawCauldron(142, cA, fillA.value, "#5d24b8", "#e8cdfc", "AMETHYST");
+      drawCauldron(338, cB, fillB.value, "#0f7a5c", "#8cf0b6", "EMERALD");
+    },
+    renderLayer8({ ctx, W, H, time }) {
+      drawForegroundFrame(ctx, W, H, time, "pillars");
+    },
+    renderLayer9({ setAmbient, addLight }) {
+      setAmbient("#160e29", 0.32);
+      addLight(142, 162, 74, "#e8cdfc", 0.82, 0.08);
+      addLight(338, 162, 74, "#9ef7d4", 0.82, 0.08);
+      addLight(240, 118, 52, "#ffd275", 0.7, 0.12);
     }
   };
 }

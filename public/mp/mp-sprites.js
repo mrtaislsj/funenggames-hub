@@ -173,7 +173,7 @@ export class SpriteAssetRegistry {
     }
     tctx.drawImage(source, 0, 0, tw, th);
     tctx.globalCompositeOperation = "source-atop";
-    tctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    tctx.fillStyle = "rgba(253, 246, 226, 0.9)";
     tctx.fillRect(0, 0, tw, th);
     tctx.restore();
     tctx.globalCompositeOperation = "source-over";

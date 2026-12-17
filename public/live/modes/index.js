@@ -1,4 +1,4 @@
-// Frontend Catalog & StageRenderer Registry for All LIVE Room Game Modes
+// Frontend Catalog & Pixel32Engine Registry for All 17 LIVE Room Game Modes
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this module.
 
 import { createClassicModeRenderer } from "./classic-mode.js";
@@ -20,12 +20,12 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Classic Live Stage",
     category: "classic",
     categoryLabel: "Classic",
-    artStyle: "painted_epic",
-    artBadge: "PAINTED EPIC",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "broadcast",
-    primary: "#38bdf8",
-    accent: "#facc15",
-    desc: "Grand spotlight theater stage, live contender risers, polls, word cloud, and confetti reveal."
+    primary: "#3c84f5",
+    accent: "#f7c631",
+    desc: "Grand pixel colosseum theater, velvet curtains, crowd waves, marble risers, and confetti."
   },
   // TEAM VS TEAM
   {
@@ -33,85 +33,85 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Tug-of-War Arena",
     category: "team",
     categoryLabel: "Team vs. Team",
-    artStyle: "tactile_studio",
-    artBadge: "TACTILE FX",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "rope",
-    primary: "#ef4444",
-    accent: "#38bdf8",
-    desc: "Pull the plasma rope over a molten pit. 3-streak charges Mega Yank!"
+    primary: "#d9264e",
+    accent: "#3c84f5",
+    desc: "Molten foundry ledges, bubbling lava chasm, plasma rope sparks, and Mega Yank lightning!"
   },
   {
     id: "trebuchet_siege",
     name: "Trebuchet Siege",
     category: "team",
     categoryLabel: "Team vs. Team",
-    artStyle: "painted_epic",
-    artBadge: "PAINTED EPIC",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "catapult",
-    primary: "#f43f5e",
-    accent: "#f59e0b",
-    desc: "Load flaming boulders; launch synchronized castle-smashing volleys."
+    primary: "#d9264e",
+    accent: "#f78e2c",
+    desc: "Golden-hour mossy stone keeps, counterpoise trebuchets, and flaming meteor-boulder volleys."
   },
   {
     id: "dragon_boat",
     name: "Dragon Boat Sprint",
     category: "team",
     categoryLabel: "Team vs. Team",
-    artStyle: "painted_epic",
-    artBadge: "PAINTED EPIC",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "boat",
-    primary: "#10b981",
-    accent: "#facc15",
+    primary: "#1fb879",
+    accent: "#f7c631",
     supportsTeamCount: true,
-    desc: "2-4 river lanes; 70%+ team accuracy triggers Drummer Sync Wave!"
+    desc: "Sunlit Victoria Harbour course, caustic river reflections, and Drummer Sync Waves!"
   },
   {
     id: "gravity_pegboard",
     name: "Gravity Pegboard",
     category: "team",
     categoryLabel: "Team vs. Team",
-    artStyle: "neon_volumetric",
-    artBadge: "NEON BLOOM",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "pegboard",
-    primary: "#ec4899",
-    accent: "#facc15",
-    desc: "Fast answers drop Golden 2x Orbs down an arcade Plinko cabinet."
+    primary: "#d9264e",
+    accent: "#f7c631",
+    desc: "Neon-brass Tokyo pachinko cabinet, spinning wind-wheels, and Golden 2x comet orbs."
   },
   {
     id: "reactor_overload",
     name: "Reactor Overload",
     category: "team",
     categoryLabel: "Team vs. Team",
-    artStyle: "neon_volumetric",
-    artBadge: "NEON BLOOM",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "reactor",
-    primary: "#f59e0b",
-    accent: "#06b6d4",
-    desc: "Charge core to 100% to blast rival armor plates. Wrong leaks 5%."
+    primary: "#f78e2c",
+    accent: "#12a8c9",
+    desc: "Twin rotating magnetic plasma cores, steam vents, and a full-width Plasma Beam Clash."
   },
   {
     id: "mecha_hangar",
     name: "Mecha Hangar Clash",
     category: "team",
     categoryLabel: "Team vs. Team",
-    artStyle: "neon_volumetric",
-    artBadge: "NEON BLOOM",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "mecha",
-    primary: "#f97316",
-    accent: "#38bdf8",
-    desc: "Weld 5 giant mech tiers, then clash in a final beam-and-missile duel."
+    primary: "#f78e2c",
+    accent: "#3c84f5",
+    desc: "Rain-lit industrial gantry, cascading welding sparks, and 5-tier colossal mech duels."
   },
   {
     id: "potion_cauldron",
     name: "Potion Cauldron",
     category: "team",
     categoryLabel: "Team vs. Team",
-    artStyle: "tactile_studio",
-    artBadge: "TACTILE FX",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "cauldron",
-    primary: "#c084fc",
-    accent: "#34d399",
-    desc: "Race to brew 5 potions (+10% each). Fast wrong answers drop Sour Slime!"
+    primary: "#9e4ef2",
+    accent: "#1fb879",
+    desc: "Candlelit alchemist greenhouse, bubbling hearth cauldrons, and splattering Sour Slime!"
   },
   // CO-OP
   {
@@ -120,12 +120,12 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     category: "coop",
     categoryLabel: "Co-Op Raid",
     artStyle: "pixel32",
-    artBadge: "32-BIT PIXEL",
+    artBadge: "HD-2D 32-BIT",
     icon: "boss",
-    primary: "#ef4444",
-    accent: "#facc15",
+    primary: "#d9264e",
+    accent: "#f7c631",
     supportsBossSelect: true,
-    desc: "Pick Striker, Medic, or Tank vs OSRS bosses with 5s shield telegraphs."
+    desc: "Obsidian Demon Citadel vs OSRS raid bosses with Striker/Medic/Tank 5s shield telegraphs."
   },
   {
     id: "minecart_switchback",
@@ -133,11 +133,11 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     category: "coop",
     categoryLabel: "Co-Op",
     artStyle: "pixel32",
-    artBadge: "32-BIT PIXEL",
+    artBadge: "HD-2D 32-BIT",
     icon: "minecart",
-    primary: "#f59e0b",
-    accent: "#38bdf8",
-    desc: "75%+ room accuracy launches off the Canyon Ramp for +300 Gems & Relics."
+    primary: "#f78e2c",
+    accent: "#8cf2ff",
+    desc: "Bioluminescent crystal cavern trestle; 75%+ boost jumps the Canyon Ramp for Relic Chests."
   },
   {
     id: "lava_shaft",
@@ -145,35 +145,35 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     category: "coop",
     categoryLabel: "Co-Op",
     artStyle: "pixel32",
-    artBadge: "32-BIT PIXEL",
+    artBadge: "HD-2D 32-BIT",
     icon: "lava",
-    primary: "#f97316",
-    accent: "#ef4444",
-    desc: "65%+ accuracy slams steel blast doors and winches above rising magma."
+    primary: "#f78e2c",
+    accent: "#d9264e",
+    desc: "Riveted magma elevator shaft; 65%+ accuracy slams steel blast doors above rising lava."
   },
   {
     id: "ufo_tractor_snap",
     name: "UFO Tractor Snap",
     category: "coop",
     categoryLabel: "Co-Op",
-    artStyle: "neon_volumetric",
-    artBadge: "NEON BLOOM",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "ufo",
-    primary: "#4ade80",
-    accent: "#38bdf8",
-    desc: "Ground turrets zap the alien tractor beam until it snaps in sparks."
+    primary: "#1fb879",
+    accent: "#8cf2ff",
+    desc: "Midnight desert outpost; ground laser turrets snap the dithered alien tractor beam."
   },
   {
     id: "orbital_meteor",
     name: "Orbital Meteor Defense",
     category: "coop",
     categoryLabel: "Co-Op",
-    artStyle: "neon_volumetric",
-    artBadge: "NEON BLOOM",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "meteor",
-    primary: "#38bdf8",
-    accent: "#f43f5e",
-    desc: "Lock orbital railguns onto incoming asteroids; wrong answers cause static."
+    primary: "#12a8c9",
+    accent: "#d9264e",
+    desc: "Low-orbit command bastion locking railguns onto fiery tumbling pixel asteroids."
   },
   {
     id: "ramen_rush",
@@ -181,11 +181,11 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     category: "coop",
     categoryLabel: "Co-Op",
     artStyle: "pixel32",
-    artBadge: "32-BIT PIXEL",
+    artBadge: "HD-2D 32-BIT",
     icon: "ramen",
-    primary: "#fb923c",
-    accent: "#facc15",
-    desc: "Every 8 correct serves a steaming bowl; 85%+ wins +5s Golden Tips!"
+    primary: "#f78e2c",
+    accent: "#f7c631",
+    desc: "Lantern-lit Tokyo izakaya counter serving steaming bowls and +5s Golden Tips!"
   },
   // SOLO
   {
@@ -193,12 +193,12 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     name: "Laser Floor",
     category: "solo",
     categoryLabel: "Solo Arena",
-    artStyle: "neon_volumetric",
-    artBadge: "NEON BLOOM",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "laser",
-    primary: "#ef4444",
-    accent: "#38bdf8",
-    desc: "Stand on glowing A/B/C/D vault tiles while security lasers drop trapdoors."
+    primary: "#d9264e",
+    accent: "#8cf2ff",
+    desc: "Reflective cyber-vault A/B/C/D tiles sliced by sweeping red security laser grids."
   },
   {
     id: "crown_island",
@@ -206,23 +206,23 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
     category: "solo",
     categoryLabel: "Solo Arena",
     artStyle: "pixel32",
-    artBadge: "32-BIT PIXEL",
+    artBadge: "HD-2D 32-BIT",
     icon: "crown",
-    primary: "#facc15",
-    accent: "#34d399",
-    desc: "Grapple up floating sky ledges to claim and defend the Golden Crown."
+    primary: "#f7c631",
+    accent: "#1fb879",
+    desc: "Sunlit floating sky sanctuary with waterfalls, grapple zips, and the Golden Crown."
   },
   {
     id: "sky_dock_balloon",
     name: "Sky-Dock Balloon Race",
     category: "solo",
     categoryLabel: "Solo Arena",
-    artStyle: "painted_epic",
-    artBadge: "PAINTED EPIC",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     icon: "balloon",
-    primary: "#38bdf8",
-    accent: "#f97316",
-    desc: "Ignite burner bursts to climb above a rising crackling lightning storm."
+    primary: "#3c84f5",
+    accent: "#f78e2c",
+    desc: "Stratosphere balloon ascent above a rising purple lightning storm front."
   }
 ]);
 

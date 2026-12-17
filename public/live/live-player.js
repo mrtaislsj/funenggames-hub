@@ -12,8 +12,8 @@ import {
   renderCountdownBarCanvas
 } from "./live-canvas.js?v=6";
 import { getSharedLiveAudio } from "./live-audio.js?v=2";
-import { createModeCrestCanvas } from "./live-stage.js?v=2";
-import { getClientModeMeta } from "./modes/index.js?v=2";
+import { createModeCrestCanvas } from "./live-stage.js?v=3";
+import { getClientModeMeta } from "./modes/index.js?v=3";
 
 // Skyline Greenhouse "Seed Packet Found" canvas badge (zero SVG, zero emoji)
 const GH_SEED_COLORS = {

@@ -1839,6 +1839,8 @@ body.live-role-student .live-main {
   width: 100%;
   height: 100%;
   display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .live-mode-diorama-badges {
@@ -1975,6 +1977,8 @@ body.live-role-student .live-main {
   width: 100%;
   height: 100%;
   display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .live-theater-mode-ribbon {

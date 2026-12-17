@@ -3,21 +3,21 @@
 // bursts across all 5 dedicated arena modules under public/mp/arenas/.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { createArenaLoop } from "./mp-canvas.js";
+import { createArenaLoop } from "./mp-canvas.js?v=3";
 import { createMpDeckAdapter } from "./mp-deck-adapter.js";
 import { paintProceduralAudioIcon } from "./mp-audio.js";
-import { createBossRaidArena } from "./arenas/arena-boss-raid.js";
-import { createGrandPrixArena } from "./arenas/arena-grand-prix.js";
-import { createGoldRushArena } from "./arenas/arena-gold-rush.js";
-import { createTerritoryArena } from "./arenas/arena-territory.js";
-import { createPetArena } from "./arenas/arena-pet-arena.js";
+import { createBossRaidArena } from "./arenas/arena-boss-raid.js?v=3";
+import { createGrandPrixArena } from "./arenas/arena-grand-prix.js?v=3";
+import { createGoldRushArena } from "./arenas/arena-gold-rush.js?v=3";
+import { createTerritoryArena } from "./arenas/arena-territory.js?v=3";
+import { createPetArena } from "./arenas/arena-pet-arena.js?v=3";
 
 const ARENA_ART_STYLE = Object.freeze({
   mp_boss_raid: "pixel32",
-  mp_grand_prix: "neon_volumetric",
+  mp_grand_prix: "pixel32",
   mp_gold_rush: "pixel32",
-  mp_territory: "painted_epic",
-  mp_pet_arena: "painted_epic"
+  mp_territory: "pixel32",
+  mp_pet_arena: "pixel32"
 });
 
 function buildArenaInstance(gameId, deps) {
@@ -133,7 +133,10 @@ export function createMpArenaController({
   const activeGameId = latestState?.room?.game_id || "mp_boss_raid";
   let arena = null;
   const loop = createArenaLoop(canvas, {
-    artStyle: ARENA_ART_STYLE[activeGameId] || "neon_volumetric",
+    artStyle: ARENA_ART_STYLE[activeGameId] || "pixel32",
+    getRenderer() {
+      return arena;
+    },
     onUpdate(dt, t, w, h) {
       arena?.update?.(dt, t, w, h);
     },
@@ -152,16 +155,21 @@ export function createMpArenaController({
 
   canvas.addEventListener("pointerdown", (e) => {
     const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-    const nx = rect.width > 0 ? px / rect.width : 0.5;
-    const ny = rect.height > 0 ? py / rect.height : 0.5;
+    const rawX = e.clientX - rect.left;
+    const rawY = e.clientY - rect.top;
+    const nx = rect.width > 0 ? rawX / rect.width : 0.5;
+    const ny = rect.height > 0 ? rawY / rect.height : 0.5;
+    const { width: vw, height: vh } = loop.getSize();
+    const px = nx * vw;
+    const py = ny * vh;
     arena?.handleTouchStart?.(px);
     arena?.handlePointerDown?.(nx, ny, px, py);
   });
   canvas.addEventListener("pointerup", (e) => {
     const rect = canvas.getBoundingClientRect();
-    arena?.handleTouchEnd?.(e.clientX - rect.left);
+    const nx = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+    const { width: vw } = loop.getSize();
+    arena?.handleTouchEnd?.(nx * vw);
   });
 
   function syncHud(st) {

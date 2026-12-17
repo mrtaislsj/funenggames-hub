@@ -4,7 +4,7 @@
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
 import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
-import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=1";
+import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=3";
 import { getSharedLiveAudio } from "../live/live-audio.js?v=2";
 
 const PUBLIC_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
@@ -16,15 +16,15 @@ export const MP_PRESET_CATALOG = Object.freeze([
     title: "OSRS Dragon & Titan Raid",
     mechanicPill: "CO-OP BOSS RAID",
     artStyle: "pixel32",
-    artBadge: "32-BIT PIXEL",
+    artBadge: "HD-2D 32-BIT",
     rule: "Answer to unleash rune-blade crits & shield parries against volcanic Dragon & Stone Titan bosses."
   },
   {
     id: "mp_grand_prix",
     title: "Skyway & Circuit Grand Prix",
     mechanicPill: "CIRCUIT RACE",
-    artStyle: "neon_volumetric",
-    artBadge: "NEON BLOOM",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     rule: "Steer anti-gravity pods across 3 neon skyway lanes, hit boost pads, and ignite fast-answer turbo surges."
   },
   {
@@ -32,23 +32,23 @@ export const MP_PRESET_CATALOG = Object.freeze([
     title: "Crystal Cavern Gold Rush",
     mechanicPill: "MINING RUSH",
     artStyle: "pixel32",
-    artBadge: "32-BIT PIXEL",
+    artBadge: "HD-2D 32-BIT",
     rule: "Swing pickaxes at glowing crystal boulders and crack iron chests for 2x/3x gold showers or 15% steals."
   },
   {
     id: "mp_territory",
     title: "Four-Banner Kingdom Siege",
     mechanicPill: "4-BANNER SIEGE",
-    artStyle: "painted_epic",
-    artBadge: "PAINTED EPIC",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     rule: "Command Crimson, Cobalt, Emerald, or Gold banner towers to capture hexes and fire siege volleys."
   },
   {
     id: "mp_pet_arena",
     title: "Safari Companion Showdown",
     mechanicPill: "CREATURE DUEL",
-    artStyle: "painted_epic",
-    artBadge: "PAINTED EPIC",
+    artStyle: "pixel32",
+    artBadge: "HD-2D 32-BIT",
     rule: "Team up with animated wildlife companions to charge streak harmony beams in a golden-hour stadium."
   }
 ]);

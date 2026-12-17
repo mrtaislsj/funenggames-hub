@@ -1017,7 +1017,7 @@ function renderSpotlights() {
 
   const dBtn = document.createElement("button");
   dBtn.type = "button";
-  dBtn.className = "btn-gold mini-btn pick-slot-btn";
+  dBtn.className = "btn-gold mini-btn pick-slot-btn display-font";
   dBtn.textContent = "PLAY";
   dBtn.addEventListener("pointerenter", () => audio.play("hover"));
   dBtn.addEventListener("click", () => {
@@ -1046,7 +1046,7 @@ function renderSpotlights() {
 
   const tBtn = document.createElement("button");
   tBtn.type = "button";
-  tBtn.className = "btn-cyan mini-btn pick-slot-btn";
+  tBtn.className = "btn-cyan mini-btn pick-slot-btn display-font";
   tBtn.textContent = firstPinned ? "PLAY" : "BROWSE";
   tBtn.addEventListener("pointerenter", () => audio.play("hover"));
   tBtn.addEventListener("click", () => {

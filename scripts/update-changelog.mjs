@@ -124,7 +124,7 @@ export function analyzeCommitDiff(commitRef = "HEAD", cwd = DEFAULT_REPO_ROOT) {
       .map((p) => p.split("/")[1])
       .filter((dir) =>
         !newGames.includes(dir) &&
-        !["hub", "poh", "safari", "defend", "playground", "greenhouse", "live", "mp", "inbox", "padlet", "sprites"].includes(dir) &&
+        !["hub", "poh", "safari", "defend", "playground", "greenhouse", "live", "mp", "inbox", "padlet", "pinboard", "past-trial", "sprites"].includes(dir) &&
         fs.existsSync(path.join(cwd, "public", dir, "index.html"))
       )
   )].sort();
@@ -151,7 +151,7 @@ export function analyzeCommitDiff(commitRef = "HEAD", cwd = DEFAULT_REPO_ROOT) {
   }
 
   // 3. Detect 3D Safari Park updates
-  const safariFiles = allTouchedFiles.filter((p) => p.startsWith("public/safari/"));
+  const safariFiles = allTouchedFiles.filter((p) => p === "public/safari.html" || p.startsWith("public/safari/"));
   if (addedFiles.includes("public/safari/safari-3d-world.js")) {
     highlights.push("Launched 3D Safari Park zone & capture battles");
     tagCandidates.push("New Game");
@@ -225,6 +225,14 @@ export function analyzeCommitDiff(commitRef = "HEAD", cwd = DEFAULT_REPO_ROOT) {
   if (allTouchedFiles.some((p) => p === "public/greenhouse.html" || p.startsWith("public/greenhouse/") || p === "lib/greenhouse.js")) {
     highlights.push("Updated Greenhouse 3D botany & planting");
     tagCandidates.push("Greenhouse");
+  }
+  if (allTouchedFiles.some((p) => p === "public/pinboard.html" || p.startsWith("public/pinboard/") || p === "lib/padlet.js")) {
+    highlights.push("Updated Class Pinboard wall & sessions");
+    tagCandidates.push("Pinboard");
+  }
+  if (allTouchedFiles.some((p) => p === "public/past-trial.html" || p.startsWith("public/past-trial/") || p === "lib/past-trial.js")) {
+    highlights.push("Updated Past-Tense Trial arena");
+    tagCandidates.push("Past Trial");
   }
   if (allTouchedFiles.some((p) => p === "public/live.html" || p.startsWith("public/live/") || p === "lib/live-reports.js")) {
     highlights.push("Updated Whole-Class LIVE stage & reports");

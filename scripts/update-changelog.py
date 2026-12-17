@@ -40,6 +40,8 @@ NON_STAGE_PUBLIC_DIRS = {
     "mp",
     "inbox",
     "padlet",
+    "pinboard",
+    "past-trial",
     "sprites",
 }
 
@@ -174,7 +176,7 @@ def analyze_commit_diff(commit_ref="HEAD", cwd=DEFAULT_REPO_ROOT):
         tag_candidates.append("DEFEND!")
 
     # 3. Detect 3D Safari Park updates
-    safari_files = [p for p in all_touched if p.startswith("public/safari/")]
+    safari_files = [p for p in all_touched if p == "public/safari.html" or p.startswith("public/safari/")]
     if "public/safari/safari-3d-world.js" in added_files:
         highlights.append("Launched 3D Safari Park zone & capture battles")
         tag_candidates.append("New Game")
@@ -228,6 +230,12 @@ def analyze_commit_diff(commit_ref="HEAD", cwd=DEFAULT_REPO_ROOT):
     if any(p == "public/greenhouse.html" or p.startswith("public/greenhouse/") or p == "lib/greenhouse.js" for p in all_touched):
         highlights.append("Updated Greenhouse 3D botany & planting")
         tag_candidates.append("Greenhouse")
+    if any(p == "public/pinboard.html" or p.startswith("public/pinboard/") or p == "lib/padlet.js" for p in all_touched):
+        highlights.append("Updated Class Pinboard wall & sessions")
+        tag_candidates.append("Pinboard")
+    if any(p == "public/past-trial.html" or p.startswith("public/past-trial/") or p == "lib/past-trial.js" for p in all_touched):
+        highlights.append("Updated Past-Tense Trial arena")
+        tag_candidates.append("Past Trial")
     if any(p == "public/live.html" or p.startswith("public/live/") or p == "lib/live-reports.js" for p in all_touched):
         highlights.append("Updated Whole-Class LIVE stage & reports")
         tag_candidates.append("LIVE")

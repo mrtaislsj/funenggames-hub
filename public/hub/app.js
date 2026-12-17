@@ -206,7 +206,6 @@ const wordwall = createWordwallController({
 const state = {
   user: null,
   games: [],
-  comingSoon: [],
   shopItems: [],
   shopTiers: [],
   shopCategories: [],
@@ -1108,25 +1107,6 @@ function renderQuickStatusCard() {
 
   actions.append(lbBtn, cmBtn);
   card.append(head, metrics, actions);
-}
-
-function renderComingSoon() {
-  const csGrid = document.getElementById("comingSoonGrid");
-  if (!csGrid) return;
-  csGrid.innerHTML = "";
-  state.comingSoon.forEach((item) => {
-    const card = document.createElement("div");
-    card.className = "roadmap-card";
-    const tag = document.createElement("span");
-    tag.className = "tag";
-    tag.textContent = `${item.tag} · ${item.track}`;
-    const h4 = document.createElement("h4");
-    h4.textContent = item.title;
-    const p = document.createElement("p");
-    p.textContent = item.desc;
-    card.append(tag, h4, p);
-    csGrid.appendChild(card);
-  });
 }
 
 /* =========================================================
@@ -6044,7 +6024,6 @@ async function loadHubData() {
     window.__triggerLiveWatchdogCheck?.();
   }
   state.games = data.games || [];
-  state.comingSoon = data.comingSoon || [];
   state.shopItems = data.shopItems || [];
   state.shopTiers = data.shopTiers || [];
   state.shopCategories = data.shopCategories || [];
@@ -6099,7 +6078,6 @@ async function loadHubData() {
   renderPastTrialPortal();
   renderSpotlights();
   renderQuickStatusCard();
-  renderComingSoon();
   renderHomeChangelog();
   startSessionHeartbeat();
   if (firstLoad) {

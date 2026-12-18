@@ -714,53 +714,187 @@
 
   <div id="inboxToastHost" class="inbox-toast-host hidden"></div>
 
+  <script src="/hub/compat.js?v=1"></script>
   <script src="/session-guard.js?v=2"></script>
-  <script src="/live/live-watchdog.js?v=3" defer></script>
-  <script type="module" src="/hub/app.js?v=74"></script>
+  <script src="/live/live-watchdog.js?v=4" defer></script>
+  <script type="module" src="/hub/app.js?v=75"></script>
   <script>
     (function () {
-      function revealFallbackLogin(reason) {
+      var bootStartMs = (window.FunEngCompat && window.FunEngCompat.bootStartMs) || Date.now();
+
+      function logDiag(payload) {
+        if (window.FunEngCompat && typeof window.FunEngCompat.logLoginDiag === "function") {
+          window.FunEngCompat.logLoginDiag(payload);
+          return;
+        }
+        try {
+          if (typeof console !== "undefined" && typeof console.warn === "function") {
+            console.warn("[FunEngLoginDiag]", JSON.stringify(payload));
+          }
+        } catch (_) {}
+      }
+
+      function formatDiag(msg, tag) {
+        if (window.FunEngCompat && typeof window.FunEngCompat.formatErrorWithDiag === "function") {
+          return window.FunEngCompat.formatErrorWithDiag(msg, tag);
+        }
+        if (!tag) return msg;
+        return msg + " [" + tag + "]";
+      }
+
+      function resetLoginUiFromBfcache() {
+        var btn = document.getElementById("loginBtn");
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "LOG IN & ENTER ARCADE";
+        }
+        var hubView = document.getElementById("hubView");
+        var loading = document.getElementById("loadingView");
+        var loginForm = document.getElementById("loginForm");
+        if (hubView && hubView.classList.contains("hidden") && loading && loginForm) {
+          loading.classList.add("hidden");
+          loginForm.classList.remove("hidden");
+        }
+      }
+
+      function fallbackPostLogin(payload) {
+        if (window.FunEngCompat && typeof window.FunEngCompat.fetchJsonWithRetry === "function") {
+          return window.FunEngCompat.fetchJsonWithRetry(
+            "/api/login",
+            {
+              method: "POST",
+              credentials: "same-origin",
+              cache: "no-store",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            },
+            { timeoutMs: 22000, retries: 1, backoffMs: 1200, phase: "fallback_login" }
+          );
+        }
+        var startedAt = Date.now();
+        var controller = typeof AbortController === "function" ? new AbortController() : null;
+        var timerId = controller ? setTimeout(function () { controller.abort(); }, 22000) : null;
+        return fetch("/api/login", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          signal: controller ? controller.signal : undefined,
+          body: JSON.stringify(payload)
+        })
+          .then(function (res) {
+            if (timerId !== null) clearTimeout(timerId);
+            return res
+              .json()
+              .catch(function () { return null; })
+              .then(function (data) {
+                var elapsedMs = Math.max(0, Date.now() - startedAt);
+                return {
+                  ok: Boolean(res && res.ok),
+                  status: res ? res.status : 0,
+                  data: data,
+                  diagTag: res && res.ok ? "" : "http_" + String(res ? res.status : 0),
+                  elapsedMs: elapsedMs
+                };
+              });
+          })
+          .catch(function (err) {
+            if (timerId !== null) clearTimeout(timerId);
+            var elapsedMs = Math.max(0, Date.now() - startedAt);
+            var tag = err && err.name === "AbortError" ? "timeout" : (navigator.onLine === false ? "offline" : "network");
+            logDiag({ event: "login_diag", phase: "fallback_login", tag: tag, elapsed_ms: elapsedMs });
+            return { ok: false, status: 0, data: null, diagTag: tag, elapsedMs: elapsedMs, error: err };
+          });
+      }
+
+      function revealFallbackLogin(reason, explicitTag) {
         if (window.__arcadeBooted) return;
         var loading = document.getElementById("loadingView");
         var loginForm = document.getElementById("loginForm");
         var notice = document.getElementById("loginNotice");
-        if (!loading || !loginForm || loading.classList.contains("hidden")) return;
+        if (!loading || !loginForm) return;
+        var alreadyShown = loading.classList.contains("hidden") && !loginForm.classList.contains("hidden");
         loading.classList.add("hidden");
         loginForm.classList.remove("hidden");
-        if (notice) {
-          notice.textContent = reason || "Mobile connection took too long while loading. Enter your ID to log in or refresh the page.";
+
+        var tag = explicitTag || window.__arcadeBootError || (navigator.onLine === false ? "offline" : "timeout");
+        var elapsedMs = Math.max(0, Date.now() - bootStartMs);
+        logDiag({ event: "login_diag", phase: "boot_fallback", tag: tag, elapsed_ms: elapsedMs });
+
+        if (notice && !alreadyShown) {
+          var baseMsg =
+            reason ||
+            (window.__arcadeBootError
+              ? "Browser startup issue detected. Enter your ID to log in or refresh the page."
+              : "Mobile connection took too long while loading. Enter your ID to log in or refresh the page.");
+          notice.textContent = formatDiag(baseMsg, tag);
           notice.classList.remove("hidden");
         }
-        loginForm.addEventListener("submit", async function (e) {
+
+        if (loginForm.getAttribute("data-fallback-bound") === "1") return;
+        loginForm.setAttribute("data-fallback-bound", "1");
+        loginForm.addEventListener("submit", function (e) {
           if (window.__arcadeBooted) return;
           e.preventDefault();
-          var err = document.getElementById("errorMsg");
+          var errEl = document.getElementById("errorMsg");
           var btn = document.getElementById("loginBtn");
-          if (btn) btn.disabled = true;
-          try {
-            var res = await fetch("/api/login", {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                loginId: (document.getElementById("loginId") || {}).value || "",
-                password: (document.getElementById("password") || {}).value || ""
-              })
-            });
-            var data = await res.json().catch(function () { return null; });
-            if (res.ok && data && data.ok) {
-              window.location.reload();
-              return;
-            }
-            if (err) err.textContent = (data && data.error) || ("Login failed (" + res.status + ").");
-          } catch (_) {
-            if (err) err.textContent = "Network error during login. Please reload and try again.";
-          } finally {
-            if (btn) btn.disabled = false;
+          if (errEl) errEl.textContent = "";
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = "AUTHENTICATING...";
           }
+          fallbackPostLogin({
+            loginId: (document.getElementById("loginId") || {}).value || "",
+            password: (document.getElementById("password") || {}).value || ""
+          })
+            .then(function (result) {
+              if (result && result.ok && result.data && result.data.ok) {
+                window.location.reload();
+                return;
+              }
+              var failTag = (result && result.diagTag) || (result && result.status ? "http_" + result.status : "network");
+              var baseErr =
+                (result && result.data && result.data.error) ||
+                (failTag === "timeout"
+                  ? "Login request took too long. Please check Wi-Fi and try again."
+                  : failTag === "offline"
+                    ? "Device appears offline. Reconnect Wi-Fi and try again."
+                    : result && result.status
+                      ? "Login failed (" + result.status + ")."
+                      : "Network error during login. Please try again.");
+              if (errEl) errEl.textContent = formatDiag(baseErr, failTag);
+            })
+            .catch(function (err) {
+              var failTag =
+                window.FunEngCompat && typeof window.FunEngCompat.classifyError === "function"
+                  ? window.FunEngCompat.classifyError(err)
+                  : "js_error: Error";
+              if (errEl) errEl.textContent = formatDiag("Unexpected error during login. Please reload and try again.", failTag);
+            })
+            .then(function () {
+              if (btn) {
+                btn.disabled = false;
+                btn.textContent = "LOG IN & ENTER ARCADE";
+              }
+            });
         });
       }
-      setTimeout(function () { revealFallbackLogin(); }, 7000);
+
+      window.addEventListener("arcade:boot-error", function (event) {
+        var detail = event && event.detail ? event.detail : null;
+        revealFallbackLogin(
+          "Browser startup issue detected. Enter your ID to log in or refresh the page.",
+          detail && detail.tag ? detail.tag : window.__arcadeBootError
+        );
+      });
+
+      window.addEventListener("pageshow", function (event) {
+        if (event && event.persisted) {
+          resetLoginUiFromBfcache();
+        }
+      });
+
+      setTimeout(function () { revealFallbackLogin(); }, 12000);
     })();
   </script>
 </body>

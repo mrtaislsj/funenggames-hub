@@ -5,8 +5,26 @@
 // with ctx.imageSmoothingEnabled = false.
 
 import { createSafariAudio } from "./safari-audio.js";
-import { Safari3DWorld, isInsideBikeEnclave } from "./safari-3d-world.js";
-import { Safari3DBattle } from "./safari-3d-battle.js?v=3";
+let _safari3DModulesPromise = null;
+let _isInsideBikeEnclave = () => ({ enclave: false });
+
+function loadSafari3DModules() {
+  if (!_safari3DModulesPromise) {
+    _safari3DModulesPromise = Promise.all([
+      import("./safari-3d-world.js"),
+      import("./safari-3d-battle.js?v=3")
+    ]).then(([worldMod, battleMod]) => {
+      if (typeof worldMod.isInsideBikeEnclave === "function") {
+        _isInsideBikeEnclave = worldMod.isInsideBikeEnclave;
+      }
+      return {
+        Safari3DWorld: worldMod.Safari3DWorld,
+        Safari3DBattle: battleMod.Safari3DBattle
+      };
+    });
+  }
+  return _safari3DModulesPromise;
+}
 import {
   formatEquippedPokemonToken,
   getPokemonSpriteUrls,
@@ -767,101 +785,121 @@ export function createSafariZoneController({
       timeUpModalOverlay
     };
 
-    world = new Safari3DWorld({
-      canvas: webglCanvas,
-      overlayLayer: gifOverlay,
-      biome: state.currentBiome,
-      audio,
-      onStepChanged: ({ stepsLeft, feederStepsLeft, activeFeederBiome }) => {
-        state.stepsLeft = stepsLeft;
-        state.feederStepsLeft = feederStepsLeft;
-        state.activeFeederBiome = activeFeederBiome;
-        renderTopHud();
-        if (stepsLeft <= 0 && state.activeSession && !state.inBattle) {
-          endExpeditionOut("steps");
-        }
-      },
-      onBiomeChanged: (newBiome) => {
-        state.currentBiome = newBiome;
-        if (!state.inBattle && state.activeSession) {
-          audio.startBiomeBgm(newBiome);
-        }
-        const bMeta = SAFARI_BIOME_BY_ID[newBiome];
-        if (bMeta) showFieldToast(`Entered ${bMeta.name}`);
-        renderTopHud();
-      },
-      onEncounterTriggered: ({ biome, isEnclave, feederActive }) => {
-        if (!state.activeSession || state.ballsLeft <= 0 || state.inBattle) return;
-        const enc = rollSafariEncounter(biome, { isEnclave, feederActive });
-        state.inBattle = true;
-        state.currentEncounter = enc;
-        renderExploreControlsVisibility();
-        renderBattleHud();
-        void battle.startEncounter(enc);
-      },
-      onFeederActivated: ({ biome, stepsLeft }) => {
-        const bName = SAFARI_BIOME_BY_ID[biome]?.shortName || "Biome";
-        state.feederStepsLeft = stepsLeft;
-        state.activeFeederBiome = biome;
-        showFieldToast(`Pokeblock Feeder Active in ${bName}: Uncommon & Rare spawns x1.4 for 25 steps!`);
-        renderTopHud();
-      },
-      onHintMessage: (msg) => showFieldToast(msg)
-    });
+    let safari3DInitPromise = null;
+    function initSafari3DOnce() {
+      if (world || safari3DInitPromise) return safari3DInitPromise;
+      safari3DInitPromise = loadSafari3DModules()
+        .then(({ Safari3DWorld, Safari3DBattle }) => {
+          if (!dom.webglCanvas) return;
+          world = new Safari3DWorld({
+            canvas: webglCanvas,
+            overlayLayer: gifOverlay,
+            biome: state.currentBiome,
+            audio,
+            onStepChanged: ({ stepsLeft, feederStepsLeft, activeFeederBiome }) => {
+              state.stepsLeft = stepsLeft;
+              state.feederStepsLeft = feederStepsLeft;
+              state.activeFeederBiome = activeFeederBiome;
+              renderTopHud();
+              if (stepsLeft <= 0 && state.activeSession && !state.inBattle) {
+                endExpeditionOut("steps");
+              }
+            },
+            onBiomeChanged: (newBiome) => {
+              state.currentBiome = newBiome;
+              if (!state.inBattle && state.activeSession) {
+                audio.startBiomeBgm(newBiome);
+              }
+              const bMeta = SAFARI_BIOME_BY_ID[newBiome];
+              if (bMeta) showFieldToast(`Entered ${bMeta.name}`);
+              renderTopHud();
+            },
+            onEncounterTriggered: ({ biome, isEnclave, feederActive }) => {
+              if (!state.activeSession || state.ballsLeft <= 0 || state.inBattle) return;
+              const enc = rollSafariEncounter(biome, { isEnclave, feederActive });
+              state.inBattle = true;
+              state.currentEncounter = enc;
+              renderExploreControlsVisibility();
+              renderBattleHud();
+              void battle.startEncounter(enc);
+            },
+            onFeederActivated: ({ biome, stepsLeft }) => {
+              const bName = SAFARI_BIOME_BY_ID[biome]?.shortName || "Biome";
+              state.feederStepsLeft = stepsLeft;
+              state.activeFeederBiome = biome;
+              showFieldToast(`Pokeblock Feeder Active in ${bName}: Uncommon & Rare spawns x1.4 for 25 steps!`);
+              renderTopHud();
+            },
+            onHintMessage: (msg) => showFieldToast(msg)
+          });
 
-    battle = new Safari3DBattle({
-      world,
-      overlayLayer: gifOverlay,
-      audio,
-      onBattleMessage: (msg) => {
-        state.battleMessage = msg;
-        renderBattleHud();
-      },
-      onCatchConfirmed: async ({ dexId, isShiny, ballsUsed, encounter }) => {
-        const res = await apiJson("/api/safari/catch", {
-          dexId,
-          isShiny,
-          ballsUsed,
-          stepsRemaining: state.stepsLeft
-        });
-        if (res.ok && res.data) {
-          if (typeof res.data.points === "number") onPointsChanged?.(res.data.points);
-          if (res.data.safariDex) onSafariDexChanged?.(res.data.safariDex);
-          if (res.data.caught) state.sessionCatches += 1;
-          if (res.data.isNewSpecies) state.sessionNewSpecies += 1;
-          if (typeof res.data.coinsAwarded === "number") state.sessionCoinsEarned += res.data.coinsAwarded;
-          if (res.data.session) {
-            state.ballsLeft = res.data.session.ballsLeft;
-            state.activeSession = res.data.session.active ? res.data.session : null;
+          battle = new Safari3DBattle({
+            world,
+            overlayLayer: gifOverlay,
+            audio,
+            onBattleMessage: (msg) => {
+              state.battleMessage = msg;
+              renderBattleHud();
+            },
+            onCatchConfirmed: async ({ dexId, isShiny, ballsUsed, encounter }) => {
+              const res = await apiJson("/api/safari/catch", {
+                dexId,
+                isShiny,
+                ballsUsed,
+                stepsRemaining: state.stepsLeft
+              });
+              if (res.ok && res.data) {
+                if (typeof res.data.points === "number") onPointsChanged?.(res.data.points);
+                if (res.data.safariDex) onSafariDexChanged?.(res.data.safariDex);
+                if (res.data.caught) state.sessionCatches += 1;
+                if (res.data.isNewSpecies) state.sessionNewSpecies += 1;
+                if (typeof res.data.coinsAwarded === "number") state.sessionCoinsEarned += res.data.coinsAwarded;
+                if (res.data.session) {
+                  state.ballsLeft = res.data.session.ballsLeft;
+                  state.activeSession = res.data.session.active ? res.data.session : null;
+                }
+                state.celebrationCatch = {
+                  ...res.data,
+                  nature: encounter.nature
+                };
+              } else {
+                notify(res.data?.error || "Could not record Safari catch.");
+              }
+              return res.data;
+            },
+            onBattleEnded: ({ outcome }) => {
+              state.inBattle = false;
+              state.currentEncounter = null;
+              renderExploreControlsVisibility();
+              renderTopHud();
+              if (state.endingExpedition) return;
+              if (outcome === "caught" && state.celebrationCatch) {
+                renderCatchCelebrationModal();
+                return;
+              }
+              if (state.ballsLeft <= 0) {
+                endExpeditionOut("balls");
+              } else if (state.stepsLeft <= 0) {
+                endExpeditionOut("steps");
+              } else if (state.expiresAtClientMs > 0 && Date.now() >= state.expiresAtClientMs) {
+                endExpeditionOut("time");
+              }
+            }
+          });
+
+          if (dom.viewport) {
+            const rect = dom.viewport.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) world.resize(rect.width, rect.height);
           }
-          state.celebrationCatch = {
-            ...res.data,
-            nature: encounter.nature
-          };
-        } else {
-          notify(res.data?.error || "Could not record Safari catch.");
-        }
-        return res.data;
-      },
-      onBattleEnded: ({ outcome }) => {
-        state.inBattle = false;
-        state.currentEncounter = null;
-        renderExploreControlsVisibility();
-        renderTopHud();
-        if (state.endingExpedition) return;
-        if (outcome === "caught" && state.celebrationCatch) {
-          renderCatchCelebrationModal();
-          return;
-        }
-        if (state.ballsLeft <= 0) {
-          endExpeditionOut("balls");
-        } else if (state.stepsLeft <= 0) {
-          endExpeditionOut("steps");
-        } else if (state.expiresAtClientMs > 0 && Date.now() >= state.expiresAtClientMs) {
-          endExpeditionOut("time");
-        }
-      }
-    });
+          world.setStudentLook(getUser?.() || {});
+        })
+        .catch(() => {
+          safari3DInitPromise = null;
+          showFieldToast("3D Safari Zone requires a newer Safari/WebGL browser.");
+        });
+      return safari3DInitPromise;
+    }
+    void initSafari3DOnce();
 
     mountCanvasThumbstick(thumbCanvas, (nx, ny) => {
       world?.setJoystickVector(nx, ny);
@@ -1023,7 +1061,7 @@ export function createSafariZoneController({
     left.appendChild(biomePill);
 
     if (world && state.activeSession) {
-      const enc = isInsideBikeEnclave(world.player.x, world.player.z);
+      const enc = _isInsideBikeEnclave(world.player.x, world.player.z);
       if (enc.enclave) {
         const encPill = el("div", "safari-hud-pill enclave-pill");
         encPill.append(

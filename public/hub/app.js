@@ -42,7 +42,13 @@ import {
 } from "../inbox/inbox.js?v=4";
 import { paintLivePixelIcon } from "../live/live-canvas.js?v=6";
 import { paintMpPixelIcon } from "../mp/mp-pixel-art.js?v=1";
-import { mountMpPublisherPanel, mountMpReportsDashboard } from "../mp/mp-reports.js?v=5";
+let _mpReportsModulePromise = null;
+function loadMpReportsModule() {
+  if (!_mpReportsModulePromise) {
+    _mpReportsModulePromise = import("../mp/mp-reports.js?v=5");
+  }
+  return _mpReportsModulePromise;
+}
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3"];
 const ENGLISH_TRACK_CATEGORIES = ["All Tracks", "Dictation", "Reading", "Exam Revision", "Grammar & Tenses", "Vocabulary", "Tools"];
@@ -179,9 +185,10 @@ const TRACK_NEON_CLASSES = {
 
 const SILLY_SOUND_ITEMS = new Set(["rubber_chicken", "whoopee_cushion", "mountain_goat"]);
 
-const bg = initNeonBackground("neonBgCanvas");
+let bg = null;
 const audio = createArcadeAudio();
-const midiSuite = getRuneScapeMidiPlayer();
+let midiSuite = null;
+let postLoginSystemsInitialized = false;
 const wordwall = createWordwallController({
   getUser: () => state.user,
   playSound: (name) => audio.play(name),
@@ -284,7 +291,7 @@ function syncControlButtons() {
   if (typeof audio.isMuted === "function" && audio.isMuted() && typeof audio.toggleMute === "function") {
     audio.toggleMute();
   }
-  if (!bg.isEnabled()) {
+  if (bg && !bg.isEnabled()) {
     bg.setEnabled(true);
   }
   document.body.classList.remove("fx-off");
@@ -4719,8 +4726,17 @@ function syncAdminSubTabs() {
   if (state.adminSubTab === "mp") {
     const pubSlot = document.getElementById("adminMpPublisherSlot");
     const repSlot = document.getElementById("adminMpReportsSlot");
-    if (pubSlot) mountMpPublisherPanel(pubSlot, { onNotify: (msg) => showBanner(msg, true) });
-    if (repSlot) mountMpReportsDashboard(repSlot, { onNotify: (msg) => showBanner(msg, true) });
+    if (pubSlot || repSlot) {
+      void loadMpReportsModule()
+        .then(({ mountMpPublisherPanel, mountMpReportsDashboard }) => {
+          if (state.adminSubTab !== "mp") return;
+          if (pubSlot) mountMpPublisherPanel(pubSlot, { onNotify: (msg) => showBanner(msg, true) });
+          if (repSlot) mountMpReportsDashboard(repSlot, { onNotify: (msg) => showBanner(msg, true) });
+        })
+        .catch(() => {
+          showBanner("Could not load Multiplayer Reports panel.", true);
+        });
+    }
   }
 }
 
@@ -5314,7 +5330,7 @@ async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
 }
 
 // Render crisp Canvas Safari Ball icon in top nav button (ZERO SVG, ZERO Emoji)
-(function paintSafariNavCanvas() {
+function paintSafariNavCanvas() {
   const navCvs = document.getElementById("safariNavIcon");
   if (!navCvs) return;
   const iconCvs = createSafariIconCanvas("safariball", 2);
@@ -5323,9 +5339,9 @@ async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
   const ctx = navCvs.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(iconCvs, 0, 0);
-})();
+}
 
-(function paintDefendNavCanvas() {
+function paintDefendNavCanvas() {
   const navCvs = document.getElementById("defendNavIcon");
   if (!navCvs) return;
   const iconCvs = createDefendIconCanvas("defend_crest", 2);
@@ -5334,9 +5350,9 @@ async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
   const ctx = navCvs.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(iconCvs, 0, 0);
-})();
+}
 
-(function paintClassZoneNavCanvases() {
+function paintClassZoneNavCanvases() {
   // Crisp pixel-grid icons for the Class dropdown (ZERO SVG, ZERO Emoji)
   const ICONS = {
     classZoneNavIcon: {
@@ -5422,9 +5438,9 @@ async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
       }
     });
   }
-})();
+}
 
-(function paintPadletNavCanvas() {
+function paintPadletNavCanvas() {
   const navCvs = document.getElementById("padletNavIcon");
   if (!navCvs) return;
   const iconCvs = createPadletIconCanvas("pin_gold", 1);
@@ -5433,7 +5449,7 @@ async function addPokemonToMenagerie(itemId, { stayInSafari = false } = {}) {
   const ctx = navCvs.getContext("2d");
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(iconCvs, 0, 0);
-})();
+}
 
 const padletCtrl = createPadletController({
   container: document.getElementById("padletRoot"),
@@ -5458,7 +5474,7 @@ const inboxCtrl = createInboxController({
   playSound: (name) => audio.play(name)
 });
 
-(function paintHudShortcutIcons() {
+function paintHudShortcutIcons() {
   const specs = [
     {
       id: "profileNavIcon",
@@ -5552,9 +5568,9 @@ const inboxCtrl = createInboxController({
       }
     }
   }
-})();
+}
 
-(function paintFishingNavCanvas() {
+function paintFishingNavCanvas() {
   const navCvs = document.getElementById("fishingNavIcon");
   if (!navCvs) return;
   const grid = [
@@ -5596,7 +5612,7 @@ const inboxCtrl = createInboxController({
       ctx.fillRect(x * scale, y * scale, scale, scale);
     }
   }
-})();
+}
 
 const defendCtrl = createDefendController({
   container: document.getElementById("defendRoot"),
@@ -6017,28 +6033,134 @@ function showLogin(customNotice = "") {
   }
 }
 
-async function loadHubData() {
-  const controller = typeof AbortController === "function" ? new AbortController() : null;
-  const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
-  let res;
-  try {
-    res = await fetch("/api/hub", {
-      credentials: "same-origin",
-      cache: "no-store",
-      signal: controller ? controller.signal : undefined
-    });
-  } finally {
-    if (timeoutId) clearTimeout(timeoutId);
+async function fetchJsonCompat(url, options, config = {}) {
+  if (window.FunEngCompat && typeof window.FunEngCompat.fetchJsonWithRetry === "function") {
+    return window.FunEngCompat.fetchJsonWithRetry(url, options, config);
   }
-  let data = null;
+  const timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : 22000;
+  const retries = Number(config.retries) >= 0 ? Number(config.retries) : 1;
+  const backoffMs = Number(config.backoffMs) >= 0 ? Number(config.backoffMs) : 1200;
+  const phase = config.phase || "request";
+  const startedAt = Date.now();
+  let attempt = 0;
+
+  while (attempt <= retries) {
+    attempt += 1;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(url, {
+        credentials: "same-origin",
+        cache: "no-store",
+        ...options,
+        signal: controller ? controller.signal : undefined
+      });
+      const data = await res.json().catch(() => null);
+      const elapsedMs = Math.max(0, Date.now() - startedAt);
+      const diagTag = res.ok ? "" : `http_${res.status}`;
+      if (!res.ok) {
+        console.warn("[FunEngLoginDiag]", JSON.stringify({ event: "login_diag", phase, tag: diagTag, status: res.status, elapsed_ms: elapsedMs, attempt }));
+      }
+      return { ok: res.ok, res, status: res.status, data, diagTag, elapsedMs, attempts: attempt, error: null };
+    } catch (err) {
+      const elapsedMs = Math.max(0, Date.now() - startedAt);
+      const diagTag =
+        err?.name === "AbortError" || err?.name === "TimeoutError"
+          ? "timeout"
+          : navigator.onLine === false
+            ? "offline"
+            : err?.name === "TypeError"
+              ? "network"
+              : `js_error: ${err?.name || "Error"}`;
+      const retryable = (diagTag === "timeout" || diagTag === "network") && attempt <= retries;
+      console.warn("[FunEngLoginDiag]", JSON.stringify({ event: "login_diag", phase, tag: diagTag, elapsed_ms: elapsedMs, attempt, retrying: retryable }));
+      if (retryable) {
+        await new Promise((resolve) => setTimeout(resolve, backoffMs * attempt));
+        continue;
+      }
+      return { ok: false, res: null, status: 0, data: null, diagTag, elapsedMs, attempts: attempt, error: err };
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
+  }
+  return { ok: false, res: null, status: 0, data: null, diagTag: "network", elapsedMs: Math.max(0, Date.now() - startedAt), attempts: attempt, error: null };
+}
+
+function formatErrorWithDiag(message, diagTag) {
+  if (window.FunEngCompat && typeof window.FunEngCompat.formatErrorWithDiag === "function") {
+    return window.FunEngCompat.formatErrorWithDiag(message, diagTag);
+  }
+  return diagTag ? `${message} [${diagTag}]` : message;
+}
+
+function initPostLoginHubSystems() {
+  if (postLoginSystemsInitialized) return;
+  postLoginSystemsInitialized = true;
   try {
-    data = await res.json();
+    bg = initNeonBackground("neonBgCanvas");
   } catch {
-    data = null;
+    bg = null;
   }
-  if (!res.ok || !data?.ok || !data?.user) {
-    return { ok: false, accountLocked: Boolean(data?.accountLocked), error: data?.error || `Hub error (${res.status})` };
+  try {
+    midiSuite = getRuneScapeMidiPlayer();
+  } catch {
+    midiSuite = null;
   }
+  try {
+    paintSafariNavCanvas();
+    paintDefendNavCanvas();
+    paintClassZoneNavCanvases();
+    paintPadletNavCanvas();
+    paintHudShortcutIcons();
+    paintFishingNavCanvas();
+  } catch {
+    // Ignore non-critical nav icon canvas errors on older browsers
+  }
+  try {
+    initLiveHubWidgets();
+  } catch {
+    // Ignore non-critical live widget init errors
+  }
+  try {
+    initChristmasSideHud();
+  } catch {
+    // Ignore non-critical seasonal HUD errors
+  }
+  try {
+    startHubNormalDayBgm();
+  } catch {
+    // Ignore Web Audio / BGM init errors
+  }
+  try {
+    syncControlButtons();
+  } catch {
+    // Ignore storage/audio toggle errors
+  }
+}
+
+async function loadHubData({ phase = "hub_bootstrap" } = {}) {
+  const result = await fetchJsonCompat(
+    "/api/hub",
+    {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store"
+    },
+    { timeoutMs: 22000, retries: 1, backoffMs: 1200, phase }
+  );
+  const data = result.data;
+  if (!result.ok || !data?.ok || !data?.user) {
+    return {
+      ok: false,
+      status: result.status,
+      diagTag: result.diagTag || (result.status ? `http_${result.status}` : "network"),
+      elapsedMs: result.elapsedMs,
+      accountLocked: Boolean(data?.accountLocked),
+      error: data?.error || (result.status ? `Hub error (${result.status})` : "Unable to reach arcade hub.")
+    };
+  }
+
+  initPostLoginHubSystems();
 
   const firstLoad = !state.user;
   state.user = data.user;
@@ -6608,7 +6730,6 @@ document.getElementById("adminResetAllBtn").addEventListener("click", (e) => {
 
 document.getElementById("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  audio.play("click");
   const errorMsg = document.getElementById("errorMsg");
   const loginBtn = document.getElementById("loginBtn");
   errorMsg.textContent = "";
@@ -6616,43 +6737,59 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
   loginBtn.textContent = "AUTHENTICATING...";
 
   try {
-    const res = await fetch("/api/login", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        loginId: document.getElementById("loginId").value,
-        password: document.getElementById("password").value
-      })
-    });
-    let data = null;
-    try {
-      data = await res.json();
-    } catch {
-      data = null;
-    }
-    if (!res.ok || !data?.ok) {
-      audio.play("error");
-      errorMsg.textContent = data?.error || `Login failed (${res.status}).`;
+    const result = await fetchJsonCompat(
+      "/api/login",
+      {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          loginId: document.getElementById("loginId").value,
+          password: document.getElementById("password").value
+        })
+      },
+      { timeoutMs: 22000, retries: 1, backoffMs: 1200, phase: "login" }
+    );
+    const data = result.data;
+    if (!result.ok || !data?.ok) {
+      const diagTag = result.diagTag || (result.status ? `http_${result.status}` : "network");
+      const baseErr =
+        data?.error ||
+        (diagTag === "timeout"
+          ? "Login request took too long. Please check Wi-Fi and try again."
+          : diagTag === "offline"
+            ? "Device appears offline. Reconnect Wi-Fi and try again."
+            : result.status
+              ? `Login failed (${result.status}).`
+              : "Network error during login. Please try again.");
+      errorMsg.textContent = formatErrorWithDiag(baseErr, diagTag);
       return;
     }
-    audio.play("portal");
+
     const nextPath = getSafeNextPath();
     if (nextPath) {
       window.location.assign(nextPath);
       return;
     }
-    const hubResult = await loadHubData();
+    const hubResult = await loadHubData({ phase: "post_login_hub" });
     if (!hubResult.ok) {
-      audio.play("error");
-      errorMsg.textContent = hubResult.error || "Unable to load arcade hub.";
+      errorMsg.textContent = formatErrorWithDiag(
+        hubResult.error || "Unable to load arcade hub.",
+        hubResult.diagTag || "network"
+      );
+      return;
     }
-  } catch {
-    audio.play("error");
-    errorMsg.textContent = "Network error during login. Please try again.";
+    audio.play("portal");
+  } catch (err) {
+    const diagTag =
+      window.FunEngCompat && typeof window.FunEngCompat.classifyError === "function"
+        ? window.FunEngCompat.classifyError(err)
+        : `js_error: ${err?.name || "Error"}`;
+    errorMsg.textContent = formatErrorWithDiag("Network error during login. Please try again.", diagTag);
   } finally {
     loginBtn.disabled = false;
-    loginBtn.textContent = "INSERT COIN · LOG IN";
+    loginBtn.textContent = "LOG IN & ENTER ARCADE";
   }
 });
 
@@ -6674,9 +6811,7 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
   }
 });
 
-initChristmasSideHud();
-startHubNormalDayBgm();
-syncControlButtons();
+// Heavy visuals, seasonal HUD, and Web Audio BGM are deferred to initPostLoginHubSystems() after login succeeds.
 
 function isLockedByActiveLiveSession() {
   return Boolean(
@@ -6786,7 +6921,10 @@ function syncMpBeaconUi() {
   }
 }
 
-(function initLiveHubWidgets() {
+let liveHubWidgetsInitialized = false;
+function initLiveHubWidgets() {
+  if (liveHubWidgetsInitialized) return;
+  liveHubWidgetsInitialized = true;
   const bIcon = document.getElementById("liveLobbyBroadcastIcon");
   if (bIcon) paintLivePixelIcon(bIcon, "broadcast", 2);
   const lockIcon = document.getElementById("liveHubLockCanvas");
@@ -6827,7 +6965,21 @@ function syncMpBeaconUi() {
   window.addEventListener("mp:status", () => {
     syncMpBeaconUi();
   });
-})();
+}
+
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  const loginBtn = document.getElementById("loginBtn");
+  if (loginBtn) {
+    loginBtn.disabled = false;
+    loginBtn.textContent = "LOG IN & ENTER ARCADE";
+  }
+  if (!state.user) {
+    void restoreSession();
+  } else if (!sessionRedirecting) {
+    void checkActiveSessionHeartbeat();
+  }
+});
 
 window.__arcadeBooted = true;
 restoreSession();

@@ -1,15 +1,26 @@
 // Studio-grade synthesized 16-bit Neon Arcade Web Audio Engine
 export function createArcadeAudio() {
-  let muted = localStorage.getItem("arcade_muted") === "1";
+  let muted = false;
+  try {
+    muted = localStorage.getItem("arcade_muted") === "1";
+  } catch {
+    muted = false;
+  }
   let audioCtx = null;
   let lastHoverAt = 0;
 
   function ensureCtx() {
-    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    const AudioCtor =
+      (window.FunEngCompat && typeof window.FunEngCompat.getAudioContextCtor === "function"
+        ? window.FunEngCompat.getAudioContextCtor()
+        : null) ||
+      window.AudioContext ||
+      window.webkitAudioContext;
     if (!AudioCtor) return null;
     if (!audioCtx) audioCtx = new AudioCtor();
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
+    if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
+      const p = audioCtx.resume();
+      if (p && typeof p.catch === "function") p.catch(() => {});
     }
     return audioCtx;
   }
@@ -81,7 +92,11 @@ export function createArcadeAudio() {
     isMuted: () => muted,
     toggleMute() {
       muted = !muted;
-      localStorage.setItem("arcade_muted", muted ? "1" : "0");
+      try {
+        localStorage.setItem("arcade_muted", muted ? "1" : "0");
+      } catch {
+        // Ignore restricted storage contexts
+      }
       if (!muted) play("click");
       return muted;
     }

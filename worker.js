@@ -583,131 +583,188 @@ async function requireAdminUser(request, env, url) {
 }
 
 async function handleLogin(request, env, url) {
+  const isHttps = url.protocol === "https:";
+  const loginJson = (body, status = 200, extraHeaders = {}) =>
+    jsonResponse(
+      body,
+      status,
+      {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        Pragma: "no-cache",
+        Expires: "0",
+        Vary: "Cookie",
+        ...extraHeaders
+      },
+      isHttps
+    );
+
   if (request.method !== "POST") {
-    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+    return loginJson({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
   }
   if (!hasSessionSecret(env)) {
     console.error(JSON.stringify({ event: "config_error", message: "SESSION_SECRET is not configured" }));
-    return jsonResponse({ ok: false, error: "Server authentication is not configured." }, 500);
+    return loginJson({ ok: false, error: "Server authentication is not configured." }, 500);
   }
 
-  const body = await parseJsonBody(request);
-  if (!body) {
-    return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
-  }
-
-  const loginId = typeof body.loginId === "string" ? body.loginId.trim() : "";
-  const password = typeof body.password === "string" ? body.password.trim() : "";
-  if (!loginId || !password) {
-    return jsonResponse({ ok: false, error: "Please enter Login ID and Password." }, 400);
-  }
-
-  const normalizedLoginId = loginId.toLowerCase();
-  const userRow = await env.DB.prepare(
-    "SELECT login_id, password, display_name, full_name, class, class_number, role, points FROM users WHERE LOWER(login_id) = LOWER(?)"
-  )
-    .bind(normalizedLoginId)
-    .first();
-
-  const lockoutExempt = isLoginLockoutExempt(normalizedLoginId, userRow?.role);
-  if (!lockoutExempt) {
-    const lockout = await checkLoginLockout(env.DB, normalizedLoginId);
-    if (lockout.locked) {
-      const mins = Math.max(1, Math.ceil(lockout.retryAfterSeconds / 60));
-      console.log(JSON.stringify({ event: "login_locked", loginId: normalizedLoginId, scope: "account" }));
-      return jsonResponse(
-        {
-          ok: false,
-          locked: true,
-          retryAfterSeconds: lockout.retryAfterSeconds,
-          error: `Too many wrong password attempts. Account locked for ${mins} minute(s).`
-        },
-        429,
-        { "Retry-After": String(lockout.retryAfterSeconds) }
-      );
+  const startedAt = Date.now();
+  try {
+    const body = await parseJsonBody(request);
+    if (!body) {
+      return loginJson({ ok: false, error: "Invalid request payload." }, 400);
     }
-  }
 
-  const check = userRow ? await verifyPassword(password, userRow.password) : { valid: false, needsRehash: false };
+    const loginId = typeof body.loginId === "string" ? body.loginId.trim() : "";
+    const password = typeof body.password === "string" ? body.password.trim() : "";
+    if (!loginId || !password) {
+      return loginJson({ ok: false, error: "Please enter Login ID and Password." }, 400);
+    }
 
-  if (!userRow || !check.valid) {
+    const normalizedLoginId = loginId.toLowerCase();
+    const userRow = await env.DB.prepare(
+      "SELECT login_id, password, display_name, full_name, class, class_number, role, points FROM users WHERE LOWER(login_id) = LOWER(?)"
+    )
+      .bind(normalizedLoginId)
+      .first();
+
+    const lockoutExempt = isLoginLockoutExempt(normalizedLoginId, userRow?.role);
     if (!lockoutExempt) {
-      const failStatus = await recordFailedLogin(env.DB, normalizedLoginId);
-      console.log(JSON.stringify({ event: "login_failed", loginId: normalizedLoginId, locked: failStatus.locked }));
-      if (failStatus.locked) {
-        const mins = Math.max(1, Math.ceil(failStatus.retryAfterSeconds / 60));
-        return jsonResponse(
+      const lockout = await checkLoginLockout(env.DB, normalizedLoginId);
+      if (lockout.locked) {
+        const mins = Math.max(1, Math.ceil(lockout.retryAfterSeconds / 60));
+        console.log(JSON.stringify({ event: "login_locked", loginId: normalizedLoginId, scope: "account" }));
+        return loginJson(
           {
             ok: false,
             locked: true,
-            retryAfterSeconds: failStatus.retryAfterSeconds,
+            retryAfterSeconds: lockout.retryAfterSeconds,
             error: `Too many wrong password attempts. Account locked for ${mins} minute(s).`
           },
           429,
-          { "Retry-After": String(failStatus.retryAfterSeconds) }
+          { "Retry-After": String(lockout.retryAfterSeconds) }
         );
       }
-    } else {
-      console.log(JSON.stringify({ event: "login_failed", loginId: normalizedLoginId, locked: false, exempt: true }));
     }
-    return jsonResponse({ ok: false, error: "Invalid Login ID or Password." }, 401);
-  }
 
-  // Automatically upgrade legacy plaintext passwords in D1 to PBKDF2-SHA256
-  if (check.needsRehash) {
+    const check = userRow ? await verifyPassword(password, userRow.password) : { valid: false, needsRehash: false };
+
+    if (!userRow || !check.valid) {
+      if (!lockoutExempt) {
+        const failStatus = await recordFailedLogin(env.DB, normalizedLoginId);
+        console.log(JSON.stringify({ event: "login_failed", loginId: normalizedLoginId, locked: failStatus.locked }));
+        if (failStatus.locked) {
+          const mins = Math.max(1, Math.ceil(failStatus.retryAfterSeconds / 60));
+          return loginJson(
+            {
+              ok: false,
+              locked: true,
+              retryAfterSeconds: failStatus.retryAfterSeconds,
+              error: `Too many wrong password attempts. Account locked for ${mins} minute(s).`
+            },
+            429,
+            { "Retry-After": String(failStatus.retryAfterSeconds) }
+          );
+        }
+      } else {
+        console.log(JSON.stringify({ event: "login_failed", loginId: normalizedLoginId, locked: false, exempt: true }));
+      }
+      return loginJson({ ok: false, error: "Invalid Login ID or Password." }, 401);
+    }
+
+    // Automatically upgrade legacy plaintext passwords in D1 to PBKDF2-SHA256
+    if (check.needsRehash) {
+      try {
+        const hashed = await hashPassword(password);
+        await env.DB.prepare("UPDATE users SET password = ? WHERE LOWER(login_id) = LOWER(?)")
+          .bind(hashed, userRow.login_id)
+          .run();
+      } catch (err) {
+        console.error(JSON.stringify({ event: "password_rehash_error", loginId: userRow.login_id, error: String(err) }));
+      }
+    }
+
     try {
-      const hashed = await hashPassword(password);
-      await env.DB.prepare("UPDATE users SET password = ? WHERE LOWER(login_id) = LOWER(?)")
-        .bind(hashed, userRow.login_id)
-        .run();
+      await clearAccountLoginFailures(env.DB, userRow.login_id);
     } catch (err) {
-      console.error(JSON.stringify({ event: "password_rehash_error", loginId: userRow.login_id, error: String(err) }));
+      console.error(JSON.stringify({ event: "clear_login_failures_error", loginId: userRow.login_id, error: String(err) }));
     }
-  }
 
-  await clearAccountLoginFailures(env.DB, userRow.login_id);
-  const authState = await getUserAuthState(env.DB, userRow.login_id);
-  if (authState.accountLocked && !isStaffRole(userRow.role)) {
-    console.log(JSON.stringify({ event: "login_account_locked", loginId: userRow.login_id }));
-    return jsonResponse(
-      {
-        ok: false,
-        accountLocked: true,
-        error: "Your account has been locked by your teacher. Please ask your teacher to unlock it."
-      },
-      403
+    const authState = await getUserAuthState(env.DB, userRow.login_id);
+    if (authState.accountLocked && !isStaffRole(userRow.role)) {
+      console.log(JSON.stringify({ event: "login_account_locked", loginId: userRow.login_id }));
+      return loginJson(
+        {
+          ok: false,
+          accountLocked: true,
+          error: "Your account has been locked by your teacher. Please ask your teacher to unlock it."
+        },
+        403
+      );
+    }
+    const sessionVersion = authState.sessionVersion;
+    const loginIssuedMs = Math.max(Date.now(), (authState.forceLogoutMs || 0) + 1);
+    const token = await createSessionToken(
+      userRow.login_id,
+      env.SESSION_SECRET,
+      Math.floor(loginIssuedMs / 1000),
+      sessionVersion,
+      loginIssuedMs
     );
-  }
-  const sessionVersion = authState.sessionVersion;
-  const loginIssuedMs = Math.max(Date.now(), (authState.forceLogoutMs || 0) + 1);
-  const token = await createSessionToken(
-    userRow.login_id,
-    env.SESSION_SECRET,
-    Math.floor(loginIssuedMs / 1000),
-    sessionVersion,
-    loginIssuedMs
-  );
-  const user = {
-    login_id: userRow.login_id,
-    display_name: userRow.display_name,
-    full_name: userRow.full_name,
-    class: userRow.class,
-    class_number: userRow.class_number,
-    role: userRow.role,
-    points: userRow.points
-  };
-  if (!isStaffRole(user.role)) {
-    const loginTs = Date.now();
-    await Promise.all([
-      touchUserPresence(env.DB, user.login_id, loginTs, { force: true }),
-      recordStudentLoginEvent(env.DB, user.login_id, loginTs)
-    ]);
-  }
-  console.log(JSON.stringify({ event: "login_success", loginId: user.login_id, role: user.role }));
+    const user = {
+      login_id: userRow.login_id,
+      display_name: userRow.display_name,
+      full_name: userRow.full_name,
+      class: userRow.class,
+      class_number: userRow.class_number,
+      role: userRow.role,
+      points: userRow.points
+    };
+    if (!isStaffRole(user.role)) {
+      const loginTs = Date.now();
+      const telemetryResults = await Promise.allSettled([
+        touchUserPresence(env.DB, user.login_id, loginTs, { force: true }),
+        recordStudentLoginEvent(env.DB, user.login_id, loginTs)
+      ]);
+      for (const r of telemetryResults) {
+        if (r.status === "rejected") {
+          console.error(
+            JSON.stringify({
+              event: "login_telemetry_error",
+              loginId: user.login_id,
+              error: String(r.reason)
+            })
+          );
+        }
+      }
+    }
+    console.log(
+      JSON.stringify({
+        event: "login_success",
+        loginId: user.login_id,
+        role: user.role,
+        elapsed_ms: Math.max(0, Date.now() - startedAt)
+      })
+    );
 
-  return jsonResponse({ ok: true, user, login_issued_ms: loginIssuedMs }, 200, {
-    "Set-Cookie": buildSessionCookie(token, SESSION_TTL_SECONDS, url.protocol === "https:")
-  });
+    return loginJson({ ok: true, user, login_issued_ms: loginIssuedMs }, 200, {
+      "Set-Cookie": buildSessionCookie(token, SESSION_TTL_SECONDS, isHttps)
+    });
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error(
+      JSON.stringify({
+        event: "login_unhandled_error",
+        error: errMsg,
+        elapsed_ms: Math.max(0, Date.now() - startedAt)
+      })
+    );
+    if (errMsg.includes("daily row read limit") || errMsg.includes("exceeded D1")) {
+      return loginJson(
+        { ok: false, error: "Database daily read limit reached. It resets automatically at 08:00 HKT." },
+        503
+      );
+    }
+    return loginJson({ ok: false, error: "Login service temporarily unavailable. Please try again." }, 500);
+  }
 }
 
 async function handleLogout(request, env, url) {

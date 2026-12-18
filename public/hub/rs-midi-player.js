@@ -11,8 +11,25 @@
  *   - Retro RuneScape beveled UI drawer + zero-SVG controls across Hub & all games
  */
 
-import { Sequencer, WorkletSynthesizer } from "./vendor/spessasynth/spessasynth_lib.js?v=1";
-import { BasicMIDI } from "./vendor/spessasynth/spessasynth_core.js?v=1";
+let _spessaVendorPromise = null;
+let _BasicMIDI = null;
+
+function loadSpessaVendor() {
+  if (!_spessaVendorPromise) {
+    _spessaVendorPromise = Promise.all([
+      import("./vendor/spessasynth/spessasynth_lib.js?v=1"),
+      import("./vendor/spessasynth/spessasynth_core.js?v=1")
+    ]).then(([libMod, coreMod]) => {
+      _BasicMIDI = coreMod.BasicMIDI || null;
+      return {
+        Sequencer: libMod.Sequencer,
+        WorkletSynthesizer: libMod.WorkletSynthesizer,
+        BasicMIDI: coreMod.BasicMIDI
+      };
+    });
+  }
+  return _spessaVendorPromise;
+}
 
 const VENDOR_WORKLET_URL = "/hub/vendor/spessasynth/spessasynth_processor.min.js?v=1";
 const SOUNDFONT_CACHE_NAME = "rs-midi-soundbanks-v1";
@@ -509,6 +526,7 @@ class RuneScapeMidiSuiteEngine {
       }
 
       try {
+        const { Sequencer, WorkletSynthesizer } = await loadSpessaVendor();
         await ctx.audioWorklet.addModule(VENDOR_WORKLET_URL);
         this.synth = new WorkletSynthesizer(ctx);
         this.synth.connect(this.filterNode);
@@ -768,7 +786,18 @@ class RuneScapeMidiSuiteEngine {
 
   _extractMetadata(buf, fileName) {
     try {
-      const midi = BasicMIDI.fromArrayBuffer(buf.slice(0), fileName);
+      if (!_BasicMIDI) {
+        const fallbackBase = (fileName || this.currentUrl || "track.mid")
+          .split("/")
+          .pop()
+          .split("?")[0]
+          .replace(/%20/g, " ")
+          .replace(/\.(mid|midi|rmi)$/i, "");
+        this.currentTitle = fallbackBase || "OSRS Track";
+        this._emit();
+        return;
+      }
+      const midi = _BasicMIDI.fromArrayBuffer(buf.slice(0), fileName);
       this.duration = Number(midi.duration || 0);
       this.currentBpm = Math.round(midi.tempoChanges?.[0]?.tempo || 120);
       let title = "";
@@ -969,10 +998,9 @@ class RuneScapeMidiSuiteEngine {
     this.wantPlay = opts.autoplay !== false;
 
     const prepared = this._prepareMidiBuffer(this.rawMidiBuffer);
-    this._extractMetadata(prepared, this.currentFileName);
-
     await this._ensureInitialized();
     if (token !== this.loadToken) return false;
+    this._extractMetadata(prepared, this.currentFileName);
 
     if (this.sequencer) {
       this.sequencer.pause();

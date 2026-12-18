@@ -93,14 +93,32 @@
     var ctx = cvs.getContext("2d");
     ctx.scale(dpr, dpr);
 
+    function traceRoundedRect(c, x, y, w, h, r) {
+      if (typeof c.roundRect === "function") {
+        c.roundRect(x, y, w, h, r);
+        return;
+      }
+      var rad = Math.min(r, w / 2, h / 2);
+      c.moveTo(x + rad, y);
+      c.lineTo(x + w - rad, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + rad);
+      c.lineTo(x + w, y + h - rad);
+      c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      c.lineTo(x + rad, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - rad);
+      c.lineTo(x, y + rad);
+      c.quadraticCurveTo(x, y, x + rad, y);
+      c.closePath();
+    }
+
     // Cork & oak frame
     ctx.fillStyle = "#7c4a1e";
     ctx.beginPath();
-    ctx.roundRect(6, 8, 52, 48, 8);
+    traceRoundedRect(ctx, 6, 8, 52, 48, 8);
     ctx.fill();
     ctx.fillStyle = "#b87a3d";
     ctx.beginPath();
-    ctx.roundRect(10, 12, 44, 40, 5);
+    traceRoundedRect(ctx, 10, 12, 44, 40, 5);
     ctx.fill();
 
     // Canary sticky note
@@ -258,11 +276,21 @@
     return curPin.trim() === String(pin).trim();
   }
 
+  function isWaitingAtRootLogin() {
+    var path = String(window.location.pathname || "/");
+    if (path !== "/" && path !== "/index.html") return false;
+    if (window.__arcadeUser) return false;
+    var hubEl = document.getElementById("hubView");
+    if (hubEl && !hubEl.classList.contains("hidden")) return false;
+    return true;
+  }
+
   async function checkActiveLiveSession() {
     if (isAdminUser()) {
       stopWatchdog();
       return;
     }
+    if (isWaitingAtRootLogin()) return;
     if (inFlight || redirecting) return;
     if (document.hidden) return;
     inFlight = true;

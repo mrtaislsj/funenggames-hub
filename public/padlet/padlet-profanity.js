@@ -445,9 +445,9 @@ const MIXED_CJK_ALNUM_TERMS = [
 // Context-sensitive CJK patterns that avoid false positives on everyday phrases
 // (e.g. 媽媽的/爸媽的, 老母雞, 明白目前, 硬膠尺, good 你)
 const CONTEXTUAL_CJK_PATTERNS = [
-  /(?<![媽妈爸姨姑大老後后奶乾干阿繼继])[媽妈]的/u,
+  /(?:^|[^媽妈爸姨姑大老後后奶乾干阿繼继])[媽妈]的/u,
   /老母(?![雞鸡豬猪鴨鸭鵝鹅狗貓猫牛羊馬马虎獅狮熊鹿兔])/u,
-  /(?<!明)白目(?!前)/u,
+  /(?:^|[^明])白目(?!前)/u,
   /硬膠(?![尺盒袋板管瓶杯蓋盖子品物])/u
 ];
 
@@ -553,8 +553,8 @@ function collapseSpacedLetters(str) {
   );
   // Next join whitespace-separated single characters: "f u c k" -> "fuck", "o n 9" -> "on9"
   out = out.replace(
-    /(?:^|(?<=\s))([a-z0-9])(?:\s+([a-z0-9]))+(?=$|\s|[^a-z0-9])/gi,
-    (match) => match.replace(/\s+/g, "")
+    /(^|\s)([a-z0-9](?:\s+[a-z0-9])+)(?=$|\s|[^a-z0-9])/gi,
+    (_match, lead, group) => lead + group.replace(/\s+/g, "")
   );
   return out;
 }
@@ -641,8 +641,8 @@ export function containsTrilingualProfanity(rawText) {
   const symbolNormalized = masked
     .replace(/@/g, "a")
     .replace(/\$/g, "s")
-    .replace(/(?<=[a-z0-9._\-*+|/\\])!(?=[a-z0-9._\-*+|/\\])/gi, "i")
-    .replace(/(?<=(?:^|\s)[a-z0-9]\s+)!(?=\s+[a-z0-9](?=$|\s|[^a-z0-9]))/gi, "i");
+    .replace(/([a-z0-9._\-*+|/\\])!(?=[a-z0-9._\-*+|/\\])/gi, "$1i")
+    .replace(/((?:^|\s)[a-z0-9]\s+)!(?=\s+[a-z0-9](?=$|\s|[^a-z0-9]))/gi, "$1i");
   const symbolLeet = collapseSpacedLetters(symbolNormalized);
   const leetCandidate = collapseSpacedLetters(
     symbolLeet.replace(/[a-z0-9]+/gi, (chunk) => {

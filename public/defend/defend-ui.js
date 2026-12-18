@@ -4,7 +4,6 @@
 // natively on HTML5 canvas with ctx.imageSmoothingEnabled = false.
 
 import { createDefendAudio } from "./defend-audio.js?v=3";
-import { Defend3DWorld } from "./defend-3d-world.js";
 import { getMapById } from "./defend-maps.js";
 import { DefendBattleSim } from "./defend-sim.js";
 import {
@@ -1323,7 +1322,19 @@ export function createDefendController({ container, getUser, onNotify = () => {}
       window.addEventListener("live:status", onLiveStatus);
       buildShell();
       if (!audio.isMuted()) audio.startBgm();
-      world = new Defend3DWorld({ canvas: dom.glCanvas });
+      import("./defend-3d-world.js")
+        .then(({ Defend3DWorld }) => {
+          if (!mounted || !dom.glCanvas) return;
+          world = new Defend3DWorld({ canvas: dom.glCanvas });
+          onResize();
+          if (!rafId) {
+            lastFrame = performance.now();
+            rafId = requestAnimationFrame(frame);
+          }
+        })
+        .catch(() => {
+          onNotify?.("3D Defend view requires a newer Safari/WebGL browser.");
+        });
       onResize();
       window.addEventListener("resize", onResize);
       document.addEventListener("visibilitychange", onVisibility);

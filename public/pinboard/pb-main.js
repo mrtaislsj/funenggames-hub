@@ -547,10 +547,7 @@ function collectTeacherDrawerSettingsPayload() {
     .filter(Boolean);
   const mapPreset = document.getElementById("pbMapPresetSelect")?.value || "hk_kowloon";
   const mapImageUrl = (document.getElementById("pbCustomMapUrlInput")?.value || "").trim();
-  const sentenceStarters = (document.getElementById("pbTeacherStartersInput")?.value || "")
-    .split(/\n+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const sentenceStarters = parseSentenceStarters(document.getElementById("pbTeacherStartersInput")?.value || "");
   const targetVocab = (document.getElementById("pbTeacherVocabInput")?.value || "")
     .split(/[,|\n]+/)
     .map((s) => s.trim())
@@ -611,7 +608,7 @@ function populateTeacherDrawerFromBoard(b) {
   setVal("pbSectionsListInput", secList.join(", "));
   setVal("pbMapPresetSelect", b.map_preset || "hk_kowloon");
   setVal("pbCustomMapUrlInput", b.map_image_url || "");
-  setVal("pbTeacherStartersInput", (b.starters || []).join("\n"));
+  setVal("pbTeacherStartersInput", parseSentenceStarters(b.starters).join(", "));
   setVal("pbTeacherVocabInput", (b.vocab || []).join(", "));
   setChk("pbPostRevealCheck", Number(b.post_reveal_mode) === 1 || Number(b.mystery_reveal) === 1);
   setChk("pbRequireApprovalCheck", Number(b.require_post_approval) === 1);
@@ -733,6 +730,23 @@ function buildComposerControls() {
     resetClozeBuilder({ clearTextarea: true });
     ta?.focus();
   });
+}
+
+function parseSentenceStarters(input) {
+  const rawItems = Array.isArray(input) ? input : [input];
+  const seen = new Set();
+  const out = [];
+  for (const item of rawItems) {
+    for (const part of String(item || "").split(/[,\n]+/)) {
+      const clean = part.trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(clean);
+    }
+  }
+  return out;
 }
 
 function parseStarterCloze(starterText) {
@@ -1142,7 +1156,7 @@ function openComposer({ openMediaModal = "", sectionIndex = null, editPost = nul
   // Sentence Starters with tappable buttons & interactive cloze slots
   const startersWrap = document.getElementById("pbStartersWrap");
   const startersRow = document.getElementById("pbStartersRow");
-  const starters = Array.isArray(state.board?.starters) ? state.board.starters : [];
+  const starters = parseSentenceStarters(state.board?.starters);
   if (starters.length > 0) {
     startersRow.innerHTML = "";
     for (const st of starters) {
@@ -3401,7 +3415,7 @@ function updateClassroomSubbarUi() {
   // 2a. Sentence Starters HUD Ribbon (tappable buttons that open composer with cloze slots)
   const startersHud = document.getElementById("pbStartersHud");
   const startersHudList = document.getElementById("pbStartersHudList");
-  const startersList = Array.isArray(b?.starters) ? b.starters : [];
+  const startersList = parseSentenceStarters(b?.starters);
   if (startersHud && startersHudList && startersList.length > 0) {
     startersHudList.innerHTML = "";
     for (const st of startersList) {

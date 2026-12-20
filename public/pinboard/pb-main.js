@@ -107,6 +107,10 @@ const state = {
   draftMapX: 0.5,
   draftMapY: 0.5,
   userManuallyPickedFormat: false,
+  activeStarterText: "",
+  clozeParts: [],
+  clozeValues: [],
+  activeClozeSlotIdx: -1,
 
   // Sketch pad state
   sketchInk: SKETCH_INKS[0].hex,
@@ -717,8 +721,201 @@ function buildComposerControls() {
 
   document.getElementById("pbNextClozeBlankBtn")?.addEventListener("click", () => {
     audio.playUiClick();
-    jumpToNextClozeBlank(ta);
+    if (state.clozeValues.length > 0 && !document.getElementById("pbClozeBuilderBox")?.hidden) {
+      focusNextClozeSlot();
+    } else {
+      jumpToNextClozeBlank(ta);
+    }
   });
+
+  document.getElementById("pbClearClozeBtn")?.addEventListener("click", () => {
+    audio.playUiClick();
+    resetClozeBuilder({ clearTextarea: true });
+    ta?.focus();
+  });
+}
+
+function parseStarterCloze(starterText) {
+  const raw = String(starterText || "");
+  const parts = raw.split(/_{2,}/g);
+  return {
+    parts,
+    slotCount: Math.max(0, parts.length - 1)
+  };
+}
+
+function renderStarterChipContent(container, starterText) {
+  container.innerHTML = "";
+  const { parts, slotCount } = parseStarterCloze(starterText);
+  if (slotCount === 0) {
+    container.textContent = starterText;
+    return;
+  }
+  parts.forEach((part, idx) => {
+    if (part) {
+      const txt = document.createElement("span");
+      txt.textContent = part;
+      container.appendChild(txt);
+    }
+    if (idx < slotCount) {
+      const pill = document.createElement("span");
+      pill.className = "pb-cloze-pill";
+      pill.textContent = "___";
+      container.appendChild(pill);
+    }
+  });
+}
+
+function syncClozeSlotWidth(inputEl) {
+  if (!inputEl) return;
+  const len = Math.max(6, (inputEl.value || "").length + 2);
+  inputEl.style.width = `${Math.min(28, len)}ch`;
+}
+
+function syncClozeToTextarea() {
+  const ta = document.getElementById("pbNoteTextarea");
+  if (!ta || state.clozeParts.length === 0) return;
+  let built = "";
+  for (let i = 0; i < state.clozeParts.length; i++) {
+    built += state.clozeParts[i];
+    if (i < state.clozeValues.length) {
+      const val = String(state.clozeValues[i] || "").trim();
+      built += val ? val : "___";
+    }
+  }
+  ta.value = built;
+  ta.dispatchEvent(new Event("input"));
+}
+
+function setActiveClozeSlot(idx, { focus = false } = {}) {
+  state.activeClozeSlotIdx = idx;
+  const inputs = document.querySelectorAll("#pbClozeSentence .pb-cloze-slot-input");
+  inputs.forEach((el, i) => {
+    el.classList.toggle("is-active", i === idx);
+    if (focus && i === idx) {
+      el.focus();
+      el.select();
+    }
+  });
+}
+
+function focusNextClozeSlot(fromIdx = state.activeClozeSlotIdx) {
+  const count = state.clozeValues.length;
+  if (count === 0) return false;
+  for (let step = 1; step <= count; step++) {
+    const candidate = (fromIdx + step + count) % count;
+    if (!String(state.clozeValues[candidate] || "").trim()) {
+      setActiveClozeSlot(candidate, { focus: true });
+      return true;
+    }
+  }
+  const next = (fromIdx + 1 + count) % count;
+  setActiveClozeSlot(next, { focus: true });
+  return true;
+}
+
+function resetClozeBuilder({ clearTextarea = false } = {}) {
+  state.activeStarterText = "";
+  state.clozeParts = [];
+  state.clozeValues = [];
+  state.activeClozeSlotIdx = -1;
+  const box = document.getElementById("pbClozeBuilderBox");
+  const sentenceEl = document.getElementById("pbClozeSentence");
+  if (box) box.hidden = true;
+  if (sentenceEl) sentenceEl.innerHTML = "";
+  document.querySelectorAll("#pbStartersRow .pb-starter-chip").forEach((c) => c.classList.remove("is-selected"));
+  if (clearTextarea) {
+    const ta = document.getElementById("pbNoteTextarea");
+    if (ta) {
+      ta.value = "";
+      ta.dispatchEvent(new Event("input"));
+    }
+  }
+}
+
+function activateStarterInComposer(starterText, { focusSlot = true } = {}) {
+  const ta = document.getElementById("pbNoteTextarea");
+  if (!ta) return;
+  const st = String(starterText || "").trim();
+  if (!st) return;
+
+  state.activeStarterText = st;
+  document.querySelectorAll("#pbStartersRow .pb-starter-chip").forEach((c) => {
+    c.classList.toggle("is-selected", c.dataset.starterText === st);
+  });
+
+  const { parts, slotCount } = parseStarterCloze(st);
+  const box = document.getElementById("pbClozeBuilderBox");
+  const sentenceEl = document.getElementById("pbClozeSentence");
+
+  if (slotCount > 0 && box && sentenceEl) {
+    state.clozeParts = parts;
+    state.clozeValues = Array(slotCount).fill("");
+    state.activeClozeSlotIdx = 0;
+
+    sentenceEl.innerHTML = "";
+    parts.forEach((part, idx) => {
+      if (part) {
+        const span = document.createElement("span");
+        span.textContent = part;
+        sentenceEl.appendChild(span);
+      }
+      if (idx < slotCount) {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = "pb-cloze-slot-input";
+        input.placeholder = `blank ${idx + 1}`;
+        input.autocomplete = "off";
+        input.dataset.slotIndex = String(idx);
+        input.setAttribute("aria-label", `Cloze blank ${idx + 1}`);
+
+        input.addEventListener("focus", () => {
+          setActiveClozeSlot(idx, { focus: false });
+        });
+        input.addEventListener("click", () => {
+          setActiveClozeSlot(idx, { focus: false });
+        });
+        input.addEventListener("input", () => {
+          state.clozeValues[idx] = input.value;
+          input.classList.toggle("is-filled", Boolean(input.value.trim()));
+          syncClozeSlotWidth(input);
+          syncClozeToTextarea();
+        });
+        input.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            if (idx < slotCount - 1) {
+              setActiveClozeSlot(idx + 1, { focus: true });
+            } else {
+              ta.focus();
+            }
+          }
+        });
+
+        sentenceEl.appendChild(input);
+      }
+    });
+
+    box.hidden = false;
+    syncClozeToTextarea();
+    setActiveClozeSlot(0, { focus: focusSlot });
+    return;
+  }
+
+  // Starter without cloze slots
+  state.clozeParts = [];
+  state.clozeValues = [];
+  state.activeClozeSlotIdx = -1;
+  if (box) box.hidden = true;
+  if (sentenceEl) sentenceEl.innerHTML = "";
+  if (!ta.value.trim()) {
+    ta.value = `${st} `;
+  } else {
+    ta.value = `${ta.value.trim()} ${st} `;
+  }
+  ta.dispatchEvent(new Event("input"));
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 
 function jumpToNextClozeBlank(textarea, startOffset = null) {
@@ -810,7 +1007,7 @@ function syncComposerSelectionUi() {
   }
 }
 
-function openComposer({ openMediaModal = "", sectionIndex = null, editPost = null } = {}) {
+function openComposer({ openMediaModal = "", sectionIndex = null, editPost = null, initialStarter = "" } = {}) {
   if (!state.boardId) {
     showToast(
       state.isAdmin
@@ -872,6 +1069,7 @@ function openComposer({ openMediaModal = "", sectionIndex = null, editPost = nul
   document.getElementById("pbComposerWarning").hidden = true;
   document.getElementById("pbVocabStarBadge").hidden = true;
   document.getElementById("pbNextClozeBlankBtn").hidden = true;
+  resetClozeBuilder({ clearTextarea: false });
   document.getElementById("pbCharCounter").textContent = `${(ta?.value || "").length} / 600`;
   if (isEditing && ta) {
     ta.dispatchEvent(new Event("input"));
@@ -941,7 +1139,7 @@ function openComposer({ openMediaModal = "", sectionIndex = null, editPost = nul
     updateMapCoordsReadout();
   }
 
-  // Sentence Starters with tappable ___ cloze blank jump
+  // Sentence Starters with tappable buttons & interactive cloze slots
   const startersWrap = document.getElementById("pbStartersWrap");
   const startersRow = document.getElementById("pbStartersRow");
   const starters = Array.isArray(state.board?.starters) ? state.board.starters : [];
@@ -950,17 +1148,12 @@ function openComposer({ openMediaModal = "", sectionIndex = null, editPost = nul
     for (const st of starters) {
       const chip = document.createElement("button");
       chip.type = "button";
-      chip.className = "pb-choice-chip";
-      chip.textContent = st;
+      chip.className = "pb-choice-chip pb-starter-chip";
+      chip.dataset.starterText = st;
+      renderStarterChipContent(chip, st);
       chip.addEventListener("click", () => {
         audio.playUiClick();
-        if (!ta.value.trim()) {
-          ta.value = st.includes("___") ? st : `${st} `;
-        } else {
-          ta.value = `${ta.value.trim()} ${st}`;
-        }
-        ta.dispatchEvent(new Event("input"));
-        jumpToNextClozeBlank(ta, 0);
+        activateStarterInComposer(st, { focusSlot: true });
       });
       startersRow.appendChild(chip);
     }
@@ -983,6 +1176,30 @@ function openComposer({ openMediaModal = "", sectionIndex = null, editPost = nul
       chip.textContent = word;
       chip.addEventListener("click", () => {
         audio.playUiClick();
+        const clozeBox = document.getElementById("pbClozeBuilderBox");
+        if (clozeBox && !clozeBox.hidden && state.clozeValues.length > 0) {
+          let targetIdx = state.activeClozeSlotIdx;
+          if (targetIdx < 0 || targetIdx >= state.clozeValues.length) {
+            targetIdx = state.clozeValues.findIndex((v) => !String(v || "").trim());
+            if (targetIdx < 0) targetIdx = 0;
+          }
+          const slotInput = document.querySelector(`#pbClozeSentence .pb-cloze-slot-input[data-slot-index="${targetIdx}"]`);
+          if (slotInput) {
+            slotInput.value = word;
+            state.clozeValues[targetIdx] = word;
+            slotInput.classList.add("is-filled");
+            syncClozeSlotWidth(slotInput);
+            syncClozeToTextarea();
+            const nextEmptyIdx = state.clozeValues.findIndex((v, i) => i > targetIdx && !String(v || "").trim());
+            const wrapEmptyIdx = nextEmptyIdx >= 0 ? nextEmptyIdx : state.clozeValues.findIndex((v) => !String(v || "").trim());
+            if (wrapEmptyIdx >= 0) {
+              setActiveClozeSlot(wrapEmptyIdx, { focus: true });
+            } else {
+              setActiveClozeSlot(targetIdx, { focus: false });
+            }
+            return;
+          }
+        }
         // Replace currently selected ___ blank if highlighted, otherwise insert word cleanly
         const selStart = ta.selectionStart || 0;
         const selEnd = ta.selectionEnd || 0;
@@ -1007,6 +1224,10 @@ function openComposer({ openMediaModal = "", sectionIndex = null, editPost = nul
 
   syncComposerSelectionUi();
   document.getElementById("pbComposerModal").hidden = false;
+
+  if (initialStarter && !isEditing) {
+    activateStarterInComposer(initialStarter, { focusSlot: true });
+  }
 
   if (openMediaModal === "picture") {
     openPictureModal();
@@ -3177,7 +3398,29 @@ function updateClassroomSubbarUi() {
     btn.classList.toggle("is-active", btn.dataset.modeId === mode);
   });
 
-  // 2. Target Vocabulary HUD Ribbon
+  // 2a. Sentence Starters HUD Ribbon (tappable buttons that open composer with cloze slots)
+  const startersHud = document.getElementById("pbStartersHud");
+  const startersHudList = document.getElementById("pbStartersHudList");
+  const startersList = Array.isArray(b?.starters) ? b.starters : [];
+  if (startersHud && startersHudList && startersList.length > 0) {
+    startersHudList.innerHTML = "";
+    for (const st of startersList) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pb-starter-hud-btn";
+      renderStarterChipContent(btn, st);
+      btn.addEventListener("click", () => {
+        audio.playUiClick();
+        openComposer({ initialStarter: st });
+      });
+      startersHudList.appendChild(btn);
+    }
+    startersHud.hidden = false;
+  } else if (startersHud) {
+    startersHud.hidden = true;
+  }
+
+  // 2b. Target Vocabulary HUD Ribbon
   const vocabHud = document.getElementById("pbVocabHud");
   const vocabWordsEl = document.getElementById("pbVocabHudWords");
   const covTxt = document.getElementById("pbVocabCoverageText");

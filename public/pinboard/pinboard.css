@@ -158,6 +158,54 @@ body.pb-crimson-shake {
   flex-wrap: wrap;
 }
 
+/* Sentence Starters HUD Ribbon */
+.pb-starters-hud {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 11px;
+  background: var(--pb-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.28);
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.pb-starters-hud-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+}
+
+.pb-starter-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(30, 41, 59, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: var(--pb-text-soft);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+
+.pb-starter-hud-btn:hover {
+  border-color: rgba(125, 211, 252, 0.85);
+  background: rgba(14, 116, 144, 0.34);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
 /* Target Vocabulary HUD Ribbon */
 .pb-vocab-hud {
   pointer-events: auto;
@@ -892,6 +940,107 @@ body.pb-crimson-shake {
   border-color: #fbbf24;
   background: rgba(245, 158, 11, 0.22);
   color: #ffffff;
+}
+
+/* Sentence Starter Cloze Slot Pills & Interactive Cloze Builder */
+.pb-starter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  text-align: left;
+  line-height: 1.45;
+}
+
+.pb-starter-chip.is-selected {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.2);
+  color: #ffffff;
+}
+
+.pb-cloze-pill {
+  display: inline-block;
+  padding: 0 7px;
+  margin: 0 1px;
+  border-radius: 6px;
+  border: 1px dashed rgba(125, 211, 252, 0.72);
+  background: rgba(14, 165, 233, 0.16);
+  color: #bae6fd;
+  font-size: 0.92em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.pb-cloze-builder {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  background: rgba(15, 23, 42, 0.74);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pb-cloze-builder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pb-cloze-builder-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.pb-cloze-sentence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.8;
+  color: #f8fafc;
+}
+
+.pb-cloze-slot-input {
+  min-width: 78px;
+  max-width: 100%;
+  width: 86px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1.5px dashed rgba(125, 211, 252, 0.75);
+  background: rgba(30, 41, 59, 0.88);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.pb-cloze-slot-input::placeholder {
+  color: rgba(186, 230, 253, 0.58);
+  font-weight: 600;
+}
+
+.pb-cloze-slot-input.is-filled {
+  border-style: solid;
+  border-color: rgba(52, 211, 153, 0.72);
+  background: rgba(16, 185, 129, 0.18);
+}
+
+.pb-cloze-slot-input.is-active,
+.pb-cloze-slot-input:focus {
+  border-style: solid;
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.18);
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.24);
 }
 
 .pb-vocab-star-badge {

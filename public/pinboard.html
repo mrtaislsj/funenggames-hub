@@ -82,6 +82,12 @@
           <div id="pbModeStrip" class="pb-mode-strip" role="tablist" aria-label="Pinboard Layout Modes"></div>
 
           <div class="pb-context-strip">
+            <!-- Sentence Starters HUD Ribbon -->
+            <div id="pbStartersHud" class="pb-starters-hud" hidden>
+              <span class="pb-starters-hud-label">Sentence Starters:</span>
+              <div id="pbStartersHudList" style="display:inline-flex; gap:5px; flex-wrap:wrap;"></div>
+            </div>
+
             <!-- Target Vocabulary Word Bank & Coverage -->
             <div id="pbVocabHud" class="pb-vocab-hud" hidden>
               <span class="pb-vocab-hud-label">Target Vocab:</span>
@@ -501,6 +507,13 @@
               <button type="button" id="pbNextClozeBlankBtn" class="pb-btn pb-btn-small pb-btn-cyan" hidden>Next Blank (___)</button>
             </div>
             <div id="pbStartersRow" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            <div id="pbClozeBuilderBox" class="pb-cloze-builder" hidden>
+              <div class="pb-cloze-builder-head">
+                <span class="pb-cloze-builder-hint">Tap a blank to type, or tap a Target Vocab word to fill it:</span>
+                <button type="button" id="pbClearClozeBtn" class="pb-btn pb-btn-small pb-btn-ghost">Clear</button>
+              </div>
+              <div id="pbClozeSentence" class="pb-cloze-sentence"></div>
+            </div>
           </div>
 
           <!-- TARGET VOCABULARY WORD BANK IN COMPOSER -->

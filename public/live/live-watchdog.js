@@ -10,6 +10,7 @@
   var pollTimer = null;
   var redirecting = false;
   var inFlight = false;
+  var inFlightController = null;
 
   function isAdminUser() {
     var u = window.__arcadeUser;
@@ -306,12 +307,16 @@
     if (inFlight || redirecting) return;
     if (document.hidden) return;
     inFlight = true;
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    inFlightController = controller;
+    var timerId = controller ? setTimeout(function () { try { controller.abort(); } catch (_) {} }, 8000) : null;
     try {
       var clsHint = (window.__arcadeUser && window.__arcadeUser.class) || "";
       var qs = clsHint ? "?class=" + encodeURIComponent(clsHint) : "";
       var res = await fetch("/api/live/active" + qs, {
         credentials: "same-origin",
-        cache: "no-store"
+        cache: "no-store",
+        signal: controller ? controller.signal : undefined
       });
       if (!res.ok) return;
       var data = await res.json();
@@ -357,6 +362,8 @@
     } catch (_) {
       // Ignore offline/network transients
     } finally {
+      if (timerId !== null) clearTimeout(timerId);
+      if (inFlightController === controller) inFlightController = null;
       inFlight = false;
     }
   }
@@ -385,8 +392,15 @@
     }
   });
 
-  window.addEventListener("pageshow", function () {
+  window.addEventListener("pageshow", function (event) {
     redirecting = false;
+    if (event && event.persisted && inFlightController) {
+      try {
+        inFlightController.abort();
+      } catch (_) {}
+      inFlightController = null;
+      inFlight = false;
+    }
     var oldBanner = document.getElementById("liveForceRedirectBanner");
     if (oldBanner) oldBanner.remove();
     checkActiveLiveSession();

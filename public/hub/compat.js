@@ -368,7 +368,39 @@
       return out;
     }
 
-    function fetchWithTimeout(url, options, timeoutMs, fetchOverride) {
+    function extractEndpointLabel(url) {
+      var raw = String(url || "").trim();
+      if (!raw) return "/api";
+      var qIdx = raw.indexOf("?");
+      var clean = qIdx !== -1 ? raw.slice(0, qIdx) : raw;
+      var schemeIdx = clean.indexOf("://");
+      if (schemeIdx !== -1) {
+        var slashIdx = clean.indexOf("/", schemeIdx + 3);
+        clean = slashIdx !== -1 ? clean.slice(slashIdx) : "/";
+      }
+      return clean || "/";
+    }
+
+    function appendRetryCacheBuster(url, stamp) {
+      var raw = String(url || "");
+      if (!raw) return raw;
+      var sep = raw.indexOf("?") === -1 ? "?" : "&";
+      return raw + sep + "_rt=" + String(stamp || Date.now());
+    }
+
+    function formatTimeoutDiagTag(url, elapsedMs, retryCount) {
+      var endpoint = extractEndpointLabel(url);
+      var ms = Math.max(0, Math.round(Number(elapsedMs) || 0));
+      var r = Math.max(0, Math.floor(Number(retryCount) || 0));
+      return "timeout: " + endpoint + " " + String(ms) + "ms r" + String(r);
+    }
+
+    function isTimeoutDiagTag(diagTag) {
+      var s = String(diagTag || "");
+      return s === "timeout" || s.indexOf("timeout:") === 0;
+    }
+
+    function fetchWithTimeout(url, options, timeoutMs, fetchOverride, externalSignal) {
       var limitMs = typeof timeoutMs === "number" && timeoutMs > 0 ? timeoutMs : 22000;
       var startedAt = Date.now();
       var fetchFn = typeof fetchOverride === "function" ? fetchOverride : g.fetch;
@@ -380,25 +412,69 @@
         return Promise.reject(missingErr);
       }
 
+      if (externalSignal && externalSignal.aborted) {
+        var preAbortErr = new Error("Request aborted");
+        preAbortErr.name = "AbortError";
+        preAbortErr.__isExternalAbort = true;
+        preAbortErr.__diagTag = "aborted";
+        preAbortErr.elapsedMs = 0;
+        return Promise.reject(preAbortErr);
+      }
+
       var opts = copyOptions(options);
       var AbortCtrl = g.AbortController || (typeof AbortController === "function" ? AbortController : null);
       var controller = typeof AbortCtrl === "function" ? new AbortCtrl() : null;
       var timedOut = false;
+      var externallyAborted = false;
       var timerId = null;
+      var onExternalAbort = null;
 
       if (controller) {
         opts.signal = controller.signal;
       }
 
-      var clearTimer = function () {
+      var cleanup = function () {
         if (timerId !== null) {
           clearTimeout(timerId);
           timerId = null;
+        }
+        if (externalSignal && onExternalAbort && typeof externalSignal.removeEventListener === "function") {
+          try {
+            externalSignal.removeEventListener("abort", onExternalAbort);
+          } catch (_) {
+            // ignore
+          }
+          onExternalAbort = null;
         }
       };
 
       return new Promise(function (resolve, reject) {
         var settled = false;
+
+        if (externalSignal && typeof externalSignal.addEventListener === "function") {
+          onExternalAbort = function () {
+            externallyAborted = true;
+            if (controller) {
+              try {
+                controller.abort();
+              } catch (_) {
+                // ignore
+              }
+            }
+            if (!settled) {
+              settled = true;
+              cleanup();
+              var extErr = new Error("Request aborted");
+              extErr.name = "AbortError";
+              extErr.__isExternalAbort = true;
+              extErr.__diagTag = "aborted";
+              extErr.elapsedMs = Math.max(0, Date.now() - startedAt);
+              reject(extErr);
+            }
+          };
+          externalSignal.addEventListener("abort", onExternalAbort);
+        }
+
         timerId = setTimeout(function () {
           timedOut = true;
           if (controller) {
@@ -415,7 +491,7 @@
             tErr.__isTimeout = true;
             tErr.__diagTag = "timeout";
             tErr.elapsedMs = Math.max(0, Date.now() - startedAt);
-            clearTimer();
+            cleanup();
             reject(tErr);
           }
         }, limitMs);
@@ -425,7 +501,7 @@
             return fetchFn(url, opts);
           })
           .then(function (res) {
-            clearTimer();
+            cleanup();
             if (settled) return;
             settled = true;
             resolve({
@@ -434,10 +510,19 @@
             });
           })
           .catch(function (err) {
-            clearTimer();
+            cleanup();
             if (settled) return;
             settled = true;
             var elapsed = Math.max(0, Date.now() - startedAt);
+            if (externallyAborted || (externalSignal && externalSignal.aborted)) {
+              var extErr = new Error("Request aborted");
+              extErr.name = "AbortError";
+              extErr.__isExternalAbort = true;
+              extErr.__diagTag = "aborted";
+              extErr.elapsedMs = elapsed;
+              reject(extErr);
+              return;
+            }
             if (timedOut || (err && err.name === "AbortError")) {
               var abortErr = new Error("Request timed out after " + limitMs + "ms");
               abortErr.name = "TimeoutError";
@@ -458,9 +543,36 @@
       });
     }
 
-    function delayMs(ms) {
-      return new Promise(function (resolve) {
-        setTimeout(resolve, ms);
+    function delayMs(ms, externalSignal) {
+      return new Promise(function (resolve, reject) {
+        if (externalSignal && externalSignal.aborted) {
+          var abortedErr = new Error("Request aborted");
+          abortedErr.name = "AbortError";
+          abortedErr.__isExternalAbort = true;
+          abortedErr.__diagTag = "aborted";
+          reject(abortedErr);
+          return;
+        }
+        var onAbort = null;
+        var tid = setTimeout(function () {
+          if (externalSignal && onAbort && typeof externalSignal.removeEventListener === "function") {
+            try {
+              externalSignal.removeEventListener("abort", onAbort);
+            } catch (_) {}
+          }
+          resolve();
+        }, ms);
+        if (externalSignal && typeof externalSignal.addEventListener === "function") {
+          onAbort = function () {
+            clearTimeout(tid);
+            var abortedErr = new Error("Request aborted");
+            abortedErr.name = "AbortError";
+            abortedErr.__isExternalAbort = true;
+            abortedErr.__diagTag = "aborted";
+            reject(abortedErr);
+          };
+          externalSignal.addEventListener("abort", onAbort);
+        }
       });
     }
 
@@ -471,6 +583,8 @@
       var backoffMs = typeof cfg.backoffMs === "number" && cfg.backoffMs >= 0 ? cfg.backoffMs : 1200;
       var phase = cfg.phase || "login";
       var fetchOverride = typeof cfg.fetchImpl === "function" ? cfg.fetchImpl : null;
+      var externalSignal = cfg.signal || null;
+      var cacheBustRetry = cfg.cacheBustRetry !== false;
       var overallStart = Date.now();
 
       var reqOpts = copyOptions(options);
@@ -478,7 +592,9 @@
       if (!reqOpts.cache) reqOpts.cache = "no-store";
 
       function attemptFetch(attemptNum) {
-        return fetchWithTimeout(url, reqOpts, timeoutMs, fetchOverride)
+        var attemptUrl =
+          attemptNum > 1 && cacheBustRetry ? appendRetryCacheBuster(url, Date.now()) : url;
+        return fetchWithTimeout(attemptUrl, reqOpts, timeoutMs, fetchOverride, externalSignal)
           .then(function (result) {
             var res = result.res;
             var elapsedMs = Math.max(0, Date.now() - overallStart);
@@ -495,6 +611,7 @@
                   logLoginDiag({
                     event: "login_diag",
                     phase: phase,
+                    endpoint: extractEndpointLabel(url),
                     tag: diagTag,
                     status: status,
                     elapsed_ms: elapsedMs,
@@ -509,28 +626,62 @@
                   diagTag: diagTag,
                   elapsedMs: elapsedMs,
                   attempts: attemptNum,
+                  retries: Math.max(0, attemptNum - 1),
+                  aborted: false,
                   error: null
                 };
               });
           })
           .catch(function (err) {
             var elapsedMs = Math.max(0, Date.now() - overallStart);
-            var diagTag = classifyError(err);
-            var isRetryable = diagTag === "timeout" || diagTag === "network";
+            if (err && err.__isExternalAbort) {
+              return {
+                ok: false,
+                res: null,
+                status: 0,
+                data: null,
+                diagTag: "aborted",
+                elapsedMs: elapsedMs,
+                attempts: attemptNum,
+                retries: Math.max(0, attemptNum - 1),
+                aborted: true,
+                error: err
+              };
+            }
+            var rawTag = classifyError(err);
+            var isRetryable = rawTag === "timeout" || rawTag === "network";
+            var retryCount = Math.max(0, attemptNum - 1);
+            var finalTag = rawTag === "timeout" ? formatTimeoutDiagTag(url, elapsedMs, retryCount) : rawTag;
 
             logLoginDiag({
               event: "login_diag",
               phase: phase,
-              tag: diagTag,
+              endpoint: extractEndpointLabel(url),
+              tag: finalTag,
               elapsed_ms: elapsedMs,
               attempt: attemptNum,
               retrying: Boolean(isRetryable && attemptNum <= retries)
             });
 
             if (isRetryable && attemptNum <= retries) {
-              return delayMs(backoffMs * attemptNum).then(function () {
-                return attemptFetch(attemptNum + 1);
-              });
+              return delayMs(backoffMs * attemptNum, externalSignal)
+                .then(function () {
+                  return attemptFetch(attemptNum + 1);
+                })
+                .catch(function (delayErr) {
+                  return {
+                    ok: false,
+                    res: null,
+                    status: 0,
+                    data: null,
+                    diagTag: "aborted",
+                    elapsedMs: Math.max(0, Date.now() - overallStart),
+                    attempts: attemptNum,
+                    retries: retryCount,
+                    aborted: true,
+                    error: delayErr
+                  };
+                });
             }
 
             return {
@@ -538,9 +689,11 @@
               res: null,
               status: 0,
               data: null,
-              diagTag: diagTag,
+              diagTag: finalTag,
               elapsedMs: elapsedMs,
               attempts: attemptNum,
+              retries: retryCount,
+              aborted: false,
               error: err
             };
           });
@@ -638,10 +791,37 @@
       getNavigatorLocks: getNavigatorLocks,
       classifyError: classifyError,
       formatErrorWithDiag: formatErrorWithDiag,
+      formatTimeoutDiagTag: formatTimeoutDiagTag,
+      isTimeoutDiagTag: isTimeoutDiagTag,
       logLoginDiag: logLoginDiag,
       fetchWithTimeout: fetchWithTimeout,
       fetchJsonWithRetry: fetchJsonWithRetry
     };
+
+    // Defensively unregister any stale Service Worker so /api/* is never intercepted on older iPadOS Safari
+    try {
+      if (
+        g.navigator &&
+        g.navigator.serviceWorker &&
+        typeof g.navigator.serviceWorker.getRegistrations === "function" &&
+        !g.__funengSwCleanupDone
+      ) {
+        g.__funengSwCleanupDone = true;
+        g.navigator.serviceWorker
+          .getRegistrations()
+          .then(function (regs) {
+            if (!regs || !regs.length) return;
+            for (var ri = 0; ri < regs.length; ri += 1) {
+              try {
+                regs[ri].unregister();
+              } catch (_) {}
+            }
+          })
+          .catch(function () {});
+      }
+    } catch (_) {
+      // ignore restricted serviceWorker access
+    }
 
     g.FunEngCompat = api;
     return api;

@@ -461,6 +461,35 @@ function isStaffRole(role) {
   return r === "admin" || r === "teacher";
 }
 
+const USER_WITH_AUTH_SELECT_SQL = `SELECT
+  u.login_id,
+  u.display_name,
+  u.full_name,
+  u.class,
+  u.class_number,
+  u.role,
+  u.points,
+  COALESCE(up.session_version, 1) AS session_version,
+  COALESCE(up.account_locked, 0) AS account_locked,
+  COALESCE(up.timeout_until_ms, 0) AS timeout_until_ms,
+  COALESCE(u.force_logout_ms, 0) AS force_logout_ms
+FROM users u
+LEFT JOIN user_profiles up ON LOWER(up.login_id) = LOWER(u.login_id)
+WHERE LOWER(u.login_id) = LOWER(?)`;
+
+async function queryUserWithAuthState(db, loginId) {
+  try {
+    return await db.prepare(USER_WITH_AUTH_SELECT_SQL).bind(loginId).first();
+  } catch (err) {
+    const msg = String(err?.message || err || "").toLowerCase();
+    if (msg.includes("no such table") || msg.includes("no such column")) {
+      await ensureHubTables(db);
+      return await db.prepare(USER_WITH_AUTH_SELECT_SQL).bind(loginId).first();
+    }
+    throw err;
+  }
+}
+
 async function requireAuthenticatedUser(request, env, url) {
   if (!hasSessionSecret(env)) {
     console.error(JSON.stringify({ event: "config_error", message: "SESSION_SECRET is not configured" }));
@@ -504,11 +533,9 @@ async function requireAuthenticatedUser(request, env, url) {
     }
   }
 
-  const user = await env.DB.prepare(`${USER_SELECT_SQL} WHERE LOWER(login_id) = LOWER(?)`)
-    .bind(session.sub)
-    .first();
+  const row = await queryUserWithAuthState(env.DB, session.sub);
 
-  if (!user) {
+  if (!row) {
     return {
       errorResponse: jsonResponse({ ok: false, error: "Account not found." }, 401, {
         "Set-Cookie": clearCookie
@@ -516,9 +543,24 @@ async function requireAuthenticatedUser(request, env, url) {
     };
   }
 
+  const user = {
+    login_id: row.login_id,
+    display_name: row.display_name,
+    full_name: row.full_name,
+    class: row.class,
+    class_number: row.class_number,
+    role: row.role,
+    points: row.points
+  };
+
   rememberVerifiedUserRole(user);
 
-  const authState = await getUserAuthState(env.DB, user.login_id);
+  const sv = Number(row.session_version);
+  const authState = {
+    sessionVersion: Number.isInteger(sv) && sv >= 1 ? sv : 1,
+    accountLocked: Boolean(row.account_locked),
+    forceLogoutMs: Number(row.force_logout_ms || 0)
+  };
   if (authState.accountLocked && !isStaffRole(user.role)) {
     return {
       errorResponse: jsonResponse(
@@ -990,33 +1032,53 @@ async function handleAdminWeeklyExport(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+function withMeHeaders(res, startedAt) {
+  const headers = new Headers(res.headers);
+  headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+  headers.set("Pragma", "no-cache");
+  headers.set("Expires", "0");
+  headers.set("Vary", "Cookie");
+  headers.set("Server-Timing", `total;dur=${Math.max(0, Date.now() - startedAt)}`);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 async function handleMe(request, env, url) {
+  const startedAt = Date.now();
   if (request.method !== "GET") {
-    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+    return withMeHeaders(
+      jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" }),
+      startedAt
+    );
   }
   const { user, loginIssuedMs, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) {
-    return errorResponse;
+    return withMeHeaders(errorResponse, startedAt);
   }
   // Heartbeat checks only need active session validation; avoid extra D1 writes/reads unless full=1
   if (url.searchParams.get("full") !== "1") {
-    return jsonResponse({ ok: true, user, login_issued_ms: loginIssuedMs }, 200);
+    return withMeHeaders(
+      jsonResponse({ ok: true, user, login_issued_ms: loginIssuedMs }, 200),
+      startedAt
+    );
   }
   await ensureHubTables(env.DB);
   const profile = await getUserProfile(env.DB, user.login_id);
-  return jsonResponse(
-    {
-      ok: true,
-      user: {
-        ...user,
-        streak_days: profile.streak_days,
-        equipped_avatar: profile.equipped_avatar,
-        equipped_frame: profile.equipped_frame,
-        equipped_title: profile.equipped_title,
-        equipped_note_style: profile.equipped_note_style
-      }
-    },
-    200
+  return withMeHeaders(
+    jsonResponse(
+      {
+        ok: true,
+        user: {
+          ...user,
+          streak_days: profile.streak_days,
+          equipped_avatar: profile.equipped_avatar,
+          equipped_frame: profile.equipped_frame,
+          equipped_title: profile.equipped_title,
+          equipped_note_style: profile.equipped_note_style
+        }
+      },
+      200
+    ),
+    startedAt
   );
 }
 

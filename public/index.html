@@ -7,8 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/hub/neon.css?v=36" />
-  <link rel="stylesheet" href="/hub/showroom.css?v=30" />
+  <link rel="stylesheet" href="/hub/neon.css?v=37" />
+  <link rel="stylesheet" href="/hub/showroom.css?v=31" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
   <link rel="stylesheet" href="/city3d/city3d.css?v=1" />
   <link rel="stylesheet" href="/house3d/house3d.css?v=1" />
@@ -739,10 +739,10 @@
 
   <div id="inboxToastHost" class="inbox-toast-host hidden"></div>
 
-  <script src="/hub/compat.js?v=1"></script>
-  <script src="/session-guard.js?v=2"></script>
-  <script src="/live/live-watchdog.js?v=4" defer></script>
-  <script type="module" src="/hub/app.js?v=76"></script>
+  <script src="/hub/compat.js?v=2"></script>
+  <script src="/session-guard.js?v=3"></script>
+  <script src="/live/live-watchdog.js?v=5" defer></script>
+  <script type="module" src="/hub/app.js?v=77"></script>
   <script>
     (function () {
       var bootStartMs = (window.FunEngCompat && window.FunEngCompat.bootStartMs) || Date.now();
@@ -768,6 +768,9 @@
       }
 
       function resetLoginUiFromBfcache() {
+        if (typeof window.__funengAbortBootSessionCheck === "function") {
+          try { window.__funengAbortBootSessionCheck(); } catch (_) {}
+        }
         var btn = document.getElementById("loginBtn");
         if (btn) {
           btn.disabled = false;
@@ -782,6 +785,35 @@
         }
       }
 
+      function isTimeoutTag(tag) {
+        if (window.FunEngCompat && typeof window.FunEngCompat.isTimeoutDiagTag === "function") {
+          return window.FunEngCompat.isTimeoutDiagTag(tag);
+        }
+        var s = String(tag || "");
+        return s === "timeout" || s.indexOf("timeout:") === 0;
+      }
+
+      function renderFallbackNotice(noticeEl, text) {
+        if (!noticeEl) return;
+        noticeEl.textContent = "";
+        var span = document.createElement("span");
+        span.className = "login-notice-text";
+        span.textContent = text;
+        noticeEl.appendChild(span);
+        var retryBtn = document.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.id = "loginRetryBtn";
+        retryBtn.className = "btn-ghost mini-btn login-retry-btn";
+        retryBtn.textContent = "Retry";
+        retryBtn.addEventListener("click", function () {
+          window.location.reload();
+        });
+        noticeEl.appendChild(retryBtn);
+        noticeEl.classList.remove("hidden");
+      }
+
+      var fallbackLoginBusy = false;
+
       function fallbackPostLogin(payload) {
         if (window.FunEngCompat && typeof window.FunEngCompat.fetchJsonWithRetry === "function") {
           return window.FunEngCompat.fetchJsonWithRetry(
@@ -793,12 +825,12 @@
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(payload)
             },
-            { timeoutMs: 22000, retries: 1, backoffMs: 1200, phase: "fallback_login" }
+            { timeoutMs: 25000, retries: 1, backoffMs: 1200, cacheBustRetry: true, phase: "fallback_login" }
           );
         }
         var startedAt = Date.now();
         var controller = typeof AbortController === "function" ? new AbortController() : null;
-        var timerId = controller ? setTimeout(function () { controller.abort(); }, 22000) : null;
+        var timerId = controller ? setTimeout(function () { controller.abort(); }, 25000) : null;
         return fetch("/api/login", {
           method: "POST",
           credentials: "same-origin",
@@ -826,7 +858,10 @@
           .catch(function (err) {
             if (timerId !== null) clearTimeout(timerId);
             var elapsedMs = Math.max(0, Date.now() - startedAt);
-            var tag = err && err.name === "AbortError" ? "timeout" : (navigator.onLine === false ? "offline" : "network");
+            var tag =
+              err && err.name === "AbortError"
+                ? "timeout: /api/login " + String(elapsedMs) + "ms r0"
+                : (navigator.onLine === false ? "offline" : "network");
             logDiag({ event: "login_diag", phase: "fallback_login", tag: tag, elapsed_ms: elapsedMs });
             return { ok: false, status: 0, data: null, diagTag: tag, elapsedMs: elapsedMs, error: err };
           });
@@ -842,18 +877,21 @@
         loading.classList.add("hidden");
         loginForm.classList.remove("hidden");
 
-        var tag = explicitTag || window.__arcadeBootError || (navigator.onLine === false ? "offline" : "timeout");
         var elapsedMs = Math.max(0, Date.now() - bootStartMs);
+        var defaultTimeoutTag =
+          window.FunEngCompat && typeof window.FunEngCompat.formatTimeoutDiagTag === "function"
+            ? window.FunEngCompat.formatTimeoutDiagTag("/hub/app.js", elapsedMs, 0)
+            : "timeout: /hub/app.js " + String(elapsedMs) + "ms r0";
+        var tag = explicitTag || window.__arcadeBootError || (navigator.onLine === false ? "offline" : defaultTimeoutTag);
         logDiag({ event: "login_diag", phase: "boot_fallback", tag: tag, elapsed_ms: elapsedMs });
 
         if (notice && !alreadyShown) {
           var baseMsg =
             reason ||
             (window.__arcadeBootError
-              ? "Browser startup issue detected. Enter your ID to log in or refresh the page."
-              : "Mobile connection took too long while loading. Enter your ID to log in or refresh the page.");
-          notice.textContent = formatDiag(baseMsg, tag);
-          notice.classList.remove("hidden");
+              ? "Still connecting. You can log in below or tap Retry."
+              : "Still connecting. You can log in below or tap Retry.");
+          renderFallbackNotice(notice, formatDiag(baseMsg, tag));
         }
 
         if (loginForm.getAttribute("data-fallback-bound") === "1") return;
@@ -861,6 +899,11 @@
         loginForm.addEventListener("submit", function (e) {
           if (window.__arcadeBooted) return;
           e.preventDefault();
+          if (fallbackLoginBusy) return;
+          fallbackLoginBusy = true;
+          if (typeof window.__funengAbortBootSessionCheck === "function") {
+            try { window.__funengAbortBootSessionCheck(); } catch (_) {}
+          }
           var errEl = document.getElementById("errorMsg");
           var btn = document.getElementById("loginBtn");
           if (errEl) errEl.textContent = "";
@@ -880,7 +923,7 @@
               var failTag = (result && result.diagTag) || (result && result.status ? "http_" + result.status : "network");
               var baseErr =
                 (result && result.data && result.data.error) ||
-                (failTag === "timeout"
+                (isTimeoutTag(failTag)
                   ? "Login request took too long. Please check Wi-Fi and try again."
                   : failTag === "offline"
                     ? "Device appears offline. Reconnect Wi-Fi and try again."
@@ -897,6 +940,7 @@
               if (errEl) errEl.textContent = formatDiag("Unexpected error during login. Please reload and try again.", failTag);
             })
             .then(function () {
+              fallbackLoginBusy = false;
               if (btn) {
                 btn.disabled = false;
                 btn.textContent = "LOG IN & ENTER ARCADE";
@@ -908,7 +952,7 @@
       window.addEventListener("arcade:boot-error", function (event) {
         var detail = event && event.detail ? event.detail : null;
         revealFallbackLogin(
-          "Browser startup issue detected. Enter your ID to log in or refresh the page.",
+          "Still connecting. You can log in below or tap Retry.",
           detail && detail.tag ? detail.tag : window.__arcadeBootError
         );
       });

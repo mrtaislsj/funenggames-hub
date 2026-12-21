@@ -22,9 +22,8 @@ import { createFishingZoneController } from "./fishing-zone.js?v=5";
 import { createClassPetController } from "./class-pet.js?v=7";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=4";
-import { CityHouse3DHost } from "../shared3d/city-house-host.js?v=1";
-import { createCity3DController } from "../city3d/city3d-scene.js?v=1";
-import { createHouse3DController } from "../house3d/house3d-scene.js?v=1";
+let _cityHouse3DHost = null;
+let _cityHouse3DHostPromise = null;
 import {
   createSafariIconCanvas,
   parseEquippedPokemonId,
@@ -5714,67 +5713,89 @@ const pohCtrl = createPohController({
   onNotify: (msg) => showBanner(msg)
 });
 
-const cityHouse3DHost = new CityHouse3DHost({
-  getUser: () => state.user,
-  getItemCatalog: () =>
-    Object.fromEntries(
-      [...(state.shopItems || []), ...(state.furnitureItems || [])].map((x) => [x.id, x])
-    ),
-  getOwnedIds: () => state.ownedIds || [],
-  getSafariDex: () => state.safariDex,
-  getHudPoints: () => state.user?.points ?? 0,
-  onPointsChanged: (pts) => {
-    if (state.user) state.user.points = pts;
-    renderWelcomeHud();
-  },
-  onOpenStudentProfile: (cls, num) => openStudentProfile(cls, num),
-  onNotify: (msg) => showBanner(msg),
-  onEnterHouse: ({ visitTarget = "", fromPlotId = "" } = {}) => {
-    switchView("poh", { visitTarget, fromPlotId, doorTransition: true });
-  },
-  onBackToCity: ({ fromPlotId = "" } = {}) => {
-    switchView("city", { fromPlotId, doorTransition: true });
-  },
-  onOpenShop: () => {
-    state.shopCategory = "furniture";
-    switchView("shop");
-  },
-  onNavigateLandmark: (lm) => {
-    if (!lm) return;
-    if (lm.id === "landmark_greenhouse") {
-      openSkylineGreenhouse();
-      return;
-    }
-    if (lm.id === "landmark_pinboard") {
-      openClassPinboard();
-      return;
-    }
-    if (lm.id === "landmark_playground") {
-      openClassPlayground();
-      return;
-    }
-    if (lm.id === "landmark_colosseum") {
-      if (isLockedByActiveLiveSession()) {
-        audio.play("error");
-        showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
-        navigateToLiveStage();
+function getCityHouse3DHostCallbacks() {
+  return {
+    getUser: () => state.user,
+    getItemCatalog: () =>
+      Object.fromEntries(
+        [...(state.shopItems || []), ...(state.furnitureItems || [])].map((x) => [x.id, x])
+      ),
+    getOwnedIds: () => state.ownedIds || [],
+    getSafariDex: () => state.safariDex,
+    getHudPoints: () => state.user?.points ?? 0,
+    onPointsChanged: (pts) => {
+      if (state.user) state.user.points = pts;
+      renderWelcomeHud();
+    },
+    onOpenStudentProfile: (cls, num) => openStudentProfile(cls, num),
+    onNotify: (msg) => showBanner(msg),
+    onEnterHouse: ({ visitTarget = "", fromPlotId = "" } = {}) => {
+      switchView("poh", { visitTarget, fromPlotId, doorTransition: true });
+    },
+    onBackToCity: ({ fromPlotId = "" } = {}) => {
+      switchView("city", { fromPlotId, doorTransition: true });
+    },
+    onOpenShop: () => {
+      state.shopCategory = "furniture";
+      switchView("shop");
+    },
+    onNavigateLandmark: (lm) => {
+      if (!lm) return;
+      if (lm.id === "landmark_greenhouse") {
+        openSkylineGreenhouse();
         return;
       }
-      audio.play("portal");
-      window.location.href = "/past-trial.html";
-      return;
+      if (lm.id === "landmark_pinboard") {
+        openClassPinboard();
+        return;
+      }
+      if (lm.id === "landmark_playground") {
+        openClassPlayground();
+        return;
+      }
+      if (lm.id === "landmark_colosseum") {
+        if (isLockedByActiveLiveSession()) {
+          audio.play("error");
+          showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
+          navigateToLiveStage();
+          return;
+        }
+        audio.play("portal");
+        window.location.href = "/past-trial.html";
+        return;
+      }
+      if (lm.routeType === "view" && lm.routeTarget) {
+        if (lm.routeTarget === "shop") state.shopCategory = "furniture";
+        switchView(lm.routeTarget);
+      }
     }
-    if (lm.routeType === "view" && lm.routeTarget) {
-      if (lm.routeTarget === "shop") state.shopCategory = "furniture";
-      switchView(lm.routeTarget);
-    }
-  }
-});
+  };
+}
 
-cityHouse3DHost.registerControllers({
-  createCityController: createCity3DController,
-  createHouseController: createHouse3DController
-});
+function loadCityHouse3DHost() {
+  if (_cityHouse3DHost) return Promise.resolve(_cityHouse3DHost);
+  if (!_cityHouse3DHostPromise) {
+    _cityHouse3DHostPromise = Promise.all([
+      import("../shared3d/city-house-host.js?v=1"),
+      import("../city3d/city3d-scene.js?v=1"),
+      import("../house3d/house3d-scene.js?v=1")
+    ])
+      .then(([hostMod, cityMod, houseMod]) => {
+        const host = new hostMod.CityHouse3DHost(getCityHouse3DHostCallbacks());
+        host.registerControllers({
+          createCityController: cityMod.createCity3DController,
+          createHouseController: houseMod.createHouse3DController
+        });
+        _cityHouse3DHost = host;
+        return host;
+      })
+      .catch((err) => {
+        _cityHouse3DHostPromise = null;
+        throw err;
+      });
+  }
+  return _cityHouse3DHostPromise;
+}
 
 function syncFeatureLockBadges() {
   const features = state.classLocks?.features || {};
@@ -6056,7 +6077,7 @@ function switchView(view, opts = {}) {
     pohCtrl.unmount();
   }
   if ((state.activeView === "city" || state.activeView === "poh") && view !== "city" && view !== "poh") {
-    cityHouse3DHost.unmountView();
+    _cityHouse3DHost?.unmountView();
   }
   if (state.activeView === "padlet" && view !== "padlet") {
     padletCtrl.unmount();
@@ -6081,21 +6102,37 @@ function switchView(view, opts = {}) {
   if (view === "padlet") padletCtrl.mount(opts);
   if (view === "shop") renderShop();
   if (view === "city") {
-    void cityHouse3DHost.mount(document.getElementById("cityRoot"), "city", {
-      fromPlotId: opts.fromPlotId || "",
-      doorTransition: Boolean(opts.doorTransition)
-    });
+    void loadCityHouse3DHost()
+      .then((host) => {
+        if (state.activeView !== "city") return;
+        return host.mount(document.getElementById("cityRoot"), "city", {
+          fromPlotId: opts.fromPlotId || "",
+          doorTransition: Boolean(opts.doorTransition)
+        });
+      })
+      .catch(() => {
+        showBanner("3D City is unavailable on this browser.");
+      });
   }
   if (view === "defend") defendCtrl.mount(opts.defendClass || "");
   if (view === "fishing") fishingCtrl.mount();
   if (view === "pet") classPetCtrl.mount();
   if (view === "xmas") xmasJumbleCtrl.mount();
   if (view === "poh") {
-    void cityHouse3DHost.mount(document.getElementById("pohRoot"), "house", {
-      visitTarget: opts.visitTarget ?? opts.visitLoginId ?? "",
-      fromPlotId: opts.fromPlotId || "",
-      doorTransition: Boolean(opts.doorTransition)
-    });
+    void loadCityHouse3DHost()
+      .then((host) => {
+        if (state.activeView !== "poh") return;
+        return host.mount(document.getElementById("pohRoot"), "house", {
+          visitTarget: opts.visitTarget ?? opts.visitLoginId ?? "",
+          fromPlotId: opts.fromPlotId || "",
+          doorTransition: Boolean(opts.doorTransition)
+        });
+      })
+      .catch(() => {
+        if (state.activeView === "poh") {
+          pohCtrl.mount(opts);
+        }
+      });
   }
   if (view === "profile") {
     if (!opts.keepViewingProfile) {
@@ -6136,7 +6173,7 @@ function redirectToLoginNow(reason = "timed_out") {
     defendCtrl.unmount();
     fishingCtrl.unmount();
     pohCtrl.unmount();
-    cityHouse3DHost.unmountView();
+    _cityHouse3DHost?.unmountView();
     padletCtrl.unmount();
     inboxCtrl.stop();
   } catch {
@@ -6195,7 +6232,58 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-function showLogin(customNotice = "") {
+let bootCheckController = null;
+let loginInFlight = false;
+
+function abortPendingBootCheck() {
+  if (bootCheckController) {
+    try {
+      bootCheckController.abort();
+    } catch {
+      // ignore
+    }
+    bootCheckController = null;
+  }
+}
+window.__funengAbortBootSessionCheck = abortPendingBootCheck;
+
+function isTimeoutDiag(diagTag) {
+  if (window.FunEngCompat && typeof window.FunEngCompat.isTimeoutDiagTag === "function") {
+    return window.FunEngCompat.isTimeoutDiagTag(diagTag);
+  }
+  const s = String(diagTag || "");
+  return s === "timeout" || s.startsWith("timeout:");
+}
+
+function renderLoginNotice(noticeEl, message, { showRetry = false } = {}) {
+  if (!noticeEl) return;
+  if (!message) {
+    noticeEl.textContent = "";
+    noticeEl.classList.add("hidden");
+    return;
+  }
+  noticeEl.textContent = "";
+  const span = document.createElement("span");
+  span.className = "login-notice-text";
+  span.textContent = message;
+  noticeEl.appendChild(span);
+  if (showRetry) {
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.id = "loginRetryBtn";
+    retryBtn.className = "btn-ghost mini-btn login-retry-btn";
+    retryBtn.textContent = "Retry";
+    retryBtn.addEventListener("click", () => {
+      retryBtn.disabled = true;
+      retryBtn.textContent = "Retrying...";
+      void restoreSession({ fromRetry: true });
+    });
+    noticeEl.appendChild(retryBtn);
+  }
+  noticeEl.classList.remove("hidden");
+}
+
+function showLogin(customNotice = "", { showRetry = false } = {}) {
   stopSessionHeartbeat();
   document.getElementById("loadingView").classList.add("hidden");
   document.getElementById("hubView").classList.add("hidden");
@@ -6208,23 +6296,19 @@ function showLogin(customNotice = "") {
   const blindGuess = params.get("blind_guess");
   const notice = document.getElementById("loginNotice");
   if (customNotice) {
-    notice.textContent = customNotice;
-    notice.classList.remove("hidden");
+    renderLoginNotice(notice, customNotice, { showRetry });
   } else if (blindGuess) {
-    notice.textContent = "You were timed out for 60 seconds for blind-guessing / spamming questions. Please read each question carefully when you log back in.";
-    notice.classList.remove("hidden");
+    renderLoginNotice(notice, "You were timed out for 60 seconds for blind-guessing / spamming questions. Please read each question carefully when you log back in.");
   } else if (accountLocked) {
-    notice.textContent = "Your account has been locked by your teacher. Please ask your teacher to unlock it.";
-    notice.classList.remove("hidden");
+    renderLoginNotice(notice, "Your account has been locked by your teacher. Please ask your teacher to unlock it.");
   } else if (timedOut) {
-    notice.textContent = "You were timed out and signed out by your teacher. Please log in again.";
-    notice.classList.remove("hidden");
+    renderLoginNotice(notice, "You were timed out and signed out by your teacher. Please log in again.");
   } else if (lockedGame) {
-    notice.textContent = `🔒 "${lockedGame}" is currently locked by your teacher.`;
-    notice.classList.remove("hidden");
+    renderLoginNotice(notice, `"${lockedGame}" is currently locked by your teacher.`);
   } else if (restrictedGame) {
-    notice.textContent = `🔒 "${restrictedGame}" is only available for Class 4A.`;
-    notice.classList.remove("hidden");
+    renderLoginNotice(notice, `"${restrictedGame}" is only available for Class 4A.`);
+  } else {
+    renderLoginNotice(notice, "");
   }
 }
 
@@ -6333,7 +6417,7 @@ function initPostLoginHubSystems() {
   }
 }
 
-async function loadHubData({ phase = "hub_bootstrap" } = {}) {
+async function loadHubData({ phase = "hub_bootstrap", signal = null } = {}) {
   const result = await fetchJsonCompat(
     "/api/hub",
     {
@@ -6341,8 +6425,11 @@ async function loadHubData({ phase = "hub_bootstrap" } = {}) {
       credentials: "same-origin",
       cache: "no-store"
     },
-    { timeoutMs: 22000, retries: 1, backoffMs: 1200, phase }
+    { timeoutMs: 22000, retries: 1, backoffMs: 1200, cacheBustRetry: true, phase, signal }
   );
+  if (result.aborted) {
+    return { ok: false, aborted: true, status: 0, diagTag: "aborted", elapsedMs: result.elapsedMs };
+  }
   const data = result.data;
   if (!result.ok || !data?.ok || !data?.user) {
     return {
@@ -6470,10 +6557,51 @@ async function loadHubData({ phase = "hub_bootstrap" } = {}) {
   return { ok: true };
 }
 
-async function restoreSession() {
+async function restoreSession({ fromRetry = false } = {}) {
+  abortPendingBootCheck();
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  bootCheckController = controller;
+  const signal = controller ? controller.signal : null;
   let lockedNotice = "";
+  let retryNotice = "";
   try {
-    const result = await loadHubData();
+    // Lightweight uncached session probe first so logged-out visits never pull /api/hub
+    const meResult = await fetchJsonCompat(
+      "/api/me",
+      {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store"
+      },
+      { timeoutMs: 10000, retries: 1, backoffMs: 900, cacheBustRetry: true, phase: "boot_session", signal }
+    );
+    if (meResult.aborted || (signal && signal.aborted)) {
+      return;
+    }
+    if (meResult.status === 401) {
+      showLogin("");
+      return;
+    }
+    if (meResult.status === 403 && meResult.data?.accountLocked) {
+      lockedNotice = meResult.data?.error || "Your account has been locked by your teacher.";
+      showLogin(lockedNotice);
+      return;
+    }
+    if (!meResult.ok || !meResult.data?.ok || !meResult.data?.user) {
+      const diagTag = meResult.diagTag || (meResult.status ? `http_${meResult.status}` : "network");
+      const baseMsg =
+        diagTag === "offline"
+          ? "Device appears offline. Reconnect Wi-Fi and tap Retry."
+          : "Still connecting. You can log in below or tap Retry.";
+      retryNotice = formatErrorWithDiag(baseMsg, diagTag);
+      showLogin(retryNotice, { showRetry: true });
+      return;
+    }
+
+    const result = await loadHubData({ phase: fromRetry ? "boot_retry_hub" : "hub_bootstrap", signal });
+    if (result.aborted || (signal && signal.aborted)) {
+      return;
+    }
     if (result.ok) {
       const nextPath = getSafeNextPath();
       if (nextPath) {
@@ -6484,11 +6612,29 @@ async function restoreSession() {
     }
     if (result.accountLocked) {
       lockedNotice = result.error || "Your account has been locked by your teacher.";
+    } else if (result.status !== 401) {
+      const diagTag = result.diagTag || (result.status ? `http_${result.status}` : "network");
+      retryNotice = formatErrorWithDiag("Still connecting. You can log in below or tap Retry.", diagTag);
     }
-  } catch {
-    // Fall back to login form
+  } catch (err) {
+    if (signal && signal.aborted) return;
+    const diagTag =
+      window.FunEngCompat && typeof window.FunEngCompat.classifyError === "function"
+        ? window.FunEngCompat.classifyError(err)
+        : `js_error: ${err?.name || "Error"}`;
+    retryNotice = formatErrorWithDiag("Still connecting. You can log in below or tap Retry.", diagTag);
+  } finally {
+    if (bootCheckController === controller) {
+      bootCheckController = null;
+    }
   }
-  showLogin(lockedNotice);
+  if (lockedNotice) {
+    showLogin(lockedNotice);
+  } else if (retryNotice) {
+    showLogin(retryNotice, { showRetry: true });
+  } else {
+    showLogin("");
+  }
 }
 
 // Event Wiring
@@ -6930,6 +7076,11 @@ document.getElementById("adminResetAllBtn").addEventListener("click", (e) => {
 
 document.getElementById("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (loginInFlight) return;
+  loginInFlight = true;
+  // Immediately abort any still-pending boot /api/me or /api/hub request so login runs unimpeded
+  abortPendingBootCheck();
+
   const errorMsg = document.getElementById("errorMsg");
   const loginBtn = document.getElementById("loginBtn");
   errorMsg.textContent = "";
@@ -6949,14 +7100,14 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
           password: document.getElementById("password").value
         })
       },
-      { timeoutMs: 22000, retries: 1, backoffMs: 1200, phase: "login" }
+      { timeoutMs: 25000, retries: 1, backoffMs: 1200, cacheBustRetry: true, phase: "login" }
     );
     const data = result.data;
     if (!result.ok || !data?.ok) {
       const diagTag = result.diagTag || (result.status ? `http_${result.status}` : "network");
       const baseErr =
         data?.error ||
-        (diagTag === "timeout"
+        (isTimeoutDiag(diagTag)
           ? "Login request took too long. Please check Wi-Fi and try again."
           : diagTag === "offline"
             ? "Device appears offline. Reconnect Wi-Fi and try again."
@@ -6967,6 +7118,7 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
       return;
     }
 
+    renderLoginNotice(document.getElementById("loginNotice"), "");
     const nextPath = getSafeNextPath();
     if (nextPath) {
       window.location.assign(nextPath);
@@ -6988,6 +7140,7 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
         : `js_error: ${err?.name || "Error"}`;
     errorMsg.textContent = formatErrorWithDiag("Network error during login. Please try again.", diagTag);
   } finally {
+    loginInFlight = false;
     loginBtn.disabled = false;
     loginBtn.textContent = "LOG IN & ENTER ARCADE";
   }
@@ -7179,12 +7332,15 @@ function initLiveHubWidgets() {
 
 window.addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
+  abortPendingBootCheck();
+  loginInFlight = false;
   const loginBtn = document.getElementById("loginBtn");
   if (loginBtn) {
     loginBtn.disabled = false;
     loginBtn.textContent = "LOG IN & ENTER ARCADE";
   }
   if (!state.user) {
+    document.getElementById("loadingView")?.classList.add("hidden");
     void restoreSession();
   } else if (!sessionRedirecting) {
     void checkActiveSessionHeartbeat();

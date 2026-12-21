@@ -3711,6 +3711,22 @@
   color: #e2e8f0;
 }
 
+@media (max-height: 820px) {
+  .login-welcome-card {
+    padding: 9px 12px;
+    margin-bottom: 2px;
+    border-radius: 11px;
+  }
+  .login-welcome-title {
+    font-size: 14.5px;
+    margin-bottom: 3px;
+  }
+  .login-welcome-sub {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+}
+
 /* Mega Shop Tier 5-7 Limited Stock Pills & Bigger Tier 6-7 + Kirby Sprites */
 .stock-pill {
   display: inline-flex;

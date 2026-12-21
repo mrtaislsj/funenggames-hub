@@ -179,21 +179,23 @@ describe("older iPadOS Safari compatibility & /api/login resilience", () => {
     }
   });
 
-  it("retries once with backoff on transient timeout and emits crisp diagnostic tags with elapsed_ms", async () => {
+  it("retries once with backoff + cache-busting _rt param on transient timeout, supports external abort, and emits endpoint/ms/retry diagnostic tags", async () => {
     const compat = globalThis.FunEngCompat;
     let calls = 0;
+    const seenUrls = [];
 
-    // 1) Transient timeout on attempt 1, succeeds on attempt 2
+    // 1) Transient timeout on attempt 1, succeeds on attempt 2 with _rt=<timestamp>
     const recovered = await compat.fetchJsonWithRetry(
-      `${ORIGIN}/api/login`,
-      { method: "POST" },
+      `${ORIGIN}/api/me`,
+      { method: "GET" },
       {
         timeoutMs: 35,
         retries: 1,
         backoffMs: 15,
         phase: "retry_test",
-        fetchImpl: (_url, init) => {
+        fetchImpl: (url, init) => {
           calls += 1;
+          seenUrls.push(String(url));
           if (calls === 1) {
             return new Promise((_resolve, reject) => {
               init.signal?.addEventListener("abort", () => {
@@ -208,14 +210,16 @@ describe("older iPadOS Safari compatibility & /api/login resilience", () => {
       }
     );
     expect(calls).toBe(2);
+    expect(seenUrls[0]).toBe(`${ORIGIN}/api/me`);
+    expect(seenUrls[1]).toMatch(/\/api\/me\?_rt=\d+$/);
     expect(recovered.ok).toBe(true);
     expect(recovered.attempts).toBe(2);
     expect(recovered.elapsedMs).toBeGreaterThanOrEqual(30);
 
-    // 2) Persistent timeout returns diagTag "timeout"
+    // 2) Persistent timeout returns detailed diagTag "timeout: /api/me <ms>ms r1"
     const timedOut = await compat.fetchJsonWithRetry(
-      `${ORIGIN}/api/login`,
-      { method: "POST" },
+      `${ORIGIN}/api/me`,
+      { method: "GET" },
       {
         timeoutMs: 25,
         retries: 1,
@@ -232,9 +236,40 @@ describe("older iPadOS Safari compatibility & /api/login resilience", () => {
       }
     );
     expect(timedOut.ok).toBe(false);
-    expect(timedOut.diagTag).toBe("timeout");
+    expect(timedOut.diagTag).toMatch(/^timeout: \/api\/me \d+ms r1$/);
+    expect(compat.isTimeoutDiagTag(timedOut.diagTag)).toBe(true);
     expect(timedOut.attempts).toBe(2);
-    expect(compat.formatErrorWithDiag("Login request took too long.", timedOut.diagTag)).toContain("[timeout]");
+    expect(compat.formatErrorWithDiag("Still connecting.", timedOut.diagTag)).toMatch(/\[timeout: \/api\/me \d+ms r1\]$/);
+
+    // 2b) External AbortController cancels a stalled boot check immediately without retrying
+    const extCtrl = new AbortController();
+    let abortedCalls = 0;
+    const stalledPromise = compat.fetchJsonWithRetry(
+      `${ORIGIN}/api/me`,
+      { method: "GET" },
+      {
+        timeoutMs: 10000,
+        retries: 1,
+        backoffMs: 10,
+        phase: "abort_test",
+        signal: extCtrl.signal,
+        fetchImpl: (_url, init) => {
+          abortedCalls += 1;
+          return new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => {
+              const err = new Error("Aborted");
+              err.name = "AbortError";
+              reject(err);
+            });
+          });
+        }
+      }
+    );
+    extCtrl.abort();
+    const abortedRes = await stalledPromise;
+    expect(abortedCalls).toBe(1);
+    expect(abortedRes.aborted).toBe(true);
+    expect(abortedRes.diagTag).toBe("aborted");
 
     // 3) HTTP 502 produces "http_502" without unnecessary retry
     let badGwCalls = 0;
@@ -278,12 +313,27 @@ describe("older iPadOS Safari compatibility & /api/login resilience", () => {
     // Zero regex lookbehinds in padlet-profanity.js (Safari < 16.4 parse-time SyntaxError)
     expect(profanityJs).not.toMatch(/\(\?<[=!]/);
 
-    // Zero top-level static "three" / 90+ live mode diorama imports in defend-ui / safari-ui / rs-midi-player / app
+    // Zero top-level static "three" / 3D City / House / 90+ live mode diorama imports in defend-ui / safari-ui / rs-midi-player / app
     expect(defendUiJs).not.toMatch(/^import\s+.*defend-3d-world/m);
     expect(safariUiJs).not.toMatch(/^import\s+.*safari-3d-world/m);
     expect(safariUiJs).not.toMatch(/^import\s+.*safari-3d-battle/m);
     expect(midiJs).not.toMatch(/^import\s+.*spessasynth_lib/m);
     expect(appJs).not.toMatch(/^import\s+.*mp-reports/m);
+    expect(appJs).not.toMatch(/^import\s+.*city-house-host/m);
+    expect(appJs).not.toMatch(/^import\s+.*city3d-scene/m);
+    expect(appJs).not.toMatch(/^import\s+.*house3d-scene/m);
+
+    // Calm Wi-Fi-neutral classroom copy (no "Mobile connection took too long") + Retry button
+    expect(indexHtml).not.toContain("Mobile connection took too long");
+    expect(indexHtml).toContain("Still connecting. You can log in below or tap Retry.");
+    expect(appJs).toContain("Still connecting. You can log in below or tap Retry.");
+    expect(appJs).toContain('"/api/me"');
+
+    // /api/me returns fast uncached JSON with Server-Timing even when logged out
+    const meUnauth = await exports.default.fetch(new Request(`${ORIGIN}/api/me`, { method: "GET" }));
+    expect(meUnauth.status).toBe(401);
+    expect(meUnauth.headers.get("Cache-Control")).toContain("no-store");
+    expect(meUnauth.headers.get("Server-Timing")).toMatch(/^total;dur=\d+/);
 
     // Zero AbortSignal.timeout across auth/login/guard files
     for (const src of [indexHtml, compatJs, appJs, guardJs, watchdogJs]) {

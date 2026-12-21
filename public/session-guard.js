@@ -20,6 +20,7 @@
   let sessionActive = isProtectedPage;
   let redirecting = false;
   let inFlightVerify = null;
+  let inFlightVerifyController = null;
   let consecutiveNetFails = 0;
   let currentUserRole = "";
   let overlayHost = null;
@@ -379,11 +380,15 @@
 
     if (inFlightVerify) return inFlightVerify;
     inFlightVerify = (async () => {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      inFlightVerifyController = controller;
+      const timerId = controller ? setTimeout(() => { try { controller.abort(); } catch {} }, 10000) : null;
       try {
         const res = await nativeFetch("/api/me", {
           method: "GET",
           credentials: "same-origin",
-          cache: "no-store"
+          cache: "no-store",
+          signal: controller ? controller.signal : undefined
         });
         consecutiveNetFails = 0;
 
@@ -431,6 +436,10 @@
           showOfflineLock("NETWORK UNREACHABLE — RECONNECT WI-FI");
         }
       } finally {
+        if (timerId !== null) clearTimeout(timerId);
+        if (inFlightVerifyController === controller) {
+          inFlightVerifyController = null;
+        }
         inFlightVerify = null;
       }
     })();
@@ -455,8 +464,17 @@
   // Re-check immediately on Safari Back-Forward Cache (bfcache) restore
   window.addEventListener("pageshow", (event) => {
     if (redirecting) return;
-    if (event.persisted || isProtectedPage) {
-      if (isProtectedPage || isHubVisible()) sessionActive = true;
+    if (event.persisted && inFlightVerifyController) {
+      try {
+        inFlightVerifyController.abort();
+      } catch {}
+      inFlightVerifyController = null;
+      inFlightVerify = null;
+    }
+    if (isProtectedPage || isHubVisible()) {
+      sessionActive = true;
+    }
+    if (isProtectedPage || hasActiveSession()) {
       void verifySessionNow({ force: Boolean(event.persisted || isProtectedPage) });
     }
   });

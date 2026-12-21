@@ -2730,11 +2730,11 @@ async function handlePadletImageSearch(request, env, url) {
     return jsonResponse({ ok: false, blocked: Boolean(validated.blocked), error: validated.error }, 400);
   }
 
-  const cacheKey = `/shared/padlet/img?q=${encodeURIComponent(validated.normalizedQuery.toLowerCase())}`;
+  const cacheKey = `/shared/padlet/img/v2?q=${encodeURIComponent(validated.normalizedQuery.toLowerCase())}`;
   const data = await withSharedEdgeCache(cacheKey, 86400, () =>
     fetchKidSafeImages(validated.normalizedQuery, env)
   );
-  return jsonResponse(data, 200);
+  return jsonResponse(data, data?.ok === false ? 503 : 200);
 }
 
 function pinboardActiveCachePath(classKey) {

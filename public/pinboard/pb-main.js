@@ -1392,7 +1392,7 @@ async function runSafeImageSearch(query) {
     const img = document.createElement("img");
     img.loading = "lazy";
     img.referrerPolicy = "no-referrer";
-    img.src = item.thumbUrl || item.fullUrl;
+    img.src = item.thumbUrl || item.imageUrl || item.fullUrl;
     img.alt = item.title || q;
 
     const cap = document.createElement("span");
@@ -1401,7 +1401,11 @@ async function runSafeImageSearch(query) {
     tile.appendChild(img);
     tile.appendChild(cap);
     tile.addEventListener("click", () => {
-      attachPictureToDraft(item.fullUrl || item.thumbUrl, item.thumbUrl || item.fullUrl, item.title || q);
+      attachPictureToDraft(
+        item.imageUrl || item.fullUrl || item.thumbUrl,
+        item.thumbUrl || item.imageUrl || item.fullUrl,
+        item.title || q
+      );
     });
     grid.appendChild(tile);
   }

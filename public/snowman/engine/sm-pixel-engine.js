@@ -63,9 +63,9 @@ export class SnowmanPixelEngine {
 
   setAspectProfile(containerWidth, containerHeight) {
     const ratio = containerWidth / Math.max(1, containerHeight);
-    // 4:3 classroom iPad portrait/landscape vs 16:9 desktop projector
-    const targetH = ratio < 1.52 ? 360 : 270;
     const targetW = 480;
+    const clampedRatio = Math.max(1.0, Math.min(1.85, ratio));
+    const targetH = Math.max(260, Math.min(440, Math.round(targetW / clampedRatio)));
 
     if (targetW !== this.bufferW || targetH !== this.bufferH) {
       this.bufferW = targetW;

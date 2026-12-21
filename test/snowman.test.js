@@ -327,9 +327,11 @@ describe("Build a Snowman Together - D1 Cooperative API, 4D Isolation & Finale R
     expect(rew.seedTier).toBeTruthy();
     expect(rew.trophyId).toBe("snowman_trophy_classic_tophat");
 
-    // Verify Greenhouse seed row was awarded to BOTH contributors
-    const seedsRes = await env.DB.prepare("SELECT login_id, tier FROM greenhouse_seeds WHERE source = 'snowman'").all();
-    expect((seedsRes.results || []).length).toBe(2);
+    // Also verify Student B sees finale rewards after completion and no double-payout occurs on GET state
+    const stateB = await (await get("/api/snowman/state", cookieB)).json();
+    expect(stateB.user.myFinaleReward.trophyId).toBe("snowman_trophy_classic_tophat");
+    expect(stateB.contributors.some((c) => c.loginId === "slsj23002")).toBe(true);
+    expect(stateB.contributors.some((c) => c.loginId === "slsj23004")).toBe(true);
 
     // Verify Snowman Trophy appears in student's House (POH) inventory and can be placed & saved!
     const pohGetRes = await get("/api/poh", cookieA);

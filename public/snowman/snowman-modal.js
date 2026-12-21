@@ -100,6 +100,10 @@ class SnowmanModalSession {
 
     this._syncViewportSizing();
     this.engine.start();
+    this._syncRafId = requestAnimationFrame(() => {
+      this._syncRafId = null;
+      if (this.isOpen) this._syncViewportSizing();
+    });
     this.audio.unlockOnGesture();
     this.audio.startAmbientCrackle();
 
@@ -124,6 +128,10 @@ class SnowmanModalSession {
     this.isOpen = false;
 
     this._stopPolling();
+    if (this._syncRafId) {
+      cancelAnimationFrame(this._syncRafId);
+      this._syncRafId = null;
+    }
 
     this.backdropEl.removeEventListener("pointerdown", this._onBackdropClick);
     window.removeEventListener("keydown", this._onKeyDown);

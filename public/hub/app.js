@@ -5873,17 +5873,28 @@ let _snowmanAssetsPromise = null;
 function ensureSnowmanModalAssetsLoaded() {
   if (_snowmanAssetsPromise) return _snowmanAssetsPromise;
   _snowmanAssetsPromise = new Promise((resolve, reject) => {
-    if (!document.getElementById("snowmanModalCssLink")) {
+    const cssReady = new Promise((resCss) => {
+      const existing = document.getElementById("snowmanModalCssLink");
+      if (existing) {
+        resCss();
+        return;
+      }
       const link = document.createElement("link");
       link.id = "snowmanModalCssLink";
       link.rel = "stylesheet";
-      link.href = "/snowman/snowman.css?v=1";
+      link.href = "/snowman/snowman.css?v=2";
+      const done = () => resCss();
+      link.addEventListener("load", done, { once: true });
+      link.addEventListener("error", done, { once: true });
+      setTimeout(done, 1500);
       document.head.appendChild(link);
-    }
-    import("/snowman/snowman-modal.js?v=1").then(resolve).catch((err) => {
-      _snowmanAssetsPromise = null;
-      reject(err);
     });
+    Promise.all([import("/snowman/snowman-modal.js?v=2"), cssReady])
+      .then(([mod]) => resolve(mod))
+      .catch((err) => {
+        _snowmanAssetsPromise = null;
+        reject(err);
+      });
   });
   return _snowmanAssetsPromise;
 }

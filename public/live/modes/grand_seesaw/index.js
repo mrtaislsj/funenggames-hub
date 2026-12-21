@@ -7,7 +7,7 @@
 import { Spring1D } from "../../live-vfx.js?v=5";
 import { buildThreePbrMaterial } from "../../textures/pbr-baker.js?v=1";
 import { createFresnelSpotlightCone } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -361,12 +361,16 @@ export function createMode() {
       tiltSpring.snap(0);
     },
     onEvent(ev, stage) {
-      if (ev.type === "seesaw_drop" || ev.type === "seesaw_misfire") {
-        stage.audio?.play("whistle_drop");
-        const snd = ev.weight === "piano" ? "piano_plonk" : ev.weight === "duck" ? "rubber_squeak" : "boulder_smash";
-        stage.audio?.play(snd);
-        stage.audio?.play("wood_creak");
-        stage.vfx.addTrauma(0.28);
+      if (ev.type === "seesaw_drop" || ev.type === "seesaw_misfire" || ev.type === "seesaw_weight_placed") {
+        stage?.audio?.play?.("whistle_drop");
+        const w = ev.weight || ev.item || "";
+        const snd = w.includes("piano") ? "piano_plonk" : w.includes("melon") || w.includes("duck") ? "rubber_squeak" : "boulder_smash";
+        stage?.audio?.play?.(snd);
+        stage?.audio?.play?.("wood_creak");
+        stage?.vfx?.addTrauma?.(0.28);
+        stage?.addTrauma?.(0.28);
+      } else if (ev.type === "fulcrum_bolt_tensioned") {
+        stage?.audio?.play?.("wood_creak");
       }
     },
     step({ modeState, dt, vfx }) {

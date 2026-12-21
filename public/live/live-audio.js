@@ -14,6 +14,11 @@ export class LiveAudioEngine {
     this.reverbSend = null;
     this.convolver = null;
     this.noiseBuffer = null;
+    this.cueDryBus = null;
+    this.cueWetBus = null;
+    this.cueBus = null;
+    this._cueVoices = new Set();
+    this._cueTimers = new Set();
 
     let savedVol = 0.78;
     let savedMute = false;
@@ -41,10 +46,14 @@ export class LiveAudioEngine {
       lead: 0
     };
     this.stemRunning = false;
+    this.stemLoopAllowed = true;
     this.stemBpm = 114;
     this.stemStep = 0;
     this.stemNextTime = 0;
     this.stemTimer = null;
+    this._lightStemProfile =
+      typeof navigator !== "undefined" &&
+      (Number(navigator.maxTouchPoints) > 1 || (Number(navigator.hardwareConcurrency) > 0 && Number(navigator.hardwareConcurrency) <= 4));
 
     this._unlockBound = () => this.unlock();
     if (typeof window !== "undefined") {
@@ -87,6 +96,7 @@ export class LiveAudioEngine {
     this.masterGain.connect(ac.destination);
 
     this.noiseBuffer = this._createNoiseBuffer(ac, 1.8);
+    this._initCueBuses(ac);
 
     this.stemGains = {};
     for (const stem of ["percussion", "bass", "woodwinds", "strings", "brass", "lead"]) {
@@ -200,6 +210,84 @@ export class LiveAudioEngine {
     return this.setMuted(!this.muted);
   }
 
+  _initCueBuses(ac) {
+    if (!ac || !this.dryBus || !this.reverbSend) return;
+    const dry = ac.createGain();
+    dry.gain.setValueAtTime(1, ac.currentTime);
+    dry.connect(this.dryBus);
+    const wet = ac.createGain();
+    wet.gain.setValueAtTime(1, ac.currentTime);
+    wet.connect(this.reverbSend);
+    this.cueDryBus = dry;
+    this.cueWetBus = wet;
+    this.cueBus = dry;
+  }
+
+  _trackCueVoice(src) {
+    if (!src) return;
+    this._cueVoices.add(src);
+    src.onended = () => {
+      this._cueVoices.delete(src);
+    };
+  }
+
+  playDelayed(delayMs, kind, opts = {}) {
+    const ms = Math.max(0, Number(delayMs) || 0);
+    if (ms <= 0) {
+      this.play(kind, opts);
+      return null;
+    }
+    const id = setTimeout(() => {
+      this._cueTimers.delete(id);
+      this.play(kind, opts);
+    }, ms);
+    this._cueTimers.add(id);
+    return id;
+  }
+
+  cancelPendingCues() {
+    for (const tid of this._cueTimers) {
+      clearTimeout(tid);
+    }
+    this._cueTimers.clear();
+
+    for (const v of this._cueVoices) {
+      try {
+        v.onended = null;
+        v.stop(0);
+      } catch {
+        // Already stopped
+      }
+      try {
+        v.disconnect();
+      } catch {
+        // Ignore disconnect error
+      }
+    }
+    this._cueVoices.clear();
+
+    if (this.ctx && (this.cueDryBus || this.cueWetBus)) {
+      const oldDry = this.cueDryBus;
+      const oldWet = this.cueWetBus;
+      this._initCueBuses(this.ctx);
+      const t = this.ctx.currentTime;
+      for (const oldBus of [oldDry, oldWet]) {
+        if (!oldBus) continue;
+        try {
+          oldBus.gain.cancelScheduledValues(t);
+          oldBus.gain.setValueAtTime(0.0001, t);
+          oldBus.disconnect();
+        } catch {
+          // Ignore old bus teardown errors
+        }
+      }
+    }
+  }
+
+  hasCue(kind) {
+    return LIVE_AUDIO_CUE_IDS.has(String(kind || ""));
+  }
+
   _connectOut(node, wet = 0.2, panVal = 0) {
     const ac = this.ctx;
     let outNode = node;
@@ -209,12 +297,12 @@ export class LiveAudioEngine {
       node.connect(panner);
       outNode = panner;
     }
-    outNode.connect(this.dryBus);
+    outNode.connect(this.cueDryBus || this.dryBus);
     if (wet > 0.01) {
       const send = ac.createGain();
       send.gain.setValueAtTime(wet, ac.currentTime);
       outNode.connect(send);
-      send.connect(this.reverbSend);
+      send.connect(this.cueWetBus || this.reverbSend);
     }
   }
 
@@ -261,6 +349,7 @@ export class LiveAudioEngine {
     filt.connect(amp);
     this._connectOut(amp, wet, pan);
 
+    this._trackCueVoice(osc);
     osc.start(t0);
     osc.stop(t0 + dur + 0.03);
   }
@@ -301,6 +390,7 @@ export class LiveAudioEngine {
     filt.connect(amp);
     this._connectOut(amp, wet, pan);
 
+    this._trackCueVoice(src);
     src.start(t0, Math.random() * 0.4);
     src.stop(t0 + dur + 0.03);
   }
@@ -332,6 +422,8 @@ export class LiveAudioEngine {
     car.connect(amp);
     this._connectOut(amp, wet, pan);
 
+    this._trackCueVoice(mod);
+    this._trackCueVoice(car);
     mod.start(t0);
     car.start(t0);
     mod.stop(t0 + dur + 0.03);
@@ -964,6 +1056,404 @@ export class LiveAudioEngine {
         this._noise({ dur: 0.4, gain: 0.06, delay: 0.25, filterType: "highpass", filterFreq: 4200, wet: 0.25, pan });
         break;
 
+      // --- PHASE 3A BATCH A DEDICATED MATERIAL FOLEY ---
+      case "prism_chime":
+        [987.77, 1318.51, 1975.53].forEach((f, idx) => {
+          this._osc({ type: "sine", freq: f * j, dur: 0.52 - idx * 0.08, delay: idx * 0.04, gain: 0.075, wet: 0.55, pan: pan + (idx - 1) * 0.16 });
+        });
+        break;
+
+      case "domino_click":
+        this._fmClang({ carrier: 620 * j, modRatio: 2.42, modIndex: 175, dur: 0.085, gain: 0.1, wet: 0.2, pan });
+        this._noise({ dur: 0.025, gain: 0.075, filterType: "bandpass", filterFreq: 2100, wet: 0.08, pan });
+        break;
+
+      case "gong_resonance":
+        this._fmClang({ carrier: 146.83 * j, modRatio: 1.414, modIndex: 290, dur: 1.1, gain: 0.18, wet: 0.6, pan });
+        this._osc({ type: "sine", freq: 73.42, endFreq: 65.4, dur: 0.95, gain: 0.22, wet: 0.35, pan });
+        break;
+
+      case "neon_zap":
+      case "plasma_zap":
+        this._osc({ type: "sawtooth", freq: 920 * j, endFreq: 210, dur: 0.14, gain: 0.1, filterFreq: 3800, q: 3.2, wet: 0.24, pan });
+        this._noise({ dur: 0.07, gain: 0.08, filterType: "highpass", filterFreq: 2600, wet: 0.16, pan });
+        break;
+
+      case "combo_chime":
+        [587.33, 739.99, 880, 1174.66].forEach((f, idx) => {
+          this._osc({ type: "triangle", freq: f * j, dur: 0.16, delay: idx * 0.042, gain: 0.09, wet: 0.3, pan });
+        });
+        break;
+
+      case "sumo_bump":
+        this._osc({ type: "sine", freq: 148 * j, endFreq: 42, dur: 0.24, gain: 0.24, wet: 0.18, pan });
+        this._fmClang({ carrier: 310 * j, modRatio: 1.85, modIndex: 210, dur: 0.16, gain: 0.1, wet: 0.26, pan });
+        break;
+
+      case "ring_out":
+        this._osc({ type: "sawtooth", freq: 520 * j, endFreq: 86, dur: 0.36, gain: 0.12, filterFreq: 2200, filterEndFreq: 320, wet: 0.36, pan });
+        this._fmClang({ carrier: 240, modRatio: 2.7, modIndex: 240, dur: 0.26, delay: 0.12, gain: 0.11, wet: 0.32, pan });
+        break;
+
+      case "sand_pack":
+        this._noise({ dur: 0.11, gain: 0.15, filterType: "lowpass", filterFreq: 780, q: 1.1, wet: 0.1, pan });
+        this._osc({ type: "sine", freq: 96 * j, endFreq: 58, dur: 0.1, gain: 0.1, wet: 0.06, pan });
+        break;
+
+      case "tide_crash":
+      case "wave_wash":
+        this._noise({ dur: 0.72, attack: 0.12, gain: 0.16, filterType: "bandpass", filterFreq: 620, filterEndFreq: 1950, q: 0.8, wet: 0.42, pan });
+        break;
+
+      case "crab_snap":
+        for (let k = 0; k < 2; k += 1) {
+          this._osc({ type: "triangle", freq: (1180 + k * 190) * j, endFreq: 680, dur: 0.045, delay: k * 0.055, gain: 0.1, wet: 0.12, pan });
+        }
+        break;
+
+      case "baton_whoosh":
+        this._noise({ dur: 0.15, attack: 0.02, gain: 0.11, filterType: "bandpass", filterFreq: 880, filterEndFreq: 2600, wet: 0.2, pan });
+        this._osc({ type: "triangle", freq: 659.25 * j, endFreq: 987.77 * j, dur: 0.12, delay: 0.04, gain: 0.09, wet: 0.26, pan });
+        break;
+
+      case "flame_surge":
+      case "lantern_whoosh":
+        this._noise({ dur: 0.28, attack: 0.035, gain: 0.14, filterType: "bandpass", filterFreq: 380, filterEndFreq: 1350, q: 1.1, wet: 0.26, pan });
+        this._osc({ type: "sawtooth", freq: 140 * j, endFreq: 280, dur: 0.22, gain: 0.065, filterFreq: 900, wet: 0.22, pan });
+        break;
+
+      case "stadium_cheer":
+        this._noise({ dur: 0.52, attack: 0.07, gain: 0.13, filterType: "bandpass", filterFreq: 1050, filterEndFreq: 1750, q: 0.9, wet: 0.42, pan });
+        this._osc({ type: "triangle", freq: 523.25 * j, endFreq: 783.99 * j, dur: 0.2, gain: 0.08, wet: 0.3, pan });
+        break;
+
+      case "bamboo_clack":
+        this._osc({ type: "triangle", freq: 940 * j, endFreq: 590, dur: 0.055, gain: 0.12, filterType: "bandpass", filterFreq: 1450, q: 4.5, wet: 0.18, pan });
+        break;
+
+      case "chime_spark":
+      case "gold_chime":
+        [1046.5, 1318.51, 1567.98, 2093.0].forEach((f, idx) => {
+          this._fmClang({ carrier: f * j, modRatio: 2.0, modIndex: 110, dur: 0.22, delay: idx * 0.038, gain: 0.075, wet: 0.42, pan });
+        });
+        break;
+
+      case "coil_hum":
+      case "power_hum":
+        this._osc({ type: "sawtooth", freq: 120 * j, endFreq: 180 * j, dur: 0.28, attack: 0.03, gain: 0.085, filterFreq: 680, q: 2.8, wet: 0.22, pan });
+        this._osc({ type: "sine", freq: 240 * j, endFreq: 360 * j, dur: 0.24, gain: 0.06, wet: 0.2, pan });
+        break;
+
+      case "metal_clang":
+        this._fmClang({ carrier: 420 * j, modRatio: 2.71, modIndex: 310, dur: 0.28, gain: 0.13, wet: 0.32, pan });
+        this._osc({ type: "sine", freq: 128, endFreq: 48, dur: 0.2, gain: 0.16, pan });
+        break;
+
+      case "wind_whoosh":
+      case "ring_whoosh":
+        this._noise({ dur: 0.32, attack: 0.05, gain: 0.12, filterType: "bandpass", filterFreq: 640, filterEndFreq: 2100, q: 1.2, wet: 0.3, pan });
+        break;
+
+      case "spark_snap":
+      case "spark_crackle":
+        for (let k = 0; k < 3; k += 1) {
+          this._noise({ dur: 0.03, gain: 0.11, delay: k * 0.035, filterType: "highpass", filterFreq: 3100, wet: 0.14, pan });
+        }
+        this._osc({ type: "square", freq: 1260 * j, endFreq: 480, dur: 0.09, gain: 0.065, filterFreq: 3200, pan });
+        break;
+
+      case "vault_click":
+      case "gantry_click":
+        this._noise({ dur: 0.02, gain: 0.12, filterType: "bandpass", filterFreq: 2900, q: 5, wet: 0.08, pan });
+        this._fmClang({ carrier: 1120 * j, modRatio: 2.5, modIndex: 150, dur: 0.09, gain: 0.095, wet: 0.18, pan });
+        break;
+
+      case "gear_grind":
+        for (let k = 0; k < 4; k += 1) {
+          this._fmClang({ carrier: (380 + k * 35) * j, modRatio: 3.15, modIndex: 200, dur: 0.055, delay: k * 0.042, gain: 0.075, wet: 0.14, pan });
+        }
+        break;
+
+      case "bolt_slide":
+        this._noise({ dur: 0.14, gain: 0.12, filterType: "bandpass", filterFreq: 950, filterEndFreq: 480, wet: 0.16, pan });
+        this._osc({ type: "sine", freq: 140, endFreq: 52, dur: 0.18, delay: 0.06, gain: 0.2, wet: 0.2, pan });
+        break;
+
+      case "alarm_blip":
+        this._osc({ type: "square", freq: 880 * j, dur: 0.075, gain: 0.075, filterFreq: 2600, wet: 0.16, pan });
+        this._osc({ type: "square", freq: 1174.66 * j, dur: 0.085, delay: 0.09, gain: 0.075, filterFreq: 2800, wet: 0.16, pan });
+        break;
+
+      case "bell_buoy":
+        this._fmClang({ carrier: 698.46 * j, modRatio: 2.01, modIndex: 185, dur: 0.65, gain: 0.12, wet: 0.52, pan });
+        break;
+
+      case "grid_surge":
+        [261.63, 329.63, 392.0, 523.25].forEach((f, idx) => {
+          this._osc({ type: "sawtooth", freq: f * j, dur: 0.24, delay: idx * 0.04, gain: 0.07, filterFreq: 2800, wet: 0.34, pan });
+        });
+        break;
+
+      case "bubble_burst":
+        for (let k = 0; k < 3; k += 1) {
+          const bf = (320 + k * 140) * j;
+          this._osc({ type: "sine", freq: bf, endFreq: bf * 2.1, dur: 0.075, delay: k * 0.048, gain: 0.085, wet: 0.28, pan });
+        }
+        break;
+
+      case "leaf_rustle":
+        this._noise({ dur: 0.14, attack: 0.015, gain: 0.11, filterType: "bandpass", filterFreq: 2400 * j, filterEndFreq: 3900, q: 1.5, wet: 0.15, pan });
+        break;
+
+      case "march_thump":
+        this._osc({ type: "sine", freq: 118 * j, endFreq: 46, dur: 0.14, gain: 0.18, wet: 0.14, pan });
+        this._osc({ type: "triangle", freq: 392 * j, dur: 0.08, delay: 0.03, gain: 0.07, wet: 0.18, pan });
+        break;
+
+      case "crumb_pop":
+      case "capsule_pop":
+        this._osc({ type: "sine", freq: 420 * j, endFreq: 960 * j, dur: 0.09, gain: 0.11, wet: 0.22, pan });
+        this._osc({ type: "triangle", freq: 1046.5 * j, dur: 0.13, delay: 0.05, gain: 0.085, wet: 0.3, pan });
+        break;
+
+      case "owl_hoot":
+        this._osc({ type: "sine", freq: 392 * j, endFreq: 370 * j, dur: 0.2, attack: 0.03, gain: 0.1, wet: 0.45, pan });
+        this._osc({ type: "sine", freq: 329.63 * j, endFreq: 311.13 * j, dur: 0.28, attack: 0.03, delay: 0.22, gain: 0.1, wet: 0.48, pan });
+        break;
+
+      case "swatch_shimmer":
+        [659.25, 880, 1174.66].forEach((f, idx) => {
+          this._osc({ type: "sine", freq: f * j, dur: 0.18, delay: idx * 0.035, gain: 0.07, wet: 0.38, pan });
+        });
+        break;
+
+      case "claw_whir":
+        this._osc({ type: "sawtooth", freq: 195 * j, endFreq: 340 * j, dur: 0.2, gain: 0.07, filterFreq: 1350, q: 2.6, wet: 0.14, pan });
+        break;
+
+      case "flipper_clack":
+        this._osc({ type: "sine", freq: 225 * j, endFreq: 76, dur: 0.07, gain: 0.18, wet: 0.09, pan });
+        this._noise({ dur: 0.035, gain: 0.13, filterType: "bandpass", filterFreq: 1700, wet: 0.1, pan });
+        break;
+
+      case "bumper_ding":
+      case "idol_chime":
+        this._fmClang({ carrier: 1396.91 * j, modRatio: 2.0, modIndex: 210, dur: 0.22, gain: 0.11, wet: 0.38, pan });
+        break;
+
+      case "multiball_fanfare":
+        [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, idx) => {
+          this._fmClang({ carrier: f * j, modRatio: 2.0, modIndex: 160, dur: 0.24, delay: idx * 0.05, gain: 0.09, wet: 0.42, pan: (idx - 2) * 0.15 });
+        });
+        break;
+
+      case "ripcord_zip":
+        for (let k = 0; k < 5; k += 1) {
+          this._osc({ type: "sawtooth", freq: (360 + k * 145) * j, dur: 0.04, delay: k * 0.028, gain: 0.075, filterFreq: 3200, wet: 0.15, pan });
+        }
+        break;
+
+      case "top_clash":
+        this._fmClang({ carrier: 1440 * j, modRatio: 2.57, modIndex: 390, dur: 0.17, gain: 0.12, wet: 0.28, pan });
+        this._noise({ dur: 0.05, gain: 0.1, filterType: "highpass", filterFreq: 2800, wet: 0.15, pan });
+        break;
+
+      // --- PHASE 3B BATCH B DEDICATED MATERIAL FOLEY ---
+      case "turf_flip_cascade":
+        for (let k = 0; k < 5; k += 1) {
+          this._osc({ type: "square", freq: (392 + k * 98) * j, dur: 0.06, delay: k * 0.045, gain: 0.06, filterFreq: 2400, wet: 0.2, pan: pan + (k - 2) * 0.12 });
+        }
+        break;
+
+      case "hex_claim_thud":
+        this._osc({ type: "sine", freq: 132 * j, endFreq: 58, dur: 0.16, gain: 0.2, wet: 0.12, pan });
+        this._osc({ type: "square", freq: 523.25 * j, dur: 0.05, delay: 0.02, gain: 0.05, filterFreq: 2000, wet: 0.14, pan });
+        break;
+
+      case "nexus_charge":
+        this._osc({ type: "sawtooth", freq: 220 * j, endFreq: 880 * j, dur: 0.42, attack: 0.05, gain: 0.07, filterFreq: 700, filterEndFreq: 4200, q: 3, wet: 0.36, pan });
+        this._fmClang({ carrier: 1760 * j, modRatio: 2, modIndex: 120, dur: 0.24, delay: 0.38, gain: 0.07, wet: 0.4, pan });
+        break;
+
+      case "cipher_beep":
+        this._osc({ type: "square", freq: 1046.5 * j, dur: 0.06, gain: 0.07, filterFreq: 3200, wet: 0.12, pan });
+        this._osc({ type: "square", freq: 1567.98 * j, dur: 0.05, delay: 0.07, gain: 0.06, filterFreq: 3400, wet: 0.12, pan });
+        break;
+
+      case "firewall_seal":
+        [349.23, 523.25, 698.46].forEach((f, idx) => {
+          this._osc({ type: "triangle", freq: f * j, dur: 0.3, delay: idx * 0.05, gain: 0.08, filterFreq: 3000, wet: 0.38, pan });
+        });
+        this._osc({ type: "sine", freq: 98, endFreq: 49, dur: 0.3, gain: 0.14, pan });
+        break;
+
+      case "static_glitch":
+        for (let k = 0; k < 4; k += 1) {
+          this._noise({ dur: 0.025, gain: 0.1, delay: k * 0.03 + Math.random() * 0.02, filterType: "bandpass", filterFreq: 1800 + k * 900, q: 3, wet: 0.08, pan });
+        }
+        break;
+
+      case "crane_release":
+        this._noise({ dur: 0.06, gain: 0.1, filterType: "bandpass", filterFreq: 2400, q: 4, wet: 0.1, pan });
+        this._osc({ type: "sawtooth", freq: 260 * j, endFreq: 140, dur: 0.22, gain: 0.06, filterFreq: 1200, wet: 0.2, pan });
+        break;
+
+      case "cable_creak":
+        this._osc({ type: "sawtooth", freq: 92 * j, endFreq: 118 * j, dur: 0.36, attack: 0.05, gain: 0.07, filterFreq: 520, q: 5, wet: 0.26, pan });
+        this._osc({ type: "triangle", freq: 184 * j, endFreq: 150 * j, dur: 0.3, delay: 0.08, gain: 0.04, filterFreq: 900, wet: 0.24, pan });
+        break;
+
+      case "steel_thud":
+        this._osc({ type: "sine", freq: 110 * j, endFreq: 38, dur: 0.3, gain: 0.24, wet: 0.2, pan });
+        this._fmClang({ carrier: 340 * j, modRatio: 3.41, modIndex: 220, dur: 0.3, gain: 0.09, wet: 0.3, pan });
+        break;
+
+      case "mimic_snap":
+        this._noise({ dur: 0.05, gain: 0.16, filterType: "bandpass", filterFreq: 1100, q: 2, wet: 0.12, pan });
+        this._osc({ type: "sawtooth", freq: 180 * j, endFreq: 70, dur: 0.2, gain: 0.12, filterFreq: 900, wet: 0.2, pan });
+        this._osc({ type: "square", freq: 140 * j, endFreq: 95, dur: 0.16, delay: 0.1, gain: 0.07, filterFreq: 700, wet: 0.22, pan });
+        break;
+
+      case "key_click":
+        this._fmClang({ carrier: 1880 * j, modRatio: 2.2, modIndex: 140, dur: 0.07, gain: 0.08, wet: 0.14, pan });
+        this._noise({ dur: 0.015, gain: 0.09, delay: 0.05, filterType: "highpass", filterFreq: 3600, wet: 0.08, pan });
+        break;
+
+      case "thruster_whoosh":
+        this._noise({ dur: 0.36, attack: 0.04, gain: 0.13, filterType: "bandpass", filterFreq: 420, filterEndFreq: 1600, q: 1, wet: 0.24, pan });
+        this._osc({ type: "sawtooth", freq: 70 * j, endFreq: 140, dur: 0.32, gain: 0.05, filterFreq: 400, wet: 0.16, pan });
+        break;
+
+      case "gem_snatch":
+        this._osc({ type: "triangle", freq: 1318.51 * j, endFreq: 1975.53 * j, dur: 0.1, gain: 0.08, wet: 0.3, pan });
+        this._osc({ type: "sine", freq: 2637 * j, dur: 0.12, delay: 0.06, gain: 0.04, wet: 0.4, pan });
+        break;
+
+      case "debris_scrape":
+        this._noise({ dur: 0.22, gain: 0.12, filterType: "bandpass", filterFreq: 1300, filterEndFreq: 600, q: 2.5, wet: 0.16, pan });
+        break;
+
+      case "brush_dab":
+        this._noise({ dur: 0.07, attack: 0.008, gain: 0.1, filterType: "lowpass", filterFreq: 1600, q: 0.8, wet: 0.12, pan });
+        break;
+
+      case "palette_click":
+        this._osc({ type: "triangle", freq: 1240 * j, endFreq: 880, dur: 0.04, gain: 0.09, filterType: "bandpass", filterFreq: 1800, q: 4, wet: 0.1, pan });
+        break;
+
+      case "sparkle_reveal":
+        [1567.98, 1975.53, 2349.32, 3135.96].forEach((f, idx) => {
+          this._osc({ type: "sine", freq: f * j, dur: 0.22, delay: idx * 0.05, gain: 0.05, wet: 0.5, pan: pan + (idx - 1.5) * 0.15 });
+        });
+        break;
+
+      case "scanner_ping":
+        this._osc({ type: "sine", freq: 1760 * j, endFreq: 1320 * j, dur: 0.18, gain: 0.08, wet: 0.35, pan });
+        this._osc({ type: "sine", freq: 880 * j, dur: 0.12, delay: 0.12, gain: 0.05, wet: 0.35, pan });
+        break;
+
+      case "badge_stamp":
+        this._osc({ type: "sine", freq: 160 * j, endFreq: 60, dur: 0.1, gain: 0.18, wet: 0.08, pan });
+        this._noise({ dur: 0.04, gain: 0.1, filterType: "lowpass", filterFreq: 1400, wet: 0.08, pan });
+        break;
+
+      case "tribunal_gong":
+        this._fmClang({ carrier: 110 * j, modRatio: 1.414, modIndex: 260, dur: 1.0, gain: 0.16, wet: 0.55, pan });
+        this._osc({ type: "sine", freq: 55, endFreq: 50, dur: 0.8, gain: 0.16, wet: 0.3, pan });
+        break;
+
+      case "holo_hum":
+        this._osc({ type: "sine", freq: 220 * j, dur: 0.4, attack: 0.08, gain: 0.07, wet: 0.36, pan });
+        this._osc({ type: "sine", freq: 223.5 * j, dur: 0.4, attack: 0.08, gain: 0.06, wet: 0.36, pan: -pan });
+        break;
+
+      case "poll_swell":
+        [293.66, 369.99, 440, 587.33].forEach((f, idx) => {
+          this._osc({ type: "triangle", freq: f * j, dur: 0.45, attack: 0.08 + idx * 0.03, gain: 0.05, filterFreq: 900, filterEndFreq: 3600, wet: 0.45, pan });
+        });
+        break;
+
+      case "solo_jackpot":
+        [783.99, 987.77, 1174.66, 1567.98].forEach((f, idx) => {
+          this._fmClang({ carrier: f * j, modRatio: 2, modIndex: 150, dur: 0.2, delay: idx * 0.06, gain: 0.08, wet: 0.4, pan });
+        });
+        break;
+
+      case "cloche_ring":
+        this._fmClang({ carrier: 2093 * j, modRatio: 2.76, modIndex: 160, dur: 0.6, gain: 0.08, wet: 0.5, pan });
+        this._fmClang({ carrier: 3136 * j, modRatio: 2.01, modIndex: 90, dur: 0.45, delay: 0.02, gain: 0.04, wet: 0.55, pan });
+        break;
+
+      case "feast_chime":
+        [659.25, 830.61, 987.77].forEach((f, idx) => {
+          this._osc({ type: "sine", freq: f * j, dur: 0.26, delay: idx * 0.07, gain: 0.08, wet: 0.4, pan });
+        });
+        break;
+
+      case "pepper_sizzle":
+        this._noise({ dur: 0.34, attack: 0.02, gain: 0.1, filterType: "highpass", filterFreq: 4200, wet: 0.18, pan });
+        this._osc({ type: "square", freq: 196 * j, endFreq: 147, dur: 0.18, gain: 0.05, filterFreq: 900, wet: 0.15, pan });
+        break;
+
+      case "fuse_crackle":
+        for (let k = 0; k < 6; k += 1) {
+          this._noise({ dur: 0.018, gain: 0.08, delay: k * 0.04 + Math.random() * 0.02, filterType: "highpass", filterFreq: 3800, wet: 0.08, pan });
+        }
+        break;
+
+      case "fuse_pass_zip":
+        this._osc({ type: "sawtooth", freq: 300 * j, endFreq: 1200 * j, dur: 0.14, gain: 0.08, filterFreq: 2600, wet: 0.2, pan: -0.5 });
+        this._osc({ type: "sine", freq: 1200 * j, dur: 0.06, delay: 0.12, gain: 0.05, wet: 0.2, pan: 0.5 });
+        break;
+
+      case "deflect_ping":
+        this._fmClang({ carrier: 980 * j, modRatio: 1.5, modIndex: 200, dur: 0.18, gain: 0.1, wet: 0.3, pan });
+        break;
+
+      case "bid_chip_clink":
+        this._fmClang({ carrier: 2400 * j, modRatio: 3.1, modIndex: 140, dur: 0.06, gain: 0.07, wet: 0.14, pan });
+        this._fmClang({ carrier: 2650 * j, modRatio: 3.1, modIndex: 120, dur: 0.05, delay: 0.05, gain: 0.05, wet: 0.14, pan });
+        break;
+
+      case "wax_seal_crack":
+        this._noise({ dur: 0.05, gain: 0.13, filterType: "bandpass", filterFreq: 1500, q: 2.5, wet: 0.1, pan });
+        this._noise({ dur: 0.03, gain: 0.08, delay: 0.05, filterType: "bandpass", filterFreq: 2600, q: 3, wet: 0.1, pan });
+        break;
+
+      case "ticker_click":
+        this._osc({ type: "square", freq: 2200 * j, dur: 0.018, gain: 0.05, filterFreq: 4000, wet: 0.05, pan });
+        this._osc({ type: "square", freq: 1800 * j, dur: 0.018, delay: 0.04, gain: 0.04, filterFreq: 3800, wet: 0.05, pan });
+        break;
+
+      case "profit_chime":
+        [523.25, 783.99, 1046.5].forEach((f, idx) => {
+          this._osc({ type: "triangle", freq: f * j, dur: 0.18, delay: idx * 0.05, gain: 0.08, wet: 0.3, pan });
+        });
+        break;
+
+      case "dip_buzz":
+        this._osc({ type: "triangle", freq: 330 * j, endFreq: 220, dur: 0.22, gain: 0.08, filterFreq: 1400, wet: 0.2, pan });
+        break;
+
+      case "chop_thud":
+        this._osc({ type: "sine", freq: 150 * j, endFreq: 70, dur: 0.08, gain: 0.18, wet: 0.08, pan });
+        this._noise({ dur: 0.03, gain: 0.1, filterType: "bandpass", filterFreq: 2200, q: 3, wet: 0.08, pan });
+        break;
+
+      case "pan_sear":
+        this._noise({ dur: 0.45, attack: 0.03, gain: 0.1, filterType: "bandpass", filterFreq: 5200, filterEndFreq: 3600, q: 0.8, wet: 0.14, pan });
+        this._osc({ type: "sine", freq: 90 * j, endFreq: 70, dur: 0.2, gain: 0.06, wet: 0.1, pan });
+        break;
+
+      case "plate_slide":
+        this._noise({ dur: 0.2, attack: 0.03, gain: 0.08, filterType: "bandpass", filterFreq: 900, filterEndFreq: 1800, q: 1.5, wet: 0.14, pan });
+        this._fmClang({ carrier: 1480 * j, modRatio: 2.4, modIndex: 90, dur: 0.12, delay: 0.18, gain: 0.05, wet: 0.24, pan });
+        break;
+
+      case "service_bell":
+        this._fmClang({ carrier: 2637 * j, modRatio: 1.41, modIndex: 260, dur: 0.7, gain: 0.1, wet: 0.45, pan });
+        break;
+
       default:
         this._osc({ type: "triangle", freq: 520 * j, dur: 0.08, gain: 0.08 });
         break;
@@ -974,6 +1464,14 @@ export class LiveAudioEngine {
      QUANTIZED 6-STEM LIVE SYNCHRONIZED SEQUENCER (Midnight Orchestra & Fever)
      Stems: percussion -> bass -> woodwinds -> strings -> brass -> lead
      ========================================================================= */
+
+  setStemLoopAllowed(flag) {
+    this.stemLoopAllowed = Boolean(flag);
+    if (!this.stemLoopAllowed && this.stemRunning) {
+      this.stopStemLoop();
+    }
+    return this.stemLoopAllowed;
+  }
 
   setStemLevels(nextLevels = {}) {
     const order = ["percussion", "bass", "woodwinds", "strings", "brass", "lead"];
@@ -987,6 +1485,10 @@ export class LiveAudioEngine {
       if (this.ctx && this.stemGains?.[k]) {
         this.stemGains[k].gain.setTargetAtTime(this.stemLevels[k], this.ctx.currentTime, 0.08);
       }
+    }
+    if (!this.stemLoopAllowed) {
+      if (this.stemRunning) this.stopStemLoop();
+      return;
     }
     if (anyActive && !this.stemRunning) {
       this.startStemLoop(this.stemBpm);
@@ -1010,13 +1512,14 @@ export class LiveAudioEngine {
 
   startStemLoop(bpm = 114) {
     this.stemBpm = Math.max(72, Math.min(168, Number(bpm) || 114));
-    if (this.stemRunning) return;
+    if (!this.stemLoopAllowed || this.stemRunning) return;
     const ac = this._buildGraph();
     if (!ac) return;
     this.stemRunning = true;
     this.stemStep = 0;
-    this.stemNextTime = ac.currentTime + 0.05;
-    this.stemTimer = setInterval(() => this._tickStemScheduler(), 25);
+    this.stemNextTime = ac.currentTime + 0.06;
+    // 55ms tick + 0.18s lookahead keeps older iPadOS 14/15/16 Safari timer wakeups light and glitch-free.
+    this.stemTimer = setInterval(() => this._tickStemScheduler(), 55);
   }
 
   stopStemLoop() {
@@ -1076,19 +1579,20 @@ export class LiveAudioEngine {
     if (ac.state === "suspended") return;
 
     const sixteenth = 60 / this.stemBpm / 4;
-    while (this.stemNextTime < ac.currentTime + 0.1) {
+    const light = Boolean(this._lightStemProfile);
+    while (this.stemNextTime < ac.currentTime + 0.18) {
       const s = this.stemStep % 16;
       const bar = Math.floor(this.stemStep / 16) % 4;
       const t = this.stemNextTime;
 
-      // 1. Percussion: Kick on 0, 8, 10; Snare on 4, 12; Hat on evens
+      // 1. Percussion: Kick on 0, 8, 10; Snare on 4, 12; Hat on evens (quarter-hats on light iPad profile)
       if (s === 0 || s === 8 || s === 10) {
         this._scheduleStemTone("percussion", t, { type: "sine", freq: 125, endFreq: 38, dur: 0.14, gain: 0.18, filterFreq: 300 });
       }
       if (s === 4 || s === 12) {
         this._scheduleStemNoise("percussion", t, { dur: 0.11, gain: 0.11, filterFreq: 1400, filterType: "bandpass" });
       }
-      if (s % 2 === 0) {
+      if (light ? s % 4 === 0 : s % 2 === 0) {
         this._scheduleStemNoise("percussion", t, { dur: 0.035, gain: 0.045, filterFreq: 5600, filterType: "highpass" });
       }
 
@@ -1121,15 +1625,17 @@ export class LiveAudioEngine {
         this._scheduleStemTone("brass", t, { type: "sawtooth", freq: root * 3, dur: sixteenth * 2.4, gain: 0.065, filterFreq: 2100 });
       }
 
-      // 6. Lead Synth / Grand Organ: Sparkling 16th arpeggio
-      const arp = [4, 4.8, 6, 8];
-      this._scheduleStemTone("lead", t, {
-        type: "triangle",
-        freq: root * arp[s % 4],
-        dur: sixteenth * 1.35,
-        gain: 0.06,
-        filterFreq: 4200
-      });
+      // 6. Lead Synth / Grand Organ: Sparkling 16th arpeggio (8th on light iPad profile to cap voices)
+      if (!light || s % 2 === 0) {
+        const arp = [4, 4.8, 6, 8];
+        this._scheduleStemTone("lead", t, {
+          type: "triangle",
+          freq: root * arp[s % 4],
+          dur: sixteenth * (light ? 2.1 : 1.35),
+          gain: 0.06,
+          filterFreq: 4200
+        });
+      }
 
       this.stemNextTime += sixteenth;
       this.stemStep = (this.stemStep + 1) % 64;
@@ -1144,6 +1650,201 @@ export function getSharedLiveAudio() {
   }
   return _sharedAudioInstance;
 }
+
+export const LIVE_AUDIO_CUE_IDS = Object.freeze(
+  new Set([
+    "lock",
+    "lock_in",
+    "tick",
+    "countdown_tick",
+    "join",
+    "reveal",
+    "reveal_swell",
+    "podium",
+    "victory_climax",
+    "penalty",
+    "defeat_climax",
+    "boulder_launch",
+    "boulder_smash",
+    "meteor_shatter",
+    "boss_slam",
+    "crystal_shatter",
+    "reactor_blast",
+    "blast_door_slam",
+    "plasma_hum",
+    "charge_sweep",
+    "laser_zap",
+    "railgun_volley",
+    "tractor_snap",
+    "shield_tap",
+    "shield_block",
+    "telegraph_alarm",
+    "mech_clang",
+    "weld_spark",
+    "winch_ratchet",
+    "minecart_rail",
+    "canyon_jump",
+    "oar_splash",
+    "sync_drum",
+    "peg_chime",
+    "rope_strain",
+    "mega_yank_snap",
+    "grapple_zip",
+    "bubble_pop",
+    "potion_overflow",
+    "slime_splat",
+    "broth_sizzle",
+    "steam_hiss",
+    "register_ding",
+    "burner_whoosh",
+    "thunder_crack",
+    "spotlight_on",
+    "confetti_burst",
+    "correct_chime",
+    "wrong_buzz",
+    "anti_spam",
+    "phase2_unlock",
+    "dragon_roar",
+    "sword_impact",
+    "lane_whoosh",
+    "turbo_sweep",
+    "pickaxe_clink",
+    "chest_creak",
+    "coin_cascade",
+    "steal_alarm",
+    "tile_capture",
+    "watchtower_build",
+    "triumph_horn",
+    "elemental_beam",
+    "crowd_cheer",
+    "glass_harp",
+    "domino_clack",
+    "domino_gong",
+    "paper_fold",
+    "puppet_clack",
+    "pentatonic_pluck",
+    "magnet_clink",
+    "whistle_drop",
+    "piano_plonk",
+    "rubber_squeak",
+    "wood_creak",
+    "kite_twang",
+    "sonar_ping",
+    "hull_groan",
+    "foghorn_drone",
+    "breaker_snap",
+    "sour_trombone",
+    "ant_marimba",
+    "sneaker_thump",
+    "stealth_pluck",
+    "claw_servo",
+    "prize_chute",
+    "pinball_flipper",
+    "bumper_bell",
+    "gyro_clank",
+    "gavel_slam",
+    "ticker_bell",
+    "vault_ratchet",
+    "glass_chime",
+    "gong_strike",
+    "metal_slam",
+    "servo_whir",
+    "solenoid_flipper",
+    "string_twang",
+    "surf_wash",
+    "wet_sand",
+    "wood_clack",
+    "drum_sync",
+    "mecha_dock",
+    "potion_bubble",
+    "reactor_surge",
+    "prism_chime",
+    "domino_click",
+    "gong_resonance",
+    "neon_zap",
+    "plasma_zap",
+    "combo_chime",
+    "sumo_bump",
+    "ring_out",
+    "sand_pack",
+    "tide_crash",
+    "wave_wash",
+    "crab_snap",
+    "baton_whoosh",
+    "flame_surge",
+    "lantern_whoosh",
+    "stadium_cheer",
+    "bamboo_clack",
+    "chime_spark",
+    "gold_chime",
+    "coil_hum",
+    "power_hum",
+    "metal_clang",
+    "wind_whoosh",
+    "ring_whoosh",
+    "spark_snap",
+    "spark_crackle",
+    "vault_click",
+    "gantry_click",
+    "gear_grind",
+    "bolt_slide",
+    "alarm_blip",
+    "bell_buoy",
+    "grid_surge",
+    "bubble_burst",
+    "leaf_rustle",
+    "march_thump",
+    "crumb_pop",
+    "capsule_pop",
+    "owl_hoot",
+    "swatch_shimmer",
+    "claw_whir",
+    "flipper_clack",
+    "bumper_ding",
+    "idol_chime",
+    "multiball_fanfare",
+    "ripcord_zip",
+    "top_clash",
+    "turf_flip_cascade",
+    "hex_claim_thud",
+    "nexus_charge",
+    "cipher_beep",
+    "firewall_seal",
+    "static_glitch",
+    "crane_release",
+    "cable_creak",
+    "steel_thud",
+    "mimic_snap",
+    "key_click",
+    "thruster_whoosh",
+    "gem_snatch",
+    "debris_scrape",
+    "brush_dab",
+    "palette_click",
+    "sparkle_reveal",
+    "scanner_ping",
+    "badge_stamp",
+    "tribunal_gong",
+    "holo_hum",
+    "poll_swell",
+    "solo_jackpot",
+    "cloche_ring",
+    "feast_chime",
+    "pepper_sizzle",
+    "fuse_crackle",
+    "fuse_pass_zip",
+    "deflect_ping",
+    "bid_chip_clink",
+    "wax_seal_crack",
+    "ticker_click",
+    "profit_chime",
+    "dip_buzz",
+    "chop_thud",
+    "pan_sear",
+    "plate_slide",
+    "service_bell"
+  ])
+);
 
 // Procedural Canvas Speaker + Signal Waves Icon (Zero SVG, Zero Emoji)
 export function paintProceduralAudioIcon(canvas, { muted = false, volume = 0.8 } = {}) {

@@ -101,6 +101,10 @@ export function createMode() {
         stage.vfx.addTrauma(0.38);
         stage.vfx.triggerFlash("#cfe2f5", 0.22);
         stage.vfx.spawnLightning(240, 198, 220, 250, { color: "#fff0a6", thickness: 2, maxLife: 0.25 });
+      } else if (ev.type === "sandbag_action" || ev.type === "silk_patched") {
+        stage?.audio?.play?.("kite_twang");
+      } else if (ev.type === "lightning_singe") {
+        stage?.audio?.play?.("thunder_crack");
       }
     },
     step({ dt, vfx, W, H }) {

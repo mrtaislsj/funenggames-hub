@@ -4,7 +4,7 @@
 // Readability Surface: warm-parchment
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawCausticLiquid,
   drawDiegeticBar,
@@ -32,16 +32,19 @@ export function createMode() {
     accent: "#3f8fc9",
 
     onEvent(ev, stage) {
-      if (ev.type === "sand_pack") {
+      if (ev.type === "sand_pack" || ev.type === "battlement_packed" || ev.type === "wet_sand_scooped") {
         triggerMaterialFoley("wet_sand");
-        stage.audio?.play("oar_splash");
-      } else if (ev.type === "crab_leak") {
-        stage.audio?.play("rubber_squeak");
-        stage.vfx.spawnCallout(ev.team === "A" ? 110 : 370, 140, "CRAB!", { color: "#ff8ca3" });
+        stage?.audio?.play?.("sand_pack");
+      } else if (ev.type === "moat_channel_dug") {
+        stage?.audio?.play?.("tide_crash");
+        stage?.vfx?.burstLiquid?.(240, 186, 16, { color: "#9ee8f5" });
+      } else if (ev.type === "crab_leak" || ev.type === "crab_shooed") {
+        stage?.audio?.play?.("crab_snap");
+        stage?.vfx?.spawnCallout?.(ev.team === "A" ? 110 : 370, 140, ev.type === "crab_shooed" ? "SHOO!" : "CRAB!", { color: "#ff8ca3" });
       } else if (ev.type === "tide_surge") {
         triggerMaterialFoley("surf_wash");
-        stage.audio?.play("oar_splash");
-        stage.vfx.burstLiquid(240, 186, 26, { color: "#d8f8ff" });
+        stage?.audio?.play?.("oar_splash");
+        stage?.vfx?.burstLiquid?.(240, 186, 26, { color: "#d8f8ff" });
       }
     },
 

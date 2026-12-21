@@ -45,6 +45,11 @@ export function createMode() {
         stage.audio?.play("potion_overflow");
         stage.vfx.heavyImpact(cx, 142, ev.team === "A" ? "#9e4ef2" : "#1fb879", 0.95, 206);
         stage.vfx.spawnCallout(cx, 102, `POTION #${ev.brewed}!`, { color: "#fff0a6" });
+      } else if (ev.type === "elixir_reagent") {
+        stage?.audio?.play?.(ev.matched ? "glass_chime" : "potion_bubble");
+        stage?.vfx?.burstLiquid?.(cx, 148, 14, { color: "#fae27a", glow: true });
+      } else if (ev.type === "hearth_fanned") {
+        stage?.audio?.play?.("burner_whoosh");
       }
     },
     step({ modeState, dt, vfx, W, H }) {

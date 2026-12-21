@@ -2575,3 +2575,568 @@ body.live-role-student .live-main {
 .live-team-lobby-wait strong {
   color: #f8fafc;
 }
+
+/* =========================================================================
+   LIVE 4-BEAT ANTI-BORING LOOP (Phase 1 shared UI)
+   Readable text always on native-DPR DOM above canvases. Frosted dark
+   rgba(12,16,28,0.88)+blur(8px) or warm parchment rgba(250,246,236,0.94).
+   ZERO SVG, ZERO emoji, ZERO pure #000/#FFF.
+   ========================================================================= */
+:root {
+  --beat-surface: rgba(12, 16, 28, 0.88);
+  --beat-text: #f4f7fb;
+  --beat-muted: #c3d0e6;
+  --beat-border: rgba(148, 197, 255, 0.46);
+  --beat-good: #4ade80;
+  --beat-warn: #fbbf24;
+  --beat-accent: #fae27a;
+}
+
+body[data-live-readability="warm-parchment"] {
+  --beat-surface: rgba(250, 246, 236, 0.94);
+  --beat-text: #141926;
+  --beat-muted: #323c50;
+  --beat-border: rgba(150, 104, 42, 0.62);
+  --beat-good: #14532d;
+  --beat-warn: #70290b;
+  --beat-accent: #70290b;
+}
+
+.live-student-stage-frame.is-beat2-layout {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.live-beat2-host {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.live-beat2-host.is-reveal-grace {
+  margin-top: 12px;
+}
+
+.live-beat2-panel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.4vh, 12px);
+  padding: clamp(12px, 2vh, 18px);
+  border-radius: 16px;
+  background: var(--beat-surface);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 2px solid var(--beat-border);
+  color: var(--beat-text);
+  line-height: 1.4;
+  box-shadow: 0 14px 34px rgba(4, 8, 18, 0.55);
+}
+
+.live-beat2-panel.is-toy {
+  border-color: rgba(74, 222, 128, 0.7);
+}
+
+.live-beat2-panel.is-recovery {
+  border-color: rgba(251, 191, 36, 0.75);
+}
+
+.live-beat2-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.live-beat2-title {
+  margin: 0;
+  font-family: var(--live-font-display);
+  font-weight: 800;
+  font-size: clamp(18px, 3vh, 26px);
+  color: var(--beat-good);
+}
+
+.live-beat2-panel.is-recovery .live-beat2-title {
+  color: var(--beat-warn);
+}
+
+.live-beat2-verb {
+  font-weight: 800;
+  font-size: clamp(12px, 1.7vh, 14px);
+  letter-spacing: 0.06em;
+  color: var(--beat-accent);
+}
+
+.live-beat2-explain {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  text-align: left;
+}
+
+.live-beat2-explain strong {
+  display: block;
+  font-size: clamp(12px, 1.6vh, 13.5px);
+  letter-spacing: 0.06em;
+  color: var(--beat-warn);
+  text-transform: uppercase;
+}
+
+.live-beat2-explain p {
+  margin: 4px 0 0;
+  font-weight: 700;
+  font-size: clamp(13px, 1.9vh, 16px);
+  line-height: 1.45;
+  color: var(--beat-text);
+}
+
+.live-beat2-explain.is-reveal {
+  margin: 12px auto 0;
+  max-width: 520px;
+  background: rgba(12, 16, 28, 0.88);
+}
+
+.live-beat2-prompt {
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(13px, 1.9vh, 16px);
+  color: var(--beat-muted);
+}
+
+.live-beat2-toy-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 120px;
+}
+
+.live-beat2-status {
+  min-height: 1.2em;
+  font-weight: 700;
+  font-size: clamp(12px, 1.6vh, 14px);
+  color: var(--beat-muted);
+  text-align: center;
+}
+
+.live-beat2-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 10px;
+  text-align: center;
+}
+
+.live-beat2-done strong {
+  font-family: var(--live-font-display);
+  font-size: clamp(20px, 3.4vh, 30px);
+  font-weight: 800;
+  color: var(--beat-good);
+}
+
+.live-beat2-done span {
+  font-weight: 700;
+  font-size: clamp(13px, 1.8vh, 15px);
+  color: var(--beat-muted);
+}
+
+.live-beat-countdown {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.live-beat-countdown-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #4ade80, #fbbf24, #f87171);
+  transform-origin: left center;
+  transform: scaleX(1);
+  transition-property: transform;
+  transition-timing-function: linear;
+}
+
+.live-beat-countdown-fill.is-running {
+  transform: scaleX(0);
+}
+
+.live-toy-canvas-wrap {
+  width: calc(100% - 16px);
+  margin-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px));
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(148, 197, 255, 0.3);
+}
+
+.live-toy-canvas {
+  display: block;
+  width: 100%;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.live-toy-gesture-surface {
+  touch-action: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+.live-toy-choice-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.live-toy-choice-btn,
+.live-toy-fire-btn {
+  appearance: none;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--toy-btn-color, #3c84f5);
+  background: rgba(12, 16, 28, 0.9);
+  color: #f4f7fb;
+  font-family: var(--live-font-body);
+  font-weight: 800;
+  font-size: clamp(13px, 1.9vh, 16px);
+  line-height: 1.3;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+
+.live-toy-choice-btn:active,
+.live-toy-fire-btn:active {
+  transform: scale(0.97);
+}
+
+.live-toy-choice-btn.is-picked {
+  background: linear-gradient(180deg, rgba(20, 30, 56, 0.96), rgba(10, 15, 30, 0.98));
+  color: #f4f7fb;
+  border-color: #fae27a;
+  box-shadow: 0 0 0 2px rgba(250, 226, 122, 0.45), inset 0 0 14px rgba(250, 226, 122, 0.2);
+}
+
+.live-toy-win-matrix {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(12, 16, 28, 0.86);
+  border: 1.5px solid rgba(250, 226, 122, 0.45);
+  color: #f4f7fb;
+  font-weight: 800;
+  font-size: clamp(12px, 1.65vh, 13.5px);
+  line-height: 1.35;
+}
+
+.live-toy-win-matrix span {
+  white-space: nowrap;
+}
+
+.live-toy-fire-btn {
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, #b45309, #7c2d12);
+  font-size: clamp(14px, 2.1vh, 18px);
+}
+
+.live-toy-fire-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.live-toy-sequence-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.live-toy-seq-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(148, 197, 255, 0.5);
+  font-weight: 800;
+  font-size: clamp(12px, 1.7vh, 14px);
+  color: #f4f7fb;
+  background: rgba(12, 16, 28, 0.85);
+}
+
+.live-toy-seq-chip.is-ok {
+  border-color: #4ade80;
+  color: #bbf7d0;
+}
+
+.live-toy-seq-chip.is-miss {
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.live-toy-counter {
+  text-align: center;
+  font-family: var(--live-font-num);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: clamp(13px, 1.9vh, 16px);
+  color: var(--beat-accent);
+}
+
+/* Beat 1: pre-choice stakes + cues */
+.live-beat1-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 4px 0;
+}
+
+.live-beat-prechoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.live-beat-prechoice-label {
+  font-weight: 800;
+  font-size: clamp(12px, 1.6vh, 13.5px);
+  color: var(--live-muted, #c3d0e6);
+}
+
+.live-beat-prechoice-btn {
+  appearance: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 2px solid rgba(148, 197, 255, 0.45);
+  background: rgba(12, 16, 28, 0.88);
+  color: #f4f7fb;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.live-beat-prechoice-btn strong {
+  font-weight: 800;
+  font-size: clamp(12.5px, 1.8vh, 15px);
+}
+
+.live-beat-prechoice-btn small {
+  font-weight: 600;
+  font-size: 12px;
+  color: #c3d0e6;
+}
+
+.live-beat-prechoice-btn.is-active {
+  border-color: #fae27a;
+  background: rgba(250, 226, 122, 0.18);
+}
+
+.live-beat-prechoice-btn:disabled {
+  opacity: 0.45;
+}
+
+.live-beat-cues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.live-beat-swing-pill,
+.live-beat-demo-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: clamp(12px, 1.6vw, 16px);
+  line-height: 1.35;
+  background: rgba(12, 16, 28, 0.9);
+}
+
+.live-beat-swing-pill {
+  border: 2px solid #f472b6;
+  color: #fbcfe8;
+}
+
+.live-beat-demo-pill {
+  border: 2px dashed #38bdf8;
+  color: #e0f2fe;
+}
+
+.live-beat-cues.is-compact .live-beat-swing-pill,
+.live-beat-cues.is-compact .live-beat-demo-pill {
+  font-size: clamp(12px, 1.6vh, 13.5px);
+}
+
+/* Beat 3: projector climax plaque + explanation */
+.live-beat3-plaque,
+.live-reveal-explanation {
+  margin: 10px 0;
+  padding: clamp(10px, 1.4vw, 16px) clamp(12px, 1.8vw, 20px);
+  border-radius: 14px;
+  background: rgba(12, 16, 28, 0.88);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 2px solid rgba(250, 226, 122, 0.55);
+  color: #f4f7fb;
+  line-height: 1.4;
+}
+
+.live-beat3-plaque.is-swing {
+  border-color: #f472b6;
+}
+
+.live-beat3-kicker {
+  font-weight: 800;
+  font-size: clamp(12px, 1.1vw, 15px);
+  letter-spacing: 0.08em;
+  color: #fae27a;
+}
+
+.live-beat3-headline {
+  margin-top: 4px;
+  font-family: var(--live-font-display);
+  font-weight: 800;
+  font-size: clamp(18px, 2.2vw, 30px);
+}
+
+.live-beat3-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.live-beat3-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(74, 222, 128, 0.6);
+  font-weight: 800;
+  font-size: clamp(13px, 1.2vw, 17px);
+  color: #dcfce7;
+}
+
+.live-beat3-chip.is-recovery {
+  border-color: rgba(251, 191, 36, 0.7);
+  color: #fef3c7;
+}
+
+.live-reveal-explanation strong {
+  display: block;
+  font-size: clamp(12px, 1.1vw, 15px);
+  letter-spacing: 0.08em;
+  color: #86efac;
+}
+
+.live-reveal-explanation p {
+  margin: 4px 0 0;
+  font-weight: 700;
+  font-size: clamp(16px, 1.7vw, 24px);
+}
+
+/* Beat 4: medallions */
+.live-medallion-heading {
+  margin: 6px 0 8px;
+  font-family: var(--live-font-display);
+  font-size: clamp(14px, 1.4vw, 20px);
+  color: var(--live-accent, #fae27a);
+}
+
+.live-medallion-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+
+.live-medallion-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 132px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: rgba(12, 16, 28, 0.88);
+  border: 1.5px solid rgba(148, 197, 255, 0.35);
+  color: #f4f7fb;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.live-medallion-card.is-me {
+  border-color: #fae27a;
+  box-shadow: 0 0 18px rgba(250, 226, 122, 0.35);
+}
+
+.live-medallion-title {
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.live-medallion-name {
+  font-weight: 800;
+  font-size: 13px;
+  color: #fae27a;
+}
+
+.live-medallion-desc {
+  font-weight: 600;
+  font-size: 12px;
+  color: #c3d0e6;
+}
+
+/* Host selector: mechanic panel below the preview (never stamped over the diorama) */
+.live-mode-card-mechanic {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(12, 16, 28, 0.88);
+  border-left: 3px solid var(--live-accent, #fae27a);
+  text-align: left;
+  line-height: 1.35;
+}
+
+.live-mode-card-mechanic strong {
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #fae27a;
+}
+
+.live-mode-card-mechanic span {
+  font-weight: 600;
+  font-size: 12px;
+  color: #c3d0e6;
+}
+
+.live-pacing-section {
+  margin-bottom: 16px;
+}
+
+.live-pacing-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.live-pacing-chip small {
+  font-weight: 600;
+  font-size: 12px;
+  opacity: 0.85;
+}

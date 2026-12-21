@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -90,11 +90,14 @@ export function createMode() {
     onEvent(ev, stage) {
       if (ev.type === "auction_bid") {
         triggerMaterialFoley("wood_clack");
-        stage.audio?.play("gavel_slam");
+        stage?.audio?.play?.("bid_chip_clink");
+        stage?.audio?.play?.("gavel_slam");
+      } else if (ev.type === "auction_seal_peeked") {
+        stage?.audio?.play?.("wax_seal_crack");
       } else if (ev.type === "auction_crate_open") {
-        stage.audio?.play("prize_chute");
-        stage.vfx.heavyImpact(240, 146, "#f7d47c", 1.1, 204);
-        stage.vfx.burstConfetti(240, 130, 30);
+        stage?.audio?.play?.("coin_cascade", { count: 5 });
+        stage?.vfx?.heavyImpact?.(240, 146, "#f7d47c", 1.1, 204);
+        stage?.vfx?.burstConfetti?.(240, 130, 30);
       }
     },
     step({ dt, vfx, W, H }) {

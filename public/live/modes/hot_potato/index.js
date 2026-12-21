@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawArticulatedAvatar,
   drawDiegeticBar,
@@ -228,13 +228,17 @@ export function createMode() {
     onEvent(ev, stage) {
       if (ev.type === "potato_passed") {
         triggerMaterialFoley("plasma_arc");
-        stage.audio?.play("breaker_snap");
-        stage.vfx.spawnLightning(140, 130, 340, 130, { color: "#fad02c", thickness: 2 });
+        stage?.audio?.play?.("fuse_pass_zip");
+        stage?.vfx?.spawnLightning?.(140, 130, 340, 130, { color: "#fad02c", thickness: 2 });
         S.passFlash = 1;
+      } else if (ev.type === "fuse_deflect_armed" || ev.type === "fuse_self_cooled") {
+        stage?.audio?.play?.("deflect_ping");
+      } else if (ev.type === "fuse_wire_cooled" || ev.type === "fuse_holder_reassigned") {
+        stage?.audio?.play?.("fuse_crackle");
       } else if (ev.type === "potato_overload") {
         triggerMaterialFoley("metal_slam");
-        stage.audio?.play("reactor_blast");
-        stage.vfx.heavyImpact(240, 134, "#f02e7e", 1.2, 200);
+        stage?.audio?.play?.("reactor_blast");
+        stage?.vfx?.heavyImpact?.(240, 134, "#f02e7e", 1.2, 200);
         S.overload = 1;
       }
     },

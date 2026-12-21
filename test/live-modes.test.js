@@ -229,8 +229,13 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       "/live/engines/engine-pixel-hd2d.js",
       "/live/engines/engine-canvas-art.js",
       "/live/engines/engine-css3d-hybrid.js",
-      "/live/engines/multi-render-host.js"
+      "/live/engines/multi-render-host.js",
+      "/live/ui/mode-beat-specs.js",
+      "/live/ui/toy-kit.js",
+      "/live/ui/beat-orchestrator.js",
+      "/live/ui/medallions.js"
     ];
+    const bespoke50ToyAssets = LIVE_GAME_MODE_IDS.map((id) => `/live/modes/${id}/toy.js`);
     const newTextAssets = [
       "/live.html",
       "/mp.html",
@@ -250,6 +255,7 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       "/live/modes/index.js",
       ...engineInfraAssets,
       ...dedicatedLiveModeAssets,
+      ...bespoke50ToyAssets,
       ...dedicatedMpArenaAssets
     ];
     const strictPaletteAssets = new Set([
@@ -260,6 +266,7 @@ describe("LIVE Room 16 Game Modes — State Machine, Actions & Hard Constraints"
       "/live/live-stage.js",
       ...engineInfraAssets,
       ...dedicatedLiveModeAssets,
+      ...bespoke50ToyAssets,
       ...dedicatedMpArenaAssets
     ]);
     const svgPattern = new RegExp("<\\s*/?\\s*s" + "vg\\b|image/s" + "vg\\+xml", "i");

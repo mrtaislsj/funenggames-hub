@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -156,22 +156,26 @@ export function createMode() {
 
     onEvent(ev, stage) {
       const side = ev.team === "B" ? "B" : "A";
-      if (ev.type === "domino_raise") {
+      if (ev.type === "domino_raise" || ev.type === "domino_branch_slotted") {
         triggerMaterialFoley("domino_clack");
-        stage.audio?.play("domino_clack", { step: ev.count, pan: ev.team === "A" ? -0.45 : 0.45 });
-        stage.vfx.spawnShockwave(ev.team === "A" ? 130 : 350, 168, { color: ev.team === "A" ? "#ff4d8d" : "#14c2e8", endSize: 34 });
+        stage?.audio?.play?.(ev.type === "domino_branch_slotted" ? "domino_click" : "domino_clack", { step: ev.count, pan: ev.team === "A" ? -0.45 : 0.45 });
+        stage?.vfx?.spawnShockwave?.(ev.team === "A" ? 130 : 350, 168, { color: ev.team === "A" ? "#ff4d8d" : "#14c2e8", endSize: 34 });
+      } else if (ev.type === "domino_bumper_hit") {
+        stage?.audio?.play?.("neon_zap");
+        stage?.vfx?.burstSparks?.(240, 150, 16, { color: "#f02e7e" });
       } else if (ev.type === "domino_gong_hit") {
         triggerMaterialFoley("gong_strike");
-        stage.audio?.play("domino_gong");
-        stage.vfx.heavyImpact(240, 96, "#fad02c", 1.25, 200);
-        stage.vfx.spawnCallout(240, 68, "GONG!", { color: "#fad02c" });
+        stage?.audio?.play?.("domino_gong");
+        stage?.vfx?.heavyImpact?.(240, 96, "#fad02c", 1.25, 200);
+        stage?.vfx?.spawnCallout?.(240, 68, "GONG!", { color: "#fad02c" });
         S.gongAmp = 1;
         S.gongFlash = 1;
         S.pendingGong = true;
         S.topple[side] = 0;
       } else if (ev.type === "domino_gap") {
         S.gapFlash[side] = 1;
-      } else if (ev.type === "domino_repair") {
+      } else if (ev.type === "domino_repair" || ev.type === "domino_slab_steadied") {
+        stage?.audio?.play?.("combo_chime");
         S.repair[side] = 1;
       }
     },

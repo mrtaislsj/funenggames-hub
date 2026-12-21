@@ -48,6 +48,10 @@ export function createMode() {
       } else if (ev.type === "minecart_safe_tunnel") {
         stage.audio?.play("minecart_rail");
         stage.vfx.spawnCallout(260, 168, "+100 GEMS", { color: "#8cf2ff" });
+      } else if (ev.type === "junction_vote") {
+        stage?.audio?.play?.("winch_ratchet");
+      } else if (ev.type === "axles_oiled") {
+        stage?.audio?.play?.("crystal_shatter");
       }
     },
     step({ modeState, dt, vfx, W, H }) {

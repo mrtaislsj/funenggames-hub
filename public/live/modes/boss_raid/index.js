@@ -82,6 +82,14 @@ export function createMode() {
         stage.audio?.play("boss_slam");
         stage.vfx.heavyImpact(120, 175, "#d9264e", 1.25, 198);
         stage.vfx.spawnCallout(120, 128, `-${ev.dmg} HP!`, { color: "#ff7a8a" });
+      } else if (ev.type === "weak_spot_break") {
+        bossFlash = 0.24;
+        stage?.audio?.play?.("sword_impact", { crit: true });
+        stage?.vfx?.burstSparks?.(342, 126, 22, { color: "#fae27a" });
+        stage?.vfx?.spawnCallout?.(342, 86, `LIMB BREAK -${ev.dmg}!`, { color: "#fae27a" });
+      } else if (ev.type === "dome_shield_up" || ev.type === "party_revive" || ev.type === "mana_spark_gathered") {
+        stage?.audio?.play?.("shield_tap");
+        stage?.vfx?.burstSparks?.(136, 168, 12, { color: "#8cf0b6" });
       }
     },
     step({ modeState, dt, vfx, W, H }) {

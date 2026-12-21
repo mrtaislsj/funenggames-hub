@@ -41,6 +41,10 @@ export function createMode() {
       } else if (ev.type === "ramen_burned") {
         stage.audio?.play("penalty");
         stage.vfx.burstSmoke(240, 156, 14, { color: "#232642", size: 7 });
+      } else if (ev.type === "topping_flung") {
+        stage?.audio?.play?.(ev.exact ? "wood_clack" : "bubble_pop");
+      } else if (ev.type === "counter_wiped") {
+        stage?.audio?.play?.("broth_sizzle");
       }
     },
     step({ dt, vfx, W, H }) {

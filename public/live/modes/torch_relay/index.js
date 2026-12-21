@@ -68,15 +68,19 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "torch_boost") {
-        stage.audio?.play("turbo_sweep");
+      if (ev.type === "torch_boost" || ev.type === "baton_pass_surge") {
+        stage?.audio?.play?.(ev.type === "baton_pass_surge" ? "flame_surge" : "turbo_sweep");
         runnerFor(ev.team).boost = 1;
+      } else if (ev.type === "pennant_cheer_boost") {
+        stage?.audio?.play?.("stadium_cheer");
+        runnerFor(ev.team).boost = 0.6;
       } else if (ev.type === "torch_handoff") {
-        stage.audio?.play("crowd_cheer");
-        stage.vfx.spawnCallout(240, 122, "HANDOFF!", { color: "#fad02c" });
+        stage?.audio?.play?.("baton_whoosh");
+        stage?.audio?.play?.("crowd_cheer");
+        stage?.vfx?.spawnCallout?.(240, 122, "HANDOFF!", { color: "#fad02c" });
         S.handoff = 1;
       } else if (ev.type === "hurdle_stumble") {
-        stage.audio?.play("wrong_buzz");
+        stage?.audio?.play?.("wrong_buzz");
         runnerFor(ev.team).stumble = 1;
       }
     },

@@ -15,18 +15,21 @@ import {
   renderPodiumCanvas,
   renderWordCloudCanvas
 } from "./live-canvas.js?v=7";
-import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=6";
+import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=8";
 import { createModeCrestCanvas } from "./live-stage.js?v=7";
-import { MultiRenderHost } from "./engines/multi-render-host.js?v=2";
-import { DioramaPreviewManager } from "./live-diorama-preview.js?v=7";
+import { MultiRenderHost } from "./engines/multi-render-host.js?v=6";
+import { DioramaPreviewManager } from "./live-diorama-preview.js?v=9";
 import {
   CLIENT_BOSS_ROSTER,
   CLIENT_GAME_MODE_LIST,
   getClientModeMeta,
   registerAllLiveModeRenderers
-} from "./modes/index.js?v=7";
+} from "./modes/index.js?v=11";
 import { createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=10";
 import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=9";
+import { MODE_BEAT_SPECS } from "./ui/mode-beat-specs.js?v=4";
+import { mountBeatCues, mountClimaxPlaque } from "./ui/beat-orchestrator.js?v=4";
+import { renderMedallionStrip } from "./ui/medallions.js?v=1";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const BRAINSTORM_GROUPS = ["", "Group A", "Group B", "Group C", "Group D"];
@@ -65,6 +68,7 @@ export function createLiveHostController({
   onNotify
 }) {
   const audio = getSharedLiveAudio();
+  audio.setStemLoopAllowed?.(true);
 
   const state = {
     mode: "launcher", // "launcher" | "builder" | "room"
@@ -83,6 +87,9 @@ export function createLiveHostController({
     mirrorOnIpad: true,
     randomizeQuestions: false,
     randomizeAnswers: false,
+    pacingMode: "fast_arcade",
+    warmupDemo: false,
+    hintPreReveal: false,
     activeRoomPreview: null,
     pin: "",
     snapshot: null,
@@ -107,7 +114,7 @@ export function createLiveHostController({
   theaterHudSlot.className = "live-theater-hud-slot";
   theaterShell.append(theaterTopSlot, theaterCanvasWrap, theaterHudSlot);
 
-  const stageRenderer = new MultiRenderHost(theaterHostMount, { audio, aspect: "16:9", isPreview: false });
+  const stageRenderer = new MultiRenderHost(theaterHostMount, { audio, aspect: "16:9", isPreview: false, beatLoop: true });
   registerAllLiveModeRenderers(stageRenderer);
   let stageTopMountEl = container;
   let stageMountEl = container;
@@ -667,9 +674,52 @@ export function createLiveHostController({
       }),
       makeOptionToggle(state.randomizeAnswers, "Randomise Answers", (val) => {
         state.randomizeAnswers = val;
+      }),
+      makeOptionToggle(state.warmupDemo, "Short Warm-Up Demo (non-scored Beat 2 hint on round 1)", (val) => {
+        state.warmupDemo = val;
+        syncPacingToActiveRoom();
+      }),
+      makeOptionToggle(state.hintPreReveal, "Show Hint Pre-Reveal (off = explanation waits for Reveal)", (val) => {
+        state.hintPreReveal = val;
+        syncPacingToActiveRoom();
       })
     );
     setupCard.appendChild(optSec);
+
+    // 3A. Pacing switch: Fast Arcade (exam revision) vs. Calm Guided (introducing new grammar)
+    const paceSec = document.createElement("div");
+    paceSec.className = "live-pacing-section";
+    const paceLbl = document.createElement("label");
+    paceLbl.className = "live-field-label";
+    paceLbl.textContent = "Pacing (Beat 2 action-toy timing)";
+    const paceRow = document.createElement("div");
+    paceRow.className = "live-chip-row";
+    const PACES = [
+      { id: "fast_arcade", label: "Fast Arcade", sub: "Crisp 3-5s action toys for revision" },
+      { id: "calm_guided", label: "Calm Guided", sub: "Unhurried reading and gentler toys for new grammar" }
+    ];
+    const paceChips = new Map();
+    PACES.forEach((p) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = `live-chip live-pacing-chip ${state.pacingMode === p.id ? "is-selected" : ""}`;
+      chip.title = p.sub;
+      const strong = document.createElement("strong");
+      strong.textContent = p.label;
+      const small = document.createElement("small");
+      small.textContent = p.sub;
+      chip.append(strong, small);
+      chip.addEventListener("click", () => {
+        state.pacingMode = p.id;
+        paceChips.forEach((el, id) => el.classList.toggle("is-selected", id === p.id));
+        audio.play("lock_in");
+        syncPacingToActiveRoom();
+      });
+      paceChips.set(p.id, chip);
+      paceRow.appendChild(chip);
+    });
+    paceSec.append(paceLbl, paceRow);
+    setupCard.appendChild(paceSec);
 
     // 3B. Categorized Tabbed 32-Bit / Arcade Marquee Mode Selector (ALL 50 / TEAM / CO-OP / SOLO / PARTY & STRATEGY)
     const modeSec = document.createElement("div");
@@ -828,7 +878,17 @@ export function createLiveHostController({
         const descEl = document.createElement("div");
         descEl.className = "live-mode-card-desc";
         descEl.textContent = m.desc;
-        body.append(badgeBar, titleRow, descEl);
+        const mech = MODE_BEAT_SPECS[m.id];
+        const mechEl = document.createElement("div");
+        mechEl.className = "live-mode-card-mechanic";
+        if (mech) {
+          const verb = document.createElement("strong");
+          verb.textContent = mech.verb;
+          const hook = document.createElement("span");
+          hook.textContent = `${mech.hook} // Toy: ${mech.toy.label} // Chore: ${mech.chore.label}`;
+          mechEl.append(verb, hook);
+        }
+        body.append(badgeBar, titleRow, mechEl, descEl);
 
         card.append(bannerWrap, body);
         card.addEventListener("click", () => {
@@ -986,6 +1046,20 @@ export function createLiveHostController({
     });
   }
 
+  function beatConfigPayload() {
+    return {
+      pacing_mode: state.pacingMode,
+      warmup_demo: state.warmupDemo ? 1 : 0,
+      show_hint_pre_reveal: state.hintPreReveal ? 1 : 0
+    };
+  }
+
+  function syncPacingToActiveRoom() {
+    const pin = state.activeRoomPreview?.pin || (state.mode === "room" ? state.pin : "");
+    if (!pin) return;
+    scheduleDebouncedControl("pacing", "set_pacing", beatConfigPayload(), pin);
+  }
+
   async function launchRoomWithSet(setId) {
     try {
       const res = await fetch("/api/live/create", {
@@ -1001,7 +1075,10 @@ export function createLiveHostController({
           randomize_questions: state.randomizeQuestions ? 1 : 0,
           randomize_answers: state.randomizeAnswers ? 1 : 0,
           class_filter: state.selectedClasses.join(","),
-          mirror_on_ipad: state.mirrorOnIpad ? 1 : 0
+          mirror_on_ipad: state.mirrorOnIpad ? 1 : 0,
+          pacing_mode: state.pacingMode,
+          warmup_demo: state.warmupDemo ? 1 : 0,
+          show_hint_pre_reveal: state.hintPreReveal ? 1 : 0
         })
       });
       const data = await res.json();
@@ -1190,6 +1267,11 @@ export function createLiveHostController({
     const snap = state.snapshot;
     if (!snap?.room) return;
     const { room, item, aggregates, players } = snap;
+    if (room.beat_config) {
+      state.pacingMode = room.beat_config.pacing === "calm_guided" ? "calm_guided" : "fast_arcade";
+      state.warmupDemo = Boolean(room.beat_config.warmup_demo);
+      state.hintPreReveal = Boolean(room.beat_config.show_hint_pre_reveal);
+    }
     prepareRoomStageTargets(room);
 
     const burstKey = `${room.pin}:${room.current_index}:${room.phase}`;
@@ -1234,6 +1316,15 @@ export function createLiveHostController({
             <button type="button" class="live-chip ${room.randomize_answers ? "is-selected" : ""}" data-lobby-rand-a="1">
               Randomise Answers: ${room.randomize_answers ? "ON" : "OFF"}
             </button>
+            <button type="button" class="live-chip is-selected" data-lobby-pacing="1">
+              Pacing: ${state.pacingMode === "calm_guided" ? "Calm Guided" : "Fast Arcade"}
+            </button>
+            <button type="button" class="live-chip ${state.warmupDemo ? "is-selected" : ""}" data-lobby-warmup="1">
+              Warm-Up Demo: ${state.warmupDemo ? "ON" : "OFF"}
+            </button>
+            <button type="button" class="live-chip ${state.hintPreReveal ? "is-selected" : ""}" data-lobby-hint="1">
+              Show Hint Pre-Reveal: ${state.hintPreReveal ? "ON" : "OFF"}
+            </button>
           </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:10px; align-items:flex-end;">
@@ -1269,6 +1360,18 @@ export function createLiveHostController({
       });
       hero.querySelector("[data-lobby-rand-a]")?.addEventListener("click", () => {
         sendControl("set_options", { randomize_answers: !room.randomize_answers });
+      });
+      hero.querySelector("[data-lobby-pacing]")?.addEventListener("click", () => {
+        state.pacingMode = state.pacingMode === "calm_guided" ? "fast_arcade" : "calm_guided";
+        sendControl("set_pacing", beatConfigPayload());
+      });
+      hero.querySelector("[data-lobby-warmup]")?.addEventListener("click", () => {
+        state.warmupDemo = !state.warmupDemo;
+        sendControl("set_pacing", beatConfigPayload());
+      });
+      hero.querySelector("[data-lobby-hint]")?.addEventListener("click", () => {
+        state.hintPreReveal = !state.hintPreReveal;
+        sendControl("set_pacing", beatConfigPayload());
       });
 
       const lobbyChipHost = hero.querySelector("[data-lobby-class-chips]");
@@ -1495,6 +1598,23 @@ export function createLiveHostController({
       qBanner.appendChild(media);
     }
     stageTopMountEl.appendChild(qBanner);
+
+    // Beat 1 / Beat 4 cues (swing twist + warm-up demo) and Beat 3 climax + explanation on reveal
+    if (room.phase === "question") {
+      mountBeatCues({ host: stageTopMountEl, snapshot: snap });
+    } else if (room.phase === "reveal") {
+      mountClimaxPlaque({ host: stageTopMountEl, snapshot: snap });
+      if (item.explanation) {
+        const why = document.createElement("div");
+        why.className = "live-reveal-explanation";
+        const k = document.createElement("strong");
+        k.textContent = "WHY?";
+        const p = document.createElement("p");
+        p.textContent = item.explanation;
+        why.append(k, p);
+        stageTopMountEl.appendChild(why);
+      }
+    }
 
     renderProjectorBodyForItem(item, room, aggregates);
     tickCountdownClock();
@@ -2046,6 +2166,14 @@ export function createLiveHostController({
     renderPodiumCanvas(podCvs, topPlayers.slice(0, 3), snap.room.theme_id || state.themeId);
     podiumWrap.appendChild(podCvs);
     hero.appendChild(podiumWrap);
+    const medals = snap.room?.mode_state?.beats?.medallions || [];
+    if (medals.length) {
+      const medalHead = document.createElement("h3");
+      medalHead.className = "live-medallion-heading";
+      medalHead.textContent = "POST-MATCH MEDALLIONS";
+      hero.appendChild(medalHead);
+      renderMedallionStrip(hero, medals, { size: 76 });
+    }
     stageMountEl.appendChild(hero);
 
     // Top 3 Most-Missed Questions Review

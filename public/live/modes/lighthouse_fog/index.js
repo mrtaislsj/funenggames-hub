@@ -87,10 +87,13 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "fresnel_polish") stage.audio?.play("charge_sweep");
-      else if (ev.type === "ship_channel_clear") {
-        stage.audio?.play("foghorn_drone");
-        stage.vfx.spawnCallout(260, 134, "CLEAR!", { color: "#fae69e" });
+      if (ev.type === "fresnel_polish" || ev.type === "fresnel_sector_swept") {
+        stage?.audio?.play?.(ev.sector === "channel" ? "bell_buoy" : "charge_sweep");
+      } else if (ev.type === "fresnel_spray_wiped" || ev.type === "salt_spray_glare") {
+        stage?.audio?.play?.("wave_wash");
+      } else if (ev.type === "ship_channel_clear") {
+        stage?.audio?.play?.("foghorn_drone");
+        stage?.vfx?.spawnCallout?.(260, 134, "CLEAR!", { color: "#fae69e" });
       }
     },
     step({ dt, vfx, W, H }) {

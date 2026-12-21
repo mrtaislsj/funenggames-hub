@@ -4,7 +4,7 @@
 // Readability Surface: warm-parchment
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawArticulatedAvatar,
   drawCutPaperLayer,
@@ -155,13 +155,17 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "vault_climb") {
-        triggerMaterialFoley("paper_fold");
-        stage.audio?.play("paper_fold");
-        if (ev.wager >= 3) stage.vfx.spawnCallout(240, 74, "3X CLIMB!", { color: "#fae69e" });
-      } else if (ev.type === "seal_crumble") {
-        stage.audio?.play("wrong_buzz");
-        stage.vfx.burstDebris(240, 150, 8, { color: "#c94a38", groundY: 218 });
+      if (ev.type === "vault_climb" || ev.type === "vault_chest_cracked") {
+        triggerMaterialFoley("treasure_chest");
+        stage?.audio?.play?.("chest_creak");
+        if (ev.wager >= 3 || ev.factor >= 3) stage?.vfx?.spawnCallout?.(240, 74, "3X JEWELS!", { color: "#fae69e" });
+      } else if (ev.type === "vault_gold_banked") {
+        stage?.audio?.play?.("coin_cascade", { count: 4 });
+      } else if (ev.type === "vault_key_polished") {
+        stage?.audio?.play?.("key_click");
+      } else if (ev.type === "seal_crumble" || ev.type === "vault_mimic_snap") {
+        stage?.audio?.play?.("mimic_snap");
+        stage?.vfx?.burstDebris?.(240, 150, 8, { color: "#c94a38", groundY: 218 });
       }
     },
     step({ dt, vfx, H }) {

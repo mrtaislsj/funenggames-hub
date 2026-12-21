@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -100,11 +100,11 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "pinball_bumper_hit") {
+      if (ev.type === "pinball_bumper_hit" || ev.type === "pinball_flipper_smack") {
         triggerMaterialFoley("solenoid_flipper");
-        stage.audio?.play("pinball_flipper");
-        stage.audio?.play("bumper_bell");
-        stage.vfx.spawnShockwave(240, 112, { color: "#fad02c", endSize: 42 });
+        stage?.audio?.play?.(ev.type === "pinball_flipper_smack" ? "flipper_clack" : "pinball_flipper");
+        stage?.audio?.play?.("bumper_bell");
+        stage?.vfx?.spawnShockwave?.(240, 112, { color: "#fad02c", endSize: 42 });
         for (let i = 0; i < 3; i += 1) {
           bumperFlash[i] = 1;
           S.pendingBumper[i] = true;
@@ -115,9 +115,13 @@ export function createMode() {
         S.pendingFlip[1] = true;
         S.jackpotPulse = 1;
         S.spinVel = 30;
+      } else if (ev.type === "pinball_multiball_surge") {
+        stage?.audio?.play?.("multiball_fanfare");
+      } else if (ev.type === "bumper_coils_relit") {
+        stage?.audio?.play?.("bumper_ding");
       } else if (ev.type === "pinball_tilt_warn") {
-        stage.audio?.play("wrong_buzz");
-        stage.vfx.addTrauma(0.35);
+        stage?.audio?.play?.("wrong_buzz");
+        stage?.vfx?.addTrauma?.(0.35);
         S.tilt = 1;
         S.pendingTilt = true;
       }

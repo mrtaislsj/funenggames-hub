@@ -5,7 +5,7 @@
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
 import { Spring1D } from "../../live-vfx.js?v=5";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -241,20 +241,24 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "sumo_charge") {
-        stage.audio?.play("charge_sweep");
+      if (ev.type === "sumo_charge" || ev.type === "sumo_boots_magnetised") {
+        stage?.audio?.play?.("charge_sweep");
+        if (ev.team === "B") S.chargeB = 1;
+        else S.chargeA = 1;
+      } else if (ev.type === "sumo_vector_slam") {
+        stage?.audio?.play?.(ev.vector === "bull_rush" ? "sumo_bump" : "plasma_zap");
         if (ev.team === "B") S.chargeB = 1;
         else S.chargeA = 1;
       } else if (ev.type === "sumo_slam") {
         triggerMaterialFoley("metal_slam");
-        stage.audio?.play("reactor_blast");
-        stage.vfx.heavyImpact(240 + (Number(ev.puck_pos) || 0) * 0.8, 148, "#fad02c", 1.15, 200);
+        stage?.audio?.play?.(Math.abs(Number(ev.puck_pos) || 0) >= 95 ? "ring_out" : "reactor_blast");
+        stage?.vfx?.heavyImpact?.(240 + (Number(ev.puck_pos) || 0) * 0.8, 148, "#fad02c", 1.15, 200);
         S.clash = 1;
         S.pendingSlam = true;
       } else if (ev.type === "sumo_vent") {
         if (ev.team === "B") S.ventB = 1;
         else S.ventA = 1;
-        stage.vfx.burstSmoke?.(ev.team === "B" ? S.xB : S.xA, 160, 6, { color: "#4a4f78" });
+        stage?.vfx?.burstSmoke?.(ev.team === "B" ? S.xB : S.xA, 160, 6, { color: "#4a4f78" });
       }
     },
 

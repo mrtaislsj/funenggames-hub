@@ -4,7 +4,7 @@
 // Readability Surface: warm-parchment
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawCutPaperLayer,
   drawDiegeticBar,
@@ -187,11 +187,14 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "dossier_filed" || ev.type === "wax_seal_truth") {
-        triggerMaterialFoley("paper_fold");
-        stage.audio?.play("paper_fold");
+      if (ev.type === "dossier_filed" || ev.type === "wax_seal_truth" || ev.type === "cloche_lifted") {
+        triggerMaterialFoley("silver_cloche");
+        if (ev.pick === "pepper_trap") stage?.audio?.play?.("pepper_sizzle");
+        else if (ev.pick === "golden_feast") stage?.audio?.play?.("feast_chime");
+      } else if (ev.type === "tea_kettle_poured") {
+        stage?.audio?.play?.("feast_chime");
       } else if (ev.type === "bluff_steal") {
-        stage.audio?.play("coin_cascade", { count: 4 });
+        stage?.audio?.play?.("gavel_slam");
       }
     },
     step({ dt, vfx, H }) {

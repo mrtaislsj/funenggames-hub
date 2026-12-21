@@ -9,7 +9,7 @@ import {
   createExtrudedGear3D,
   createFresnelSpotlightCone
 } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -261,14 +261,18 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "vault_gear_tick") stage.audio?.play("winch_ratchet");
-      else if (ev.type === "vault_pin_rattle") {
-        stage.audio?.play("steam_hiss");
-        stage.vfx.burstSmoke(240, 128, 10, { color: "#cfe2f5" });
-      } else if (ev.type === "vault_ring_locked") {
-        stage.audio?.play("blast_door_slam");
-        stage.vfx.heavyImpact(240, 128, "#f7d47c", 0.9, 210);
-        stage.vfx.spawnCallout(240, 82, `RING #${ev.rings_locked}!`, { color: "#f7d47c" });
+      if (ev.type === "vault_gear_tick" || ev.type === "vault_dial_aligned") {
+        stage?.audio?.play?.(ev.type === "vault_dial_aligned" ? "vault_click" : "winch_ratchet");
+      } else if (ev.type === "vault_pinion_oiled") {
+        stage?.audio?.play?.("gear_grind");
+      } else if (ev.type === "vault_pin_rattle") {
+        stage?.audio?.play?.("steam_hiss");
+        stage?.vfx?.burstSmoke?.(240, 128, 10, { color: "#cfe2f5" });
+      } else if (ev.type === "vault_ring_locked" || ev.type === "vault_tumbler_clicked") {
+        stage?.audio?.play?.(ev.type === "vault_tumbler_clicked" ? "bolt_slide" : "blast_door_slam");
+        stage?.audio?.play?.("gold_chime");
+        stage?.vfx?.heavyImpact?.(240, 128, "#f7d47c", 0.9, 210);
+        stage?.vfx?.spawnCallout?.(240, 82, `RING #${ev.rings_locked}!`, { color: "#f7d47c" });
       }
     },
     step({ dt, vfx }) {

@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawCausticLiquid,
   drawDiegeticBar,
@@ -92,15 +92,16 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "relay_arc") stage.audio?.play("charge_sweep");
-      else if (ev.type === "district_energized") {
+      if (ev.type === "relay_arc" || ev.type === "breaker_fuse_reset") {
+        stage?.audio?.play?.(ev.type === "breaker_fuse_reset" ? "power_hum" : "charge_sweep");
+      } else if (ev.type === "district_energized" || ev.type === "district_circuit_routed") {
         triggerMaterialFoley("plasma_arc");
-        stage.audio?.play("breaker_snap");
-        stage.audio?.play("correct_chime");
-        stage.vfx.heavyImpact(60 + (Number(ev.districts_lit) || 1) * 62, 136, "#fae69e", 0.95, 200);
+        stage?.audio?.play?.("breaker_snap");
+        stage?.audio?.play?.(ev.type === "district_circuit_routed" ? "grid_surge" : "correct_chime");
+        stage?.vfx?.heavyImpact?.(60 + (Number(ev.districts_lit) || 1) * 62, 136, "#fae69e", 0.95, 200);
       } else if (ev.type === "transformer_fault") {
-        stage.audio?.play("wrong_buzz");
-        stage.vfx.burstSparks(240, 120, 16, { color: "#ff6b8b" });
+        stage?.audio?.play?.("wrong_buzz");
+        stage?.vfx?.burstSparks?.(240, 120, 16, { color: "#ff6b8b" });
       }
     },
     step({ dt, vfx, W, H }) {

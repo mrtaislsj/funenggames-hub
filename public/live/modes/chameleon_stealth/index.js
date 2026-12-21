@@ -138,10 +138,13 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "camo_blend" || ev.type === "owl_sweep_evaded") stage.audio?.play("stealth_pluck");
-      else if (ev.type === "pollen_sneeze" || ev.type === "owl_alert_spike") {
-        stage.audio?.play("steal_alarm");
-        stage.vfx.burstSmoke(240, 146, 12, { color: "#ff8ec4" });
+      if (ev.type === "camo_blend" || ev.type === "owl_sweep_evaded" || ev.type === "stealth_breath_calmed") {
+        stage?.audio?.play?.("stealth_pluck");
+      } else if (ev.type === "chameleon_pattern_locked") {
+        stage?.audio?.play?.(ev.exact ? "swatch_shimmer" : "owl_hoot");
+      } else if (ev.type === "pollen_sneeze" || ev.type === "owl_alert_spike") {
+        stage?.audio?.play?.("steal_alarm");
+        stage?.vfx?.burstSmoke?.(240, 146, 12, { color: "#ff8ec4" });
       }
     },
     step({ dt, vfx, W, H }) {

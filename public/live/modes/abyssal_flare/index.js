@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -101,13 +101,17 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "sonar_pulse" || ev.type === "abyssal_flare_launch") {
+      if (ev.type === "sonar_pulse" || ev.type === "abyssal_flare_launch" || ev.type === "sonar_room_ping") {
         flareTimer = 1.0;
         triggerMaterialFoley("sonar_ping");
-        stage.audio?.play("sonar_ping");
-        stage.vfx.spawnShockwave(240, 128, { color: "#9ef2ff", endSize: 110, maxLife: 0.55 });
+        stage?.audio?.play?.("sonar_ping");
+        stage?.vfx?.spawnShockwave?.(240, 128, { color: "#9ef2ff", endSize: 110, maxLife: 0.55 });
+      } else if (ev.type === "diving_hull_welded" || ev.type === "hull_rivets_sealed") {
+        stage?.audio?.play?.("weld_spark");
+      } else if (ev.type === "abyssal_dive_surge") {
+        stage?.audio?.play?.("bubble_burst");
       } else if (ev.type === "floodlight_dim") {
-        stage.audio?.play("hull_groan");
+        stage?.audio?.play?.("hull_groan");
       }
     },
     step({ dt, vfx, W, H }) {

@@ -6,7 +6,7 @@
 
 import { buildThreePbrMaterial } from "../../textures/pbr-baker.js?v=1";
 import { createFresnelSpotlightCone } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -292,9 +292,14 @@ export function createMode() {
 
     onEvent(ev, stage) {
       if (ev.type === "skyscraper_drop") {
-        stage.audio?.play("mech_clang");
-        stage.vfx.heavyImpact(ev.team === "B" ? 344 : 136, 150, "#f7d47c", 0.85, 212);
-        if (ev.centered) stage.vfx.spawnCallout(ev.team === "B" ? 344 : 136, 98, "2X DROP!", { color: "#f7d47c" });
+        stage?.audio?.play?.("crane_release");
+        stage?.audio?.play?.(ev.centered ? "steel_thud" : "cable_creak");
+        stage?.vfx?.heavyImpact?.(ev.team === "B" ? 344 : 136, 150, "#f7d47c", 0.85, 212);
+        if (ev.centered) stage?.vfx?.spawnCallout?.(ev.team === "B" ? 344 : 136, 98, "2X DROP!", { color: "#f7d47c" });
+      } else if (ev.type === "skyline_brace_tensioned") {
+        stage?.audio?.play?.("cable_creak");
+      } else if (ev.type === "beat3_climax") {
+        stage?.audio?.play?.("combo_chime");
       }
     },
     step({ dt, vfx, W, H }) {

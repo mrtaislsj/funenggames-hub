@@ -122,8 +122,12 @@ export function createMode() {
 
     onEvent(ev, stage) {
       if (ev.type === "spotlight_accuse") {
-        stage.audio?.play("stealth_pluck");
-        stage.audio?.play("spotlight_on");
+        stage?.audio?.play?.("tribunal_gong");
+        stage?.audio?.play?.(ev.caught ? "steal_alarm" : "spotlight_on");
+      } else if (ev.type === "room_scanned") {
+        stage?.audio?.play?.("scanner_ping");
+      } else if (ev.type === "security_badge_stamped" || ev.type === "reactor_core_fixed") {
+        stage?.audio?.play?.("badge_stamp");
       }
     },
     step({ dt, vfx, W, H }) {

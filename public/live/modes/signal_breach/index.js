@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -125,11 +125,15 @@ export function createMode() {
     onEvent(ev, stage) {
       if (ev.type === "cipher_sealed" || ev.type === "firewall_boost") {
         triggerMaterialFoley("sonar_ping");
-        stage.audio?.play("sonar_ping");
-        stage.vfx.spawnShockwave(240, 128, { color: "#9ef2ff", endSize: 88 });
+        stage?.audio?.play?.("firewall_seal");
+        stage?.vfx?.spawnShockwave?.(240, 128, { color: "#9ef2ff", endSize: 88 });
+      } else if (ev.type === "cipher_step") {
+        stage?.audio?.play?.("cipher_beep");
+      } else if (ev.type === "firewall_static_scrubbed") {
+        stage?.audio?.play?.("charge_sweep");
       } else if (ev.type === "virus_glitch") {
-        stage.audio?.play("anti_spam");
-        stage.vfx.triggerChromatic(0.85);
+        stage?.audio?.play?.("static_glitch");
+        stage?.vfx?.triggerChromatic?.(0.85);
       }
     },
     step({ dt, vfx, W, H }) {

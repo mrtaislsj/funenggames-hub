@@ -84,6 +84,18 @@ export function createMode() {
         stage.vfx.addTrauma(0.32);
         stage.vfx.spawnShockwave(240, 175, { color: "#fff0a6", endSize: 85 });
         stage.vfx.spawnCallout(240, 130, `TEAM ${ev.team} SYNC WAVE!`, { color: "#fff0a6" });
+      } else if (ev.type === "coxswain_steer") {
+        stage.audio?.play("gong_strike");
+        stage.vfx?.spawnCallout?.(
+          240,
+          144,
+          ev.handoff ? `TEAM ${ev.team} HANDOFF STEER!` : `TEAM ${ev.team} CLEAR LANE!`,
+          { color: "#8cf0b6" }
+        );
+      } else if (ev.type === "water_bailed") {
+        stage.audio?.play("oar_splash");
+      } else if (ev.type === "swing_twist") {
+        stage.audio?.play("crowd_cheer");
       }
     },
     step({ modeState, dt, vfx, H }) {

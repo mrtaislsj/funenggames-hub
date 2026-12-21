@@ -96,7 +96,11 @@ export function createMode() {
         stage.audio?.play("reactor_blast");
         const hx = ev.to === "A" ? 124 : 356;
         stage.vfx.heavyImpact(hx, 142, beamFrom === "A" ? "#f78e2c" : "#14c2e8", 1.2, 206);
-        stage.vfx.spawnCallout(hx, 102, "ARMOR SHATTERED!", { color: "#fff0a6" });
+        stage.vfx.spawnCallout(hx, 102, "ARMOUR SHATTERED!", { color: "#fff0a6" });
+      } else if (ev.type === "reactor_vent" || ev.type === "coolant_pumped") {
+        stage?.audio?.play?.("steam_hiss");
+      } else if (ev.type === "reactor_zap") {
+        stage?.audio?.play?.("reactor_surge");
       }
     },
     step({ dt, modeState, vfx }) {

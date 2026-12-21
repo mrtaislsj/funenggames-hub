@@ -11,14 +11,20 @@ import {
   paintLivePixelIcon,
   renderCountdownBarCanvas
 } from "./live-canvas.js?v=7";
-import { getSharedLiveAudio } from "./live-audio.js?v=6";
+import { getSharedLiveAudio } from "./live-audio.js?v=8";
 import { createModeCrestCanvas } from "./live-stage.js?v=7";
-import { getClientModeMeta } from "./modes/index.js?v=7";
+import { getClientModeMeta } from "./modes/index.js?v=11";
 import {
   getBatchBStripSignature,
   isClientBatchBMode,
   mountBatchBPlayerControls
 } from "./live-player-batch-b.js?v=1";
+import {
+  mountBeat2Panel,
+  mountBeatCues,
+  mountPrechoiceBar
+} from "./ui/beat-orchestrator.js?v=4";
+import { renderMedallionStrip } from "./ui/medallions.js?v=1";
 
 // Skyline Greenhouse "Seed Packet Found" canvas badge (zero SVG, zero emoji)
 const GH_SEED_COLORS = {
@@ -70,6 +76,7 @@ export function createLivePlayerController({
   onNotify
 }) {
   const audio = getSharedLiveAudio();
+  audio.setStemLoopAllowed?.(false);
   const isAdminPlayer = String(user?.role || "").trim().toLowerCase() === "admin";
   const myLoginLower = String(user?.login_id || "").trim().toLowerCase();
 
@@ -97,6 +104,21 @@ export function createLivePlayerController({
 
   let modeTriggerHostEl = null;
   let currentStageFrameEl = null;
+  let beat2Ctl = null;
+
+  function teardownBeat2() {
+    if (beat2Ctl) {
+      try {
+        beat2Ctl.destroy();
+      } catch {}
+      beat2Ctl = null;
+    }
+  }
+
+  function modePalette() {
+    const meta = getClientModeMeta(String(state.snapshot?.room?.game_mode || "classic"));
+    return { primary: meta.primary || "#3c84f5", accent: meta.accent || "#f7c631" };
+  }
 
   async function sendPlayerModeAction(actionPayload) {
     if (!state.pin) return null;
@@ -148,6 +170,7 @@ export function createLivePlayerController({
   }
 
   function createStageFrame(layoutClass = "is-center-layout") {
+    teardownBeat2();
     container.innerHTML = "";
     ipadCountdownCanvas = null;
     modeTriggerHostEl = document.createElement("div");
@@ -683,7 +706,11 @@ export function createLivePlayerController({
         state.snapshot.my_answer = {
           ...(state.snapshot.my_answer || {}),
           locked_in: true,
-          answer: data.answer || answerPayload
+          answer: data.answer || answerPayload,
+          beat2_branch: data.beat2_branch || "toy",
+          is_correct: data.is_correct,
+          points_awarded: data.points_awarded,
+          explanation: data.explanation || ""
         };
       }
       audio.play("lock");
@@ -991,7 +1018,12 @@ export function createLivePlayerController({
       `;
 
       if (rw) {
-        summary.innerHTML += `
+        const medalHost = document.createElement("div");
+        renderMedallionStrip(medalHost, room.mode_state?.beats?.medallions || [], { size: 60, onlyMine: true });
+        if (medalHost.childElementCount) {
+          summary.appendChild(medalHost);
+        }
+        summary.insertAdjacentHTML("beforeend", `
           <div style="margin:10px 0; padding:clamp(10px, 1.6vh, 14px); border-radius:12px; background:rgba(6,11,26,0.88); border:2px solid #4ade80; text-align:left; font-size:clamp(12px, 1.7vh, 14.5px);">
             <div style="font-family:var(--live-font-display); font-size:12px; color:#86efac; margin-bottom:6px;">
               YOUR LIVE SESSION REWARDS CREDITED
@@ -1009,9 +1041,9 @@ export function createLivePlayerController({
               <span>+${rw.total_coins} COINS &amp; +${rw.total_bonds} BONDS</span>
             </div>
           </div>
-        `;
+        `);
         if (rw.seed_drop && rw.seed_drop.tier) {
-          summary.innerHTML += `
+          summary.insertAdjacentHTML("beforeend", `
             <div style="margin:8px 0 10px; padding:10px 12px; border-radius:12px; background:linear-gradient(135deg,#052e16,#0b1021); border:2px solid #facc15; display:flex; align-items:center; gap:12px; text-align:left;">
               <canvas data-gh-seed-tier="${escapeHtml(rw.seed_drop.tier)}" width="44" height="52"></canvas>
               <div>
@@ -1019,22 +1051,22 @@ export function createLivePlayerController({
                 <div style="font-weight:800; color:#bbf7d0;">${escapeHtml(rw.seed_drop.label || "Seed Packet")} - plant it in Skyline Greenhouse</div>
               </div>
             </div>
-          `;
+          `);
         }
       }
 
       if (room.status === "ended") {
-        summary.innerHTML += `
+        summary.insertAdjacentHTML("beforeend", `
           <a href="/" class="live-btn live-btn-success live-ipad-submit-bar" style="text-decoration:none;">
             SESSION ENDED — RETURN TO ARCADE HUB
           </a>
-        `;
+        `);
       } else {
-        summary.innerHTML += `
+        summary.insertAdjacentHTML("beforeend", `
           <div style="font-size:clamp(11.5px, 1.6vh, 13.5px); color:var(--live-muted); font-weight:800;">
             Reviewing Top Questions on the Projector... Your teacher will unlock the Hub shortly!
           </div>
-        `;
+        `);
       }
       box.appendChild(summary);
       summary.querySelectorAll("canvas[data-gh-seed-tier]").forEach((cvs) => paintGreenhouseSeedPacket(cvs, cvs.dataset.ghSeedTier));
@@ -1133,6 +1165,16 @@ export function createLivePlayerController({
           </div>
         `;
         box.appendChild(d);
+        if (!ok && myAnswer.explanation) {
+          const tip = document.createElement("div");
+          tip.className = "live-beat2-explain is-reveal";
+          const strong = document.createElement("strong");
+          strong.textContent = "Why?";
+          const p = document.createElement("p");
+          p.textContent = myAnswer.explanation;
+          tip.append(strong, p);
+          box.appendChild(tip);
+        }
       } else {
         box.appendChild(LiveVisualTokens.createChoiceEmblemCanvas(activeTheme, "true_false", 0, 50));
         const d = document.createElement("div");
@@ -1141,6 +1183,23 @@ export function createLivePlayerController({
         box.appendChild(d);
       }
       frame.appendChild(box);
+
+      // Late answerers (auto-reveal) still get their Beat 2 toy/chore during the reveal grace window
+      const beatsNow = room.mode_state?.beats;
+      const pend = beatsNow?.my_pending;
+      const revealAgeMs = Date.now() + state.serverOffsetMs - (Number(room.phase_started_ms) || 0);
+      if (isScored && myAnswer && pend && !pend.done && pend.item === Number(room.current_index) && revealAgeMs < 6500) {
+        const lateHost = document.createElement("div");
+        lateHost.className = "live-beat2-host is-reveal-grace";
+        frame.appendChild(lateHost);
+        beat2Ctl = mountBeat2Panel({
+          host: lateHost,
+          snapshot: snap,
+          sendAction: sendPlayerModeAction,
+          audio,
+          palette: modePalette()
+        });
+      }
       return;
     }
 
@@ -1184,20 +1243,34 @@ export function createLivePlayerController({
       return;
     }
 
-    // 7. WAITING / LOCKED IN FOR CURRENT QUESTION
+    // 7. BEAT 2 — ACTION TOY (correct) / RECOVERY CHORE + TIP (wrong). No dead waiting screens.
     if (myAnswer?.locked_in) {
       emitSceneState("question");
-      const frame = createStageFrame("is-center-layout");
+      const frame = createStageFrame("is-center-layout is-beat2-layout");
+      const beatsNow = room.mode_state?.beats;
+      if (beatsNow?.spec && SCORED_TYPES.has(item.type)) {
+        const hostEl = document.createElement("div");
+        hostEl.className = "live-beat2-host";
+        frame.appendChild(hostEl);
+        beat2Ctl = mountBeat2Panel({
+          host: hostEl,
+          snapshot: snap,
+          sendAction: sendPlayerModeAction,
+          audio,
+          palette: modePalette()
+        });
+        return;
+      }
       const box = document.createElement("div");
       box.style.textAlign = "center";
       box.appendChild(createCompanionElement(petId, 82));
       const d = document.createElement("div");
       d.innerHTML = `
         <h2 style="margin:12px 0 6px; font-family:var(--live-font-display); font-size:clamp(19px, 3vh, 26px); color:var(--live-accent);">
-          ANSWER LOCKED IN!
+          RESPONSE SHARED!
         </h2>
         <p style="color:var(--live-muted); font-size:clamp(12.5px, 1.8vh, 15px); margin:0;">
-          Waiting for classmates to finish before reveal...
+          Watch the projector as the class responses come in.
         </p>
       `;
       box.appendChild(d);
@@ -1210,6 +1283,13 @@ export function createLivePlayerController({
     const frame = createStageFrame("is-question-layout");
     const multiHint = item.type === "quiz" && item.multi_select ? "MULTI-SELECT" : "";
     frame.appendChild(buildPromptBand(room, item, multiHint));
+    if (SCORED_TYPES.has(item.type)) {
+      const beatBar = document.createElement("div");
+      beatBar.className = "live-beat1-bar";
+      mountBeatCues({ host: beatBar, snapshot: snap, compact: true });
+      mountPrechoiceBar({ host: beatBar, snapshot: snap, sendAction: sendPlayerModeAction, audio });
+      if (beatBar.childElementCount) frame.appendChild(beatBar);
+    }
 
     const zone = document.createElement("div");
     zone.className = "live-ipad-answer-zone";

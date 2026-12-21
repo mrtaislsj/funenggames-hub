@@ -1,4 +1,4 @@
-// Mode 13: Orbital Meteor Defense — 3D Rotating Planet Earth, Twin Railgun Bastion & Shattering Asteroids
+// Mode 13: Orbital Meteor Defence — 3D Rotating Planet Earth, Twin Railgun Bastion & Shattering Asteroids
 // Primary Engine: ENGINE_A_THREE_3D (Three.js r187+ WebGPU / WebGL 2 + Atmospheric Earth Fresnel Halo)
 // Fallback / Preview: ENGINE_E_CANVAS_ART (NEON_HYPER_ARCADE)
 // Readability Surface: dark-frosted
@@ -51,7 +51,7 @@ export function createMode() {
 
   return {
     id: "orbital_meteor",
-    name: "Orbital Meteor Defense",
+    name: "Orbital Meteor Defence",
     engine: "ENGINE_A_THREE_3D",
     fallbackEngine: "ENGINE_E_CANVAS_ART",
     pipeline: "NEON_HYPER_ARCADE",
@@ -243,8 +243,22 @@ export function createMode() {
     onEvent(ev, stage) {
       if (ev.type === "orbital_laser_volley") {
         volleyTimer = 0.75;
-        stage.audio?.play("railgun_volley");
-        stage.vfx.heavyImpact(240, 96, "#14c2e8", 1.1, 220);
+        stage?.audio?.play?.("railgun_volley");
+        stage?.audio?.play?.("meteor_shatter");
+        stage?.addTrauma?.(0.28);
+        stage?.particles?.burst?.(0, 3.2, -1.5, 42, { speed: 6.5, maxLife: 0.9 });
+        stage?.vfx?.heavyImpact?.(240, 96, "#14c2e8", 1.1, 220);
+      } else if (ev.type === "splitter_meteor_shattered") {
+        volleyTimer = 0.9;
+        stage?.audio?.play?.("crystal_shatter");
+        stage?.addTrauma?.(0.35);
+        stage?.particles?.burst?.(0, 3.6, -1.4, 60, { speed: 8, maxLife: 1.1 });
+        stage?.vfx?.heavyImpact?.(240, 88, "#f02e7e", 1.2, 240);
+        stage?.vfx?.spawnCallout?.(240, 74, "SPLITTER SHATTERED!", { color: "#fae27a" });
+      } else if (ev.type === "sector_focus_lock") {
+        stage?.audio?.play?.("sonar_ping");
+      } else if (ev.type === "radar_static_cleared") {
+        stage?.audio?.play?.("shield_tap");
       }
     },
     step({ dt }) {

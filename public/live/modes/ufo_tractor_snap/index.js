@@ -118,6 +118,13 @@ export function createMode() {
         sim.snapFlash = 1;
         stage.vfx.heavyImpact(240, 130, "#5be0a6", 1.15, 206);
         stage.vfx.spawnCallout(240, 96, "BEAM SNAPPED!", { color: "#5be0a6" });
+      } else if (ev.type === "tether_cable_snipped") {
+        stage?.audio?.play?.("tractor_snap");
+        sim.zapQueue = Math.min(3, sim.zapQueue + 1);
+        stage?.vfx?.burstSparks?.(240, 124, 20, { color: "#fae27a" });
+        stage?.vfx?.spawnCallout?.(240, 108, "CABLE SNIPPED!", { color: "#fae27a" });
+      } else if (ev.type === "turret_battery_charged") {
+        stage?.audio?.play?.("charge_sweep");
       }
     },
     step({ modeState, dt, time }) {

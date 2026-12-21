@@ -10,7 +10,7 @@ import {
   createFresnelSpotlightCone,
   createSoftContactShadow
 } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -370,11 +370,16 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "magnet_accrete") {
-        stage.audio?.play("magnet_clink", { mass: (Number(ev.size) || 40) / 50, pan: ev.team === "A" ? -0.4 : 0.4 });
-        stage.vfx.burstSparks(ev.team === "A" ? 180 : 220, 168, 10, { color: "#7cc6ff" });
+      if (ev.type === "magnet_accrete" || ev.type === "magnet_attract_sweep") {
+        stage?.audio?.play?.("magnet_clink", { mass: (Number(ev.size) || 40) / 50, pan: ev.team === "A" ? -0.4 : 0.4 });
+        stage?.vfx?.burstSparks?.(ev.team === "A" ? 180 : 220, 168, 10, { color: "#7cc6ff" });
+      } else if (ev.type === "magnet_repel_pulse") {
+        stage?.audio?.play?.("metal_clang");
+        stage?.addTrauma?.(0.22);
+      } else if (ev.type === "coil_wound") {
+        stage?.audio?.play?.("coil_hum");
       } else if (ev.type === "magnet_repel") {
-        stage.audio?.play("wrong_buzz");
+        stage?.audio?.play?.("wrong_buzz");
       }
     },
     step({ dt, vfx, W, H }) {

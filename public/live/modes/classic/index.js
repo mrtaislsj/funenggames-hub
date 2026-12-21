@@ -11,7 +11,7 @@ import {
   createFlutedColumn3D,
   createFresnelSpotlightCone
 } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawArticulatedAvatar,
   drawForegroundFrame,
@@ -345,6 +345,20 @@ export function createMode() {
     onEnter() {
       lastPhaseKey = "";
       riserSprings.forEach((s) => s.snap(0.26));
+    },
+    onEvent(ev, stage) {
+      if (ev.type === "crown_bounty_lock") {
+        stage?.audio?.play?.("spotlight_on");
+        stage?.particles?.burst?.(0, 3.8, 1.2, 24, { floorY: 0.05, speed: 6.5 });
+        stage?.vfx?.burstSparks?.(240, 96, 18, { color: "#fae27a", speed: 110 });
+      } else if (ev.type === "spotlight_polished") {
+        stage?.audio?.play?.("coin_cascade", { count: 3 });
+      } else if (ev.type === "beat3_climax" && ev.toys > 0) {
+        stage?.audio?.play?.("confetti_burst");
+        stage?.addTrauma?.(0.18);
+        stage?.particles?.burst?.(0, 4.2, 1.4, 48, { floorY: 0.05, speed: 8.5 });
+        stage?.vfx?.burstConfetti?.(240, 82, 26);
+      }
     },
     step({ room, players, dt, vfx, audio, W, H }) {
       const phase = String(room?.phase || "lobby");

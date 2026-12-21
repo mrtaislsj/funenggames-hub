@@ -5,8 +5,6 @@
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
 import {
-  BIOME_PALETTES,
-  drawBayerBackdrop,
   drawBayerLightCone,
   drawDitheredShadow,
   fillTiledRect
@@ -89,34 +87,43 @@ export function createMode() {
     accent: "#f7c631",
 
     onEvent(ev, stage) {
-      if (ev.type === "ingredient_stacked") stage.audio?.play("broth_sizzle");
-      else if (ev.type === "dish_plated") {
-        stage.audio?.play("register_ding");
-        stage.vfx.burstConfetti(240, 152, 20);
+      if (ev.type === "ingredient_stacked" || ev.type === "diner_belt_step") {
+        stage?.audio?.play?.(ev.type === "diner_belt_step" ? "chop_thud" : "pan_sear");
+      } else if (ev.type === "dish_plated" || ev.type === "diner_order_served") {
+        stage?.audio?.play?.("plate_slide");
+        stage?.audio?.play?.("service_bell");
+        stage?.vfx?.burstConfetti?.(240, 152, 20);
+      } else if (ev.type === "diner_tray_scrubbed") {
+        stage?.audio?.play?.("plate_slide");
       } else if (ev.type === "kitchen_soot") {
-        stage.audio?.play("penalty");
-        stage.vfx.burstSmoke(240, 162, 14, { color: "#232642", size: 6 });
+        stage?.audio?.play?.("chop_thud");
+        stage?.vfx?.burstSmoke?.(240, 162, 14, { color: "#c9b89c", size: 6 });
       }
     },
     step({ dt, vfx }) {
       if (Math.random() < dt * 7) vfx.burstSmoke(240, 152, 1, { color: "#fbf4e0", size: 3, vy: -22 });
     },
-    renderLayer0({ ctx, W, H, tension }) {
-      drawBayerBackdrop(ctx, W, H, BIOME_PALETTES.tokyo_arcade.sky, tension);
-      // Stainless extractor hood band across the ceiling
-      ctx.fillStyle = "#1a1d36";
+    renderLayer0({ ctx, W, H }) {
+      // Bright daytime Hong Kong diner: sunlit cream sky-wall with a jade awning band (distinct from ramen_rush's rainy night).
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, "#fef3c7");
+      g.addColorStop(0.6, "#fde7b0");
+      g.addColorStop(1, "#f5d08a");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#1f7a5a";
       ctx.fillRect(0, 0, W, 16);
-      ctx.fillStyle = "#4a5678";
-      for (let x = 0; x < W; x += 8) ctx.fillRect(x, 14, 4, 2);
-      ctx.fillStyle = "#6d7da6";
-      ctx.fillRect(0, 16, W, 1);
+      ctx.fillStyle = "#fbf4e0";
+      for (let x = 0; x < W; x += 16) ctx.fillRect(x, 14, 8, 3);
+      ctx.fillStyle = "#e8c27a";
+      ctx.fillRect(0, 17, W, 1);
     },
     renderLayer1({ ctx, W, time }) {
       for (let y = 32; y < 166; y += 16) {
         for (let x = 20; x < W - 20; x += 16) {
-          ctx.fillStyle = (x / 16 + y / 16) % 2 === 0 ? "#243254" : "#364a78";
+          ctx.fillStyle = (x / 16 + y / 16) % 2 === 0 ? "#fdf3dc" : "#bfe3cf";
           ctx.fillRect(x, y, 16, 16);
-          ctx.fillStyle = "#1a2442";
+          ctx.fillStyle = "#d9cfb4";
           ctx.fillRect(x, y + 15, 16, 1);
         }
       }

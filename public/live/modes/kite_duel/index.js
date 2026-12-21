@@ -4,7 +4,7 @@
 // Readability Surface: warm-parchment
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawCausticLiquid,
   drawDiegeticBar,
@@ -74,14 +74,16 @@ export function createMode() {
     accent: "#3f8f7b",
 
     onEvent(ev, stage) {
-      if (ev.type === "kite_climb") {
+      if (ev.type === "kite_climb" || ev.type === "kite_thermal_climb") {
         triggerMaterialFoley("string_twang");
-        stage.audio?.play("kite_twang");
-      } else if (ev.type === "kite_squall_cut") {
+        stage?.audio?.play?.(ev.type === "kite_thermal_climb" ? "wind_whoosh" : "kite_twang");
+      } else if (ev.type === "kite_squall_cut" || ev.type === "kite_string_sliced") {
         triggerMaterialFoley("string_twang");
-        stage.audio?.play("kite_twang");
-        stage.vfx.burstSparks(240, 118, 22, { color: "#fae69e" });
-        stage.vfx.spawnCallout(240, 90, "SQUALL!", { color: "#fae69e" });
+        stage?.audio?.play?.("spark_snap");
+        stage?.vfx?.burstSparks?.(240, 118, 22, { color: "#fae69e" });
+        stage?.vfx?.spawnCallout?.(240, 90, ev.type === "kite_string_sliced" ? "SLICE!" : "SQUALL!", { color: "#fae69e" });
+      } else if (ev.type === "kite_slack_dodge" || ev.type === "kite_spool_reeled") {
+        stage?.audio?.play?.("string_twang");
       }
     },
 

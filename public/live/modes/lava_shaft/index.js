@@ -80,8 +80,16 @@ export function createMode() {
         stage.vfx.heavyImpact(240, 174, "#f78e2c", 1.0, 176);
         stage.vfx.spawnCallout(240, 128, `DECK #${ev.deck} SEALED!`, { color: "#8cf0b6" });
       } else if (ev.type === "magma_surge") {
-        stage.audio?.play("boss_slam");
-        stage.vfx.addTrauma(0.45);
+        stage?.audio?.play?.("boss_slam");
+        stage?.vfx?.addTrauma?.(0.45);
+      } else if (ev.type === "classmate_rescued") {
+        stage?.audio?.play?.("grapple_zip");
+        stage?.vfx?.burstSparks?.(240, 146, 18, { color: "#5be0a6" });
+        stage?.vfx?.spawnCallout?.(240, 116, `RESCUED ${ev.target || "SQUADMATE"}!`, { color: "#8cf0b6" });
+      } else if (ev.type === "airlock_locked") {
+        stage?.audio?.play?.("metal_slam");
+      } else if (ev.type === "rung_cooled") {
+        stage?.audio?.play?.("steam_hiss");
       }
     },
     step({ modeState, dt, vfx, W, H }) {

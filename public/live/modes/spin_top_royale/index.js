@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -94,13 +94,17 @@ export function createMode() {
     onEvent(ev, stage) {
       if (ev.type === "spintop_clash") {
         triggerMaterialFoley("metal_slam");
-        stage.audio?.play("gyro_clank");
-        stage.vfx.burstSparks(240, 146, 18, { color: "#fad02c" });
+        stage?.audio?.play?.("gyro_clank");
+        stage?.vfx?.burstSparks?.(240, 146, 18, { color: "#fad02c" });
+      } else if (ev.type === "spintop_ripcord_launch") {
+        stage?.audio?.play?.(ev.style === "slingshot" ? "top_clash" : "ripcord_zip");
+      } else if (ev.type === "spintop_bearing_polished") {
+        stage?.audio?.play?.("ring_whoosh");
       } else if (ev.type === "spintop_slingshot_return") {
-        stage.audio?.play("turbo_sweep");
-        stage.vfx.spawnCallout(240, 92, "SLINGSHOT!", { color: "#5be0a6" });
+        stage?.audio?.play?.("turbo_sweep");
+        stage?.vfx?.spawnCallout?.(240, 92, "SLINGSHOT!", { color: "#5be0a6" });
       } else if (ev.type === "spintop_ring_out") {
-        stage.audio?.play("wrong_buzz");
+        stage?.audio?.play?.("wrong_buzz");
       }
     },
     step({ dt, vfx, time, players, modeState, stage, isPreview }) {

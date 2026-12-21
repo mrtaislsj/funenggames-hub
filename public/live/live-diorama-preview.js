@@ -6,7 +6,7 @@
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
 import { PREVIEW_H, PREVIEW_W, StageRenderer } from "./live-stage.js?v=7";
-import { registerAllLiveModeRenderers } from "./modes/index.js?v=7";
+import { registerAllLiveModeRenderers } from "./modes/index.js?v=11";
 import createMpBossRaidScene from "../mp/arenas/mp_boss_raid/index.js?v=2";
 import createMpGrandPrixScene from "../mp/arenas/mp_grand_prix/index.js?v=2";
 import createMpGoldRushScene from "../mp/arenas/mp_gold_rush/index.js?v=2";

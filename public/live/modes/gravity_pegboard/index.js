@@ -68,6 +68,21 @@ export function createMode() {
     onEvent(ev, stage) {
       if (ev.type === "orb_queued") {
         stage.audio?.play("peg_chime");
+      } else if (ev.type === "pegboard_slot_drop") {
+        stage.audio?.play("bumper_bell", { pan: ev.team === "A" ? -0.35 : 0.35 });
+        const slot = Math.max(1, Math.min(5, Number(ev.slot) || 3));
+        orbs.push({
+          team: ev.team || "A",
+          golden: (Number(ev.points) || 0) >= 45,
+          points: Number(ev.points) || 35,
+          x: 192 + (slot - 1) * 24,
+          y: 40,
+          vx: (Math.random() - 0.5) * 18,
+          vy: 16,
+          targetX: 240 + (slot - 3) * 22
+        });
+      } else if (ev.type === "bumper_relit") {
+        stage.audio?.play("glass_chime");
       } else if (ev.type === "pegboard_drop") {
         const drop = stage.snapshot?.room?.mode_state?.last_drop;
         if (!drop) return;
@@ -122,6 +137,7 @@ export function createMode() {
           }
         }
         if (o.y >= 216) {
+          if (o.golden && !isPreview) stage.audio?.play("coin_cascade", { count: 3 });
           stage.vfx.burstConfetti(o.x, 216, o.golden ? 14 : 6);
           if (!isPreview) stage.vfx.spawnCallout(o.x, 202, `+${o.points}`, { color: o.golden ? "#fff0a6" : "#8cf2ff" });
         } else {

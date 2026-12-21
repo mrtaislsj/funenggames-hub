@@ -4,7 +4,7 @@
 // Readability Surface: warm-parchment
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawCutPaperLayer,
   drawDiegeticBar,
@@ -193,10 +193,15 @@ export function createMode() {
     onEvent(ev, stage) {
       if (ev.type === "origami_crease" || ev.type === "origami_smooth") {
         triggerMaterialFoley("paper_fold");
-        stage.audio?.play("paper_fold", { pan: ev.team === "A" ? -0.45 : 0.45 });
-        stage.vfx.burstDebris(ev.team === "A" ? 132 : 348, 146, 6, { color: "#faeed7", groundY: 220 });
+        stage?.audio?.play?.("paper_fold", { pan: ev.team === "A" ? -0.45 : 0.45 });
+        stage?.vfx?.burstDebris?.(ev.team === "A" ? 132 : 348, 146, 6, { color: "#faeed7", groundY: 220 });
+      } else if (ev.type === "origami_crease_swiped") {
+        stage?.audio?.play?.((Number(ev.precision) || 0) >= 0.7 ? "chime_spark" : "bamboo_clack", { pan: ev.team === "A" ? -0.45 : 0.45 });
+        stage?.vfx?.burstSparks?.(ev.team === "A" ? 132 : 348, 138, 14, { color: "#fae27a" });
+      } else if (ev.type === "origami_wrinkle_smoothed") {
+        stage?.audio?.play?.("paper_fold");
       } else if (ev.type === "origami_crumple") {
-        stage.audio?.play("wrong_buzz");
+        stage?.audio?.play?.("wrong_buzz");
       }
     },
 

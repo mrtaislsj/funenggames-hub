@@ -65,9 +65,17 @@ export function createMode() {
     accent: "#3c84f5",
 
     onEvent(ev, stage) {
+      if (ev.type === "turf_cluster_flipped") {
+        stage?.audio?.play?.("turf_flip_cascade");
+        stage?.vfx?.spawnCallout?.(240, 96, "SURROUND FLIP!", { color: TEAM_COLS[ev.team] || "#8cf2ff" });
+      } else if (ev.type === "turf_nexus_charged") {
+        stage?.audio?.play?.("nexus_charge");
+      } else if (ev.type === "turf_border_fortified") {
+        stage?.audio?.play?.("hex_claim_thud");
+      }
       if (ev.type === "turf_hex_claimed") {
-        stage.audio?.play("tile_capture");
-        stage.vfx.spawnShockwave(240, 148, { color: TEAM_COLS[ev.team] || "#8cf2ff", endSize: 64 });
+        stage?.audio?.play?.("tile_capture");
+        stage?.vfx?.spawnShockwave?.(240, 148, { color: TEAM_COLS[ev.team] || "#8cf2ff", endSize: 64 });
         const rawIdx = Number(ev.hex_index ?? ev.index ?? ev.hex ?? ev.cell ?? ev.idx);
         let bx = 240;
         let by = 160;

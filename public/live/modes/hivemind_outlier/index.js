@@ -72,10 +72,14 @@ export function createMode() {
     accent: "#fad02c",
 
     onEvent(ev, stage) {
-      if (ev.type === "poll_morph") {
-        stage.audio?.play("lock_in");
+      if (ev.type === "poll_morph" || ev.type === "hive_scanner_tuned") {
+        stage?.audio?.play?.("holo_hum");
         pulseT = 1;
         pulseCol = BAR_COLS[Math.floor(Math.random() * 4)];
+      } else if (ev.type === "hive_stance_locked") {
+        stage?.audio?.play?.(ev.stance === "outlier" ? "solo_jackpot" : "lock_in");
+      } else if (ev.type === "beat3_climax") {
+        stage?.audio?.play?.("poll_swell");
       }
     },
     step({ dt, vfx, W, H }) {

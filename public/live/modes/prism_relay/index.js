@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -148,14 +148,18 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "prism_align") {
+      if (ev.type === "prism_align" || ev.type === "prism_beam_routed") {
         triggerMaterialFoley("glass_chime");
-        stage.audio?.play("glass_harp", { pan: ev.team === "A" ? -0.5 : 0.5 });
-        stage.vfx.burstSparks(240, 128, 18, { color: ev.team === "A" ? "#ff859d" : "#9ef2ff" });
-        if (ev.splitter) stage.vfx.spawnCallout(ev.team === "A" ? 130 : 350, 88, "SPLITTER!", { color: "#fae69e" });
+        stage?.audio?.play?.(ev.type === "prism_beam_routed" ? "prism_chime" : "glass_harp", { pan: ev.team === "A" ? -0.5 : 0.5 });
+        stage?.vfx?.burstSparks?.(240, 128, 18, { color: ev.team === "A" ? "#ff859d" : "#9ef2ff" });
+        if (ev.splitter) stage?.vfx?.spawnCallout?.(ev.team === "A" ? 130 : 350, 88, "SPLITTER!", { color: "#fae69e" });
+      } else if (ev.type === "prism_lens_cleaned") {
+        stage?.audio?.play?.("glass_chime");
       } else if (ev.type === "prism_crack") {
-        stage.audio?.play("wrong_buzz");
-        stage.vfx.burstDebris(ev.team === "A" ? 130 : 350, 134, 8, { color: "#9ef2ff", groundY: 210 });
+        stage?.audio?.play?.("wrong_buzz");
+        stage?.vfx?.burstDebris?.(ev.team === "A" ? 130 : 350, 134, 8, { color: "#9ef2ff", groundY: 210 });
+      } else if (ev.type === "beat3_climax") {
+        stage?.audio?.play?.("reveal_swell");
       }
     },
 

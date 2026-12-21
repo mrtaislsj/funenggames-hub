@@ -6,7 +6,7 @@
 
 import { buildThreePbrMaterial } from "../../textures/pbr-baker.js?v=1";
 import { createFresnelSpotlightCone } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -337,11 +337,14 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "claw_psi_build") stage.audio?.play("claw_servo");
-      else if (ev.type === "claw_drop_hoist") {
-        stage.audio?.play("prize_chute");
-        stage.vfx.burstConfetti(240, 130, 26);
-        stage.vfx.spawnCallout(240, 86, ev.crown ? "CROWN!" : "LOOT!", { color: "#f7d47c" });
+      if (ev.type === "claw_psi_build" || ev.type === "hydraulic_psi_pumped") {
+        stage?.audio?.play?.(ev.type === "hydraulic_psi_pumped" ? "claw_whir" : "claw_servo");
+      } else if (ev.type === "claw_gantry_locked") {
+        stage?.audio?.play?.((Number(ev.precision) || 0) >= 0.55 ? "capsule_pop" : "gantry_click");
+      } else if (ev.type === "claw_drop_hoist") {
+        stage?.audio?.play?.(ev.crown ? "gold_chime" : "prize_chute");
+        stage?.vfx?.burstConfetti?.(240, 130, 26);
+        stage?.vfx?.spawnCallout?.(240, 86, ev.crown ? "CROWN!" : "LOOT!", { color: "#f7d47c" });
       }
     },
     step({ dt, vfx, W, H }) {

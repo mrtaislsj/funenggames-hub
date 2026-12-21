@@ -61,7 +61,11 @@ export function createMode() {
 
     onEvent(ev, stage) {
       if (ev.type === "stock_tick" || ev.type === "stock_trade") {
-        stage.audio?.play("ticker_bell");
+        stage?.audio?.play?.("ticker_click");
+        if (ev.bet === "down") stage?.audio?.play?.("dip_buzz");
+        else if (ev.bet === "up") stage?.audio?.play?.("profit_chime");
+      } else if (ev.type === "market_bell_rung") {
+        stage?.audio?.play?.("ticker_bell");
       }
     },
     step({ dt, vfx, W, H }) {

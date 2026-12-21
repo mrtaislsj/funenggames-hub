@@ -5,7 +5,7 @@
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
 import { Spring1D } from "../../live-vfx.js?v=5";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawCutPaperLayer,
   drawDiegeticBar,
@@ -216,12 +216,17 @@ export function createMode() {
     },
 
     onEvent(ev, stage) {
-      if (ev.type === "lantern_parry") {
+      if (ev.type === "lantern_parry" || ev.type === "puppet_stance_locked") {
         triggerMaterialFoley("wood_clack");
-        stage.audio?.play("pentatonic_pluck", { pan: ev.team === "A" ? -0.4 : 0.4 });
-        stage.vfx.burstSparks(240 + (Number(ev.pearl_pos) || 0) * 0.9, 134, 14, { color: "#7fd1be" });
+        stage?.audio?.play?.("pentatonic_pluck", { pan: ev.team === "A" ? -0.4 : 0.4 });
+        stage?.vfx?.burstSparks?.(240 + (Number(ev.pearl_pos) || 0) * 0.9, 134, 14, { color: "#7fd1be" });
+      } else if (ev.type === "shadow_stance_clash") {
+        stage?.audio?.play?.("gong_resonance");
+        stage?.vfx?.heavyImpact?.(240, 132, "#fae27a", 0.85, 160);
+      } else if (ev.type === "lantern_wick_trimmed") {
+        stage?.audio?.play?.("lantern_whoosh");
       } else if (ev.type === "rod_tangle") {
-        stage.audio?.play("puppet_clack");
+        stage?.audio?.play?.("puppet_clack");
       }
     },
 

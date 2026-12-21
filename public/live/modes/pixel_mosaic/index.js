@@ -105,9 +105,12 @@ export function createMode() {
     accent: "#f7c631",
 
     onEvent(ev, stage) {
-      if (ev.type === "mosaic_tile_pop") {
-        stage.audio?.play("correct_chime");
-        stage.vfx.burstConfetti(240, 126, 12);
+      if (ev.type === "mosaic_tile_pop" || ev.type === "mosaic_swatch_stamped") {
+        stage?.audio?.play?.(ev.type === "mosaic_swatch_stamped" ? "brush_dab" : "palette_click");
+        stage?.vfx?.burstConfetti?.(240, 126, 12);
+        if ((Number(ev.mosaic_revealed) || 0) >= 0.5) stage?.audio?.play?.("sparkle_reveal");
+      } else if (ev.type === "mosaic_outline_sketched") {
+        stage?.audio?.play?.("correct_chime");
       }
     },
     step({ dt, vfx, W, H }) {

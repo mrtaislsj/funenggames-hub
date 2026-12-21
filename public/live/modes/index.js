@@ -5,63 +5,63 @@
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000/#FFFFFF shading.
 
 import { resolvePipeline } from "../render-kit/pipelines.js?v=1";
-import { ENGINE_BADGES } from "../engines/multi-render-host.js?v=1";
+import { ENGINE_BADGES } from "../engines/multi-render-host.js?v=6";
 
 // Core 17 Dedicated LIVE Mode Modules
-import { createMode as createClassic } from "./classic/index.js?v=2";
-import { createMode as createTugOfWar } from "./tug_of_war/index.js?v=2";
-import { createMode as createTrebuchetSiege } from "./trebuchet_siege/index.js?v=2";
-import { createMode as createDragonBoat } from "./dragon_boat/index.js?v=2";
-import { createMode as createGravityPegboard } from "./gravity_pegboard/index.js?v=2";
-import { createMode as createReactorOverload } from "./reactor_overload/index.js?v=2";
-import { createMode as createMechaHangar } from "./mecha_hangar/index.js?v=2";
-import { createMode as createPotionCauldron } from "./potion_cauldron/index.js?v=2";
-import { createMode as createBossRaid } from "./boss_raid/index.js?v=2";
-import { createMode as createMinecartSwitchback } from "./minecart_switchback/index.js?v=2";
-import { createMode as createLavaShaft } from "./lava_shaft/index.js?v=2";
-import { createMode as createUfoTractorSnap } from "./ufo_tractor_snap/index.js?v=2";
-import { createMode as createOrbitalMeteor } from "./orbital_meteor/index.js?v=2";
-import { createMode as createRamenRush } from "./ramen_rush/index.js?v=2";
-import { createMode as createLaserFloor } from "./laser_floor/index.js?v=2";
-import { createMode as createCrownIsland } from "./crown_island/index.js?v=2";
-import { createMode as createSkyDockBalloon } from "./sky_dock_balloon/index.js?v=2";
+import { createMode as createClassic } from "./classic/index.js?v=5";
+import { createMode as createTugOfWar } from "./tug_of_war/index.js?v=5";
+import { createMode as createTrebuchetSiege } from "./trebuchet_siege/index.js?v=5";
+import { createMode as createDragonBoat } from "./dragon_boat/index.js?v=5";
+import { createMode as createGravityPegboard } from "./gravity_pegboard/index.js?v=5";
+import { createMode as createReactorOverload } from "./reactor_overload/index.js?v=5";
+import { createMode as createMechaHangar } from "./mecha_hangar/index.js?v=5";
+import { createMode as createPotionCauldron } from "./potion_cauldron/index.js?v=5";
+import { createMode as createBossRaid } from "./boss_raid/index.js?v=5";
+import { createMode as createMinecartSwitchback } from "./minecart_switchback/index.js?v=5";
+import { createMode as createLavaShaft } from "./lava_shaft/index.js?v=5";
+import { createMode as createUfoTractorSnap } from "./ufo_tractor_snap/index.js?v=5";
+import { createMode as createOrbitalMeteor } from "./orbital_meteor/index.js?v=5";
+import { createMode as createRamenRush } from "./ramen_rush/index.js?v=5";
+import { createMode as createLaserFloor } from "./laser_floor/index.js?v=5";
+import { createMode as createCrownIsland } from "./crown_island/index.js?v=5";
+import { createMode as createSkyDockBalloon } from "./sky_dock_balloon/index.js?v=5";
 
 // Batch A — 20 Dedicated A/B/C/D Live-Quiz Mode Modules
-import { createMode as createPrismRelay } from "./prism_relay/index.js?v=2";
-import { createMode as createNeonDomino } from "./neon_domino/index.js?v=2";
-import { createMode as createCyberSumo } from "./cyber_sumo/index.js?v=2";
-import { createMode as createSandcastleTide } from "./sandcastle_tide/index.js?v=2";
-import { createMode as createTorchRelay } from "./torch_relay/index.js?v=2";
-import { createMode as createOrigamiFold } from "./origami_fold/index.js?v=2";
-import { createMode as createShadowboxPuppet } from "./shadowbox_puppet/index.js?v=2";
-import { createMode as createScrapMagnet } from "./scrap_magnet/index.js?v=2";
-import { createMode as createGrandSeesaw } from "./grand_seesaw/index.js?v=2";
-import { createMode as createKiteDuel } from "./kite_duel/index.js?v=2";
-import { createMode as createClockworkVault } from "./clockwork_vault/index.js?v=2";
-import { createMode as createLighthouseFog } from "./lighthouse_fog/index.js?v=2";
-import { createMode as createBlackoutSkyline } from "./blackout_skyline/index.js?v=2";
-import { createMode as createAbyssalFlare } from "./abyssal_flare/index.js?v=2";
-import { createMode as createMidnightOrchestra } from "./midnight_orchestra/index.js?v=2";
-import { createMode as createAntPicnic } from "./ant_picnic/index.js?v=2";
-import { createMode as createChameleonStealth } from "./chameleon_stealth/index.js?v=2";
-import { createMode as createMegaClaw } from "./mega_claw/index.js?v=2";
-import { createMode as createPinballFever } from "./pinball_fever/index.js?v=2";
-import { createMode as createSpinTopRoyale } from "./spin_top_royale/index.js?v=2";
+import { createMode as createPrismRelay } from "./prism_relay/index.js?v=5";
+import { createMode as createNeonDomino } from "./neon_domino/index.js?v=5";
+import { createMode as createCyberSumo } from "./cyber_sumo/index.js?v=5";
+import { createMode as createSandcastleTide } from "./sandcastle_tide/index.js?v=5";
+import { createMode as createTorchRelay } from "./torch_relay/index.js?v=5";
+import { createMode as createOrigamiFold } from "./origami_fold/index.js?v=5";
+import { createMode as createShadowboxPuppet } from "./shadowbox_puppet/index.js?v=5";
+import { createMode as createScrapMagnet } from "./scrap_magnet/index.js?v=5";
+import { createMode as createGrandSeesaw } from "./grand_seesaw/index.js?v=5";
+import { createMode as createKiteDuel } from "./kite_duel/index.js?v=5";
+import { createMode as createClockworkVault } from "./clockwork_vault/index.js?v=5";
+import { createMode as createLighthouseFog } from "./lighthouse_fog/index.js?v=5";
+import { createMode as createBlackoutSkyline } from "./blackout_skyline/index.js?v=5";
+import { createMode as createAbyssalFlare } from "./abyssal_flare/index.js?v=5";
+import { createMode as createMidnightOrchestra } from "./midnight_orchestra/index.js?v=5";
+import { createMode as createAntPicnic } from "./ant_picnic/index.js?v=5";
+import { createMode as createChameleonStealth } from "./chameleon_stealth/index.js?v=5";
+import { createMode as createMegaClaw } from "./mega_claw/index.js?v=5";
+import { createMode as createPinballFever } from "./pinball_fever/index.js?v=5";
+import { createMode as createSpinTopRoyale } from "./spin_top_royale/index.js?v=5";
 
 // Batch B — 13 Dedicated Extended Strategy & Social Deduction Mode Modules
-import { createMode as createNeonTurf } from "./neon_turf/index.js?v=2";
-import { createMode as createSignalBreach } from "./signal_breach/index.js?v=2";
-import { createMode as createSkylineStack } from "./skyline_stack/index.js?v=2";
-import { createMode as createHighStakesVault } from "./high_stakes_vault/index.js?v=2";
-import { createMode as createMeteorRush } from "./meteor_rush/index.js?v=2";
-import { createMode as createPixelMosaic } from "./pixel_mosaic/index.js?v=2";
-import { createMode as createDoubleAgent } from "./double_agent/index.js?v=2";
-import { createMode as createHivemindOutlier } from "./hivemind_outlier/index.js?v=2";
-import { createMode as createBluffBounty } from "./bluff_bounty/index.js?v=2";
-import { createMode as createHotPotato } from "./hot_potato/index.js?v=2";
-import { createMode as createBlindAuction } from "./blind_auction/index.js?v=2";
-import { createMode as createCrowdStock } from "./crowd_stock/index.js?v=2";
-import { createMode as createKitchenRelay } from "./kitchen_relay/index.js?v=2";
+import { createMode as createNeonTurf } from "./neon_turf/index.js?v=3";
+import { createMode as createSignalBreach } from "./signal_breach/index.js?v=3";
+import { createMode as createSkylineStack } from "./skyline_stack/index.js?v=3";
+import { createMode as createHighStakesVault } from "./high_stakes_vault/index.js?v=3";
+import { createMode as createMeteorRush } from "./meteor_rush/index.js?v=3";
+import { createMode as createPixelMosaic } from "./pixel_mosaic/index.js?v=3";
+import { createMode as createDoubleAgent } from "./double_agent/index.js?v=3";
+import { createMode as createHivemindOutlier } from "./hivemind_outlier/index.js?v=3";
+import { createMode as createBluffBounty } from "./bluff_bounty/index.js?v=3";
+import { createMode as createHotPotato } from "./hot_potato/index.js?v=3";
+import { createMode as createBlindAuction } from "./blind_auction/index.js?v=3";
+import { createMode as createCrowdStock } from "./crowd_stock/index.js?v=3";
+import { createMode as createKitchenRelay } from "./kitchen_relay/index.js?v=3";
 
 export const DEDICATED_MODE_FACTORIES = Object.freeze({
   classic: createClassic,
@@ -165,7 +165,7 @@ export const CLIENT_GAME_MODE_LIST = Object.freeze([
   defMode({ id: "minecart_switchback", name: "Minecart Switchback", category: "coop", engine: "ENGINE_D_PIXEL_HD2D", readabilitySurface: "dark-frosted", pipeline: "PIXEL_HD2D", icon: "minecart", primary: "#f78e2c", accent: "#8cf2ff", desc: "HD-2D crystal canyon cavern trestle; 75%+ boost switches onto the blazing Canyon Ramp!" }),
   defMode({ id: "lava_shaft", name: "Lava Shaft Escape", category: "coop", engine: "ENGINE_C_WEBGL2_SHADER", readabilitySurface: "dark-frosted", pipeline: "NEON_HYPER_ARCADE", icon: "lava", primary: "#f78e2c", accent: "#d9264e", desc: "Custom GLSL volcanic lift shaft with heat-shimmer magma, crimson strobes, and winches." }),
   defMode({ id: "ufo_tractor_snap", name: "UFO Tractor Snap", category: "coop", engine: "ENGINE_B_PIXI_GPU2D", readabilitySurface: "dark-frosted", pipeline: "NEON_HYPER_ARCADE", icon: "ufo", primary: "#5be0a6", accent: "#14c2e8", desc: "GPU-accelerated chrome saucer, volumetric emerald tractor beam, and ground laser turrets." }),
-  defMode({ id: "orbital_meteor", name: "Orbital Meteor Defense", category: "coop", engine: "ENGINE_A_THREE_3D", readabilitySurface: "dark-frosted", pipeline: "NEON_HYPER_ARCADE", icon: "meteor", primary: "#14c2e8", accent: "#f02e7e", desc: "3D curved Earth horizon, orbital defense railguns, and tumbling 3D asteroid showers." }),
+  defMode({ id: "orbital_meteor", name: "Orbital Meteor Defence", category: "coop", engine: "ENGINE_A_THREE_3D", readabilitySurface: "dark-frosted", pipeline: "NEON_HYPER_ARCADE", icon: "meteor", primary: "#14c2e8", accent: "#f02e7e", desc: "3D curved Earth horizon, orbital defence railguns, and tumbling 3D asteroid showers." }),
   defMode({ id: "ramen_rush", name: "Ramen Rush", category: "coop", engine: "ENGINE_D_PIXEL_HD2D", readabilitySurface: "dark-frosted", pipeline: "PIXEL_HD2D", icon: "ramen", primary: "#f78e2c", accent: "#f7c631", desc: "HD-2D rainy yatai alley serving steaming chashu/ajitama bowls & +5s Golden Tips!" }),
   defMode({ id: "laser_floor", name: "Laser Floor", category: "solo", engine: "ENGINE_C_WEBGL2_SHADER", readabilitySurface: "dark-frosted", pipeline: "CINEMATIC_NOIR_VOLUMETRIC", icon: "laser", primary: "#d9385a", accent: "#9ef2ff", desc: "Custom GLSL obsidian marble vault with etched A/B/C/D glass pads and crimson laser beams." }),
   defMode({ id: "crown_island", name: "Crown Island", category: "solo", engine: "ENGINE_A_THREE_3D", readabilitySurface: "warm-parchment", pipeline: "PAINTERLY_STORYBOOK", icon: "crown", primary: "#f2c14e", accent: "#4da878", desc: "3D floating sky-archipelago tiers, cumulus cloud sea, waterfalls, and golden crown spire." }),

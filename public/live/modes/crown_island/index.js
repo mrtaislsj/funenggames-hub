@@ -245,8 +245,19 @@ export function createMode() {
 
     // --- 10-Layer Canvas 2D Preview & Fallback ---
     onEvent(ev, stage) {
-      if (ev.type === "grapple_climb") stage.audio?.play("grapple_zip");
-      else if (ev.type === "crown_claimed") stage.vfx.burstConfetti(240, 62, 28);
+      if (ev.type === "grapple_climb") {
+        stage?.audio?.play?.("grapple_zip");
+      } else if (ev.type === "safe_step_locked") {
+        stage?.audio?.play?.("wood_clack");
+      } else if (ev.type === "rope_cinched") {
+        stage?.audio?.play?.("kite_twang");
+      } else if (ev.type === "crown_claimed") {
+        stage?.audio?.play?.("triumph_horn");
+        stage?.particles?.burst?.(0, 5.2, -0.4, 46, { speed: 5.5, maxLife: 1.2 });
+        stage?.vfx?.burstConfetti?.(240, 62, 28);
+      } else if (ev.type === "swing_twist") {
+        stage?.audio?.play?.("thunder_crack");
+      }
     },
     step({ dt, vfx, W, H }) {
       if (Math.random() < dt * 8) vfx.spawnWeather(W, H, "leaves", 1, { color: "#9de0be" });

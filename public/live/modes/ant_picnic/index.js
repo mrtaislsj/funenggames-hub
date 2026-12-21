@@ -66,15 +66,19 @@ export function createMode() {
     accent: "#8cf0b6",
 
     onEvent(ev, stage) {
-      if (ev.type === "ant_march") stage.audio?.play("ant_marimba");
-      else if (ev.type === "picnic_slice_stored") {
-        stage.audio?.play("victory_climax");
-        stage.vfx.burstConfetti(398, 178, 22);
-        stage.vfx.spawnCallout(398, 140, `SLICE #${ev.slices_hauled}!`, { color: "#faf0a6" });
+      if (ev.type === "ant_march" || ev.type === "ant_trail_heave") {
+        stage?.audio?.play?.(ev.type === "ant_trail_heave" ? "march_thump" : "ant_marimba");
+      } else if (ev.type === "leaf_dew_brushed") {
+        stage?.audio?.play?.("leaf_rustle");
+      } else if (ev.type === "picnic_slice_stored") {
+        stage?.audio?.play?.("crumb_pop");
+        stage?.audio?.play?.("victory_climax");
+        stage?.vfx?.burstConfetti?.(398, 178, 22);
+        stage?.vfx?.spawnCallout?.(398, 140, `SLICE #${ev.slices_hauled}!`, { color: "#faf0a6" });
       } else if (ev.type === "ant_crumb_scatter") {
-        stage.audio?.play("sneaker_thump");
-        stage.vfx.addTrauma(0.32);
-        stage.vfx.burstDebris(220, 174, 12, { color: "#fae3b4", groundY: 196 });
+        stage?.audio?.play?.("sneaker_thump");
+        stage?.vfx?.addTrauma?.(0.32);
+        stage?.vfx?.burstDebris?.(220, 174, 12, { color: "#fae3b4", groundY: 196 });
       }
     },
 

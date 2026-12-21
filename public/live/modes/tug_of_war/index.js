@@ -50,6 +50,13 @@ export function createMode() {
       } else if (ev.type === "mega_yank_armed") {
         stage.audio?.play("charge_sweep");
         stage.vfx.spawnCallout(ev.team === "A" ? 110 : 370, 132, "YANK READY!", { color: "#fff0a6" });
+      } else if (ev.type === "rope_brace") {
+        stage.audio?.play("shield_block", { pan: ev.team === "A" ? -0.4 : 0.4 });
+        stage.vfx?.burstSparks?.(ev.team === "A" ? 132 : 348, 182, 12, { color: "#7fd1be", speed: 90 });
+      } else if (ev.type === "brace_counter_snap") {
+        stage.audio?.play("boulder_smash", { pan: ev.team === "A" ? -0.45 : 0.45 });
+        stage.vfx?.heavyImpact?.(cx, 174, "#7fd1be", 1.1, 184);
+        stage.vfx?.spawnCallout?.(cx, 128, "COUNTER-SNAP!", { color: "#7fd1be" });
       }
     },
     step({ modeState, dt, vfx, W, H }) {

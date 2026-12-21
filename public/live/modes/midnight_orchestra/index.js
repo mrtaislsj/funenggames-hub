@@ -104,11 +104,16 @@ export function createMode() {
       if (!stage?.isPreview) stage?.audio?.stopStemLoop?.();
     },
     onEvent(ev, stage) {
-      if (ev.type === "note_spark" || ev.type === "orchestra_section_awake") {
-        stage.vfx.spawnMusicGlyphs(100 + Math.random() * 280, 156, 6);
+      if (ev.type === "note_spark" || ev.type === "orchestra_section_awake" || ev.type === "orchestra_stem_cued") {
+        stage?.audio?.play?.(ev.type === "orchestra_section_awake" ? "triumph_horn" : "glass_harp");
+        stage?.vfx?.spawnMusicGlyphs?.(100 + Math.random() * 280, 156, 6);
+      } else if (ev.type === "metronome_steadied") {
+        stage?.audio?.play?.("wood_clack");
       } else if (ev.type === "sour_note") {
-        stage.audio?.play("sour_trombone");
-        stage.vfx.burstDebris(240, 168, 8, { color: "#eef8fc", groundY: 214 });
+        stage?.audio?.play?.("sour_trombone");
+        stage?.vfx?.burstDebris?.(240, 168, 8, { color: "#eef8fc", groundY: 214 });
+      } else if (ev.type === "beat3_climax") {
+        stage?.audio?.play?.("reveal_swell");
       }
     },
     step({ modeState, audio, isPreview, dt, vfx }) {

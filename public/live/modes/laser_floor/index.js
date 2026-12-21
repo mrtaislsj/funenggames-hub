@@ -100,6 +100,10 @@ export function createMode() {
         stage.audio?.play("blast_door_slam");
         stage.vfx.heavyImpact(240, 178, "#d9385a", 1.05, 210);
         stage.vfx.spawnCallout(240, 118, `${ev.dropped_count || 0} DROPPED!`, { color: "#ff859d" });
+      } else if (ev.type === "laser_sweep_dodge") {
+        stage?.audio?.play?.("shield_tap");
+      } else if (ev.type === "alarm_node_jammed") {
+        stage?.audio?.play?.("glass_chime");
       }
     },
     step({ dt }) {

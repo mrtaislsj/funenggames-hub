@@ -9,7 +9,7 @@ import {
   createFresnelSpotlightCone,
   createSculptedMecha3D
 } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -215,12 +215,16 @@ export function createMode() {
     onEvent(ev, stage) {
       const mx = ev.team === "A" ? 132 : 348;
       if (ev.type === "mecha_part_welded") {
-        stage.audio?.play("mech_clang");
-        stage.vfx.burstSparks(mx, 138, 24, { color: "#fff0a6", speed: 140, groundY: 204 });
+        stage?.audio?.play?.("mech_clang");
+        stage?.vfx?.burstSparks?.(mx, 138, 24, { color: "#fff0a6", speed: 140, groundY: 204 });
+      } else if (ev.type === "mecha_gear_drafted" || ev.type === "mecha_patch_welded") {
+        stage?.audio?.play?.("servo_whir");
+        stage?.particles?.burst?.(ev.team === "A" ? -3.4 : 3.4, 3.2, 0.4, 18, { speed: 4.5 });
+        stage?.vfx?.burstSparks?.(mx, 144, 12, { color: "#fae27a" });
       } else if (ev.type === "mecha_final_clash") {
         clashTimer = 2.4;
-        stage.audio?.play("reactor_blast");
-        stage.vfx.heavyImpact(240, 140, "#f78e2c", 1.2, 204);
+        stage?.audio?.play?.("reactor_blast");
+        stage?.vfx?.heavyImpact?.(240, 140, "#f78e2c", 1.2, 204);
       }
     },
     step({ dt, vfx, W, H }) {

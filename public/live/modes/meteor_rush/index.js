@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=3";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -298,8 +298,9 @@ export function createMode() {
     onEvent(ev, stage) {
       if (ev.type === "starship_fuel" || ev.type === "gem_collected") {
         triggerMaterialFoley("glass_chime");
-        stage.audio?.play("coin_cascade", { count: 3 });
+        stage?.audio?.play?.(ev.type === "gem_collected" ? "gem_snatch" : "thruster_whoosh");
         if (ev.type === "gem_collected") {
+          if ((Number(ev.gems) || 0) >= 6) stage?.audio?.play?.("turbo_sweep");
           S.gemFlash = 1;
           GEMS[Math.floor(Math.random() * GEM_COUNT)].flash = 1;
         } else {

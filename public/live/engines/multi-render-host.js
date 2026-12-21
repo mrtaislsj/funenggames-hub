@@ -17,7 +17,7 @@ import { WebGL2ShaderEngineAdapter } from "./engine-webgl-shader.js?v=2";
 import { PixelHd2dEngineAdapter } from "./engine-pixel-hd2d.js?v=2";
 import { ArtisticCanvas2DEngineAdapter } from "./engine-canvas-art.js?v=2";
 import { Css3DHybridEngineAdapter } from "./engine-css3d-hybrid.js?v=2";
-import { ClassroomReadabilityPlane } from "./readability-plane.js?v=1";
+import { ClassroomReadabilityPlane } from "./readability-plane.js?v=5";
 import { clamp } from "../render-kit/palettes.js?v=2";
 
 export const ENGINE_IDS = Object.freeze({
@@ -57,7 +57,7 @@ function instantiateAdapter(engineId) {
 }
 
 export class MultiRenderHost {
-  constructor(containerEl = null, { audio = null, aspect = "16:9", isPreview = false } = {}) {
+  constructor(containerEl = null, { audio = null, aspect = "16:9", isPreview = false, beatLoop = false } = {}) {
     this.container = containerEl;
     this.sceneMountEl = null;
     this.audio = audio;
@@ -74,6 +74,12 @@ export class MultiRenderHost {
 
     this.snapshot = null;
     this.lastEventSeq = 0;
+    // Beat 1 Calm Read: near-freeze motion + calm VFX while the class reads the question.
+    // Opt-in (LIVE host only) so other MultiRenderHost users such as Multiplayer Mode B are untouched.
+    this.beatLoop = Boolean(beatLoop);
+    this.readingCalm = false;
+    // Beat 2 events are buffered during the question and released together at Beat 3.
+    this._beatBuffer = [];
     this.running = false;
     this.paused = false;
     this.rafId = 0;
@@ -172,12 +178,14 @@ export class MultiRenderHost {
 
     const myToken = ++this._mountToken;
     this._teardownActiveAdapter();
-    if (!this.isPreview && this.audio?.stopStemLoop) {
-      this.audio.stopStemLoop();
+    if (!this.isPreview) {
+      this.audio?.stopStemLoop?.();
+      this.audio?.cancelPendingCues?.();
     }
 
     this.modeId = targetId;
     this.lastEventSeq = 0;
+    this._beatBuffer = [];
 
     const mod = await this._resolveModeModule(targetId);
     if (myToken !== this._mountToken || !mod || !this.sceneMountEl) return false;
@@ -276,7 +284,8 @@ export class MultiRenderHost {
 
     const phase = snapshot?.room?.phase || "question";
     const isCalmReveal = phase === "reveal" || phase === "leaderboard" || phase === "podium";
-    this.activeAdapter?.setRevealCalm?.(isCalmReveal);
+    this.setReadingCalm(phase === "question");
+    this.activeAdapter?.setRevealCalm?.(isCalmReveal || this.readingCalm);
 
     const events = snapshot?.room?.mode_state?.events;
     if (Array.isArray(events) && events.length > 0 && this.activeAdapter) {
@@ -284,7 +293,7 @@ export class MultiRenderHost {
         const nowServer = Number(snapshot?.server_now_ms) || Date.now();
         for (const ev of events) {
           if (nowServer - (Number(ev.ts) || 0) <= 1800) {
-            this.activeAdapter.onEvent?.(ev);
+            this._dispatchEvent(ev);
           }
           this.lastEventSeq = Math.max(this.lastEventSeq, Number(ev.seq) || 0);
         }
@@ -293,14 +302,38 @@ export class MultiRenderHost {
           const seq = Number(ev.seq) || 0;
           if (seq > this.lastEventSeq) {
             this.lastEventSeq = seq;
-            this.activeAdapter.onEvent?.(ev);
+            this._dispatchEvent(ev);
           }
         }
       }
     }
+    if (!this.readingCalm && this._beatBuffer.length) {
+      this._flushBeatBuffer();
+    }
 
     if (this.activeModule) {
       this.readabilityPlane?.update(snapshot, this.activeModule);
+    }
+  }
+
+  setReadingCalm(isReading) {
+    this.readingCalm = Boolean(isReading) && !this.isPreview && this.beatLoop;
+  }
+
+  _dispatchEvent(ev) {
+    const t = String(ev?.type || "");
+    if (this.readingCalm && (t === "beat2_toy" || t === "beat2_recovery")) {
+      if (this._beatBuffer.length < 60) this._beatBuffer.push(ev);
+      return;
+    }
+    this.activeAdapter?.onEvent?.(ev);
+  }
+
+  // Beat 3 Simultaneous Climax: release every buffered Beat 2 action in the same instant.
+  _flushBeatBuffer() {
+    const batch = this._beatBuffer.splice(0, this._beatBuffer.length);
+    for (const ev of batch) {
+      this.activeAdapter?.onEvent?.({ ...ev, climax: true });
     }
   }
 
@@ -392,8 +425,8 @@ export class MultiRenderHost {
 
   renderSingleFrame(rawDt = 0.016) {
     if (!this.activeAdapter) return;
-    const dt = clamp(rawDt, 0.001, 0.05);
-    this.activeAdapter.renderFrame(dt, this.snapshot, this._computeTension());
+    const dt = clamp(rawDt, 0.001, 0.05) * (this.readingCalm ? 0.15 : 1);
+    this.activeAdapter.renderFrame(Math.max(0.001, dt), this.snapshot, this.readingCalm ? 0 : this._computeTension());
   }
 
   _teardownActiveAdapter() {
@@ -425,8 +458,9 @@ export class MultiRenderHost {
     if (typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this._onVisibilityChange);
     }
-    if (!this.isPreview && this.audio?.stopStemLoop) {
-      this.audio.stopStemLoop();
+    if (!this.isPreview) {
+      this.audio?.stopStemLoop?.();
+      this.audio?.cancelPendingCues?.();
     }
     this._teardownActiveAdapter();
   }

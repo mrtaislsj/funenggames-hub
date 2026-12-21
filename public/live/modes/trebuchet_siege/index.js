@@ -68,6 +68,11 @@ export function createMode() {
         const last = stage.snapshot?.room?.mode_state?.last_volley || {};
         if ((last.A || []).length) launchSide("A", last.A, stage);
         if ((last.B || []).length) launchSide("B", last.B, stage);
+      } else if (ev.type === "trebuchet_aim_locked") {
+        stage?.audio?.play?.("wood_creak", { pan: ev.team === "A" ? -0.45 : 0.45 });
+      } else if (ev.type === "masonry_patched") {
+        stage?.audio?.play?.("wood_clack", { pan: ev.team === "A" ? -0.45 : 0.45 });
+        stage?.vfx?.burstSparks?.(ev.team === "A" ? 86 : 394, 170, 12, { color: "#fae27a" });
       }
     },
     step({ dt, stage }) {

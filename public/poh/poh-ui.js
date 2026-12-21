@@ -18,6 +18,7 @@ import {
 import { PohEngine } from "./poh-engine.js";
 import { createPixelIconEl, drawPohItem } from "./poh-sprites.js";
 import { getGreenhousePlantToken, parseGreenhousePlantToken, SPECIES_BY_ID as GH_SPECIES_BY_ID } from "../greenhouse/gh-species.js";
+import { SNOWMAN_TROPHY_BY_ID } from "../snowman/data/sm-themes.js";
 
 const STARTER_FREE_IDS = ["furn_piano", "furn_rug", "furn_plant"];
 const PLACEABLE_CATEGORIES = new Set(["furniture", "pets", "plushies", "tech", "trophies", "vehicles"]);
@@ -244,7 +245,7 @@ export function createPohController({
     const base = (typeof getItemCatalog === "function" ? getItemCatalog() : null) || {};
     const { map: safariMap } = getSafariOwnedCatalog();
     const { map: ghMap } = getGreenhouseOwnedCatalog();
-    return { ...base, ...safariMap, ...ghMap };
+    return { ...base, ...SNOWMAN_TROPHY_BY_ID, ...safariMap, ...ghMap };
   }
 
   function getActiveLayout() {

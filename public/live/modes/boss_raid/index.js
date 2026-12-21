@@ -17,7 +17,7 @@ import {
   drawArticulatedAvatar,
   drawDiegeticBar,
   drawForegroundFrame
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 const _bossImgCache = new Map();
 function getBossImage(spritePath) {

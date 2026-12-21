@@ -6,7 +6,7 @@
 
 import { buildThreePbrMaterial } from "../../textures/pbr-baker.js?v=1";
 import { createFresnelSpotlightCone } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=1";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -14,12 +14,14 @@ import {
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel,
   traceRoundRect
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 function clampNum(val, lo, hi, fallback) {
   const n = Number(val);
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
 }
+
+const PRIZE_COLS = ["#e84a5f", "#2b7de0", "#5be0a6", "#c56bff", "#f79438"];
 
 export function createMode() {
   let s3d = null;
@@ -387,7 +389,90 @@ export function createMode() {
       ctx.arc(240, 194, 14, 0, Math.PI * 2);
       ctx.fill();
     },
-    renderLayer6() {},
+    renderLayer6({ ctx, glowCtx, W, modeState, time, isPreview, drawScanlineReflection }) {
+      const dropping = Boolean(modeState.claw_dropping);
+      const cx = 240 + Math.sin(time * 1.9) * (dropping ? 6 : 64);
+      const cy = dropping ? 156 + Math.sin(time * 6) * 18 : 78;
+      const floorY = 216;
+      // Chrome prize-bin floor mirroring the claw and crown capsule
+      if (drawScanlineReflection && !isPreview) {
+        drawScanlineReflection(floorY, 18, 0.22, 0.6, (rCtx) => {
+          for (let i = 0; i < 8; i += 1) {
+            rCtx.fillStyle = PRIZE_COLS[i % PRIZE_COLS.length];
+            rCtx.beginPath();
+            rCtx.arc(126 + i * 32, 204, 12, 0, Math.PI * 2);
+            rCtx.fill();
+          }
+          rCtx.fillStyle = "#fad02c";
+          rCtx.beginPath();
+          rCtx.arc(240, 204, 12, 0, Math.PI * 2);
+          rCtx.fill();
+        });
+      }
+      ctx.save();
+      // Soft contact shadows under the front row of capsules
+      ctx.fillStyle = "rgba(10, 8, 24, 0.45)";
+      ctx.beginPath();
+      for (let i = 0; i < 8; i += 1) {
+        const px = 126 + i * 32;
+        ctx.moveTo(px + 12, floorY);
+        ctx.ellipse(px, floorY, 12, 2.6, 0, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      // Claw shadow cast onto the prize pile, tightening as it descends
+      const h = Math.max(0, 180 - cy);
+      const sw = 10 + h * 0.18;
+      const sg = ctx.createRadialGradient(cx, 182, 1, cx, 182, sw);
+      sg.addColorStop(0, `rgba(10, 8, 24, ${(0.5 - h * 0.0025).toFixed(3)})`);
+      sg.addColorStop(1, "rgba(10, 8, 24, 0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(cx, 182, sw, sw * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cabinet glass: drifting specular sweeps + mirrored marquee bulbs
+      ctx.beginPath();
+      ctx.rect(104, 28, W - 208, 192);
+      ctx.clip();
+      const sweep = ((time * 26) % 360) - 60;
+      for (let k = 0; k < 2; k += 1) {
+        const x0 = 104 + sweep + k * 46;
+        ctx.fillStyle = k ? "rgba(124, 198, 255, 0.06)" : "rgba(253, 246, 226, 0.09)";
+        ctx.beginPath();
+        ctx.moveTo(x0, 28);
+        ctx.lineTo(x0 + (k ? 10 : 22), 28);
+        ctx.lineTo(x0 - 70 + (k ? 10 : 22), 220);
+        ctx.lineTo(x0 - 70, 220);
+        ctx.closePath();
+        ctx.fill();
+      }
+      if (!isPreview) {
+        for (let i = 0; i < 14; i += 1) {
+          const lit = (i + Math.floor(time * 8)) % 2 === 0;
+          if (!lit) continue;
+          const bx = 106 + i * ((W - 212) / 13);
+          ctx.fillStyle = "rgba(250, 208, 44, 0.16)";
+          ctx.beginPath();
+          ctx.ellipse(bx + 6, 36, 2.6, 1.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Faint fingerprint smudges on the glass
+      ctx.strokeStyle = "rgba(220, 230, 245, 0.07)";
+      ctx.lineWidth = 0.7;
+      for (let r = 2; r < 9; r += 2) {
+        ctx.beginPath();
+        ctx.ellipse(338, 168, r, r * 1.3, 0.4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (glowCtx && !isPreview) {
+        glowCtx.fillStyle = "rgba(250, 208, 44, 0.14)";
+        glowCtx.beginPath();
+        glowCtx.ellipse(240, floorY, 40, 4, 0, 0, Math.PI * 2);
+        glowCtx.fill();
+      }
+    },
     renderLayer7({ ctx, glowCtx, modeState, time }) {
       const psi = clampNum(modeState.grip_psi, 10, 100, 76);
       const dropping = Boolean(modeState.claw_dropping);

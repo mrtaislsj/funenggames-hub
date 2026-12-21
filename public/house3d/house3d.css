@@ -1,0 +1,252 @@
+/* High-Contrast Native-DPR DOM UI for 3D Walk-Around Home Interiors, Decorate Drawer & Visitor Overlay */
+/* Designed for Host Projectors & Classroom 4:3 iPads (iPadOS 14/15/16 Safari). Zero vector markup. */
+
+.h3d-visitor-bar {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  z-index: 36;
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border-radius: 13px;
+  background: rgba(12, 16, 28, 0.9);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(165, 196, 242, 0.36);
+  box-shadow: 0 8px 22px rgba(4, 8, 18, 0.5);
+}
+
+.h3d-visitor-bar.hidden,
+.h3d-decorate-drawer.hidden {
+  display: none;
+}
+
+/* 3D Decorate / Arrange Bottom Drawer */
+.h3d-decorate-drawer {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 42;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46%;
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: rgba(12, 16, 28, 0.93);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  box-shadow: 0 12px 32px rgba(4, 8, 18, 0.62);
+  color: #f8fafc;
+}
+
+.h3d-selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.h3d-sel-status {
+  font-size: clamp(12px, 1.15vw, 14px);
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.h3d-sel-actions,
+.h3d-drawer-tabs,
+.h3d-cat-strip,
+.h3d-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.h3d-drawer-body {
+  overflow-y: auto;
+  max-height: 185px;
+  padding-right: 4px;
+}
+
+.h3d-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 7px;
+  margin-top: 7px;
+}
+
+.h3d-item-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(24, 34, 56, 0.9);
+  color: #f8fafc;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+
+.h3d-item-card:hover {
+  border-color: #fbbf24;
+  background: rgba(38, 52, 84, 0.96);
+}
+
+.h3d-thumb-box {
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  flex-shrink: 0;
+}
+
+.h3d-item-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.h3d-empty-hint {
+  grid-column: 1 / -1;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(24, 34, 56, 0.72);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.h3d-theme-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.h3d-subhead {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #93c5fd;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.h3d-rooms-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.h3d-name-box {
+  min-width: 210px;
+}
+
+.h3d-text-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.95);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+.h3d-room-grid3x3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(105px, 1fr));
+  gap: 6px;
+  flex: 1;
+}
+
+.h3d-grid-cell {
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: 1px dashed rgba(148, 163, 184, 0.42);
+  background: rgba(20, 28, 46, 0.72);
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.h3d-grid-cell.is-built {
+  border-style: solid;
+  border-color: rgba(96, 165, 250, 0.55);
+  background: rgba(30, 46, 78, 0.92);
+  color: #f8fafc;
+}
+
+.h3d-grid-cell.is-current {
+  border-width: 2px;
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+
+/* Visitor Guestbook & Directory Modal */
+.h3d-modal-card {
+  width: min(540px, 95%);
+  max-height: 82%;
+  overflow-y: auto;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: #faf4e6;
+  color: #182032;
+  border: 2.5px solid #c89a3d;
+  box-shadow: 0 18px 44px rgba(4, 8, 18, 0.65);
+}
+
+.h3d-guestbook-entries,
+.h3d-directory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.h3d-gb-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(235, 224, 198, 0.72);
+  border: 1px solid rgba(180, 144, 78, 0.42);
+  font-size: 13px;
+}
+
+.h3d-gb-row strong {
+  color: #151d2e;
+  font-weight: 800;
+}
+
+.h3d-gb-row span {
+  color: #6b532e;
+  font-weight: 700;
+}

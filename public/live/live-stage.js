@@ -27,7 +27,7 @@ import {
   drawNativePipelineForeground,
   resolvePipeline
 } from "./render-kit/pipelines.js?v=1";
-import { hexAlpha, lerpHex } from "./render-kit/palettes.js?v=1";
+import { hexAlpha, lerpHex } from "./render-kit/palettes.js?v=2";
 import {
   drawCutPaperLayer,
   drawGouacheCluster,
@@ -516,9 +516,12 @@ export class StageRenderer {
     gCtx.imageSmoothingEnabled = !isPix;
     gCtx.clearRect(0, 0, this.glowCanvas.width, this.glowCanvas.height);
 
-    const zoom = this.vfx.zoomSpring.value;
-    const camX = this.vfx.camOffsetX;
-    const camY = this.vfx.camOffsetY;
+    // Reveal/explanation calm: damp camera trauma + zoom-punch so the scene settles behind open cards
+    const calmDamp = 1 - Math.max(0, Math.min(1, this.revealCalm || 0)) * 0.75;
+    const zoom = 1 + (this.vfx.zoomSpring.value - 1) * calmDamp;
+    const camX = this.vfx.camOffsetX * calmDamp;
+    const camY = this.vfx.camOffsetY * calmDamp;
+    this.lastCamera = { zoom, camX, camY, vw, vh };
 
     const setParallax = (parallax = 1) => {
       const z = 1 + (zoom - 1) * parallax;
@@ -695,7 +698,7 @@ export class StageRenderer {
       outCtx.save();
       outCtx.imageSmoothingEnabled = !isPix;
       outCtx.globalCompositeOperation = "lighter";
-      outCtx.globalAlpha = Math.min(0.24, this.vfx.chromatic * 0.22);
+      outCtx.globalAlpha = Math.min(0.24, this.vfx.chromatic * 0.22) * (1 - (this.revealCalm || 0) * 0.8);
       outCtx.drawImage(this.chromaCanvas, dstX - shift, dstY, dstW, dstH);
       outCtx.drawImage(this.chromaCanvas, dstX + shift, dstY + 1, dstW, dstH);
       outCtx.restore();

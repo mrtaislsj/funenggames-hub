@@ -9,7 +9,7 @@ import {
   buildVolumetricFragmentShader,
   compileWebGL2Program
 } from "../shaders/volumetric-glsl.js?v=1";
-import { StageRenderer } from "../live-stage.js?v=6";
+import { StageRenderer } from "../live-stage.js?v=7";
 import { clamp } from "../render-kit/palettes.js?v=2";
 
 const DEFAULT_VOLUMETRIC_BODY = `

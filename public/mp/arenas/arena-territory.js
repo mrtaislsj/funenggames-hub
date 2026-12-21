@@ -6,7 +6,7 @@
 import {
   drawBevelBar,
   drawVolumetricLightShafts
-} from "../mp-canvas.js?v=5";
+} from "../mp-canvas.js?v=7";
 import {
   drawArticulatedAvatar,
   drawCausticLiquid,
@@ -15,7 +15,7 @@ import {
   drawNativePipelineDome,
   drawTexturedBevelPanel,
   hexAlpha
-} from "../../live/live-stage.js?v=5";
+} from "../../live/live-stage.js?v=7";
 import { mpSprites } from "../mp-sprites.js";
 
 const SQUAD_COLORS = Object.freeze({

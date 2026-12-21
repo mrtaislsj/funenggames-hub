@@ -15,18 +15,18 @@ import {
   renderPodiumCanvas,
   renderWordCloudCanvas
 } from "./live-canvas.js?v=7";
-import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=5";
-import { createModeCrestCanvas } from "./live-stage.js?v=6";
-import { MultiRenderHost } from "./engines/multi-render-host.js?v=1";
-import { DioramaPreviewManager } from "./live-diorama-preview.js?v=6";
+import { getSharedLiveAudio, paintProceduralAudioIcon } from "./live-audio.js?v=6";
+import { createModeCrestCanvas } from "./live-stage.js?v=7";
+import { MultiRenderHost } from "./engines/multi-render-host.js?v=2";
+import { DioramaPreviewManager } from "./live-diorama-preview.js?v=7";
 import {
   CLIENT_BOSS_ROSTER,
   CLIENT_GAME_MODE_LIST,
   getClientModeMeta,
   registerAllLiveModeRenderers
-} from "./modes/index.js?v=6";
-import { createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=9";
-import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=8";
+} from "./modes/index.js?v=7";
+import { createLiveBuilderController, downloadDeckCsv } from "./live-builder.js?v=10";
+import { mountLiveReportsDashboard } from "../mp/mp-reports.js?v=9";
 
 const ALL_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C", "4D"];
 const BRAINSTORM_GROUPS = ["", "Group A", "Group B", "Group C", "Group D"];

@@ -12,7 +12,7 @@ import {
   drawNativePipelineDome,
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 export function createMode() {
   const fillA = new Spring1D(0.25, 110, 15);

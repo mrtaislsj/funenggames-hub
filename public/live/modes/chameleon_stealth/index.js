@@ -11,7 +11,7 @@ import {
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel,
   lerpHex
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 function clampNum(val, lo, hi, fallback) {
   const n = Number(val);
@@ -105,6 +105,19 @@ export function createMode() {
     ctx.restore();
   }
 
+  // Pre-computed wet leaves scattered on the gallery floor + hanging branch geometry.
+  const wetLeaves = [];
+  for (let i = 0; i < 14; i += 1) {
+    wetLeaves.push({
+      x: 40 + ((i * 71) % 400),
+      y: 200 + ((i * 17) % 26),
+      r: 4 + ((i * 7) % 4),
+      rot: (i * 0.9) % Math.PI,
+      ph: i * 1.7,
+      tone: i % 3
+    });
+  }
+
   return {
     id: "chameleon_stealth",
     name: "Chameleon Camouflage Stealth",
@@ -167,7 +180,87 @@ export function createMode() {
     renderLayer5({ ctx, W, H }) {
       drawTexturedBevelPanel(ctx, 18, 194, W - 36, H - 194, { baseColor: "#141c30", textureId: "noir_marble", radius: 3 });
     },
-    renderLayer6() {},
+    renderLayer6({ ctx, glowCtx, W, H, time, isPreview, drawScanlineReflection }) {
+      const floorY = 194;
+      const dstX = 240 + Math.sin(time * 1.4) * 145;
+      // Waxed marble mirror of the chameleon and gilt frames
+      if (drawScanlineReflection && !isPreview) {
+        drawScanlineReflection(floorY, Math.min(34, H - floorY), 0.2, 1.1, (rCtx) => {
+          rCtx.fillStyle = "#2f6b58";
+          rCtx.beginPath();
+          rCtx.ellipse(240, floorY - 18, 34, 12, 0, 0, Math.PI * 2);
+          rCtx.fill();
+          rCtx.fillStyle = "#5a4a2a";
+          rCtx.fillRect(200, floorY - 8, 80, 6);
+        });
+      }
+      ctx.save();
+      // Owl-searchlight pool sliding across the floor
+      const pool = ctx.createRadialGradient(dstX, floorY + 18, 2, dstX, floorY + 18, 70);
+      pool.addColorStop(0, "rgba(255, 133, 157, 0.2)");
+      pool.addColorStop(1, "rgba(255, 133, 157, 0)");
+      ctx.fillStyle = pool;
+      ctx.beginPath();
+      ctx.ellipse(dstX, floorY + 18, 70, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Branch perch contact shadow + chameleon shadow (skewed away from owl light)
+      const skew = (240 - dstX) * 0.08;
+      ctx.fillStyle = "rgba(7, 10, 22, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(240 + skew, floorY + 4, 54, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(7, 10, 22, 0.3)";
+      ctx.beginPath();
+      ctx.moveTo(150, floorY + 9);
+      ctx.quadraticCurveTo(240 + skew, floorY + 4, 330 + skew * 1.4, floorY + 11);
+      ctx.lineTo(330 + skew * 1.4, floorY + 14);
+      ctx.quadraticCurveTo(240 + skew, floorY + 8, 150, floorY + 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Rain-wet leaves with shimmering specular glints
+      const n = isPreview ? 6 : wetLeaves.length;
+      for (let i = 0; i < n; i += 1) {
+        const L = wetLeaves[i];
+        if (L.y > H - 2) continue;
+        ctx.save();
+        ctx.translate(L.x, L.y);
+        ctx.rotate(L.rot + Math.sin(time * 0.7 + L.ph) * 0.05);
+        ctx.fillStyle = L.tone === 0 ? "#1f4d3c" : L.tone === 1 ? "#2c6154" : "#3d5a2a";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, L.r * 1.7, L.r * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(157, 224, 190, 0.45)";
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(-L.r * 1.5, 0);
+        ctx.lineTo(L.r * 1.5, 0);
+        ctx.stroke();
+        const sh = 0.5 + 0.5 * Math.sin(time * 2.6 + L.ph + (L.x - dstX) * 0.02);
+        ctx.fillStyle = `rgba(238, 248, 252, ${(0.15 + sh * 0.45).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(-L.r * 0.4, -L.r * 0.2, L.r * 0.5, 0.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        if (glowCtx && sh > 0.8 && Math.abs(L.x - dstX) < 80) {
+          glowCtx.fillStyle = "rgba(255, 190, 200, 0.35)";
+          glowCtx.beginPath();
+          glowCtx.arc(L.x, L.y, 3, 0, Math.PI * 2);
+          glowCtx.fill();
+        }
+      }
+      // Puddle glint streak
+      ctx.strokeStyle = "rgba(250, 230, 158, 0.18)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(60 + (time * 12) % 60, floorY + 22);
+      ctx.lineTo(120 + (time * 12) % 60, floorY + 22);
+      ctx.moveTo(W - 140, floorY + 28);
+      ctx.lineTo(W - 92, floorY + 28);
+      ctx.stroke();
+      ctx.restore();
+    },
     renderLayer7({ ctx, glowCtx, modeState, time }) {
       const patId = Number(modeState.pattern_id) || 0;
       const match = clampNum(modeState.camo_match, 0, 100, 82);

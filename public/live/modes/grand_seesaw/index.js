@@ -7,19 +7,37 @@
 import { Spring1D } from "../../live-vfx.js?v=5";
 import { buildThreePbrMaterial } from "../../textures/pbr-baker.js?v=1";
 import { createFresnelSpotlightCone } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=1";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
   drawNativePipelineDome,
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 export function createMode() {
   const tiltSpring = new Spring1D(0, 120, 12);
   let dropBounce = 0;
   let s3d = null;
+
+  // Pre-seeded big-top spectators on three bleacher tiers + bunting garlands.
+  const CROWD_COLS = ["#e84a5f", "#2b7de0", "#fad02c", "#5be0a6", "#c56bff", "#f79438", "#efe2c8"];
+  const crowd = [];
+  for (let row = 0; row < 3; row += 1) {
+    const count = 16 - row * 2;
+    for (let i = 0; i < count; i += 1) {
+      const x = 16 + row * 10 + i * ((448 - row * 20) / (count - 1));
+      if (x > 196 && x < 284) continue; // keep the fulcrum aisle clear
+      crowd.push({ x, y: 176 - row * 13, row, col: CROWD_COLS[(i * 3 + row * 2) % CROWD_COLS.length], ph: (i * 1.37 + row * 0.7) % 6.28, cheer: (i + row) % 3 === 0 });
+    }
+  }
+  const garlands = [
+    { x0: 0, x1: 160, y: 62, sag: 16 },
+    { x0: 160, x1: 320, y: 58, sag: 18 },
+    { x0: 320, x1: 480, y: 62, sag: 16 }
+  ];
+  const FLAG_COLS = ["#fad02c", "#e84a5f", "#2b7de0", "#5be0a6"];
 
   function build3DUprightPiano(THREE, oakMat, brassMat, disposables) {
     const piano = new THREE.Group();
@@ -383,7 +401,87 @@ export function createMode() {
     renderLayer3({ ctx, glowCtx, H }) {
       drawSmoothVolumetricCone(ctx, glowCtx, 240, 0, 240, H, 60, 220, "#fae69e", 0.16);
     },
-    renderLayer4() {},
+    renderLayer4({ ctx, glowCtx, time, isPreview, tension }) {
+      // Swaying bunting garlands strung between the tent king-poles
+      for (let g = 0; g < garlands.length; g += 1) {
+        const G = garlands[g];
+        const sway = Math.sin(time * 1.3 + g) * 2.5;
+        ctx.strokeStyle = "#4a281d";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(G.x0, G.y);
+        ctx.quadraticCurveTo((G.x0 + G.x1) * 0.5, G.y + G.sag * 2 + sway, G.x1, G.y);
+        ctx.stroke();
+        const flags = isPreview ? 5 : 9;
+        for (let f = 1; f < flags; f += 1) {
+          const t = f / flags;
+          const fx = G.x0 + (G.x1 - G.x0) * t;
+          const fy = G.y + (G.sag * 2 + sway) * 2 * t * (1 - t);
+          const flutter = Math.sin(time * 4 + f + g * 2) * 1.6;
+          ctx.fillStyle = FLAG_COLS[(f + g) % FLAG_COLS.length];
+          ctx.beginPath();
+          ctx.moveTo(fx - 4, fy);
+          ctx.lineTo(fx + 4, fy);
+          ctx.lineTo(fx + flutter, fy + 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "rgba(253, 246, 226, 0.35)";
+          ctx.fillRect(fx - 4, fy, 8, 1);
+        }
+      }
+      // Bleacher tiers
+      for (let row = 0; row < 3; row += 1) {
+        const y = 180 - row * 13;
+        ctx.fillStyle = row === 0 ? "#5c3424" : row === 1 ? "#4a2a20" : "#3b221c";
+        ctx.fillRect(10 + row * 8, y, 186 - row * 8, 4);
+        ctx.fillRect(284, y, 186 - row * 8, 4);
+        ctx.fillStyle = "rgba(250, 230, 158, 0.25)";
+        ctx.fillRect(10 + row * 8, y, 186 - row * 8, 1);
+        ctx.fillRect(284, y, 186 - row * 8, 1);
+      }
+      // Cheering spectators: bobbing heads, waving arms, rim-lit by the ring spot
+      const excite = 1 + (tension || 0) * 1.5;
+      const n = isPreview ? Math.min(14, crowd.length) : crowd.length;
+      for (let i = 0; i < n; i += 1) {
+        const c = crowd[isPreview ? i * 2 % crowd.length : i];
+        const bob = Math.abs(Math.sin(time * 3.2 * excite + c.ph)) * 2.2;
+        const sc = 1 - c.row * 0.12;
+        const y = c.y - bob;
+        ctx.fillStyle = c.row === 2 ? "#3a2236" : c.col;
+        ctx.beginPath();
+        ctx.moveTo(c.x - 5 * sc, c.y + 2);
+        ctx.quadraticCurveTo(c.x, y - 11 * sc, c.x + 5 * sc, c.y + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = c.row === 2 ? "#4a2c3a" : "#e8b48c";
+        ctx.beginPath();
+        ctx.arc(c.x, y - 12 * sc, 3.2 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        if (c.cheer) {
+          const arm = Math.sin(time * 6 * excite + c.ph);
+          ctx.strokeStyle = c.col;
+          ctx.lineWidth = 1.6 * sc;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(c.x - 3 * sc, y - 8 * sc);
+          ctx.lineTo(c.x - 6 * sc + arm * 2, y - 17 * sc);
+          ctx.moveTo(c.x + 3 * sc, y - 8 * sc);
+          ctx.lineTo(c.x + 6 * sc - arm * 2, y - 17 * sc);
+          ctx.stroke();
+        }
+      }
+      // Popcorn-stand marquee bulbs twinkling
+      if (glowCtx && !isPreview) {
+        for (let b = 0; b < 6; b += 1) {
+          const on = (b + Math.floor(time * 5)) % 3 === 0;
+          if (!on) continue;
+          glowCtx.fillStyle = "rgba(250, 208, 44, 0.35)";
+          glowCtx.beginPath();
+          glowCtx.arc(b < 3 ? 30 + b * 60 : 330 + (b - 3) * 60, 142, 5, 0, Math.PI * 2);
+          glowCtx.fill();
+        }
+      }
+    },
     renderLayer5({ ctx, time }) {
       const cols = ["#e84a5f", "#2b7de0", "#fad02c", "#5be0a6", "#c56bff"];
       for (let i = 0; i < 38; i += 1) {
@@ -405,7 +503,70 @@ export function createMode() {
       ctx.fill();
       ctx.stroke();
     },
-    renderLayer6() {},
+    renderLayer6({ ctx, glowCtx, W, H, time, isPreview, drawScanlineReflection }) {
+      const rad = (tiltSpring.value * Math.PI) / 180;
+      const ringY = 212;
+      // Lacquered ring-curb planks mirroring the seesaw beam
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      const rg = ctx.createLinearGradient(0, ringY - 4, 0, ringY + 6);
+      rg.addColorStop(0, "#c99236");
+      rg.addColorStop(0.4, "#8c5630");
+      rg.addColorStop(1, "#4a281d");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, ringY - 4, W, 10);
+      ctx.fillStyle = "rgba(253, 246, 226, 0.4)";
+      ctx.fillRect(0, ringY - 4, W, 1);
+      ctx.restore();
+      if (drawScanlineReflection && !isPreview) {
+        drawScanlineReflection(ringY + 6, Math.min(18, H - ringY - 6), 0.16, 0.7, (rCtx) => {
+          rCtx.save();
+          rCtx.translate(240, ringY - 54);
+          rCtx.rotate(rad);
+          rCtx.fillStyle = "#8c5630";
+          rCtx.fillRect(-168, -4, 336, 8);
+          rCtx.restore();
+          rCtx.fillStyle = "#c99236";
+          rCtx.beginPath();
+          rCtx.moveTo(240, ringY - 54);
+          rCtx.lineTo(260, ringY + 6);
+          rCtx.lineTo(220, ringY + 6);
+          rCtx.closePath();
+          rCtx.fill();
+        });
+      }
+      ctx.save();
+      // Contact shadow under the fulcrum + projected beam-end shadows (higher end = softer)
+      ctx.fillStyle = "rgba(27, 19, 43, 0.5)";
+      ctx.beginPath();
+      ctx.ellipse(240, ringY + 1, 34, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const end of [-1, 1]) {
+        const ex = 240 + Math.cos(rad) * 140 * end;
+        const ey = 152 + Math.sin(rad) * 140 * end;
+        const lift = Math.max(0, ringY - ey);
+        const a = Math.max(0.08, 0.42 - lift * 0.004);
+        ctx.fillStyle = `rgba(27, 19, 43, ${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(ex, ringY + 1, 16 + lift * 0.12, 3 + lift * 0.01, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Gliding specular highlight on the lacquer
+      const gx = ((time * 50) % (W + 120)) - 60;
+      const gg = ctx.createLinearGradient(gx - 24, 0, gx + 24, 0);
+      gg.addColorStop(0, "rgba(253, 246, 226, 0)");
+      gg.addColorStop(0.5, "rgba(253, 246, 226, 0.45)");
+      gg.addColorStop(1, "rgba(253, 246, 226, 0)");
+      ctx.fillStyle = gg;
+      ctx.fillRect(gx - 24, ringY - 4, 48, 3);
+      if (glowCtx && !isPreview) {
+        glowCtx.fillStyle = "rgba(250, 230, 158, 0.16)";
+        glowCtx.beginPath();
+        glowCtx.ellipse(240, ringY, 110, 5, 0, 0, Math.PI * 2);
+        glowCtx.fill();
+      }
+      ctx.restore();
+    },
     renderLayer7({ ctx, glowCtx }) {
       const rad = (tiltSpring.value * Math.PI) / 180;
       ctx.save();

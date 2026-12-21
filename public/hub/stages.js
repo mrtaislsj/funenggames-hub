@@ -4,8 +4,8 @@
 import { initNeonBackground } from "./bg-canvas.js?v=4";
 import { createArcadeAudio } from "./audio-fx.js";
 import { createWordwallCardIconCanvas, createWordwallController } from "./wordwall.js?v=1";
-import { persistTelexSessionSnapshot } from "../inbox/inbox.js?v=3";
-import { paintLivePixelIcon } from "../live/live-canvas.js?v=6";
+import { persistTelexSessionSnapshot } from "../inbox/inbox.js?v=4";
+import { paintLivePixelIcon } from "../live/live-canvas.js?v=7";
 
 const ENGLISH_CLASS_CATEGORIES = ["All", "P.4", "P.3"];
 const ENGLISH_TRACK_CATEGORIES = [

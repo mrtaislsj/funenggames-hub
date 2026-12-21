@@ -7,7 +7,7 @@
 import {
   createGrandPrixArena,
   createMpGrandPrixSceneRenderer
-} from "../arena-grand-prix.js?v=5";
+} from "../arena-grand-prix.js?v=6";
 import { buildThreePbrMaterial } from "../../../live/textures/pbr-baker.js?v=1";
 import {
   createFresnelSpotlightCone,

@@ -5,6 +5,62 @@ import { ShopSprites } from "../shop-sprites.js?v=5";
 import { parseEquippedPokemonId } from "../safari/safari-roster.js";
 import { POH_FLOORS, POH_WALLPAPERS } from "./poh-catalog.js";
 import { parseGreenhousePlantToken } from "../greenhouse/gh-species.js";
+import { parseSnowmanTrophyToken } from "../snowman/data/sm-themes.js";
+
+function _drawIsoSnowmanTrophy(ctx, x, y, flip, theme, tick) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flip, 1);
+
+  // Marble & brass pedestal
+  ctx.fillStyle = "#cbd5e1";
+  ctx.fillRect(-16, -12, 32, 12);
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(-14, -22, 28, 10);
+  ctx.fillStyle = "#eab308";
+  ctx.fillRect(-17, -25, 34, 3);
+
+  // 3-tier snowman sculpture
+  ctx.fillStyle = "#cfe4fa";
+  ctx.beginPath();
+  ctx.arc(0, -34, 12, 0, Math.PI * 2);
+  ctx.arc(0, -49, 9, 0, Math.PI * 2);
+  ctx.arc(0, -61, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f4f9ff";
+  ctx.beginPath();
+  ctx.arc(-2, -35, 9, 0, Math.PI * 2);
+  ctx.arc(-2, -50, 7, 0, Math.PI * 2);
+  ctx.arc(-1, -62, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Scarf & hat
+  ctx.fillStyle = theme.scarfPrimary || "#c9384a";
+  ctx.fillRect(-8, -56, 16, 4);
+  ctx.fillRect(3, -53, 4, 8);
+  ctx.fillStyle = theme.hatPrimary || "#242c47";
+  ctx.fillRect(-10, -69, 20, 3);
+  ctx.fillRect(-7, -79, 14, 10);
+  ctx.fillStyle = theme.hatBand || "#d94b5a";
+  ctx.fillRect(-7, -71, 14, 2);
+
+  // Carrot nose & eyes
+  ctx.fillStyle = "#1c2647";
+  ctx.fillRect(-3, -63, 2, 2);
+  ctx.fillRect(2, -63, 2, 2);
+  ctx.fillStyle = "#f97316";
+  ctx.fillRect(0, -60, 6, 2);
+
+  // Twinkling starlight ring
+  const pulse = 0.55 + Math.sin(tick * 0.16) * 0.25;
+  ctx.strokeStyle = theme.glowHex || "#ffcf70";
+  ctx.globalAlpha = pulse;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(0, -48, 19, 8, 0.2, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
 
 // Skyline Greenhouse potted plant (procedural canvas, zero SVG): vessel + foliage + species bloom
 function _drawIsoGreenhousePlant(ctx, x, y, flip, sp, tick) {
@@ -625,6 +681,11 @@ export function drawPohItem(ctx, itemId, sx, sy, rot = 0, tick = 0, isInteractin
   const ghSpecies = parseGreenhousePlantToken(itemId);
   if (ghSpecies) {
     _drawIsoGreenhousePlant(ctx, x, y, flip, ghSpecies, tick);
+    return;
+  }
+  const smTheme = parseSnowmanTrophyToken(itemId);
+  if (smTheme) {
+    _drawIsoSnowmanTrophy(ctx, x, y, flip, smTheme, tick);
     return;
   }
 

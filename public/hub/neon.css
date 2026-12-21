@@ -3004,3 +3004,81 @@ body.ww-modal-open {
   }
 }
 
+/* =========================================================
+   BUILD A SNOWMAN TOGETHER — HUB LAUNCH PORTAL CARD
+   ========================================================= */
+.snowman-hub-portal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 32, 64, 0.94) 0%, rgba(18, 48, 86, 0.92) 55%, rgba(26, 26, 62, 0.94) 100%);
+  border: 1.5px solid rgba(125, 211, 252, 0.55);
+  box-shadow: 0 10px 26px rgba(3, 8, 22, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  flex-wrap: wrap;
+}
+
+.sm-hub-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.sm-hub-crest {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1.5px solid rgba(186, 230, 253, 0.65);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  flex-shrink: 0;
+}
+
+.sm-hub-kicker {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  color: #7dd3fc;
+  margin-bottom: 2px;
+}
+
+.sm-hub-title {
+  margin: 0;
+  font-size: 15.5px;
+  color: #f8fbff;
+  letter-spacing: 0.02em;
+}
+
+.sm-hub-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sm-hub-launch-btn {
+  appearance: none;
+  min-height: 34px;
+  padding: 6px 16px;
+  border-radius: 9px;
+  border: 1.5px solid #e0f2fe;
+  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
+  color: #061326;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.sm-hub-launch-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+

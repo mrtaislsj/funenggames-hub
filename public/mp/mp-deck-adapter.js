@@ -8,8 +8,8 @@ import {
   LiveVisualTokens,
   mountInteractivePinCanvas,
   mountInteractiveSliderCanvas
-} from "../live/live-canvas.js?v=6";
-import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
+} from "../live/live-canvas.js?v=7";
+import { createMpPixelIconCanvas } from "./mp-pixel-art.js?v=1";
 
 const ANTI_SPAM_MS = 1200;
 const STUDY_CARD_MS = 3000;

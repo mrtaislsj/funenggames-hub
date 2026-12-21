@@ -4,8 +4,9 @@
 // Automatically falls back to Engine E (High-DPI Canvas 2D) if WebGL is unavailable or lost.
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { StageRenderer } from "../live-stage.js?v=6";
+import { StageRenderer } from "../live-stage.js?v=7";
 import { clamp } from "../render-kit/palettes.js?v=2";
+import { createPixiKit } from "./pixi-kit.js?v=2";
 
 let _pixiPromise = null;
 async function tryLoadPixiV8() {
@@ -286,6 +287,10 @@ export class PixiGpu2DEngineAdapter {
     this.revealCalm = 0;
     this._targetCalm = 0;
     this._ambientTimer = 0;
+    this.pixiKit = null;
+    this.time = 0;
+    this._cssW = 960;
+    this._cssH = 540;
   }
 
   async mount(containerEl, modeModule, hostContext = {}) {
@@ -339,15 +344,32 @@ export class PixiGpu2DEngineAdapter {
           app.canvas.style.pointerEvents = "none";
           containerEl.appendChild(app.canvas);
           this.pixiApp = app;
-          modeModule.setupPixi({ PIXI, app, stage: app.stage });
+          const lowPower = (rect.width || 960) * Math.min(hostContext.dprCap || 2, 2) < 900;
+          this.pixiKit = createPixiKit({
+            PIXI,
+            app,
+            W: this.stageRenderer.virtW || 480,
+            H: this.stageRenderer.virtH || 270,
+            lowPower
+          });
+          this.pixiKit._resize(rect.width || 960, rect.height || 540);
+          modeModule.setupPixi(this.pixiKit);
         } catch {
+          try {
+            this.pixiKit?.destroy();
+            this.pixiApp?.destroy(true, { children: true, texture: true });
+          } catch {
+            // Safe cleanup
+          }
+          this.pixiKit = null;
           this.pixiApp = null;
         }
       }
     }
 
-    // Layer 3: Hardware-Instanced WebGL 2 2,600-Particle Additive GPU Overlay
-    if (!hostContext.isPreview) {
+    // Layer 3: Hardware-Instanced WebGL 2 Additive Particle Overlay (ONLY when PixiJS is unavailable,
+    // guaranteeing a single active GPU context on the mounted stage)
+    if (!hostContext.isPreview && !this.pixiApp) {
       const gpuCanvas = document.createElement("canvas");
       gpuCanvas.className = "live-engine-gpu2d-particles";
       gpuCanvas.style.position = "absolute";
@@ -381,10 +403,16 @@ export class PixiGpu2DEngineAdapter {
     if (this.pixiApp?.renderer) {
       this.pixiApp.renderer.resize(w, h);
     }
+    this._cssW = w;
+    this._cssH = h;
+    this.pixiKit?._resize(w, h);
   }
 
   setRevealCalm(active) {
     this._targetCalm = active ? 1 : 0;
+    if (this.stageRenderer) {
+      this.stageRenderer.revealCalm = active ? 1 : 0;
+    }
   }
 
   onEvent(ev) {
@@ -392,7 +420,13 @@ export class PixiGpu2DEngineAdapter {
     if (this.stageRenderer?.modeRenderer?.onEvent) {
       this.stageRenderer.modeRenderer.onEvent(ev, this.stageRenderer);
     }
-    if (typeof this.modeModule?.onEventGpu2D === "function" && this.gpuOverlay) {
+    if (this.pixiKit && typeof this.modeModule?.onEventPixi === "function") {
+      try {
+        this.modeModule.onEventPixi(ev, this.pixiKit);
+      } catch {
+        // Never let a VFX hook break the stage
+      }
+    } else if (typeof this.modeModule?.onEventGpu2D === "function" && this.gpuOverlay) {
       this.modeModule.onEventGpu2D(ev, this.gpuOverlay);
     } else {
       this.gpuOverlay?.burstNormalized(
@@ -404,9 +438,10 @@ export class PixiGpu2DEngineAdapter {
     }
   }
 
-  renderFrame(rawDt, snapshot) {
+  renderFrame(rawDt, snapshot, tension = 0) {
     if (!this.ready || this.disposed) return;
     const dt = clamp(rawDt, 0.001, 0.05);
+    this.time += dt;
     this.revealCalm += (this._targetCalm - this.revealCalm) * Math.min(1, dt * 6);
 
     if (this.stageRenderer) {
@@ -414,13 +449,27 @@ export class PixiGpu2DEngineAdapter {
       this.stageRenderer.renderSingleFrame(dt);
     }
 
-    if (this.pixiApp && typeof this.modeModule?.updatePixi === "function") {
-      this.modeModule.updatePixi({
-        app: this.pixiApp,
-        dt,
-        snapshot,
-        modeState: snapshot?.room?.mode_state || {}
-      });
+    if (this.pixiKit) {
+      const camera = this.stageRenderer?.lastCamera || null;
+      const frozen = (this.stageRenderer?.vfx?.hitStopSec || 0) > 0;
+      const stepDt = frozen ? 0 : dt;
+      this.pixiKit._frame(stepDt, camera, this.revealCalm);
+      if (typeof this.modeModule?.updatePixi === "function") {
+        try {
+          this.modeModule.updatePixi(this.pixiKit, {
+            dt: stepDt,
+            time: this.time,
+            tension,
+            revealCalm: this.revealCalm,
+            snapshot,
+            modeState: snapshot?.room?.mode_state || {},
+            players: snapshot?.players || [],
+            stage: this.stageRenderer
+          });
+        } catch {
+          // Never let a VFX hook break the stage
+        }
+      }
     }
 
     if (this.gpuOverlay) {
@@ -451,6 +500,20 @@ export class PixiGpu2DEngineAdapter {
 
     this.stageRenderer?.stop();
     this.stageRenderer = null;
+
+    if (typeof this.modeModule?.disposePixi === "function") {
+      try {
+        this.modeModule.disposePixi(this.pixiKit);
+      } catch {
+        // Safe cleanup
+      }
+    }
+    try {
+      this.pixiKit?.destroy();
+    } catch {
+      // Safe cleanup
+    }
+    this.pixiKit = null;
 
     if (this.pixiApp) {
       try {

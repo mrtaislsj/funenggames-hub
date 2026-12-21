@@ -870,6 +870,100 @@ export class LiveAudioEngine {
         this._fmClang({ carrier: 1760 * j, modRatio: 2.01, modIndex: 260, dur: 0.35, gain: 0.11, wet: 0.4, pan });
         break;
 
+      // --- MATERIAL FOLEY (previously unmapped cues that fell back to a generic beep) ---
+      case "vault_ratchet":
+        // Brushed-brass pawl clicking across a toothed ratchet wheel
+        for (let k = 0; k < 5; k += 1) {
+          this._noise({ dur: 0.018, gain: 0.1, filterType: "bandpass", filterFreq: 3200 * j, q: 6, delay: k * 0.045, wet: 0.08, pan });
+          this._fmClang({ carrier: 1240 * j, modRatio: 3.5, modIndex: 90, dur: 0.05, gain: 0.04, delay: k * 0.045, wet: 0.12, pan });
+        }
+        break;
+
+      case "glass_chime":
+        // Optical crystal: inharmonic partials with long shimmer tail
+        [1.0, 2.76, 5.4].forEach((r, idx) => {
+          this._osc({ type: "sine", freq: 1320 * r * j, dur: 0.9 - idx * 0.2, gain: 0.06 / (idx + 1), attack: 0.002, wet: 0.55, pan: pan + (idx - 1) * 0.2 });
+        });
+        break;
+
+      case "gong_strike":
+        // Brass gong: low FM bloom + sub thump + slow shimmer
+        this._osc({ type: "sine", freq: 92 * j, endFreq: 70, dur: 1.4, gain: 0.2, attack: 0.01, wet: 0.5, pan });
+        this._fmClang({ carrier: 184 * j, modRatio: 1.414, modIndex: 320, dur: 1.2, gain: 0.1, wet: 0.6, pan });
+        this._noise({ dur: 0.9, gain: 0.05, filterType: "bandpass", filterFreq: 2400, q: 3, attack: 0.05, wet: 0.6, pan });
+        break;
+
+      case "metal_slam":
+        // Heavy steel door / clamp slam
+        this._osc({ type: "sine", freq: 120 * j, endFreq: 36, dur: 0.32, gain: 0.24, wet: 0.2, pan });
+        this._fmClang({ carrier: 260 * j, modRatio: 3.73, modIndex: 260, dur: 0.4, gain: 0.1, wet: 0.36, pan });
+        this._noise({ dur: 0.12, gain: 0.14, filterType: "highpass", filterFreq: 1800, wet: 0.2, pan });
+        break;
+
+      case "servo_whir":
+        // Geared motor spin-up and settle
+        this._osc({ type: "sawtooth", freq: 140 * j, endFreq: 420, dur: 0.38, gain: 0.05, filterFreq: 1400, filterEndFreq: 3000, q: 4, wet: 0.12, pan });
+        this._osc({ type: "square", freq: 280 * j, endFreq: 840, dur: 0.38, gain: 0.018, filterFreq: 2200, wet: 0.1, pan });
+        break;
+
+      case "solenoid_flipper":
+        // Coil kick + plastic flipper bat thwack
+        this._osc({ type: "sine", freq: 210 * j, endFreq: 70, dur: 0.07, gain: 0.2, wet: 0.08, pan });
+        this._noise({ dur: 0.04, gain: 0.15, filterType: "bandpass", filterFreq: 1600, q: 2, wet: 0.1, pan });
+        break;
+
+      case "string_twang":
+        // Taut kite line plucked by the wind
+        this._osc({ type: "sawtooth", freq: 196 * j, dur: 0.5, gain: 0.07, filterFreq: 2400, filterEndFreq: 500, q: 2, wet: 0.3, pan });
+        this._osc({ type: "triangle", freq: 196.8 * j, dur: 0.5, gain: 0.05, wet: 0.3, pan: pan + 0.15 });
+        break;
+
+      case "surf_wash":
+        // Rolling wave: slow-swelling filtered noise
+        this._noise({ dur: 1.3, gain: 0.16, attack: 0.45, filterType: "lowpass", filterFreq: 500, filterEndFreq: 2200, q: 0.7, wet: 0.45, pan });
+        this._noise({ dur: 0.8, gain: 0.06, attack: 0.5, delay: 0.4, filterType: "highpass", filterFreq: 3800, wet: 0.5, pan: -pan });
+        break;
+
+      case "wet_sand":
+        // Packing damp sand with a palm
+        this._noise({ dur: 0.12, gain: 0.16, filterType: "lowpass", filterFreq: 700, q: 1.2, wet: 0.1, pan });
+        this._osc({ type: "sine", freq: 90 * j, endFreq: 60, dur: 0.1, gain: 0.08, wet: 0.05, pan });
+        break;
+
+      case "wood_clack":
+        // Hardwood block knock
+        this._osc({ type: "triangle", freq: 880 * j, endFreq: 640, dur: 0.06, gain: 0.12, filterType: "bandpass", filterFreq: 1200, q: 5, wet: 0.16, pan });
+        this._noise({ dur: 0.02, gain: 0.08, filterType: "bandpass", filterFreq: 2600, q: 4, wet: 0.1, pan });
+        break;
+
+      case "drum_sync":
+        // Dragon-boat drum: tight membrane hit with low body
+        this._osc({ type: "sine", freq: 110 * j, endFreq: 52, dur: 0.26, gain: 0.26, wet: 0.24, pan });
+        this._noise({ dur: 0.05, gain: 0.12, filterType: "bandpass", filterFreq: 900, q: 1.5, wet: 0.2, pan });
+        break;
+
+      case "mecha_dock":
+        // Hydraulic hiss + armour plate bolt-on clunk
+        this._noise({ dur: 0.36, gain: 0.1, filterType: "highpass", filterFreq: 2600, filterEndFreq: 5200, wet: 0.2, pan });
+        this._fmClang({ carrier: 150 * j, modRatio: 2.2, modIndex: 200, dur: 0.3, gain: 0.12, delay: 0.18, wet: 0.3, pan });
+        this._osc({ type: "sine", freq: 80, endFreq: 40, dur: 0.24, gain: 0.18, delay: 0.18, wet: 0.15, pan });
+        break;
+
+      case "potion_bubble":
+        // Viscous cauldron bubbles rising and popping
+        for (let k = 0; k < 3; k += 1) {
+          const f = (260 + Math.random() * 220) * j;
+          this._osc({ type: "sine", freq: f, endFreq: f * 2.2, dur: 0.07, gain: 0.07, delay: k * 0.07 + Math.random() * 0.03, filterFreq: 1800, wet: 0.3, pan });
+        }
+        break;
+
+      case "reactor_surge":
+        // Plasma core charge: rising detuned saws + crackle
+        this._osc({ type: "sawtooth", freq: 70 * j, endFreq: 280, dur: 0.6, gain: 0.07, filterFreq: 500, filterEndFreq: 3600, q: 3, wet: 0.3, pan });
+        this._osc({ type: "sawtooth", freq: 71.5 * j, endFreq: 286, dur: 0.6, gain: 0.06, filterFreq: 500, filterEndFreq: 3600, q: 3, wet: 0.3, pan: -pan });
+        this._noise({ dur: 0.4, gain: 0.06, delay: 0.25, filterType: "highpass", filterFreq: 4200, wet: 0.25, pan });
+        break;
+
       default:
         this._osc({ type: "triangle", freq: 520 * j, dur: 0.08, gain: 0.08 });
         break;

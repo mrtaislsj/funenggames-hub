@@ -149,6 +149,12 @@ import {
   updatePlaygroundPartyReady
 } from "./lib/playground.js";
 import {
+  admitSnowmanPass,
+  contributeSnowman,
+  getSnowmanState,
+  startNewSnowmanRound
+} from "./lib/snowman.js";
+import {
   adminManageWarfare,
   buildOrUpgradeWarfareItem,
   getAllClassesWarfareOverview,
@@ -259,6 +265,9 @@ function isPublicAssetPath(pathname) {
   if (pathname.startsWith("/mp/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/past-trial/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/shared/pixel32/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/shared3d/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/city3d/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
+  if (pathname.startsWith("/house3d/") && (pathname.endsWith(".js") || pathname.endsWith(".css"))) return true;
   if (pathname.startsWith("/spell/") && (pathname.endsWith(".js") || pathname.endsWith(".css") || pathname.endsWith(".json"))) return true;
   return pathname.startsWith("/poh/") && (pathname.endsWith(".js") || pathname.endsWith(".css"));
 }
@@ -818,7 +827,7 @@ async function handleAdminForceLogout(request, env, url) {
   if (result.body?.ok) {
     await Promise.all([
       purgeSharedEdgeCache("/shared/leaderboard"),
-      purgeSharedEdgeCache("/shared/poh-directory"),
+      purgePohDirectoryCaches(),
       purgeAllLiveActiveEdgeCaches()
     ]);
     console.log(
@@ -1235,7 +1244,7 @@ async function handleShopEquip(request, env, url) {
     return jsonResponse({ ok: false, error: "Missing itemId or slot." }, 400);
   }
   const result = await equipShopItem(env.DB, user, { itemId, slot });
-  if (result.status === 200) void purgeSharedEdgeCache("/shared/poh-directory");
+  if (result.status === 200) void purgePohDirectoryCaches();
   return jsonResponse(result.body, result.status);
 }
 
@@ -1891,6 +1900,9 @@ async function serveProtectedOrPublicAsset(request, env, url) {
     contentType.includes("text/html") ||
     url.pathname.startsWith("/hub/") ||
     url.pathname.startsWith("/poh/") ||
+    url.pathname.startsWith("/shared3d/") ||
+    url.pathname.startsWith("/city3d/") ||
+    url.pathname.startsWith("/house3d/") ||
     url.pathname.startsWith("/safari/") ||
     url.pathname.startsWith("/defend/") ||
     url.pathname.startsWith("/greenhouse/") ||
@@ -2200,12 +2212,28 @@ async function handlePohGet(request, env, url) {
   return jsonResponse(r.body, r.status);
 }
 
+function pohDirectoryCachePath(user) {
+  const role = String(user?.role || "").trim().toLowerCase();
+  const cls = String(user?.class || "").trim().toUpperCase();
+  if (role === "admin" || role === "teacher" || cls === "STAFF") return "/shared/poh-directory?scope=staff";
+  if (cls === "4D") return "/shared/poh-directory?scope=4d";
+  return "/shared/poh-directory";
+}
+
+function purgePohDirectoryCaches() {
+  return Promise.all([
+    purgeSharedEdgeCache("/shared/poh-directory"),
+    purgeSharedEdgeCache("/shared/poh-directory?scope=4d"),
+    purgeSharedEdgeCache("/shared/poh-directory?scope=staff")
+  ]);
+}
+
 async function handlePohSave(request, env, url) {
   if (request.method !== "POST") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
   const r = await savePohHouse(env.DB, user, (await parseJsonBody(request)) || {});
-  if (r.status === 200) void purgeSharedEdgeCache("/shared/poh-directory");
+  if (r.status === 200) void purgePohDirectoryCaches();
   return jsonResponse(r.body, r.status);
 }
 
@@ -2213,7 +2241,7 @@ async function handlePohDirectory(request, env, url) {
   if (request.method !== "GET") return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
   const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
   if (errorResponse) return errorResponse;
-  const shared = await withSharedEdgeCache("/shared/poh-directory", 15, async () => {
+  const shared = await withSharedEdgeCache(pohDirectoryCachePath(user), 15, async () => {
     const r = await getPohDirectory(env.DB, user);
     return { ok: r.status === 200, status: r.status, ...r.body };
   });
@@ -2247,7 +2275,7 @@ async function handlePohMenagerieAdd(request, env, url) {
   const lockedRes = await checkFeatureLockResponse(env, user, "poh", "My House");
   if (lockedRes) return lockedRes;
   const r = await addPokemonToPohMenagerie(env.DB, user, (await parseJsonBody(request)) || {});
-  if (r.status === 200) void purgeSharedEdgeCache("/shared/poh-directory");
+  if (r.status === 200) void purgePohDirectoryCaches();
   return jsonResponse(r.body, r.status);
 }
 
@@ -3603,6 +3631,39 @@ async function handlePlaygroundTick(request, env, url) {
   return jsonResponse(result.body, result.status);
 }
 
+/* =========================================================
+   BUILD A SNOWMAN TOGETHER (CO-OP WINTER PLAZA MODAL)
+   ========================================================= */
+async function handleSnowmanState(request, env, url) {
+  if (request.method !== "GET") {
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "GET" });
+  }
+  const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+  if (errorResponse) return errorResponse;
+  const lockedRes = await checkFeatureLockResponse(env, user, "snowman", "Build a Snowman Together");
+  if (lockedRes) return lockedRes;
+
+  const className = url.searchParams.get("class") || "";
+  const result = await getSnowmanState(env.DB, user, { className });
+  return jsonResponse(result.body, result.status);
+}
+
+function makeSnowmanPost(engineFn) {
+  return async function handleSnowmanPost(request, env, url) {
+    if (request.method !== "POST") {
+      return jsonResponse({ ok: false, error: "Method not allowed." }, 405, { Allow: "POST" });
+    }
+    const { user, errorResponse } = await requireAuthenticatedUser(request, env, url);
+    if (errorResponse) return errorResponse;
+    const lockedRes = await checkFeatureLockResponse(env, user, "snowman", "Build a Snowman Together");
+    if (lockedRes) return lockedRes;
+
+    const body = (await parseJsonBody(request)) || {};
+    const result = await engineFn(env.DB, user, body);
+    return jsonResponse(result.body, result.status);
+  };
+}
+
 const API_ROUTES = {
   "/api/login": handleLogin,
   "/api/logout": handleLogout,
@@ -3730,6 +3791,10 @@ const API_ROUTES = {
   "/api/playground/start": makePlaygroundPost(startPlaygroundMatch),
   "/api/playground/tick": handlePlaygroundTick,
   "/api/playground/finish": makePlaygroundPost(finishPlaygroundMatch),
+  "/api/snowman/state": handleSnowmanState,
+  "/api/snowman/admit": makeSnowmanPost(admitSnowmanPass),
+  "/api/snowman/contribute": makeSnowmanPost(contributeSnowman),
+  "/api/snowman/new-round": makeSnowmanPost(startNewSnowmanRound),
   "/api/past-trial/leaderboard": handlePastTrialLeaderboard,
   "/api/past-trial/summary": handlePastTrialSummary,
   "/api/past-trial/submit": handlePastTrialSubmit,

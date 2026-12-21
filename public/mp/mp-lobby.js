@@ -1,14 +1,14 @@
 // Student Lobby, Waiting Room, 1.5s Edge-Cached State Sync & Teacher Console for /mp.html
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { createMpAudioController, paintProceduralAudioIcon } from "./mp-audio.js";
-import { mountMpPodiumCanvas } from "./mp-canvas.js?v=6";
-import { createMpArenaController } from "./mp-arenas.js?v=7";
-import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
-import { MP_PRESET_CATALOG, mountMpPublisherPanel, mountMpReportsDashboard } from "./mp-reports.js?v=8";
-import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=6";
+import { createMpAudioController, paintProceduralAudioIcon } from "./mp-audio.js?v=2";
+import { mountMpPodiumCanvas } from "./mp-canvas.js?v=7";
+import { createMpArenaController } from "./mp-arenas.js?v=8";
+import { createMpPixelIconCanvas } from "./mp-pixel-art.js?v=1";
+import { MP_PRESET_CATALOG, mountMpPublisherPanel, mountMpReportsDashboard } from "./mp-reports.js?v=9";
+import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=7";
 import { mpSprites } from "./mp-sprites.js";
-import { createMpHubGameWrapper } from "./mp-wrapper.js";
+import { createMpHubGameWrapper } from "./mp-wrapper.js?v=2";
 
 const POLL_MS = 1500;
 

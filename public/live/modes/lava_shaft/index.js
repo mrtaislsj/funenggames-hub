@@ -13,7 +13,7 @@ import {
   drawNativePipelineDome,
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 const LAVA_SHAFT_GLSL = `
 void main() {

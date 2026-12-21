@@ -5,7 +5,7 @@
 
 import { RASTER_ITEMS } from "../hub/item-manifest.js";
 import { parseEquippedPokemonId } from "../safari/safari-roster.js";
-import { getBakedPixelSprite } from "./mp-pixel-art.js";
+import { getBakedPixelSprite } from "./mp-pixel-art.js?v=1";
 
 const REPO_ASSET_PATHS = Object.freeze({
   // OSRS Bosses & Dragons (from public/4aexam2proofreading/assets/bosses/)

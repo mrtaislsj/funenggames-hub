@@ -13,7 +13,7 @@ import {
   drawPixelMountainRidge,
   fillTiledRect
 } from "../../live-pixel-atlas.js?v=4";
-import { drawForegroundFrame } from "../../live-stage.js?v=6";
+import { drawForegroundFrame } from "../../live-stage.js?v=7";
 
 export function createMode() {
   const laneSprings = {

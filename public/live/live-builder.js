@@ -1,8 +1,8 @@
 // Teacher Live Deck Builder (All 13 Formats), Kid-Safe Image Search & 1-Click Pinboard Converter
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { LIVE_THEME_LIST, LiveVisualTokens, mountInteractivePinCanvas } from "./live-canvas.js?v=6";
-import { mountMpPublisherPanel } from "../mp/mp-reports.js?v=4";
+import { LIVE_THEME_LIST, LiveVisualTokens, mountInteractivePinCanvas } from "./live-canvas.js?v=7";
+import { mountMpPublisherPanel } from "../mp/mp-reports.js?v=9";
 
 export const ITEM_TYPE_CATALOG = Object.freeze([
   { id: "quiz", group: "Test Knowledge (Scored)", label: "1. Multiple-Choice Quiz (2-6)" },

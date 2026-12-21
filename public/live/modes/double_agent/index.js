@@ -11,7 +11,7 @@ import {
   drawNativePipelineDome,
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 function clampNum(val, lo, hi, fallback) {
   const n = Number(val);
@@ -55,6 +55,54 @@ void main() {
 `;
 
 export function createMode() {
+  // Trench-coat agents crossing the far concourse (bounded, pre-seeded).
+  const agents = [];
+  for (let i = 0; i < 5; i += 1) {
+    agents.push({ off: i * 113, speed: (i % 2 ? -1 : 1) * (14 + (i * 5) % 9), y: 150 + (i % 3) * 9, s: 0.75 + (i % 3) * 0.14, ph: i * 1.9 });
+  }
+
+  function drawAgent(ctx, x, y, s, dir, walk) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s * dir, s);
+    const leg = Math.sin(walk) * 4;
+    ctx.strokeStyle = "#080b17";
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(leg, 0);
+    ctx.moveTo(0, -10);
+    ctx.lineTo(-leg, 0);
+    ctx.stroke();
+    // Coat with flaring hem
+    ctx.fillStyle = "#0d1226";
+    ctx.beginPath();
+    ctx.moveTo(-4, -30);
+    ctx.lineTo(4, -30);
+    ctx.lineTo(6 + Math.abs(leg) * 0.4, -9);
+    ctx.lineTo(-7 - Math.abs(leg) * 0.6, -8);
+    ctx.closePath();
+    ctx.fill();
+    // Rim light from the red searchlight
+    ctx.strokeStyle = "rgba(255, 107, 139, 0.45)";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(4, -30);
+    ctx.lineTo(6 + Math.abs(leg) * 0.4, -9);
+    ctx.stroke();
+    // Head + fedora
+    ctx.fillStyle = "#0d1226";
+    ctx.beginPath();
+    ctx.arc(0, -33, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(-6, -36.5, 12, 1.6);
+    ctx.fillRect(-3.4, -40, 6.8, 4);
+    // Briefcase
+    ctx.fillRect(3.5, -16 + Math.sin(walk) * 0.8, 5, 4);
+    ctx.restore();
+  }
+
   return {
     id: "double_agent",
     name: "Double Agent",
@@ -96,7 +144,46 @@ export function createMode() {
       const sx = 240 + Math.sin(time * 1.5) * 96;
       drawSmoothVolumetricCone(ctx, glowCtx, 240, 12, sx, H, 14, 78, "#ff6b8b", 0.22);
     },
-    renderLayer4() {},
+    renderLayer4({ ctx, glowCtx, W, time, isPreview }) {
+      // Rotating rooftop searchlights sweeping the concourse haze
+      for (const [lx, ph, col] of [[44, 0, "#9ef2ff"], [W - 44, 2.2, "#ff6b8b"]]) {
+        const ang = Math.PI * 0.5 + Math.sin(time * 0.9 + ph) * 0.7;
+        const tx = lx + Math.cos(ang) * 190;
+        const ty = 18 + Math.sin(ang) * 190;
+        if (!isPreview) drawSmoothVolumetricCone(ctx, glowCtx, lx, 18, tx, ty, 4, 44, col, 0.1);
+        drawTexturedBevelPanel(ctx, lx - 8, 10, 16, 12, { baseColor: "#1d2944", litColor: col, radius: 3 });
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(lx + Math.cos(ang) * 4, 18 + Math.sin(ang) * 3, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        if (glowCtx) {
+          glowCtx.fillStyle = col === "#9ef2ff" ? "rgba(158, 242, 255, 0.4)" : "rgba(255, 107, 139, 0.4)";
+          glowCtx.beginPath();
+          glowCtx.arc(lx, 18, 8, 0, Math.PI * 2);
+          glowCtx.fill();
+        }
+      }
+      // Trench-coat silhouettes crossing behind the dais
+      const span = W + 60;
+      const n = isPreview ? 3 : agents.length;
+      for (let i = 0; i < n; i += 1) {
+        const a = agents[i];
+        let x = (a.off + time * a.speed) % span;
+        if (x < 0) x += span;
+        x -= 30;
+        const dir = a.speed > 0 ? 1 : -1;
+        const walk = time * Math.abs(a.speed) * 0.45 + a.ph;
+        drawAgent(ctx, x, a.y + Math.abs(Math.sin(walk)) * -0.8, a.s, dir, walk);
+      }
+      // Flickering exit sign glow over the far doors
+      const flick = Math.sin(time * 23) > 0.85 ? 0.25 : 0.7;
+      ctx.fillStyle = `rgba(91, 224, 166, ${flick})`;
+      ctx.fillRect(226, 96, 28, 5);
+      if (glowCtx) {
+        glowCtx.fillStyle = `rgba(91, 224, 166, ${flick * 0.4})`;
+        glowCtx.fillRect(220, 92, 40, 13);
+      }
+    },
     renderLayer5({ ctx, W, H }) {
       drawTexturedBevelPanel(ctx, 12, 186, W - 24, H - 186, { baseColor: "#0e1526", textureId: "noir_marble", radius: 4 });
       ctx.fillStyle = "#182742";

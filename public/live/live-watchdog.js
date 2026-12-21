@@ -151,6 +151,12 @@
     if (redirecting) return;
     redirecting = true;
 
+    if (typeof window.__funengCloseSnowmanModal === "function") {
+      try {
+        window.__funengCloseSnowmanModal();
+      } catch (_) {}
+    }
+
     if (document.pointerLockElement && typeof document.exitPointerLock === "function") {
       try {
         document.exitPointerLock();
@@ -215,6 +221,12 @@
   function showForceRedirectBannerAndGo(pin, roomTitle) {
     if (redirecting) return;
     redirecting = true;
+
+    if (typeof window.__funengCloseSnowmanModal === "function") {
+      try {
+        window.__funengCloseSnowmanModal();
+      } catch (_) {}
+    }
 
     if (document.pointerLockElement && typeof document.exitPointerLock === "function") {
       try {

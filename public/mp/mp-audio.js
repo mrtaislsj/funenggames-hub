@@ -3,7 +3,7 @@
 // while respecting Hub mute state (localStorage "funeng_hub_muted" / window.__hubAudioMuted).
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { getSharedLiveAudio, paintProceduralAudioIcon } from "../live/live-audio.js?v=2";
+import { getSharedLiveAudio, paintProceduralAudioIcon } from "../live/live-audio.js?v=6";
 
 const MUTE_KEY = "funeng_hub_muted";
 

@@ -3,7 +3,7 @@
 // scenes upscaled with CSS `image-rendering: pixelated`, 4x4 Bayer dithering, scanline reflections,
 // subtractive darkness pools, and additive pixel bloom — keeping ALL readable UI text on the DOM plane.
 
-import { StageRenderer } from "../live-stage.js?v=6";
+import { StageRenderer } from "../live-stage.js?v=7";
 import { clamp } from "../render-kit/palettes.js?v=2";
 
 export class PixelHd2dEngineAdapter {

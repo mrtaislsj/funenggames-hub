@@ -86,7 +86,8 @@ describe("Monster Museum: Fossil Restorers (4A Unit 6) Hub, Curriculum, Assets &
       subject: "English",
       track: "Grammar & Tenses"
     });
-    expect(GAMES_CATALOG.slice(0, 8).map((g) => g.folder)).toEqual([
+    expect(GAMES_CATALOG.slice(0, 9).map((g) => g.folder)).toEqual([
+      "p4-writing3-proofreading",
       "4aexam2proofreading",
       "4aexam2tenses",
       "p4exam2qwords",

@@ -16,7 +16,7 @@ import {
   drawGouacheCluster,
   drawNativePipelineDome,
   drawSmoothVolumetricCone
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 export function createMode() {
   let s3d = null;
@@ -44,6 +44,19 @@ export function createMode() {
     });
     ctx.restore();
   }
+
+  const TIERS = [
+    { x: 240, y: 214, w: 264, h: 16 },
+    { x: 240, y: 168, w: 192, h: 14 },
+    { x: 240, y: 124, w: 130, h: 13 },
+    { x: 240, y: 80, w: 76, h: 12 }
+  ];
+  const LAGOON_Y = 240;
+  const cloudShadows = [
+    { off: 0, w: 46, speed: 9 },
+    { off: 170, w: 34, speed: 12 },
+    { off: 330, w: 56, speed: 7 }
+  ];
 
   return {
     id: "crown_island",
@@ -265,7 +278,93 @@ export function createMode() {
         { x: 240, y: 80, w: 76, h: 12 }
       ].forEach((t, i) => drawStorybookIsland(ctx, t.x, t.y, t.w, t.h, time, i * 0.9));
     },
-    renderLayer6() {},
+    renderLayer6({ ctx, glowCtx, W, H, time, players, isPreview, drawScanlineReflection }) {
+      ctx.save();
+      // Turquoise summit lagoon pooled beneath the waterfall
+      const lg = ctx.createLinearGradient(0, LAGOON_Y, 0, H);
+      lg.addColorStop(0, "rgba(91, 178, 201, 0.78)");
+      lg.addColorStop(1, "rgba(44, 97, 140, 0.9)");
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(60, LAGOON_Y);
+      ctx.bezierCurveTo(140, LAGOON_Y - 4, 340, LAGOON_Y - 4, 420, LAGOON_Y);
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      if (drawScanlineReflection && !isPreview) {
+        drawScanlineReflection(LAGOON_Y, Math.min(34, H - LAGOON_Y), 0.3, 1.6, (rCtx) => {
+          for (let i = 0; i < 2; i += 1) {
+            const t = TIERS[i];
+            rCtx.fillStyle = i ? "#4da878" : "#5a5470";
+            rCtx.beginPath();
+            rCtx.ellipse(t.x, LAGOON_Y - 12 + i * 4, t.w * 0.42, 10, 0, 0, Math.PI * 2);
+            rCtx.fill();
+          }
+          rCtx.fillStyle = "#f2c14e";
+          rCtx.beginPath();
+          rCtx.arc(240, LAGOON_Y - 6, 6, 0, Math.PI * 2);
+          rCtx.fill();
+          rCtx.fillStyle = "#d8f8ff";
+          rCtx.fillRect(266, LAGOON_Y - 26, 14, 26);
+        });
+      }
+      ctx.save();
+      // Painterly lagoon ripple strokes + waterfall splash rings
+      ctx.strokeStyle = "rgba(252, 246, 232, 0.4)";
+      ctx.lineWidth = 1;
+      for (let k = 0; k < 3; k += 1) {
+        const y = LAGOON_Y + 6 + k * 7;
+        if (y > H - 2) break;
+        const ox = Math.sin(time * 0.9 + k) * 12;
+        ctx.beginPath();
+        ctx.moveTo(110 + ox + k * 20, y);
+        ctx.quadraticCurveTo(150 + ox, y - 1.5, 190 + ox - k * 6, y);
+        ctx.moveTo(300 - ox, y + 2);
+        ctx.quadraticCurveTo(340 - ox, y + 0.5, 380 - ox - k * 10, y + 2);
+        ctx.stroke();
+      }
+      const sp = (time * 0.9) % 1;
+      ctx.strokeStyle = `rgba(216, 248, 255, ${(0.6 * (1 - sp)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(273, LAGOON_Y + 2, 8 + sp * 18, 2 + sp * 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Drifting cloud shadows passing over the island tiers
+      const span = W + 120;
+      for (let c = 0; c < cloudShadows.length; c += 1) {
+        const cs = cloudShadows[c];
+        const cx = ((cs.off + time * cs.speed) % span) - 60;
+        for (let i = 0; i < TIERS.length; i += 1) {
+          const t = TIERS[i];
+          const half = t.w * 0.44;
+          if (cx < t.x - half - cs.w || cx > t.x + half + cs.w) continue;
+          const sx = Math.max(t.x - half + cs.w * 0.5, Math.min(t.x + half - cs.w * 0.5, cx));
+          const by = t.y + Math.sin(time * 1.7 + i * 0.9) * 2.2;
+          ctx.fillStyle = "rgba(44, 58, 92, 0.2)";
+          ctx.beginPath();
+          ctx.ellipse(sx, by + 1, cs.w * 0.5, 3.4, 0, 0, Math.PI * 2);
+          ctx.ellipse(sx + cs.w * 0.25, by + 2, cs.w * 0.3, 2.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Grounded contact shadows under climbers
+      const nClimb = players.length ? Math.min(6, players.length) : 2;
+      ctx.fillStyle = "rgba(28, 43, 69, 0.32)";
+      for (let idx = 0; idx < nClimb; idx += 1) {
+        ctx.beginPath();
+        ctx.ellipse(160 + idx * 32, 200 - idx * 18, 9, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (glowCtx && !isPreview) {
+        glowCtx.fillStyle = "rgba(250, 230, 158, 0.14)";
+        glowCtx.beginPath();
+        glowCtx.ellipse(240, LAGOON_Y + 10, 60, 7, 0, 0, Math.PI * 2);
+        glowCtx.fill();
+      }
+      ctx.restore();
+    },
     renderLayer7({ ctx, glowCtx, players, time }) {
       const list = players.length ? players.slice(0, 6) : [{ login_id: "p1" }, { login_id: "p2" }];
       list.forEach((p, idx) => {

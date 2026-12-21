@@ -10,14 +10,14 @@ import {
   createFresnelSpotlightCone,
   createSoftContactShadow
 } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=1";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
   drawNativePipelineDome,
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 function clampNum(val, lo, hi, fallback) {
   const n = Number(val);
@@ -26,6 +26,25 @@ function clampNum(val, lo, hi, fallback) {
 
 export function createMode() {
   let s3d = null;
+
+  // Pre-computed gantry-crane geometry for the workshop back wall.
+  const CRANES = [
+    { x: 96, ph: 0, col: "#e84a5f" },
+    { x: 356, ph: 1.9, col: "#2b7de0" }
+  ];
+  const ARC_SEGS = 7;
+
+  function drawArc(ctx, x0, y0, x1, y1, seed, time, amp) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    for (let i = 1; i < ARC_SEGS; i += 1) {
+      const t = i / ARC_SEGS;
+      const j = Math.sin(seed * 12.9898 + i * 78.233 + Math.floor(time * 18) * 3.17) * amp;
+      ctx.lineTo(x0 + (x1 - x0) * t + j * 0.4, y0 + (y1 - y0) * t + j);
+    }
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
 
   function build3DRubberDuck(THREE, yellowMat, orangeMat, disposables) {
     const duck = new THREE.Group();
@@ -387,7 +406,96 @@ export function createMode() {
     renderLayer3({ ctx, glowCtx, H }) {
       drawSmoothVolumetricCone(ctx, glowCtx, 120, 0, 210, H, 46, 170, "#fae69e", 0.16);
     },
-    renderLayer4() {},
+    renderLayer4({ ctx, glowCtx, time, isPreview }) {
+      ctx.save();
+      // Overhead I-beam runway rail
+      ctx.fillStyle = "#2a2230";
+      ctx.fillRect(16, 26, 448, 6);
+      ctx.fillStyle = "rgba(250, 230, 158, 0.3)";
+      ctx.fillRect(16, 26, 448, 1);
+      for (let c = 0; c < CRANES.length; c += 1) {
+        const K = CRANES[c];
+        const tx = K.x + Math.sin(time * 0.45 + K.ph) * 34;
+        // Trolley + lattice truss silhouette
+        ctx.fillStyle = "#1e1a26";
+        ctx.fillRect(tx - 14, 30, 28, 8);
+        ctx.strokeStyle = "#1e1a26";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let k = 0; k < 4; k += 1) {
+          const lx = tx - 12 + k * 8;
+          ctx.moveTo(lx, 38);
+          ctx.lineTo(lx + 8, 30);
+        }
+        ctx.stroke();
+        // Swinging cable + hook-mounted electromagnet coil
+        const swing = Math.sin(time * 1.6 + K.ph) * 0.14;
+        const len = 44 + Math.sin(time * 0.7 + K.ph) * 6;
+        const hx = tx + Math.sin(swing) * len;
+        const hy = 38 + Math.cos(swing) * len;
+        ctx.strokeStyle = "#3a3242";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tx - 3, 38);
+        ctx.lineTo(hx - 3, hy);
+        ctx.moveTo(tx + 3, 38);
+        ctx.lineTo(hx + 3, hy);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(-swing);
+        const mg = ctx.createLinearGradient(-12, 0, 12, 0);
+        mg.addColorStop(0, "#1e1a26");
+        mg.addColorStop(0.5, "#55506a");
+        mg.addColorStop(1, "#1e1a26");
+        ctx.fillStyle = mg;
+        ctx.fillRect(-12, 0, 24, 9);
+        ctx.fillStyle = K.col;
+        ctx.fillRect(-12, 7, 24, 2.5);
+        // Copper winding stripes
+        ctx.fillStyle = "rgba(201, 138, 50, 0.7)";
+        for (let w = -9; w <= 8; w += 4) ctx.fillRect(w, 1.5, 1.5, 5);
+        ctx.restore();
+        // Dangling scrap bits clinging magnetically
+        ctx.fillStyle = "#6b6478";
+        for (let b = 0; b < 3; b += 1) {
+          const bx = hx - 8 + b * 8 + Math.sin(time * 5 + b + c) * 0.8;
+          ctx.fillRect(bx - 2, hy + 10 + (b % 2) * 2, 4, 3);
+        }
+        // Crackling magnetic arc sparks between coil poles
+        const flicker = Math.sin(time * 11 + c * 3) > -0.2;
+        if (flicker) {
+          ctx.strokeStyle = "rgba(158, 242, 255, 0.85)";
+          ctx.lineWidth = 1;
+          drawArc(ctx, hx - 11, hy + 10, hx + 11, hy + 10, c + 1, time, 3);
+          if (!isPreview) drawArc(ctx, hx - 6, hy + 10, hx + 3, hy + 18, c + 5, time, 2.4);
+          if (glowCtx) {
+            glowCtx.strokeStyle = "rgba(124, 198, 255, 0.55)";
+            glowCtx.lineWidth = 3;
+            drawArc(glowCtx, hx - 11, hy + 10, hx + 11, hy + 10, c + 1, time, 3);
+            glowCtx.fillStyle = "rgba(124, 198, 255, 0.22)";
+            glowCtx.beginPath();
+            glowCtx.arc(hx, hy + 10, 12, 0, Math.PI * 2);
+            glowCtx.fill();
+          }
+        }
+      }
+      // Distant pegboard tool silhouettes (hanging wrenches) with sway
+      ctx.fillStyle = "rgba(30, 26, 38, 0.55)";
+      for (let t = 0; t < 5; t += 1) {
+        const tx = 196 + t * 22;
+        const a = Math.sin(time * 1.1 + t) * 0.06;
+        ctx.save();
+        ctx.translate(tx, 48);
+        ctx.rotate(a);
+        ctx.fillRect(-1.5, 0, 3, 22 + (t % 2) * 6);
+        ctx.beginPath();
+        ctx.arc(0, 24 + (t % 2) * 6, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    },
     renderLayer5({ ctx, W, H }) {
       drawTexturedBevelPanel(ctx, 0, 114, W, H - 114, { baseColor: "#8c5934", textureId: "oak_wood", textureAlpha: 0.36, radius: 0, rivets: false });
       ctx.strokeStyle = "rgba(250, 243, 227, 0.3)";

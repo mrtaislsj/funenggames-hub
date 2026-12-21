@@ -17,8 +17,8 @@ import {
   drawPixelSprite,
   drawVolumetricLightShafts,
   fillTiledRect
-} from "../mp-canvas.js?v=5";
-import { drawForegroundFrame } from "../../live/live-stage.js?v=5";
+} from "../mp-canvas.js?v=7";
+import { drawForegroundFrame } from "../../live/live-stage.js?v=7";
 import { mpSprites } from "../mp-sprites.js";
 
 const WEAPONS = [

@@ -7,7 +7,7 @@
 import {
   createMpPetArenaSceneRenderer,
   createPetArena
-} from "../arena-pet-arena.js?v=5";
+} from "../arena-pet-arena.js?v=6";
 import { buildThreePbrMaterial } from "../../../live/textures/pbr-baker.js?v=1";
 import {
   create3DWildlifeCompanion,

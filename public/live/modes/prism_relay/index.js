@@ -4,7 +4,7 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=1";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
@@ -12,7 +12,7 @@ import {
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel,
   hexAlpha
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 function clampNum(val, lo, hi, fallback) {
   const n = Number(val);

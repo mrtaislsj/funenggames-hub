@@ -3,15 +3,15 @@
 // bursts across all 5 dedicated arena modules under public/mp/arenas/.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { createArenaLoop } from "./mp-canvas.js?v=6";
+import { createArenaLoop } from "./mp-canvas.js?v=7";
 import { createMpDeckAdapter } from "./mp-deck-adapter.js?v=2";
-import { paintProceduralAudioIcon } from "./mp-audio.js";
-import { MultiRenderHost } from "../live/engines/multi-render-host.js?v=1";
-import createBossRaidScene, { createBossRaidArena } from "./arenas/mp_boss_raid/index.js?v=1";
-import createGrandPrixScene, { createGrandPrixArena } from "./arenas/mp_grand_prix/index.js?v=1";
-import createGoldRushScene, { createGoldRushArena } from "./arenas/mp_gold_rush/index.js?v=1";
-import createTerritoryScene, { createTerritoryArena } from "./arenas/mp_territory/index.js?v=1";
-import createPetArenaScene, { createPetArena } from "./arenas/mp_pet_arena/index.js?v=1";
+import { paintProceduralAudioIcon } from "./mp-audio.js?v=2";
+import { MultiRenderHost } from "../live/engines/multi-render-host.js?v=2";
+import createBossRaidScene, { createBossRaidArena } from "./arenas/mp_boss_raid/index.js?v=2";
+import createGrandPrixScene, { createGrandPrixArena } from "./arenas/mp_grand_prix/index.js?v=2";
+import createGoldRushScene, { createGoldRushArena } from "./arenas/mp_gold_rush/index.js?v=2";
+import createTerritoryScene, { createTerritoryArena } from "./arenas/mp_territory/index.js?v=2";
+import createPetArenaScene, { createPetArena } from "./arenas/mp_pet_arena/index.js?v=2";
 
 const ARENA_ART_STYLE = Object.freeze({
   mp_boss_raid: "PIXEL_HD2D",

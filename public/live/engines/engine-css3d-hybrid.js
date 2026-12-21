@@ -5,7 +5,7 @@
 // offscreen Canvas (strictly ZERO SVGs, ZERO emojis!) and pairs hinged 3D DOM planes with a
 // synced Canvas 2D particle/lighting VFX stage.
 
-import { StageRenderer } from "../live-stage.js?v=6";
+import { StageRenderer } from "../live-stage.js?v=7";
 import { getProceduralTexture } from "../render-kit/textures.js?v=1";
 import { clamp } from "../render-kit/palettes.js?v=2";
 
@@ -160,6 +160,10 @@ export class Css3DHybridEngineAdapter {
     if (this.cssStageRoot) {
       this.cssStageRoot.style.opacity = active ? "0.78" : "1";
     }
+    if (this.stageRenderer) {
+      this.stageRenderer.revealCalm = active ? 1 : 0;
+    }
+    this._calmActive = Boolean(active);
   }
 
   onEvent(ev) {
@@ -182,8 +186,9 @@ export class Css3DHybridEngineAdapter {
     }
 
     if (this.cssScenePivot) {
-      const tiltX = 8 + Math.sin(this.time * 0.65) * 2.2;
-      const tiltY = Math.cos(this.time * 0.48) * 3.4;
+      const sway = this._calmActive ? 0.35 : 1;
+      const tiltX = 8 + Math.sin(this.time * 0.65) * 2.2 * sway;
+      const tiltY = Math.cos(this.time * 0.48) * 3.4 * sway;
       this.cssScenePivot.style.transform = `rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
 
       if (typeof this.modeModule?.updateCss3D === "function") {

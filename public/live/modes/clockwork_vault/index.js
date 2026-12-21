@@ -9,14 +9,14 @@ import {
   createExtrudedGear3D,
   createFresnelSpotlightCone
 } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=1";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
   drawNativePipelineDome,
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 function clampNum(val, lo, hi, fallback) {
   const n = Number(val);

@@ -4,14 +4,14 @@
 // Readability Surface: dark-frosted
 // Strictly ZERO SVGs, ZERO Unicode emojis, and ZERO pure #000000/#FFFFFF shading.
 
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=1";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
 import {
   drawDiegeticBar,
   drawForegroundFrame,
   drawNativePipelineDome,
   drawSmoothVolumetricCone,
   drawTexturedBevelPanel
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 export function createMode() {
   let cssCrate = null;
@@ -130,7 +130,87 @@ export function createMode() {
       drawTexturedBevelPanel(ctx, 16, 196, W - 32, H - 196, { baseColor: "#4a2c20", textureId: "oak_wood", radius: 4 });
       drawTexturedBevelPanel(ctx, 186, 174, 108, 24, { baseColor: "#82203d", litColor: "#f7d47c", radius: 4 });
     },
-    renderLayer6() {},
+    renderLayer6({ ctx, glowCtx, W, H, time, isPreview, drawScanlineReflection }) {
+      const floorY = 196;
+      const bob = Math.sin(time * 3) * 2;
+      const sway = Math.sin(time * 1.4) * 18;
+
+      // Polished lacquered stage floor mirror of crate, podium and curtains
+      if (!isPreview && typeof drawScanlineReflection === "function") {
+        drawScanlineReflection(floorY, Math.min(56, H - floorY), 0.26, 0.9, (r) => {
+          for (let i = 0; i < 12; i += 1) {
+            r.fillStyle = i % 2 === 0 ? "#5a1630" : "#7a1e3a";
+            r.fillRect(i * (W / 12), 120, W / 12 + 1, 76);
+          }
+          r.fillStyle = "#82203d";
+          r.fillRect(186, 174, 108, 22);
+          r.fillStyle = "#f7d47c";
+          r.fillRect(186, 174, 108, 2);
+          r.fillStyle = "#784828";
+          r.fillRect(202, 112 + bob, 76, 62);
+          r.fillStyle = "#c99236";
+          r.fillRect(224, 128 + bob, 32, 30);
+          r.fillStyle = "#5c3420";
+          r.fillRect(356, 142, 64, 58);
+          r.fillStyle = "rgba(250, 230, 158, 0.55)";
+          r.beginPath();
+          r.ellipse(240 + sway * 0.6, 186, 70, 9, 0, 0, Math.PI * 2);
+          r.fill();
+        });
+      }
+
+      // Lacquer sheen streaks sliding across the boards
+      ctx.save();
+      const sheen = ctx.createLinearGradient(0, floorY, 0, Math.min(H, floorY + 48));
+      sheen.addColorStop(0, "rgba(253, 246, 226, 0.10)");
+      sheen.addColorStop(1, "rgba(253, 246, 226, 0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(16, floorY, W - 32, 48);
+      ctx.strokeStyle = "rgba(247, 212, 124, 0.14)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 4; i += 1) {
+        const sx = ((time * 22 + i * 131) % (W + 80)) - 40;
+        const sy = floorY + 8 + i * 9;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + 46 - i * 6, sy);
+        ctx.stroke();
+      }
+
+      // Grounded contact shadows: podium, crate on podium, side crate, gavel
+      ctx.fillStyle = "rgba(20, 10, 22, 0.5)";
+      ctx.beginPath();
+      ctx.ellipse(240, floorY + 3, 62, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const crateLift = 1 - (bob + 2) * 0.05;
+      ctx.fillStyle = `rgba(20, 10, 22, ${(0.42 * crateLift).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(240, 175, 42 * crateLift, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(20, 10, 22, 0.46)";
+      ctx.beginPath();
+      ctx.ellipse(388, floorY + 4, 38, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const gavelSwing = Math.sin(time * 5) * 0.35;
+      ctx.fillStyle = "rgba(20, 10, 22, 0.3)";
+      ctx.beginPath();
+      ctx.ellipse(388 + gavelSwing * 14, 143, 10, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Warm spotlight pools on the polished floor
+      if (glowCtx) {
+        glowCtx.save();
+        glowCtx.fillStyle = "rgba(250, 230, 158, 0.14)";
+        glowCtx.beginPath();
+        glowCtx.ellipse(240 + sway, floorY + 14, 64, 8, 0, 0, Math.PI * 2);
+        glowCtx.fill();
+        glowCtx.beginPath();
+        glowCtx.ellipse(240 - sway, floorY + 20, 58, 7, 0, 0, Math.PI * 2);
+        glowCtx.fill();
+        glowCtx.restore();
+      }
+    },
     renderLayer7({ ctx, glowCtx, modeState, time }) {
       const bob = Math.sin(time * 3) * 2;
       drawTexturedBevelPanel(ctx, 202, 112 + bob, 76, 62, {

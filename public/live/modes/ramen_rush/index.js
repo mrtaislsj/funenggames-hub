@@ -13,7 +13,7 @@ import {
 import {
   drawDiegeticBar,
   drawForegroundFrame
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 export function createMode() {
   return {

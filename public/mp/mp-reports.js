@@ -3,9 +3,9 @@
 // 1-Click Review Deck Generator, UTF-8 CSV Export).
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { createMpPixelIconCanvas } from "./mp-pixel-art.js";
-import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=6";
-import { getSharedLiveAudio } from "../live/live-audio.js?v=5";
+import { createMpPixelIconCanvas } from "./mp-pixel-art.js?v=1";
+import { DioramaPreviewManager } from "../live/live-diorama-preview.js?v=7";
+import { getSharedLiveAudio } from "../live/live-audio.js?v=6";
 
 const PUBLIC_CLASSES = ["3A", "3B", "3C", "3D", "4A", "4B", "4C"];
 const ADMIN_CLASSES = [...PUBLIC_CLASSES, "4D"];
@@ -493,7 +493,7 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
       presetHeader.style.color = "#fef08a";
       presetHeader.style.marginBottom = "8px";
       presetHeader.textContent =
-        "SELECT TRACK 2 DEDICATED ARENA PRESET (5-LAYER AAA CANVAS STAGE & PROCEDURAL WEB AUDIO)";
+        "SELECT TRACK 2 DEDICATED ARENA PRESET (LIVE PREVIEW OF EACH ARENA'S OWN RENDER ENGINE)";
       presetSection.appendChild(presetHeader);
 
       const presetGrid = document.createElement("div");
@@ -514,6 +514,7 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
         card.type = "button";
         card.className = `mp-preset-card ${state.gameId === preset.id ? "is-selected" : ""}`;
         card.dataset.presetId = preset.id;
+        card.setAttribute("aria-pressed", state.gameId === preset.id ? "true" : "false");
 
         ["tl", "tr", "bl", "br"].forEach((pos) => {
           const rv = document.createElement("span");
@@ -559,7 +560,10 @@ export function mountMpPublisherPanel(container, { preselectedSetId = null, onCh
           state.gameId = preset.id;
           hiddenPresetInput.value = preset.id;
           sfx.play("lock_in");
-          presetCardMap.forEach((el, k) => el.classList.toggle("is-selected", k === preset.id));
+          presetCardMap.forEach((el, k) => {
+            el.classList.toggle("is-selected", k === preset.id);
+            el.setAttribute("aria-pressed", k === preset.id ? "true" : "false");
+          });
           const readout = gameBox.querySelector(".mp-preset-selected-readout");
           if (readout) {
             readout.textContent = `Selected Arena: ${preset.title}`;

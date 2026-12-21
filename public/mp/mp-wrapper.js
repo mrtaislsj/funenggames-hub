@@ -4,8 +4,8 @@
 // and alternates Phase 1 Calm Question Gate with 4.0s active arcade play windows.
 // Strictly ZERO Unicode emojis and ZERO SVG elements anywhere in this file.
 
-import { createArenaLoop, createSpring, drawBevelBar } from "./mp-canvas.js";
-import { createMpDeckAdapter } from "./mp-deck-adapter.js";
+import { createArenaLoop, createSpring, drawBevelBar } from "./mp-canvas.js?v=7";
+import { createMpDeckAdapter } from "./mp-deck-adapter.js?v=2";
 import { mpSprites } from "./mp-sprites.js";
 
 const PHASE2_ARCADE_MS = 4000;

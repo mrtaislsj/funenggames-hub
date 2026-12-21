@@ -12,11 +12,11 @@
 // `document.hidden` auto-pause, and a stationary DOM Classroom Readability Plane above the canvas.
 
 import { Three3DEngineAdapter } from "./engine-three-3d.js?v=1";
-import { PixiGpu2DEngineAdapter } from "./engine-pixi-gpu2d.js?v=1";
-import { WebGL2ShaderEngineAdapter } from "./engine-webgl-shader.js?v=1";
-import { PixelHd2dEngineAdapter } from "./engine-pixel-hd2d.js?v=1";
-import { ArtisticCanvas2DEngineAdapter } from "./engine-canvas-art.js?v=1";
-import { Css3DHybridEngineAdapter } from "./engine-css3d-hybrid.js?v=1";
+import { PixiGpu2DEngineAdapter } from "./engine-pixi-gpu2d.js?v=2";
+import { WebGL2ShaderEngineAdapter } from "./engine-webgl-shader.js?v=2";
+import { PixelHd2dEngineAdapter } from "./engine-pixel-hd2d.js?v=2";
+import { ArtisticCanvas2DEngineAdapter } from "./engine-canvas-art.js?v=2";
+import { Css3DHybridEngineAdapter } from "./engine-css3d-hybrid.js?v=2";
 import { ClassroomReadabilityPlane } from "./readability-plane.js?v=1";
 import { clamp } from "../render-kit/palettes.js?v=2";
 

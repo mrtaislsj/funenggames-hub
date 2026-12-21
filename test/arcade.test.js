@@ -522,29 +522,29 @@ describe("arcade streaks, shop, anti-farming, battle & teacher admin", () => {
     const dq3Game = hub3.games.find((g) => g.folder === hub3.dailyQuestFolder);
     expect(dq3Game.classLevel).toBe("3A");
 
-    // Class 4A Daily Quest must be the latest unlocked 4A game (4aexam2proofreading)
+    // Class 4A Daily Quest must be the latest unlocked 4A game (p4-writing3-proofreading)
     const hub4Res = await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: cookie4A } }));
     const hub4 = await hub4Res.json();
-    expect(hub4.dailyQuestFolder).toBe("4aexam2proofreading");
+    expect(hub4.dailyQuestFolder).toBe("p4-writing3-proofreading");
     expect(hub4.games.find((g) => g.folder === hub4.dailyQuestFolder).classLevel).toBe("4A");
 
-    // If admin locks the latest 4A game, Daily Quest automatically shifts to the next latest unlocked 4A game (4aexam2tenses)
+    // If admin locks the latest 4A game, Daily Quest automatically shifts to the next latest unlocked 4A game (4aexam2proofreading)
     await exports.default.fetch(
       new Request(`${ORIGIN}/api/admin/game-setting`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: adminCookie },
-        body: JSON.stringify({ game: "4aexam2proofreading", locked: true })
+        body: JSON.stringify({ game: "p4-writing3-proofreading", locked: true })
       })
     );
     const hub4AfterLock = await (await exports.default.fetch(new Request(`${ORIGIN}/api/hub`, { headers: { Cookie: cookie4A } }))).json();
-    expect(hub4AfterLock.dailyQuestFolder).toBe("4aexam2tenses");
+    expect(hub4AfterLock.dailyQuestFolder).toBe("4aexam2proofreading");
 
-    // Unlock 4aexam2proofreading again for the rest of the test
+    // Unlock p4-writing3-proofreading again for the rest of the test
     await exports.default.fetch(
       new Request(`${ORIGIN}/api/admin/game-setting`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: adminCookie },
-        body: JSON.stringify({ game: "4aexam2proofreading", locked: false })
+        body: JSON.stringify({ game: "p4-writing3-proofreading", locked: false })
       })
     );
 

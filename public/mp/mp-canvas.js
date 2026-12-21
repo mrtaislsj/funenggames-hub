@@ -32,7 +32,7 @@ import {
   drawForegroundFrame,
   drawProceduralCrest,
   drawSmoothVolumetricCone
-} from "../live/live-stage.js?v=6";
+} from "../live/live-stage.js?v=7";
 
 export {
   BIOME_PALETTES,

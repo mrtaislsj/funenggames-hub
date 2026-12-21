@@ -10,12 +10,14 @@
   <link rel="stylesheet" href="/hub/neon.css?v=36" />
   <link rel="stylesheet" href="/hub/showroom.css?v=30" />
   <link rel="stylesheet" href="/poh/poh.css?v=1" />
+  <link rel="stylesheet" href="/city3d/city3d.css?v=1" />
+  <link rel="stylesheet" href="/house3d/house3d.css?v=1" />
   <link rel="stylesheet" href="/safari/safari.css?v=3" />
   <link rel="stylesheet" href="/defend/defend.css?v=3" />
   <link rel="stylesheet" href="/padlet/padlet.css?v=1" />
   <link rel="stylesheet" href="/inbox/inbox.css?v=5" />
-  <link rel="stylesheet" href="/live/live.css?v=10" />
-  <link rel="stylesheet" href="/mp/mp.css?v=2" />
+  <link rel="stylesheet" href="/live/live.css?v=18" />
+  <link rel="stylesheet" href="/mp/mp.css?v=6" />
   <script type="importmap">
     {
       "imports": {
@@ -109,6 +111,7 @@
               </button>
               <div class="nav-dropdown-menu hidden" id="classZoneMenu" role="menu" aria-labelledby="classZoneBtn">
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="pet" id="classPetNavBtn"><canvas id="classPetNavIcon" width="24" height="24" class="nav-menu-icon-canvas" aria-hidden="true"></canvas><span class="nav-dropdown-label">Class Pet</span></button>
+                <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" id="snowmanNavBtn"><canvas id="snowmanNavIcon" width="24" height="24" class="nav-menu-icon-canvas" aria-hidden="true"></canvas><span class="nav-dropdown-label">Build a Snowman</span></button>
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" id="greenhouseNavBtn"><canvas id="greenhouseNavIcon" width="24" height="24" class="nav-menu-icon-canvas" aria-hidden="true"></canvas><span class="nav-dropdown-label">Greenhouse</span></button>
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" id="playgroundNavBtn"><canvas id="playgroundNavIcon" width="24" height="24" class="nav-menu-icon-canvas" aria-hidden="true"></canvas><span class="nav-dropdown-label">Playground</span></button>
                 <button type="button" class="nav-btn nav-dropdown-item mp-hub-nav-btn" role="menuitem" id="mpNavBtn" title="Self-Paced Multiplayer Game Room"><canvas id="mpNavBeaconCanvas" width="24" height="24" class="nav-menu-icon-canvas" aria-hidden="true"></canvas><span class="nav-dropdown-label">Multiplayer</span></button>
@@ -128,6 +131,7 @@
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" id="safariNavBtn"><canvas id="safariNavIcon" width="24" height="24" class="safari-pixel-canvas"></canvas> <span>Safari</span></button>
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="defend" id="defendNavBtn"><canvas id="defendNavIcon" width="24" height="24" class="defend-pixel-canvas"></canvas> <span>DEFEND!</span></button>
                 <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" data-view="fishing" id="fishingNavBtn"><canvas id="fishingNavIcon" width="24" height="24" class="safari-pixel-canvas"></canvas> <span>Fishing</span></button>
+                <button type="button" class="nav-btn nav-dropdown-item" role="menuitem" id="snowmanActivityNavBtn"><canvas id="snowmanActivityNavIcon" width="24" height="24" class="safari-pixel-canvas" aria-hidden="true"></canvas> <span>Build a Snowman</span></button>
               </div>
             </div>
             <button type="button" class="nav-btn hidden" id="teacherNavBtn" data-view="teacher"><canvas width="16" height="16" class="hud-inline-canvas" data-hud-icon="admin" aria-hidden="true"></canvas> <span>Admin</span></button>
@@ -253,6 +257,24 @@
               <section id="dailyQuestCard" class="pick-slot daily" aria-label="Daily 2x Quest"></section>
               <section id="teacherPickCard" class="pick-slot teacher" aria-label="Teacher's Pick"></section>
             </div>
+
+            <!-- CO-OP CLASS WINTER PLAZA: BUILD A SNOWMAN TOGETHER (OPENS IN HUB MODAL) -->
+            <section id="snowmanHubPortal" class="snowman-hub-portal" aria-label="Build a Snowman Together">
+              <div class="sm-hub-left">
+                <canvas id="snowmanPortalCrestCanvas" class="sm-hub-crest" width="38" height="38" aria-hidden="true"></canvas>
+                <div class="sm-hub-copy">
+                  <div class="sm-hub-kicker display-font">CLASS CO-OP WINTER PLAZA &middot; 10 COINS</div>
+                  <h2 class="sm-hub-title display-font">Build a Snowman Together</h2>
+                </div>
+              </div>
+              <div class="sm-hub-badges">
+                <span class="sr-badge">7 Stages &middot; 4 Winter Themes</span>
+                <span class="sr-badge">Easy Hub Review &middot; House Trophy</span>
+              </div>
+              <div class="sm-hub-actions">
+                <button type="button" id="snowmanPortalLaunchBtn" class="sm-hub-launch-btn display-font">BUILD TOGETHER</button>
+              </div>
+            </section>
           </div>
 
           <!-- ADMIN & TEACHER ONLY SCROLLABLE UPDATE / CHANGE LOG -->
@@ -707,17 +729,20 @@
   </div>
 
   <div id="homeInboxModal" class="home-inbox-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Message Inbox">
-    <div class="home-inbox-modal-shell">
+    <div id="homeInboxModalShell" class="home-inbox-modal-shell">
       <section id="homeInboxSection" class="home-inbox-card" aria-label="Teacher Telex Inbox"></section>
     </div>
   </div>
+
+  <!-- BUILD A SNOWMAN TOGETHER: LAZY-LOADED HD-2D 32-BIT WINTER PLAZA MODAL -->
+  <div id="snowmanModal" class="sm-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="smModalTitle"></div>
 
   <div id="inboxToastHost" class="inbox-toast-host hidden"></div>
 
   <script src="/hub/compat.js?v=1"></script>
   <script src="/session-guard.js?v=2"></script>
   <script src="/live/live-watchdog.js?v=4" defer></script>
-  <script type="module" src="/hub/app.js?v=75"></script>
+  <script type="module" src="/hub/app.js?v=76"></script>
   <script>
     (function () {
       var bootStartMs = (window.FunEngCompat && window.FunEngCompat.bootStartMs) || Date.now();

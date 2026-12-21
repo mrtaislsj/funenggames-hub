@@ -22,6 +22,9 @@ import { createFishingZoneController } from "./fishing-zone.js?v=5";
 import { createClassPetController } from "./class-pet.js?v=7";
 import { createXmasJumbleController } from "./xmas-jumble.js?v=2";
 import { createPohController } from "../poh/poh-ui.js?v=4";
+import { CityHouse3DHost } from "../shared3d/city-house-host.js?v=1";
+import { createCity3DController } from "../city3d/city3d-scene.js?v=1";
+import { createHouse3DController } from "../house3d/house3d-scene.js?v=1";
 import {
   createSafariIconCanvas,
   parseEquippedPokemonId,
@@ -40,12 +43,12 @@ import {
   createInboxController,
   persistTelexSessionSnapshot
 } from "../inbox/inbox.js?v=4";
-import { paintLivePixelIcon } from "../live/live-canvas.js?v=6";
+import { paintLivePixelIcon } from "../live/live-canvas.js?v=7";
 import { paintMpPixelIcon } from "../mp/mp-pixel-art.js?v=1";
 let _mpReportsModulePromise = null;
 function loadMpReportsModule() {
   if (!_mpReportsModulePromise) {
-    _mpReportsModulePromise = import("../mp/mp-reports.js?v=5");
+    _mpReportsModulePromise = import("../mp/mp-reports.js?v=9");
   }
   return _mpReportsModulePromise;
 }
@@ -5417,6 +5420,57 @@ function paintClassZoneNavCanvases() {
         "WWSD....DSWW",
         "SSSSSSSSSSSS"
       ]
+    },
+    snowmanNavIcon: {
+      pal: { H: "#232d52", R: "#eb5e70", W: "#f3f8fe", B: "#cfe2f7", S: "#86a3d1", O: "#eb6b26" },
+      grid: [
+        "...HHHHHH...",
+        "...HHHHHH...",
+        "..RRRRRRRR..",
+        "...WWWWWW...",
+        "..WHWWWWHO..",
+        "...WWBBWW...",
+        "..RRRRRRRR..",
+        "..WWBBBBWR..",
+        ".WWWWBWWWW..",
+        "..SSBBBBSS..",
+        ".WWWWWWWWWW.",
+        "..SSSSSSSS.."
+      ]
+    },
+    snowmanActivityNavIcon: {
+      pal: { H: "#232d52", R: "#eb5e70", W: "#f3f8fe", B: "#cfe2f7", S: "#86a3d1", O: "#eb6b26" },
+      grid: [
+        "...HHHHHH...",
+        "...HHHHHH...",
+        "..RRRRRRRR..",
+        "...WWWWWW...",
+        "..WHWWWWHO..",
+        "...WWBBWW...",
+        "..RRRRRRRR..",
+        "..WWBBBBWR..",
+        ".WWWWBWWWW..",
+        "..SSBBBBSS..",
+        ".WWWWWWWWWW.",
+        "..SSSSSSSS.."
+      ]
+    },
+    snowmanPortalCrestCanvas: {
+      pal: { H: "#232d52", R: "#eb5e70", W: "#f3f8fe", B: "#cfe2f7", S: "#86a3d1", O: "#eb6b26" },
+      grid: [
+        "...HHHHHH...",
+        "...HHHHHH...",
+        "..RRRRRRRR..",
+        "...WWWWWW...",
+        "..WHWWWWHO..",
+        "...WWBBWW...",
+        "..RRRRRRRR..",
+        "..WWBBBBWR..",
+        ".WWWWBWWWW..",
+        "..SSBBBBSS..",
+        ".WWWWWWWWWW.",
+        "..SSSSSSSS.."
+      ]
     }
   };
   for (const [id, def] of Object.entries(ICONS)) {
@@ -5660,19 +5714,84 @@ const pohCtrl = createPohController({
   onNotify: (msg) => showBanner(msg)
 });
 
+const cityHouse3DHost = new CityHouse3DHost({
+  getUser: () => state.user,
+  getItemCatalog: () =>
+    Object.fromEntries(
+      [...(state.shopItems || []), ...(state.furnitureItems || [])].map((x) => [x.id, x])
+    ),
+  getOwnedIds: () => state.ownedIds || [],
+  getSafariDex: () => state.safariDex,
+  getHudPoints: () => state.user?.points ?? 0,
+  onPointsChanged: (pts) => {
+    if (state.user) state.user.points = pts;
+    renderWelcomeHud();
+  },
+  onOpenStudentProfile: (cls, num) => openStudentProfile(cls, num),
+  onNotify: (msg) => showBanner(msg),
+  onEnterHouse: ({ visitTarget = "", fromPlotId = "" } = {}) => {
+    switchView("poh", { visitTarget, fromPlotId, doorTransition: true });
+  },
+  onBackToCity: ({ fromPlotId = "" } = {}) => {
+    switchView("city", { fromPlotId, doorTransition: true });
+  },
+  onOpenShop: () => {
+    state.shopCategory = "furniture";
+    switchView("shop");
+  },
+  onNavigateLandmark: (lm) => {
+    if (!lm) return;
+    if (lm.id === "landmark_greenhouse") {
+      openSkylineGreenhouse();
+      return;
+    }
+    if (lm.id === "landmark_pinboard") {
+      openClassPinboard();
+      return;
+    }
+    if (lm.id === "landmark_playground") {
+      openClassPlayground();
+      return;
+    }
+    if (lm.id === "landmark_colosseum") {
+      if (isLockedByActiveLiveSession()) {
+        audio.play("error");
+        showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
+        navigateToLiveStage();
+        return;
+      }
+      audio.play("portal");
+      window.location.href = "/past-trial.html";
+      return;
+    }
+    if (lm.routeType === "view" && lm.routeTarget) {
+      if (lm.routeTarget === "shop") state.shopCategory = "furniture";
+      switchView(lm.routeTarget);
+    }
+  }
+});
+
+cityHouse3DHost.registerControllers({
+  createCityController: createCity3DController,
+  createHouseController: createHouse3DController
+});
+
 function syncFeatureLockBadges() {
   const features = state.classLocks?.features || {};
   const isStaff = isAdminUser();
   const baseLabels = {
-    city: "🏙️ City",
-    poh: "🏡 House",
-    pet: "🐾 Class Pet"
+    city: "City",
+    poh: "House",
+    pet: "Class Pet"
   };
   Object.entries(baseLabels).forEach(([viewKey, label]) => {
     const btn = document.querySelector(`#mainNav .nav-btn[data-view="${viewKey}"]`);
     if (!btn) return;
     const locked = !isStaff && Boolean(features[viewKey]);
-    btn.textContent = locked ? `${label} 🔒` : label;
+    const spanEl = btn.querySelector("span");
+    if (spanEl) {
+      spanEl.textContent = locked ? `${label} [Locked]` : label;
+    }
     btn.style.opacity = locked ? "0.55" : "";
   });
   const fishingBtn = document.getElementById("fishingNavBtn");
@@ -5748,6 +5867,56 @@ function openSkylineGreenhouse() {
   }
   audio.play("portal");
   window.location.href = "/greenhouse.html";
+}
+
+let _snowmanAssetsPromise = null;
+function ensureSnowmanModalAssetsLoaded() {
+  if (_snowmanAssetsPromise) return _snowmanAssetsPromise;
+  _snowmanAssetsPromise = new Promise((resolve, reject) => {
+    if (!document.getElementById("snowmanModalCssLink")) {
+      const link = document.createElement("link");
+      link.id = "snowmanModalCssLink";
+      link.rel = "stylesheet";
+      link.href = "/snowman/snowman.css?v=1";
+      document.head.appendChild(link);
+    }
+    import("/snowman/snowman-modal.js?v=1").then(resolve).catch((err) => {
+      _snowmanAssetsPromise = null;
+      reject(err);
+    });
+  });
+  return _snowmanAssetsPromise;
+}
+
+async function openSnowmanTogetherModal() {
+  closeActivityZoneMenu();
+  closeClassZoneMenu();
+  if (isLockedByActiveLiveSession()) {
+    audio.play("error");
+    showBanner("LOCKED DURING LIVE SESSION — Returning to Live Room...");
+    navigateToLiveStage();
+    return;
+  }
+  if (!isAdminUser() && state.classLocks?.features?.snowman) {
+    audio.play("error");
+    showBanner("Build a Snowman Together is currently locked for your class by your teacher.");
+    return;
+  }
+  audio.play("portal");
+  try {
+    const mod = await ensureSnowmanModalAssetsLoaded();
+    mod.openSnowmanModal({
+      backdropEl: document.getElementById("snowmanModal"),
+      onCoinsChanged: (nextCoins) => {
+        if (state.user && Number.isFinite(Number(nextCoins))) {
+          state.user.points = Number(nextCoins);
+          renderWelcomeHud();
+        }
+      }
+    });
+  } catch {
+    showBanner("Could not load Build a Snowman Together. Please check Wi-Fi and try again.");
+  }
 }
 
 function openClassPinboard(targetClass = "") {
@@ -5875,6 +6044,9 @@ function switchView(view, opts = {}) {
   if (state.activeView === "poh" && view !== "poh") {
     pohCtrl.unmount();
   }
+  if ((state.activeView === "city" || state.activeView === "poh") && view !== "city" && view !== "poh") {
+    cityHouse3DHost.unmountView();
+  }
   if (state.activeView === "padlet" && view !== "padlet") {
     padletCtrl.unmount();
   }
@@ -5897,12 +6069,23 @@ function switchView(view, opts = {}) {
   if (view === "home") inboxCtrl.refresh();
   if (view === "padlet") padletCtrl.mount(opts);
   if (view === "shop") renderShop();
-  if (view === "city") loadCity();
+  if (view === "city") {
+    void cityHouse3DHost.mount(document.getElementById("cityRoot"), "city", {
+      fromPlotId: opts.fromPlotId || "",
+      doorTransition: Boolean(opts.doorTransition)
+    });
+  }
   if (view === "defend") defendCtrl.mount(opts.defendClass || "");
   if (view === "fishing") fishingCtrl.mount();
   if (view === "pet") classPetCtrl.mount();
   if (view === "xmas") xmasJumbleCtrl.mount();
-  if (view === "poh") pohCtrl.mount(opts.visitTarget ?? opts.visitLoginId ?? "");
+  if (view === "poh") {
+    void cityHouse3DHost.mount(document.getElementById("pohRoot"), "house", {
+      visitTarget: opts.visitTarget ?? opts.visitLoginId ?? "",
+      fromPlotId: opts.fromPlotId || "",
+      doorTransition: Boolean(opts.doorTransition)
+    });
+  }
   if (view === "profile") {
     if (!opts.keepViewingProfile) {
       const latestDisplay = fishingCtrl.getFishDisplay();
@@ -5942,6 +6125,7 @@ function redirectToLoginNow(reason = "timed_out") {
     defendCtrl.unmount();
     fishingCtrl.unmount();
     pohCtrl.unmount();
+    cityHouse3DHost.unmountView();
     padletCtrl.unmount();
     inboxCtrl.stop();
   } catch {
@@ -6334,6 +6518,11 @@ document.getElementById("mainNav").addEventListener("click", (e) => {
     } else {
       closeClassZoneMenu();
     }
+    return;
+  }
+  if (e.target.closest("#snowmanNavBtn") || e.target.closest("#snowmanActivityNavBtn")) {
+    e.stopPropagation();
+    void openSnowmanTogetherModal();
     return;
   }
   if (e.target.closest("#greenhouseNavBtn")) {
@@ -6883,6 +7072,11 @@ function syncLiveUiAndLockout() {
 
   if (locked) {
     document.getElementById("wordwallModal")?.classList.add("hidden");
+    if (typeof window.__funengCloseSnowmanModal === "function") {
+      try {
+        window.__funengCloseSnowmanModal();
+      } catch {}
+    }
     if (["defend", "fishing", "xmas"].includes(state.activeView)) {
       switchView("home");
     }
@@ -6951,6 +7145,11 @@ function initLiveHubWidgets() {
       audio.play("portal");
       navigateToLiveStage();
     });
+  });
+
+  document.getElementById("snowmanPortalLaunchBtn")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    void openSnowmanTogetherModal();
   });
 
   if (window.__liveActiveState) {

@@ -11,7 +11,7 @@ import {
   createFlutedColumn3D,
   createFresnelSpotlightCone
 } from "../../engines/three-kit.js?v=1";
-import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=1";
+import { triggerMaterialFoley } from "../../audio/foley-synth.js?v=2";
 import {
   drawArticulatedAvatar,
   drawForegroundFrame,
@@ -21,7 +21,7 @@ import {
   hexAlpha,
   lerpHex,
   traceRoundRect
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 export function createMode() {
   const riserSprings = Array.from({ length: 5 }, () => new Spring1D(0.26, 125, 15));

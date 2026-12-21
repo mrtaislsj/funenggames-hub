@@ -2,7 +2,7 @@
 // Maps every physical material & engine impact to synthesized cues inside LiveAudioEngine
 // with zero external audio files, zero SVGs, and zero Unicode emojis.
 
-import { getSharedLiveAudio } from "../live-audio.js?v=5";
+import { getSharedLiveAudio } from "../live-audio.js?v=6";
 
 export const MATERIAL_FOLEY_MAP = Object.freeze({
   brass_ratchet: "vault_ratchet",
@@ -39,7 +39,16 @@ export const MATERIAL_FOLEY_MAP = Object.freeze({
   cauldron_pop: "potion_bubble",
   dragon_drum: "drum_sync",
   mega_yank: "mega_yank_snap",
-  crowd_swell: "crowd_cheer"
+  crowd_swell: "crowd_cheer",
+  optical_crystal: "glass_chime",
+  brass_gong: "gong_strike",
+  steel_door: "metal_slam",
+  geared_servo: "servo_whir",
+  flipper_coil: "solenoid_flipper",
+  taut_string: "string_twang",
+  ocean_surf: "surf_wash",
+  damp_sand: "wet_sand",
+  hardwood_block: "wood_clack"
 });
 
 export function triggerMaterialFoley(materialOrCue, opts = {}) {

@@ -1,0 +1,574 @@
+/* Native-DPR High-Contrast UI Layer, Projected Sign Chips, Minimap & CSS 3D Property Deed Flip-Card */
+/* Calibrated for Host Projectors (16:9) & Classroom 4:3 iPads (iPadOS 14/15/16 Safari). Zero vector markup. */
+
+.ch3d-host-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(520px, 74vh, 820px);
+  min-height: 500px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #10182b;
+  border: 2px solid rgba(148, 184, 232, 0.34);
+  box-shadow: 0 18px 44px rgba(5, 9, 20, 0.55);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.ch3d-webgl-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ch3d-ui-plane {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  font-family: "Nunito", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.ch3d-door-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(25, 20, 16, 0.88), rgba(10, 13, 24, 0.98));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.ch3d-door-curtain.is-closing {
+  opacity: 1;
+}
+
+.ch3d-context-banner,
+.ch3d-fallback-notice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 70;
+  padding: 16px 24px;
+  border-radius: 14px;
+  background: rgba(12, 16, 28, 0.94);
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: clamp(14px, 1.5vw, 17px);
+  border: 1.5px solid rgba(251, 191, 36, 0.65);
+  text-align: center;
+}
+
+.ch3d-icon-canvas {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* Top Stationary High-Contrast HUD Bar (~8:1 primary contrast) */
+.ch3d-top-hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 38;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.ch3d-hud-card {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 13px;
+  background: rgba(12, 16, 28, 0.9);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(165, 196, 242, 0.34);
+  box-shadow: 0 6px 18px rgba(4, 8, 18, 0.48);
+  color: #f8fafc;
+}
+
+.ch3d-brand-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.ch3d-kicker {
+  font-size: clamp(10px, 1vw, 11.5px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #7dd3fc;
+  text-transform: uppercase;
+}
+
+.ch3d-brand-copy strong {
+  font-size: clamp(12.5px, 1.25vw, 15px);
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.ch3d-coin-readout {
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: rgba(245, 185, 56, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+  font-size: clamp(12.5px, 1.2vw, 14.5px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ch3d-filter-bar,
+.ch3d-controls-row {
+  flex-wrap: wrap;
+}
+
+.ch3d-pill-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 66, 0.85);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: clamp(12px, 1.15vw, 14px);
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.ch3d-pill-btn:hover {
+  background: rgba(51, 68, 104, 0.95);
+  color: #ffffff;
+}
+
+.ch3d-pill-btn.is-active {
+  background: #fbbf24;
+  border-color: #fef08a;
+  color: #172033;
+  font-weight: 800;
+}
+
+.ch3d-select {
+  pointer-events: auto;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(22, 30, 50, 0.95);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: clamp(12px, 1.1vw, 13.5px);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ch3d-icon-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: rgba(26, 36, 58, 0.92);
+  cursor: pointer;
+}
+
+.ch3d-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: clamp(12.5px, 1.2vw, 14.5px);
+  font-weight: 800;
+  line-height: 1.35;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+}
+
+.ch3d-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.ch3d-btn-compact {
+  padding: 6px 11px;
+  font-size: clamp(12px, 1.1vw, 13.5px);
+}
+
+.ch3d-btn-gold {
+  background: linear-gradient(180deg, #fcd34d, #f59e0b);
+  border-color: #fef3c7;
+  color: #172033;
+}
+
+.ch3d-btn-secondary {
+  background: rgba(30, 41, 66, 0.92);
+  border-color: rgba(165, 196, 242, 0.45);
+  color: #f8fafc;
+}
+
+/* Distance-Culled, De-Overlapped 3D Projected Sign Chips */
+.ch3d-chip-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ch3d-sign-chip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 138px;
+  max-width: 218px;
+  padding: 6px 11px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(203, 178, 134, 0.85);
+  background: rgba(250, 246, 236, 0.95);
+  color: #161e2e;
+  box-shadow: 0 6px 16px rgba(8, 12, 24, 0.42);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  will-change: transform, opacity;
+}
+
+.ch3d-host-stage[data-ui-theme="twilight"] .ch3d-sign-chip {
+  background: rgba(12, 16, 28, 0.92);
+  border-color: rgba(148, 184, 232, 0.5);
+  color: #f8fafc;
+}
+
+.ch3d-sign-chip.is-selected {
+  border-width: 2px;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45), 0 8px 20px rgba(8, 12, 24, 0.55);
+}
+
+.ch3d-chip-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #5b4629;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ch3d-host-stage[data-ui-theme="twilight"] .ch3d-chip-kicker {
+  color: #93c5fd;
+}
+
+.ch3d-chip-title {
+  font-size: clamp(12px, 1.15vw, 13.5px);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ch3d-chip-action {
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: #1e293b;
+  color: #fde68a;
+}
+
+.ch3d-sign-chip[data-tone="sale"] .ch3d-chip-action {
+  background: #b45309;
+  color: #fffbeb;
+}
+
+.ch3d-sign-chip[data-tone="mine"] .ch3d-chip-action {
+  background: #065f46;
+  color: #d1fae5;
+}
+
+.ch3d-sign-chip[data-tone="landmark"] .ch3d-chip-action {
+  background: #4c1d95;
+  color: #ede9fe;
+}
+
+/* Virtual Thumbstick & Overhead 2D Canvas Minimap */
+.ch3d-joystick-canvas {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 36;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.ch3d-minimap-card {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 36;
+  pointer-events: auto;
+  padding: 7px 9px;
+  border-radius: 13px;
+  background: rgba(12, 16, 28, 0.9);
+  border: 1.5px solid rgba(165, 196, 242, 0.36);
+  box-shadow: 0 8px 22px rgba(4, 8, 18, 0.5);
+}
+
+.ch3d-minimap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #e2e8f0;
+}
+
+.ch3d-minimap-hint {
+  color: #fbbf24;
+}
+
+.ch3d-minimap-canvas {
+  display: block;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  cursor: pointer;
+}
+
+/* Hardware-Accelerated CSS 3D Property Deed Flip-Card */
+.ch3d-deed-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 52;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 12, 24, 0.62);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.ch3d-deed-backdrop.hidden {
+  display: none;
+}
+
+.ch3d-deed-scene {
+  width: min(560px, 95%);
+  perspective: 1200px;
+  -webkit-perspective: 1200px;
+}
+
+.ch3d-deed-card {
+  position: relative;
+  width: 100%;
+  min-height: 330px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 0.56s cubic-bezier(0.24, 0.84, 0.32, 1);
+}
+
+.ch3d-deed-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.ch3d-deed-face {
+  width: 100%;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: #faf4e6;
+  color: #192132;
+  border: 2.5px solid #c89a3d;
+  box-shadow: 0 18px 42px rgba(5, 9, 20, 0.62);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-sizing: border-box;
+}
+
+.ch3d-deed-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  overflow-y: auto;
+}
+
+.ch3d-deed-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1.5px solid rgba(180, 140, 68, 0.36);
+}
+
+.ch3d-deed-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #8f5b1c;
+}
+
+.ch3d-deed-title {
+  margin: 2px 0 0;
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 900;
+  color: #151d2e;
+}
+
+.ch3d-deed-close {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #b58d46;
+  background: #efe3c8;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ch3d-deed-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.ch3d-deed-preview-canvas {
+  border-radius: 10px;
+  border: 1.5px solid #cbb182;
+  flex-shrink: 0;
+}
+
+.ch3d-deed-specs {
+  flex: 1;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ch3d-spec-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: clamp(13px, 1.25vw, 14.5px);
+  line-height: 1.4;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(160, 130, 80, 0.35);
+}
+
+.ch3d-spec-line span {
+  color: #574832;
+  font-weight: 700;
+}
+
+.ch3d-spec-line strong {
+  color: #151d2e;
+  font-weight: 800;
+}
+
+.ch3d-deed-terms {
+  font-size: clamp(13px, 1.25vw, 14.5px);
+  line-height: 1.5;
+  color: #243046;
+  margin-bottom: 14px;
+}
+
+.ch3d-deed-terms p {
+  margin: 0 0 8px;
+}
+
+.ch3d-deed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.ch3d-blueprint-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 190px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+  padding-right: 4px;
+}
+
+.ch3d-bp-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(235, 224, 198, 0.72);
+  border: 1px solid rgba(180, 144, 78, 0.45);
+}
+
+.ch3d-bp-item canvas {
+  border-radius: 6px;
+  border: 1px solid rgba(160, 130, 80, 0.5);
+  flex-shrink: 0;
+}
+
+.ch3d-bp-meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.ch3d-bp-meta strong {
+  font-size: 13.5px;
+  color: #161e2e;
+}
+
+.ch3d-bp-meta span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b532e;
+}
+
+/* Classroom 4:3 iPad Responsive Adjustments */
+@media (max-width: 1080px) {
+  .ch3d-host-stage {
+    height: clamp(480px, 70vh, 720px);
+  }
+  .ch3d-minimap-card {
+    padding: 5px 7px;
+  }
+}

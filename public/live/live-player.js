@@ -11,9 +11,9 @@ import {
   paintLivePixelIcon,
   renderCountdownBarCanvas
 } from "./live-canvas.js?v=7";
-import { getSharedLiveAudio } from "./live-audio.js?v=5";
-import { createModeCrestCanvas } from "./live-stage.js?v=6";
-import { getClientModeMeta } from "./modes/index.js?v=6";
+import { getSharedLiveAudio } from "./live-audio.js?v=6";
+import { createModeCrestCanvas } from "./live-stage.js?v=7";
+import { getClientModeMeta } from "./modes/index.js?v=7";
 import {
   getBatchBStripSignature,
   isClientBatchBMode,

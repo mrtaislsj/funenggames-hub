@@ -4,7 +4,7 @@
 // Native DPR capped at <= 2 (stepping down to 1.5 under heavy load), pre-baked paper/weave grain,
 // tapered Bezier ink contours, and zero readable UI text inside the canvas buffer.
 
-import { StageRenderer } from "../live-stage.js?v=6";
+import { StageRenderer } from "../live-stage.js?v=7";
 import { clamp } from "../render-kit/palettes.js?v=2";
 
 export class ArtisticCanvas2DEngineAdapter {

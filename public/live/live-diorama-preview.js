@@ -5,13 +5,13 @@
 // Uses IntersectionObserver + pooled live preview workers so offscreen cards consume ZERO CPU/GPU.
 // Strictly ZERO Unicode emojis, ZERO SVG elements, and ZERO pure #000000 / #FFFFFF lazy shading.
 
-import { PREVIEW_H, PREVIEW_W, StageRenderer } from "./live-stage.js?v=6";
-import { registerAllLiveModeRenderers } from "./modes/index.js?v=6";
-import createMpBossRaidScene from "../mp/arenas/mp_boss_raid/index.js?v=1";
-import createMpGrandPrixScene from "../mp/arenas/mp_grand_prix/index.js?v=1";
-import createMpGoldRushScene from "../mp/arenas/mp_gold_rush/index.js?v=1";
-import createMpTerritoryScene from "../mp/arenas/mp_territory/index.js?v=1";
-import createMpPetArenaScene from "../mp/arenas/mp_pet_arena/index.js?v=1";
+import { PREVIEW_H, PREVIEW_W, StageRenderer } from "./live-stage.js?v=7";
+import { registerAllLiveModeRenderers } from "./modes/index.js?v=7";
+import createMpBossRaidScene from "../mp/arenas/mp_boss_raid/index.js?v=2";
+import createMpGrandPrixScene from "../mp/arenas/mp_grand_prix/index.js?v=2";
+import createMpGoldRushScene from "../mp/arenas/mp_gold_rush/index.js?v=2";
+import createMpTerritoryScene from "../mp/arenas/mp_territory/index.js?v=2";
+import createMpPetArenaScene from "../mp/arenas/mp_pet_arena/index.js?v=2";
 
 const DEMO_PLAYERS = Object.freeze([
   { login_id: "p1", display_name: "ALEX", class_number: 4, score: 1450, streak: 4, team: "A", role_class: "striker" },

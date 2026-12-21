@@ -6,7 +6,7 @@
 import {
   createSpring,
   drawVolumetricLightShafts
-} from "../mp-canvas.js?v=5";
+} from "../mp-canvas.js?v=7";
 import {
   drawForegroundFrame,
   drawNativePipelineDome,
@@ -14,7 +14,7 @@ import {
   hexAlpha,
   lerpHex,
   traceRoundRect
-} from "../../live/live-stage.js?v=5";
+} from "../../live/live-stage.js?v=7";
 import { mpSprites } from "../mp-sprites.js";
 
 const POD_LIGHTS = ["#ff4d8d", "#14c2e8", "#fad02c", "#5be0a6", "#ff9b42"];

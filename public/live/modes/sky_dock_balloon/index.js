@@ -12,7 +12,7 @@ import {
   hexAlpha,
   lerpHex,
   traceRoundRect
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 export function createMode() {
   const STRIPES = [
@@ -77,6 +77,12 @@ export function createMode() {
     }
   }
 
+  const DEFAULT_LIST = [{ login_id: "p1" }, { login_id: "p2" }, { login_id: "p3" }];
+  const stormSurfaceY = (modeState) => {
+    const stormAlt = Number(modeState.storm_altitude || modeState.storm_y) || 80;
+    return Math.max(152, 232 - Math.min(82, stormAlt * 0.14));
+  };
+
   return {
     id: "sky_dock_balloon",
     name: "Sky-Dock Balloon Race",
@@ -104,6 +110,21 @@ export function createMode() {
       drawNativePipelineDome(ctx, W, H, "PAINTERLY_STORYBOOK", ["#3a2459", "#9e4868", "#f5b673"], tension, time);
     },
     renderLayer1({ ctx, W, time }) {
+      // Distant floating sky-dock mooring masts with lantern beacons
+      for (const [mx, mh] of [[34, 70], [446, 58]]) {
+        ctx.fillStyle = "#4a2f5c";
+        ctx.beginPath();
+        ctx.moveTo(mx - 12, 150);
+        ctx.quadraticCurveTo(mx, 162, mx + 12, 150);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(mx - 1.5, 150 - mh, 3, mh);
+        ctx.fillRect(mx - 9, 150 - mh + 6, 18, 2);
+        ctx.fillStyle = hexAlpha("#ffd88a", 0.55 + 0.35 * Math.sin(time * 3 + mx));
+        ctx.beginPath();
+        ctx.arc(mx, 150 - mh - 2, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       for (let i = 0; i < 2; i += 1) {
         const ax = ((time * (10 + i * 4) + i * 240) % (W + 90)) - 45;
         const ay = 52 + i * 24;
@@ -163,7 +184,55 @@ export function createMode() {
         vfx.spawnLightning(lx, sy, lx - 12, sy + 36, { color: "#fff0a6", thickness: 1.4, maxLife: 0.08 });
       }
     },
-    renderLayer6() {},
+    renderLayer6({ ctx, W, modeState, players, time, drawScanlineReflection, isPreview }) {
+      const sy = stormSurfaceY(modeState);
+      const surf = Math.round(sy + 14);
+      const altMap = modeState.altitude_by_player || modeState.balloons || {};
+      const list = players.length ? players.slice(0, 8) : DEFAULT_LIST;
+      let maxAlt = 100;
+      for (const k in altMap) maxAlt = Math.max(maxAlt, Number(altMap[k]) || 60);
+      const n = list.length;
+
+      // Cloud-sea mirror: sunset band + burner glows projected just above the
+      // cloud floor so the scanline reflector paints shimmering light columns.
+      if (!isPreview) {
+        drawScanlineReflection(surf, 36, 0.3, 1.8, (rCtx) => {
+          rCtx.fillStyle = "#f5b673";
+          rCtx.fillRect(150, surf - 10, 120, 10);
+          rCtx.fillStyle = "#ffd88a";
+          rCtx.fillRect(186, surf - 6, 48, 6);
+          for (let idx = 0; idx < n; idx += 1) {
+            const bx = n === 1 ? 240 : 64 + (idx / (n - 1)) * 352;
+            rCtx.fillStyle = STRIPES[idx % STRIPES.length][0];
+            rCtx.fillRect(bx - 6, surf - 9, 12, 9);
+          }
+        });
+      }
+      // Long horizontal light streaks gliding over the cloud tops
+      ctx.fillStyle = "rgba(255, 216, 138, 0.22)";
+      for (let i = 0; i < 6; i += 1) {
+        const lx = ((i * 97 + time * (14 + i * 3)) % (W + 80)) - 40;
+        ctx.beginPath();
+        ctx.ellipse(lx, surf + 4 + (i % 3) * 7, 22 + (i % 2) * 14, 1.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Balloon shadows cast down onto the cloud sea (smaller + fainter when higher)
+      for (let idx = 0; idx < n; idx += 1) {
+        const lk = String(list[idx].login_id || "").toLowerCase();
+        const alt = altMap[lk] !== undefined ? Number(altMap[lk]) : 55;
+        const ratio = Math.min(1, alt / maxAlt);
+        const bx = n === 1 ? 240 : 64 + (idx / (n - 1)) * 352;
+        const rx = 14 - ratio * 6;
+        ctx.fillStyle = `rgba(20, 10, 40, ${(0.38 - ratio * 0.2).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(bx + 6 + ratio * 10, sy + 8, rx, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(20, 10, 40, ${(0.2 - ratio * 0.1).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(bx + 6 + ratio * 10, sy + 8, rx * 1.6, 4.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
     renderLayer7({ ctx, glowCtx, modeState, players, time }) {
       const altMap = modeState.altitude_by_player || modeState.balloons || {};
       const list = players.length ? players.slice(0, 8) : [{ login_id: "p1" }, { login_id: "p2" }, { login_id: "p3" }];

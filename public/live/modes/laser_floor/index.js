@@ -12,7 +12,7 @@ import {
   drawTexturedBevelPanel,
   hexAlpha,
   traceRoundRect
-} from "../../live-stage.js?v=6";
+} from "../../live-stage.js?v=7";
 
 const LASER_FLOOR_GLSL = `
 void main() {
